@@ -10,15 +10,20 @@ import { agentBrowserRunEnded, agentBrowserRunStarted } from "./store";
 
 const BROWSER_TASK = /(^|__)browser_task$/;
 
-/** The chat whose agent last ran a tool, and when: who made a page change. */
-let lastTool: { sessionId: string; at: number } | null = null;
+/** When each chat last ran a tool: who changed a page. */
+const lastTools = new Map<string, number>();
 const EDIT_WINDOW_MS = 15_000;
 
-/** The chat that just changed an app's files, or null when none ran a tool lately. */
-export const lastEditingSession = (): string | null =>
-  lastTool != null && Date.now() - lastTool.at < EDIT_WINDOW_MS
-    ? lastTool.sessionId
-    : null;
+/**
+ * The chat that just changed an app: the only chat that ran a tool in the
+ * last 15 s. Null when several did (or none): their changes are then never
+ * merged into one version, which at worst makes one more.
+ */
+export const lastEditingSession = (): string | null => {
+  const now = Date.now();
+  const active = [...lastTools].filter(([, at]) => now - at < EDIT_WINDOW_MS);
+  return active.length === 1 ? active[0]![0] : null;
+};
 
 export const agentBrowserRunListener = () => {
   const open = new Map<string, number>();
@@ -37,7 +42,7 @@ export const agentBrowserRunListener = () => {
       event.type === "tool_execution_start" ||
       event.type === "tool_execution_complete"
     )
-      lastTool = { sessionId, at: Date.now() };
+      lastTools.set(sessionId, Date.now());
     if (
       event.type === "tool_execution_start" &&
       BROWSER_TASK.test(event.tool.name)
