@@ -21,6 +21,7 @@ import {
 
 import { isNotchWindow } from "../../notch/registry";
 import { nativeT } from "../config/native-language";
+import { safeFileName } from "./launchers";
 import { agentDrives, agentJustActed } from "./store";
 
 /** The window that shows `contents` (a view in it). */
@@ -33,6 +34,15 @@ const windowOf = (contents: WebContents): BaseWindow | undefined =>
         (v) => "webContents" in v && v.webContents === contents
       )
   );
+
+/** A message box over `parent` when there is one. */
+export const showBox = (
+  parent: BaseWindow | undefined,
+  options: Electron.MessageBoxOptions
+): Promise<Electron.MessageBoxReturnValue> =>
+  parent
+    ? dialog.showMessageBox(parent, options)
+    : dialog.showMessageBox(options);
 
 /** The small page that asks for text: resolves to it, or null on Cancel. */
 const ASK = `new Promise((done) => {
@@ -177,11 +187,7 @@ export const serveDialogs = (contents: WebContents): void => {
       cancelId: kind === "confirm" ? 1 : 0,
       noLink: true,
     };
-    void (
-      parent
-        ? dialog.showMessageBox(parent, options)
-        : dialog.showMessageBox(options)
-    ).then(
+    void showBox(parent, options).then(
       ({ response }) => {
         event.returnValue = {
           value: kind === "confirm" ? response === 0 : true,
@@ -202,10 +208,7 @@ export const serveDialogs = (contents: WebContents): void => {
       // Only when there is no printer to print on ("Failed to enumerate
       // printers"): the page as a PDF, opened to print. Never on a Cancel.
       if (/cancel/i.test(reason) || !/printer/i.test(reason)) return;
-      const name = (windowOf(contents)?.getTitle() || "page").replace(
-        /[\\/:*?"<>|]+/g,
-        "-"
-      );
+      const name = safeFileName(windowOf(contents)?.getTitle() ?? "");
       const file = join(app.getPath("temp"), `${name}.pdf`);
       void contents
         .printToPDF({ printBackground: true })

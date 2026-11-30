@@ -117,19 +117,10 @@ const load = (id: string): Store => {
     else {
       // Damaged: set aside (never backed up as a good day), and the newest
       // backup that reads is the data, never an empty store.
-      const dir = join(dataDir(id), "backups");
       renameSync(storeFile(id), `${storeFile(id)}.damaged-${Date.now()}`);
-      let days: string[] = [];
-      try {
-        days = readdirSync(dir)
-          .filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
-          .sort()
-          .reverse();
-      } catch {
-        // No backups yet.
-      }
+      const days = backupDays(id).reverse();
       for (const day of days) {
-        const backupStore = parseStore(join(dir, day));
+        const backupStore = parseStore(join(backupsDir(id), day));
         if (backupStore == null) continue;
         store = backupStore;
         writeAtomic(storeFile(id), JSON.stringify(store, null, 1));
@@ -152,29 +143,36 @@ const load = (id: string): Store => {
 export const storeIsEmpty = (id: string): boolean =>
   Object.keys(load(id)).length === 0;
 
+const backupsDir = (id: string): string => join(dataDir(id), "backups");
+
+/** The backup files, oldest first (none yet: an empty list). */
+const backupDays = (id: string): string[] => {
+  try {
+    return readdirSync(backupsDir(id))
+      .filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
+      .sort();
+  } catch {
+    return [];
+  }
+};
+
 const backup = (id: string): void => {
   if (!existsSync(storeFile(id))) return;
-  const dir = join(dataDir(id), "backups");
+  const dir = backupsDir(id);
   const today = `${new Date().toISOString().slice(0, 10)}.json`;
   if (existsSync(join(dir, today))) return;
   mkdirSync(dir, { recursive: true });
   copyFileSync(storeFile(id), join(dir, today));
-  const days = readdirSync(dir)
-    .filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
-    .sort();
+  const days = backupDays(id);
   for (const old of days.slice(0, Math.max(0, days.length - BACKUP_DAYS)))
     rmSync(join(dir, old), { force: true });
 };
 
 /** When the data was last backed up, or null before its first backup. */
 export const lastBackupAt = (id: string): Date | null => {
-  const dir = join(dataDir(id), "backups");
+  const newest = backupDays(id).at(-1);
   try {
-    const newest = readdirSync(dir)
-      .filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
-      .sort()
-      .at(-1);
-    return newest == null ? null : statSync(join(dir, newest)).mtime;
+    return newest == null ? null : statSync(join(backupsDir(id), newest)).mtime;
   } catch {
     return null;
   }

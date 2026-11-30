@@ -867,9 +867,7 @@ const printedSourceOf = async (file: string): Promise<string | null> => {
 
 /** A presented page that can become an app: a local URL or an html file. */
 const isPageItem = (item: { target: string; isUrl: boolean }): boolean =>
-  item.isUrl
-    ? /^http:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(item.target)
-    : /\.html?$/i.test(item.target);
+  item.isUrl ? isLoopbackUrl(item.target) : /\.html?$/i.test(item.target);
 
 /** Words too common to tell apps apart ("my app"). */
 const APP_WORDS = new Set([

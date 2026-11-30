@@ -84,12 +84,13 @@ import { nativeLocaleTag, nativeT } from "../config/native-language";
 import { scrubForShare } from "../providers/abacus-share-service";
 import { bundlePage } from "../providers/share-bundle";
 import { lastEditingSession } from "./agent-runs";
-import { serveDialogs } from "./app-dialogs";
+import { serveDialogs, showBox } from "./app-dialogs";
 import {
   appUserModelId,
   iconFile,
   removeIconFiles,
   removeLaunchers,
+  safeFileName,
   writeLaunchers,
 } from "./launchers";
 import {
@@ -369,17 +370,10 @@ const restoreSource = (entry: InstalledApp): void => {
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(from, file.rel), to);
   }
-  entry.sourceSig = signature(
-    listFiles(
-      entry.dir,
-      entry.artifact,
-      entry.copies === "page" ? entry.entry : null
-    )
-  );
+  entry.sourceSig = signature(sourceFiles(entry));
   delete entry.sourceGoneAt;
   saveRegistry();
-  watchers.get(entry.id)?.close();
-  watchers.delete(entry.id);
+  stopWatching(entry.id);
   watchSource(entry);
 };
 
@@ -605,6 +599,14 @@ const usesFilesBeside = (page: string): boolean => {
 };
 
 /** The files a copy takes: no dot files, node_modules, or an artifact's versions. */
+/** The files of an app's source: its folder, or its page alone. */
+const sourceFiles = (entry: InstalledApp): SourceFile[] =>
+  listFiles(
+    entry.dir,
+    entry.artifact,
+    entry.copies === "page" ? entry.entry : null
+  );
+
 const listFiles = (
   dir: string,
   artifact: boolean,
@@ -902,8 +904,7 @@ const addSession = (
  */
 const detach = (entry: InstalledApp): void => {
   entry.detached = true;
-  watchers.get(entry.id)?.close();
-  watchers.delete(entry.id);
+  stopWatching(entry.id);
   saveRegistry();
   // The new page starts with no history: nothing of the old one's is read in.
   const presented = readPresented();
@@ -1214,18 +1215,13 @@ const updateFromSource = (id: string): boolean => {
     // Gone (moved aside or deleted): frozen from now on, never taking a
     // page someone else puts here later as its own.
     entry.sourceGoneAt = Date.now();
-    watchers.get(entry.id)?.close();
-    watchers.delete(entry.id);
+    stopWatching(entry.id);
     saveRegistry();
     return false;
   }
   let files: SourceFile[];
   try {
-    files = listFiles(
-      entry.dir,
-      entry.artifact,
-      entry.copies === "page" ? entry.entry : null
-    );
+    files = sourceFiles(entry);
   } catch (error) {
     console.warn("[installed-app] not updated:", (error as Error).message);
     return false;
@@ -1285,13 +1281,7 @@ const writeBack = (
   }
   for (const file of listFiles(versionDir(entry.id, dropped), false))
     if (!kept.has(file.rel)) rmSync(join(entry.dir, file.rel), { force: true });
-  entry.sourceSig = signature(
-    listFiles(
-      entry.dir,
-      entry.artifact,
-      entry.copies === "page" ? entry.entry : null
-    )
-  );
+  entry.sourceSig = signature(sourceFiles(entry));
 };
 
 /** Back to the version before the current one; the newer copy goes. */
@@ -1343,9 +1333,7 @@ const askKeepData = async (
     checkboxLabel: nativeT("installedAppDeleteData"),
     checkboxChecked: false,
   };
-  const answer = await (parent
-    ? dialog.showMessageBox(parent, options)
-    : dialog.showMessageBox(options));
+  const answer = await showBox(parent, options);
   return { yes: answer.response === 0, deleteData: answer.checkboxChecked };
 };
 
@@ -1353,8 +1341,7 @@ const askKeepData = async (
 const removeApp = (entry: InstalledApp, deleteData: boolean): void => {
   const id = entry.id;
   windows.get(id)?.close();
-  watchers.get(id)?.close();
-  watchers.delete(id);
+  stopWatching(id);
   removeLaunchers(entry.launchers);
   delete readRegistry()[id];
   removeIconFiles(appDir(id));
@@ -1431,12 +1418,6 @@ export const deleteApp = async (
 /** Over this, a copy is refused: a file people mail or message. */
 const COPY_MAX_BYTES = 25 * 1024 * 1024;
 
-const safeFileName = (title: string): string =>
-  title
-    .replace(/[<>:"/\\|?*]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim() || "App";
-
 /**
  * "Send a copy": the page as one html file (what Share would publish, the
  * files beside it folded in), saved where the user picks. Code only: the
@@ -1506,7 +1487,7 @@ export const sendCopy = async (
 const exportData = async (id: string, parent: BaseWindow): Promise<void> => {
   const entry = readRegistry()[id];
   if (!entry) return;
-  const name = entry.title.replace(/[<>:"/\\|?*]/g, " ").trim() || "App";
+  const name = safeFileName(entry.title);
   const { canceled, filePath } = await dialog.showSaveDialog(parent, {
     title: nativeT("installedAppExportTitle"),
     defaultPath: `${nativeT("installedAppExportFile", { name })}.csv`,
@@ -1524,6 +1505,11 @@ const exportData = async (id: string, parent: BaseWindow): Promise<void> => {
 // ---- Watching the source ----------------------------------------------------
 
 const watchers = new Map<string, FSWatcher>();
+
+const stopWatching = (id: string): void => {
+  watchers.get(id)?.close();
+  watchers.delete(id);
+};
 
 const watchSource = (entry: InstalledApp): void => {
   if (watchers.has(entry.id) || !existsSync(entry.dir)) return;

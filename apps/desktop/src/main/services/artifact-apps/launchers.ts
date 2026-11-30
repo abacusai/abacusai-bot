@@ -40,7 +40,7 @@ const launchCommand = (): string[] => {
 };
 
 /** A name every OS takes as a file name. */
-const fileName = (title: string): string => {
+export const safeFileName = (title: string): string => {
   const name = [
     ...title
       // Control characters are no part of a file name.
@@ -114,7 +114,7 @@ export const writeLaunchers = async (
   const pngFile = join(dir, `icon-${tag}.png`);
   writeAtomic(pngFile, png);
   const link = appLink(entry.id);
-  const name = fileName(entry.title);
+  const name = safeFileName(entry.title);
 
   if (process.platform === "win32") {
     const ico = join(dir, `icon-${tag}.ico`);
