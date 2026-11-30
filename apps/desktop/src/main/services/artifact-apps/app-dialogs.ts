@@ -210,12 +210,8 @@ export const serveDialogs = (contents: WebContents): void => {
   contents.ipc.on("artifact-app:print", (event, gesture: unknown) => {
     if (event.senderFrame !== contents.mainFrame || !forUser(gesture === true))
       return;
-    contents.print({ silent: false }, (ok, reason) => {
-      if (ok) return;
-      console.warn("[installed-app] print did not finish:", reason);
-      // Only when there is no printer to print on ("Failed to enumerate
-      // printers"): the page as a PDF, opened to print. Never on a Cancel.
-      if (/cancel/i.test(reason) || !/printer/i.test(reason)) return;
+    // No printer here: the page as a PDF, opened to print from there.
+    const asPdf = (): void => {
       const name = safeFileName(windowOf(contents)?.getTitle() ?? "");
       const file = join(app.getPath("temp"), `${name}.pdf`);
       void contents
@@ -225,6 +221,16 @@ export const serveDialogs = (contents: WebContents): void => {
         .catch((error: unknown) =>
           console.warn("[installed-app] print to PDF failed:", error)
         );
-    });
+    };
+    void contents.getPrintersAsync().then(
+      (printers) => {
+        if (printers.length === 0) return asPdf();
+        contents.print({ silent: false }, (ok, reason) => {
+          if (!ok)
+            console.warn("[installed-app] print did not finish:", reason);
+        });
+      },
+      () => asPdf()
+    );
   });
 };
