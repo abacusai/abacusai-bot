@@ -95,7 +95,9 @@ export const SERVER_TOOLS: ToolDefinition[] = [
     toolsets: "always",
     appChatOnly: true,
     description: [
-      "Write a whole text file on a saved server, by absolute path (read it first and change only what was asked).",
+      "Change or create a text file on a saved server, by absolute path. To change part of a file, give old_text (exact, found once)",
+      "and new_text: every other byte stays as it is. Give content only for a new file or a full rewrite the user asked for.",
+      "Never remove or change other content (comments included) unless the user asked.",
       "The previous version is kept beside it as <file>.bak-<date-time>; tell the user where.",
       HONESTY,
     ].join("\n"),
@@ -104,9 +106,11 @@ export const SERVER_TOOLS: ToolDefinition[] = [
       properties: {
         server: SERVER,
         path: { type: "string" },
+        old_text: { type: "string" },
+        new_text: { type: "string" },
         content: { type: "string" },
       },
-      required: ["server", "path", "content"],
+      required: ["server", "path"],
     },
     run: (host, args, callerSession) =>
       host.servers("server_write_file", args, callerSession),

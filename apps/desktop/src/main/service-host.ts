@@ -9060,6 +9060,8 @@ export class ServiceHost {
       this.userWords.delete(sessionId);
       return;
     }
+    // The user's own words: a server they declined in this chat may be asked again.
+    this.remoteServers?.userSpoke(sessionId);
     // The follow-up is idempotent, so it comes before the dedupe. A message
     // sent while a task runs in this chat waits behind it: it is kept on the
     // task, and the follow-up starts with it once the task ends.

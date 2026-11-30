@@ -64,6 +64,11 @@ export class RemoteServers {
   private servers: SavedServer[];
   /** `<conversation>\n<server>` the user allowed, for this run of the app. */
   private readonly allowed = new Set<string>();
+  /**
+   * Same keys, for a "no" on the card: it holds until the user's next
+   * message, so the model cannot ask again through another tool.
+   */
+  private readonly declined = new Set<string>();
   private readonly forms = new Map<
     string,
     {
@@ -98,6 +103,15 @@ export class RemoteServers {
     this.forget(name);
     this.write();
     return this.list();
+  }
+
+  /** The user wrote in this chat: a server they declined may be asked again. */
+  userSpoke(sessionId: string) {
+    const conversationKey = this.deps.conversationKeyForSession(sessionId);
+    if (conversationKey == null) return;
+    const prefix = `${JSON.stringify(conversationKey)}\n`;
+    for (const key of this.declined)
+      if (key.startsWith(prefix)) this.declined.delete(key);
   }
 
   /** A removed or replaced server is approved again in every chat. */
@@ -249,6 +263,10 @@ export class RemoteServers {
         `No saved server is called "${String(args.server ?? "")}". server_list names them; server_add asks the user for a new one.`
       );
     const key = `${JSON.stringify(conversationKey)}\n${server.name}`;
+    if (this.declined.has(key))
+      throw new ServerError(
+        `The user declined working on ${server.name} in this chat. Nothing was run. Do not ask again or try another way: tell the user, and wait for their next message.`
+      );
     if (!this.allowed.has(key)) {
       const decision = await this.deps.ask(
         {
@@ -261,6 +279,7 @@ export class RemoteServers {
         },
         sessionId
       );
+      if (decision === "deny") this.declined.add(key);
       if (decision !== "allow")
         throw new ServerError(
           `The user did not allow working on ${server.name} in this chat. Nothing was run. Do not try another way.`
@@ -391,17 +410,44 @@ export class RemoteServers {
     ].join("\n");
   }
 
+  /**
+   * The file with `oldText` replaced by `newText` and every other byte as it
+   * was: it must appear exactly once, in a file that is plain UTF-8.
+   */
+  private async edited(
+    connection: ServerConnection,
+    path: string,
+    oldText: string,
+    newText: unknown
+  ): Promise<string> {
+    const data = await connection.readFile(path, READ_LIMIT);
+    const text = data.toString("utf8");
+    if (!Buffer.from(text, "utf8").equals(data))
+      throw new ServerError(
+        `${path} is not plain UTF-8 text, so it was not changed.`
+      );
+    const count = oldText ? text.split(oldText).length - 1 : 0;
+    if (count !== 1)
+      throw new ServerError(
+        `old_text is found ${count} times in ${path}, so nothing was changed. Read the file and give text that appears exactly once.`
+      );
+    return text.replace(oldText, () => String(newText ?? ""));
+  }
+
   private async writeFile(
     connection: ServerConnection,
     server: SavedServer,
     args: Record<string, unknown>
   ): Promise<string> {
     const path = String(args.path ?? "");
-    const content = String(args.content ?? "");
     if (!path.startsWith("/"))
       throw new ServerError(
         "path must be absolute, e.g. /var/www/html/index.html."
       );
+    const content =
+      typeof args.old_text === "string"
+        ? await this.edited(connection, path, args.old_text, args.new_text)
+        : String(args.content ?? "");
     // Kept outside the site's folders, readable by this user only: a copy
     // beside the page would be served to anyone (config.php.bak as text).
     const stamp = new Date()

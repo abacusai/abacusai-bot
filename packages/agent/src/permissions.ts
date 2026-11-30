@@ -1196,9 +1196,11 @@ function gateServerTool(tool: ToolRequest, options: GateOptions): Gate {
   if (options.mode === AgentMode.AcceptEdits) return { kind: "allow" };
   const server = String(tool.input.server ?? "");
   const write = tool.name.endsWith("server_write_file");
-  const detail = write
-    ? `${String(tool.input.path ?? "")} (${String(tool.input.content ?? "").length} characters)`
-    : `${tool.input.sudo === true ? "sudo " : ""}${String(tool.input.command ?? "")}`;
+  const detail = !write
+    ? `${tool.input.sudo === true ? "sudo " : ""}${String(tool.input.command ?? "")}`
+    : typeof tool.input.old_text === "string"
+      ? `${String(tool.input.path ?? "")}: ${JSON.stringify(tool.input.old_text)} → ${JSON.stringify(String(tool.input.new_text ?? ""))}`
+      : `${String(tool.input.path ?? "")} (${String(tool.input.content ?? "").length} characters)`;
   return {
     kind: "ask",
     request: {
