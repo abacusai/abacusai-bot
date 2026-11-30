@@ -169,6 +169,8 @@ export interface AppOperations {
       installedAt: string;
       updatedAt: string;
       detached: boolean;
+      kind: "app" | "site";
+      openedAt: string | null;
     }>;
     status(
       target: string,

@@ -9,7 +9,9 @@ export const useArtifactWindow = (
   columns: number,
   list: boolean,
   viewport: RefObject<HTMLDivElement | null>,
-  selected?: string
+  selected?: string,
+  /** The height of what sits above the list in the same scroller. */
+  scrollMargin = 0
 ) => {
   "use no memo";
   // oxlint-disable-next-line incompatible-library -- This hook explicitly opts out of compiler caching.
@@ -19,6 +21,7 @@ export const useArtifactWindow = (
     estimateSize: () => (list ? 72 : 190),
     overscan: 4,
     initialRect: { width: 800, height: 800 },
+    scrollMargin,
     getItemKey: (index) => {
       const entry = entries[index * columns]!;
       return "artifact" in entry ? entry.artifact.id : entry.day;
@@ -41,7 +44,9 @@ export const useArtifactWindow = (
   return {
     start: (firstRow?.index ?? 0) * columns,
     end: ((lastRow?.index ?? -1) + 1) * columns,
-    before: firstRow?.start ?? 0,
-    after: virtualizer.getTotalSize() - (lastRow?.end ?? 0),
+    before: (firstRow?.start ?? scrollMargin) - scrollMargin,
+    after:
+      virtualizer.getTotalSize() -
+      ((lastRow?.end ?? scrollMargin) - scrollMargin),
   };
 };

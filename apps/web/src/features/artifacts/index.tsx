@@ -65,6 +65,8 @@ type KeptApp = {
   installedAt: string;
   updatedAt: string;
   detached: boolean;
+  kind: "app" | "site";
+  openedAt: string | null;
 };
 const useArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const c = useCollections();
@@ -312,13 +314,57 @@ export const ArtifactsPage = ({
   const columns = list
     ? 1
     : Math.max(1, Math.floor(size.width / (size.width < 440 ? 160 : 210)));
-  const entries = artifactListEntries(filtered, list && search.sort !== "name");
+  // Kept tools and games first, as "Your apps" (by last opened, else last
+  // changed); never opened in their own window and untouched for 30 days:
+  // "Older", folded. Only on the plain page: a search or filter lists all.
+  const [pageOpenedAt] = useState(() => Date.now());
+  const keptById = new Map(kept.map((k) => [k.id, k]));
+  const appOf = (row: ArtifactRow): KeptApp | undefined =>
+    keptById.get(
+      row.id.startsWith(KEPT_ROW)
+        ? row.id.slice(KEPT_ROW.length)
+        : (apps.get(rowKey(row))?.id ?? "")
+    );
+  const grouped = !search.q && !search.type && !search.from && !search.item;
+  const appRows = new Map<string, ArtifactRow>();
+  if (grouped)
+    for (const row of filtered) {
+      const app = appOf(row);
+      if (app?.kind === "app" && !appRows.has(app.id)) appRows.set(app.id, row);
+    }
+  const lastUsed = (app: KeptApp) =>
+    Date.parse(app.openedAt ?? app.updatedAt) || 0;
+  const yourApps = [...appRows.entries()]
+    .map(([id, row]) => ({ row, app: keptById.get(id)! }))
+    .toSorted((x, y) => lastUsed(y.app) - lastUsed(x.app));
+  const isOlder = (app: KeptApp) =>
+    app.openedAt == null &&
+    pageOpenedAt - (Date.parse(app.updatedAt) || 0) > 30 * 24 * 60 * 60_000;
+  const recentApps = yourApps.filter((x) => !isOlder(x.app));
+  const olderApps = yourApps.filter((x) => isOlder(x.app));
+  const listed = grouped
+    ? filtered.filter((row) => !appRows.has(appOf(row)?.id ?? ""))
+    : filtered;
+  const hasApps = yourApps.length > 0;
+  const section = useRef<HTMLDivElement>(null);
+  const [sectionHeight, setSectionHeight] = useState(0);
+  useEffect(() => {
+    const el = section.current;
+    if (!el) return setSectionHeight(0);
+    const observer = new ResizeObserver(() =>
+      setSectionHeight(el.offsetHeight)
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasApps]);
+  const entries = artifactListEntries(listed, list && search.sort !== "name");
   const window = useArtifactWindow(
     entries,
     columns,
     list,
     viewport,
-    search.item
+    search.item,
+    sectionHeight
   );
   const hasViewport = filtered.length > 0;
   useEffect(() => {
@@ -501,6 +547,90 @@ export const ArtifactsPage = ({
       ))}
     </div>
   );
+  /** One artifact's card or row (the "Your apps" section and the list share it). */
+  const renderCard = (a: ArtifactRow) => (
+    <ContextMenu key={a.id}>
+      <ContextMenuTrigger
+        render={
+          <div
+            key={a.id}
+            role="listitem"
+            data-artifact-card
+            data-selected={search.item === a.id || undefined}
+            className={
+              list
+                ? "ui-row relative flex min-w-0 flex-col rounded-lg"
+                : "bg-card relative flex flex-col overflow-hidden rounded-xl"
+            }
+          >
+            <button
+              className={
+                list
+                  ? "flex h-[72px] min-w-0 items-center gap-3 px-3 pr-9 text-left"
+                  : "flex h-[180px] flex-col text-left"
+              }
+              aria-current={search.item === a.id ? "true" : undefined}
+              onClick={() => set({ item: a.id })}
+              onDoubleClick={() => void open(a)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void open(a);
+                }
+                if (e.key === "Escape") set({ item: undefined });
+              }}
+            >
+              {!list && <ArtifactThumbnail artifact={a} />}
+              <div className="min-w-0 flex-1 px-3 py-2">
+                <p className="truncate text-[13px] font-medium">{a.title}</p>
+                <p className="text-muted-foreground truncate text-xs">
+                  {t(`phase5.formats.${formatForArtifact(a)}`)} ·{" "}
+                  {sources.get(a.id)?.label}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {new Date(a.updatedAt).toLocaleDateString(i18n.language)}
+                </p>
+              </div>
+            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="absolute top-1 right-1"
+                    aria-label={t("phase5.manage") + " " + a.title}
+                  >
+                    <Ellipsis />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent>
+                <DropdownMenuGroup>
+                  {actionItems(a).map((item) => (
+                    <DropdownMenuItem key={item.label} onClick={item.run}>
+                      {item.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {notice[a.id] && <p role="status">{notice[a.id]}</p>}
+          </div>
+        }
+      />
+      <ContextMenuContent>
+        <ContextMenuGroup>
+          {actionItems(a).map((item) => (
+            <ContextMenuItem key={item.label} onClick={item.run}>
+              {item.label}
+            </ContextMenuItem>
+          ))}
+        </ContextMenuGroup>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+
   return (
     <div className="flex size-full flex-col">
       <header className="content-col-wide shrink-0 py-4">
@@ -579,6 +709,60 @@ export const ArtifactsPage = ({
               ref={column}
               className={search.item ? undefined : "content-col-wide"}
             >
+              {hasApps && (
+                <div ref={section} className="mb-5">
+                  <h2 className="text-muted-foreground mb-2 px-1 text-xs font-medium">
+                    {t("phase5.yourApps")}
+                  </h2>
+                  {[recentApps, olderApps].map((group, older) =>
+                    group.length === 0 ? null : (
+                      <details
+                        key={older}
+                        open={!older}
+                        className={older ? "mt-3" : undefined}
+                      >
+                        <summary
+                          className={
+                            older
+                              ? "text-muted-foreground mb-2 cursor-pointer px-1 text-xs"
+                              : "hidden"
+                          }
+                        >
+                          {t("phase5.olderApps", { count: group.length })}
+                        </summary>
+                        <div
+                          role="list"
+                          className={
+                            list
+                              ? "ui-list ui-list-fixed flex flex-col gap-0.5"
+                              : "grid gap-2.5"
+                          }
+                          style={
+                            list
+                              ? ({
+                                  "--list-row-height": "72px",
+                                } as React.CSSProperties)
+                              : {
+                                  gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
+                                }
+                          }
+                        >
+                          {group.map(({ row, app }) => (
+                            <div key={row.id} className="relative">
+                              {renderCard(row)}
+                              {app.installed && (
+                                <span className="bg-background/90 text-muted-foreground pointer-events-none absolute top-1.5 left-1.5 rounded-full border px-1.5 text-[10px]">
+                                  {t("phase5.appInstalled")}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )
+                  )}
+                </div>
+              )}
               <div style={{ height: window.before }} />
               <div
                 role="list"
@@ -611,106 +795,7 @@ export const ArtifactsPage = ({
                         )}
                       </div>
                     );
-                  const a = entry.artifact;
-                  return (
-                    <ContextMenu key={a.id}>
-                      <ContextMenuTrigger
-                        render={
-                          <div
-                            key={a.id}
-                            role="listitem"
-                            data-artifact-card
-                            data-selected={search.item === a.id || undefined}
-                            className={
-                              list
-                                ? "ui-row relative flex min-w-0 flex-col rounded-lg"
-                                : "bg-card relative flex flex-col overflow-hidden rounded-xl"
-                            }
-                          >
-                            <button
-                              className={
-                                list
-                                  ? "flex h-[72px] min-w-0 items-center gap-3 px-3 pr-9 text-left"
-                                  : "flex h-[180px] flex-col text-left"
-                              }
-                              aria-current={
-                                search.item === a.id ? "true" : undefined
-                              }
-                              onClick={() => set({ item: a.id })}
-                              onDoubleClick={() => void open(a)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  void open(a);
-                                }
-                                if (e.key === "Escape")
-                                  set({ item: undefined });
-                              }}
-                            >
-                              {!list && <ArtifactThumbnail artifact={a} />}
-                              <div className="min-w-0 flex-1 px-3 py-2">
-                                <p className="truncate text-[13px] font-medium">
-                                  {a.title}
-                                </p>
-                                <p className="text-muted-foreground truncate text-xs">
-                                  {t(`phase5.formats.${formatForArtifact(a)}`)}{" "}
-                                  · {sources.get(a.id)?.label}
-                                </p>
-                                <p className="text-muted-foreground text-xs">
-                                  {new Date(a.updatedAt).toLocaleDateString(
-                                    i18n.language
-                                  )}
-                                </p>
-                              </div>
-                            </button>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                render={
-                                  <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    className="absolute top-1 right-1"
-                                    aria-label={
-                                      t("phase5.manage") + " " + a.title
-                                    }
-                                  >
-                                    <Ellipsis />
-                                  </Button>
-                                }
-                              />
-                              <DropdownMenuContent>
-                                <DropdownMenuGroup>
-                                  {actionItems(a).map((item) => (
-                                    <DropdownMenuItem
-                                      key={item.label}
-                                      onClick={item.run}
-                                    >
-                                      {item.label}
-                                    </DropdownMenuItem>
-                                  ))}
-                                </DropdownMenuGroup>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                            {notice[a.id] && (
-                              <p role="status">{notice[a.id]}</p>
-                            )}
-                          </div>
-                        }
-                      />
-                      <ContextMenuContent>
-                        <ContextMenuGroup>
-                          {actionItems(a).map((item) => (
-                            <ContextMenuItem
-                              key={item.label}
-                              onClick={item.run}
-                            >
-                              {item.label}
-                            </ContextMenuItem>
-                          ))}
-                        </ContextMenuGroup>
-                      </ContextMenuContent>
-                    </ContextMenu>
-                  );
+                  return renderCard(entry.artifact);
                 })}
               </div>
               <div

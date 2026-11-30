@@ -219,6 +219,10 @@ export const system = {
           installedAt: string;
           updatedAt: string;
           detached: boolean;
+          /** A tool or game ("app"), or a site or document. */
+          kind: "app" | "site";
+          /** When its own window last opened, or null: never. */
+          openedAt: string | null;
         }>
       >()
     ),

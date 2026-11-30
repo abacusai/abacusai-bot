@@ -160,6 +160,8 @@ export interface InstalledApp {
    * it again, so a page someone else puts at the path never becomes it.
    */
   sourceGoneAt?: number;
+  /** When its own window last opened (the Artifacts page's "Your apps" order). */
+  openedAt?: number;
   /** The change being made now: which chat started it, and when (ONE_CHANGE_MS). */
   changeBy?: string | null;
   changeStartedAt?: number;
@@ -275,6 +277,8 @@ export const appsList = (): Array<{
   updatedAt: string;
   /** A newer app lives at its page now: listed by id, never matched by path. */
   detached: boolean;
+  kind: "app" | "site";
+  openedAt: string | null;
 }> =>
   installedApps().map((a) => ({
     id: a.id,
@@ -285,6 +289,8 @@ export const appsList = (): Array<{
     installedAt: a.installedAt,
     updatedAt: new Date(a.updatedAt ?? Date.parse(a.installedAt)).toISOString(),
     detached: a.detached === true,
+    kind: kindOfApp(a),
+    openedAt: a.openedAt ? new Date(a.openedAt).toISOString() : null,
   }));
 
 /**
@@ -1804,6 +1810,9 @@ export const openInstalledAppWindow = (
   const entry = readRegistry()[id];
   if (!entry) return false;
   deps.funnel("installed_app_open", source);
+  entry.openedAt = Date.now();
+  saveRegistry();
+  deps.changed();
   const open = windows.get(id);
   if (open && !open.isDestroyed()) {
     if (open.isMinimized()) open.restore();
