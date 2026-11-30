@@ -10,20 +10,24 @@ import { agentBrowserRunEnded, agentBrowserRunStarted } from "./store";
 
 const BROWSER_TASK = /(^|__)browser_task$/;
 
-/** When each chat last ran a tool: who changed a page. */
-const lastTools = new Map<string, number>();
-const EDIT_WINDOW_MS = 15_000;
+/**
+ * Each chat's open turn, from its first tool to its turn_complete, by a unique
+ * id: an app's versions merge within one turn (artifact-apps.ts).
+ */
+const openTurns = new Map<string, string>();
+let turnEnding: () => void = () => undefined;
+
+/** Runs `before` as a turn ends, while it is still that turn. */
+export const onTurnEnding = (before: () => void): void => {
+  turnEnding = before;
+};
 
 /**
- * The chat that just changed an app: the only chat that ran a tool in the
- * last 15 s. Null when several did (or none): their changes are then never
- * merged into one version, which at worst makes one more.
+ * The turn that just changed an app: the only one open. Null when several
+ * chats are working (or none): their changes are then never merged.
  */
-export const lastEditingSession = (): string | null => {
-  const now = Date.now();
-  const active = [...lastTools].filter(([, at]) => now - at < EDIT_WINDOW_MS);
-  return active.length === 1 ? active[0]![0] : null;
-};
+export const editingTurn = (): string | null =>
+  openTurns.size === 1 ? [...openTurns.values()][0]! : null;
 
 export const agentBrowserRunListener = () => {
   const open = new Map<string, number>();
@@ -39,10 +43,11 @@ export const agentBrowserRunListener = () => {
     if (payload.type !== "event") return;
     const event = payload.event;
     if (
-      event.type === "tool_execution_start" ||
-      event.type === "tool_execution_complete"
+      (event.type === "tool_execution_start" ||
+        event.type === "tool_execution_complete") &&
+      !openTurns.has(sessionId)
     )
-      lastTools.set(sessionId, Date.now());
+      openTurns.set(sessionId, `${sessionId}:${Date.now()}`);
     if (
       event.type === "tool_execution_start" &&
       BROWSER_TASK.test(event.tool.name)
@@ -54,6 +59,10 @@ export const agentBrowserRunListener = () => {
       BROWSER_TASK.test(event.tool.name)
     )
       end(sessionId, false);
-    else if (event.type === "turn_complete") end(sessionId, true);
+    else if (event.type === "turn_complete") {
+      end(sessionId, true);
+      turnEnding();
+      openTurns.delete(sessionId);
+    }
   };
 };

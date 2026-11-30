@@ -220,24 +220,31 @@ let testRuns = 0;
 const beforeTest = new Map<string, Map<string, unknown>>();
 
 /**
- * When the agent's browser last sent a page input or script (mcp-browser-server
- * cdp), by webContents id: a write right after it is the agent's, anything
- * else in the same view is the user's.
+ * The agent's browser commands in flight, by webContents id (mcp-browser-server
+ * cdp): a write or dialog while one runs is the agent's, any other the user's.
  */
-const agentInputAt = new Map<number, number>();
-const AGENT_WRITE_MS = 3000;
-export const markAgentInput = (contentsId: number): void => {
-  agentInputAt.set(contentsId, Date.now());
+const agentCommands = new Map<number, number>();
+export const agentCommand = async <T>(
+  contentsId: number,
+  run: () => Promise<T>
+): Promise<T> => {
+  agentCommands.set(contentsId, (agentCommands.get(contentsId) ?? 0) + 1);
+  try {
+    return await run();
+  } finally {
+    const left = (agentCommands.get(contentsId) ?? 1) - 1;
+    if (left > 0) agentCommands.set(contentsId, left);
+    else agentCommands.delete(contentsId);
+  }
 };
 
 /** A view the agent's browser drives too (the chat preview). */
 export const agentDrives = (contents: WebContents): boolean =>
   agentReachable.has(contents);
 
-/** The agent's browser just sent this view an input or script. */
-export const agentJustActed = (contents: WebContents): boolean =>
-  agentReachable.has(contents) &&
-  Date.now() - (agentInputAt.get(contents.id) ?? 0) < AGENT_WRITE_MS;
+/** The agent's browser is sending this view an input or script right now. */
+export const agentActing = (contents: WebContents): boolean =>
+  agentReachable.has(contents) && agentCommands.has(contents.id);
 
 export const agentBrowserRunStarted = (): void => {
   testRuns += 1;
@@ -283,7 +290,7 @@ const write = (id: string, from: WebContents, change: (s: Store) => void) => {
   const changed = [
     ...new Set([...Object.keys(old), ...Object.keys(store)]),
   ].filter((key) => JSON.stringify(old[key]) !== JSON.stringify(store[key]));
-  const byAgent = testRuns > 0 && agentJustActed(from);
+  const byAgent = testRuns > 0 && agentActing(from);
   if (byAgent) {
     // The agent's test rows: put back when its run ends.
     if (!beforeTest.has(id)) beforeTest.set(id, new Map());

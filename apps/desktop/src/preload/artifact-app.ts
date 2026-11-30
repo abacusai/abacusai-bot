@@ -92,33 +92,43 @@ export const installArtifactAppPreload = (): void => {
       ask: (
         kind: string,
         message: string,
-        value: string
+        value: string,
+        gesture: boolean
       ) => { native?: boolean; value?: unknown },
-      print: () => void
+      print: (gesture: boolean) => void
     ) => {
       const own = { alert: window.alert, confirm: window.confirm };
+      // The page's own user gesture (a real click or key), as the browser sees it.
+      const gesture = (): boolean =>
+        navigator.userActivation?.isActive === true;
       const text = (v: unknown): string => (v === undefined ? "" : String(v));
       window.alert = (message?: unknown) => {
-        const r = ask("alert", text(message), "");
+        const r = ask("alert", text(message), "", gesture());
         if (r.native) own.alert.call(window, message);
       };
       window.confirm = (message?: string) => {
-        const r = ask("confirm", text(message), "");
+        const r = ask("confirm", text(message), "", gesture());
         return r.native ? own.confirm.call(window, message) : r.value === true;
       };
       window.prompt = (message?: string, value?: string) => {
-        const r = ask("prompt", text(message), text(value));
+        const r = ask("prompt", text(message), text(value), gesture());
         return typeof r.value === "string" ? r.value : null;
       };
-      window.print = () => print();
+      window.print = () => print(gesture());
     },
     args: [
-      (kind: string, message: string, value: string) =>
-        ipcRenderer.sendSync("artifact-app:dialog", kind, message, value) as {
+      (kind: string, message: string, value: string, gesture: boolean) =>
+        ipcRenderer.sendSync(
+          "artifact-app:dialog",
+          kind,
+          message,
+          value,
+          gesture
+        ) as {
           native?: boolean;
           value?: unknown;
         },
-      () => ipcRenderer.send("artifact-app:print"),
+      (gesture: boolean) => ipcRenderer.send("artifact-app:print", gesture),
     ],
   });
 

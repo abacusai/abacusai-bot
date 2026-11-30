@@ -82,7 +82,7 @@ import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
 import { scrubForShare } from "../providers/abacus-share-service";
 import { bundlePage } from "../providers/share-bundle";
-import { lastEditingSession } from "./agent-runs";
+import { editingTurn, onTurnEnding } from "./agent-runs";
 import { serveDialogs, showBox } from "./app-dialogs";
 import {
   appUserModelId,
@@ -153,9 +153,8 @@ export interface InstalledApp {
   sourceGoneAt?: number;
   /** When its own window last opened (the Artifacts page's "Your apps" order). */
   openedAt?: number;
-  /** The change being made now: which chat started it, and when (ONE_CHANGE_MS). */
-  changeBy?: string | null;
-  changeStartedAt?: number;
+  /** The chat turn that made the newest version: that turn's edits merge into it. */
+  changeTurn?: string | null;
 }
 
 export interface AppsDeps {
@@ -179,8 +178,6 @@ let deps: AppsDeps = {
 };
 
 const KEEP_VERSIONS = 5;
-/** Changes this close together are one change: the agent edits in steps. */
-const ONE_CHANGE_MS = 3 * 60 * 1000;
 const MAX_BYTES = 100 * 1024 * 1024;
 const MAX_FILES = 5000;
 
@@ -1164,22 +1161,20 @@ const updateFromSource = (id: string): boolean => {
   if (sig === entry.sourceSig) return false;
   // The agent's steps on one request make one version, so "Undo last change"
   // goes back to before the request, not before its last step.
-  // One change: the same chat, within ONE_CHANGE_MS of its first edit (not
-  // of its last), and never into a version the user went back to (undo).
+  // One change: the same chat turn, and never into a version the user went
+  // back to (undo).
   const newest = Math.max(...entry.versions);
-  const by = lastEditingSession();
+  const turn = editingTurn();
   const sameChange =
     entry.versions.length > 1 &&
     entry.current === newest &&
-    by != null &&
-    entry.changeBy === by &&
-    Date.now() - (entry.changeStartedAt ?? 0) < ONE_CHANGE_MS;
+    turn != null &&
+    entry.changeTurn === turn;
   const n = sameChange ? newest : newest + 1;
   copyVersion(id, n, entry.dir, files);
   if (!sameChange) {
     entry.versions.push(n);
-    entry.changeBy = by;
-    entry.changeStartedAt = Date.now();
+    entry.changeTurn = turn;
   }
   entry.current = n;
   entry.sourceSig = sig;
@@ -1244,8 +1239,7 @@ export const undoLastChange = (id: string): boolean => {
   entry.seen = entry.current;
   // The agent's next edit starts a new change: it never lands in the version
   // the user went back to.
-  entry.changeBy = null;
-  entry.changeStartedAt = 0;
+  entry.changeTurn = null;
   saveRegistry();
   rmSync(versionDir(id, dropped), { recursive: true, force: true });
   reloadWindow(id);
@@ -1440,6 +1434,19 @@ const exportData = async (id: string, parent: BaseWindow): Promise<void> => {
 
 const watchers = new Map<string, FSWatcher>();
 
+/** Source changes waiting out a burst of writes, by app id. */
+const pendingUpdates = new Map<string, NodeJS.Timeout>();
+
+const runUpdate = (id: string): void => {
+  clearTimeout(pendingUpdates.get(id));
+  pendingUpdates.delete(id);
+  try {
+    updateFromSource(id);
+  } catch (error) {
+    console.warn("[installed-app] update failed", id, error);
+  }
+};
+
 const stopWatching = (id: string): void => {
   watchers.get(id)?.close();
   watchers.delete(id);
@@ -1447,18 +1454,14 @@ const stopWatching = (id: string): void => {
 
 const watchSource = (entry: InstalledApp): void => {
   if (watchers.has(entry.id) || !existsSync(entry.dir)) return;
-  let timer: NodeJS.Timeout | undefined;
   const changed = (_event: string, name: string | Buffer | null): void => {
     const file = String(name ?? "");
     if (/(^|[\\/])(\.|node_modules([\\/]|$))/.test(file)) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      try {
-        updateFromSource(entry.id);
-      } catch (error) {
-        console.warn("[installed-app] update failed", entry.id, error);
-      }
-    }, 1000);
+    clearTimeout(pendingUpdates.get(entry.id));
+    pendingUpdates.set(
+      entry.id,
+      setTimeout(() => runUpdate(entry.id), 1000)
+    );
   };
   try {
     const watcher = watch(entry.dir, { recursive: true }, changed);
@@ -1477,6 +1480,10 @@ const warnedFull = new Set<string>();
 /** At start: catch up on edits made while the app was closed, then watch. */
 export const startInstalledApps = (appDeps: AppsDeps): void => {
   deps = appDeps;
+  // A turn's last edits land in its own version, before the turn closes.
+  onTurnEnding(() => {
+    for (const id of pendingUpdates.keys()) runUpdate(id);
+  });
   setStoreRoot(
     root(),
     (id) => {

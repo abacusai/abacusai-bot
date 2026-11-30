@@ -22,7 +22,7 @@ import {
 import { isNotchWindow } from "../../notch/registry";
 import { nativeT } from "../config/native-language";
 import { safeFileName } from "./launchers";
-import { agentDrives, agentJustActed } from "./store";
+import { agentActing, agentDrives } from "./store";
 
 /** The window that shows `contents` (a view in it). */
 const windowOf = (contents: WebContents): BaseWindow | undefined =>
@@ -121,22 +121,28 @@ const askText = (
 
 export const serveDialogs = (contents: WebContents): void => {
   // In the chat preview the agent's browser drives the page too: a box shows
-  // only right after the user's own click or key, never at the agent (its
-  // CDP session would hang on a window it cannot see).
-  let userInputAt = 0;
-  contents.on("input-event", (_event, input) => {
-    if (/^(mouseDown|keyDown|rawKeyDown|gestureTap)$/.test(input.type))
-      userInputAt = Date.now();
-  });
-  const forUser = (): boolean =>
-    !agentJustActed(contents) &&
-    (!agentDrives(contents) || Date.now() - userInputAt < 3000);
+  // only for the user's own gesture, never at the agent (its CDP session
+  // would hang on a window it cannot see).
+  const forUser = (userGesture: boolean): boolean =>
+    !agentActing(contents) && (!agentDrives(contents) || userGesture);
   contents.ipc.on(
     "artifact-app:dialog",
-    (event, kind: unknown, message: unknown, value: unknown) => {
+    (
+      event,
+      kind: unknown,
+      message: unknown,
+      value: unknown,
+      gesture: unknown
+    ) => {
       // A sync call: the page waits until returnValue is set, so it always is.
       try {
-        answerDialog(event, kind, String(message ?? ""), value);
+        answerDialog(
+          event,
+          kind,
+          String(message ?? ""),
+          value,
+          gesture === true
+        );
       } catch (error) {
         console.warn("[installed-app] dialog failed:", error);
         event.returnValue =
@@ -148,14 +154,15 @@ export const serveDialogs = (contents: WebContents): void => {
     event: Electron.IpcMainEvent,
     kind: unknown,
     text: string,
-    value: unknown
+    value: unknown,
+    gesture: boolean
   ): void => {
     if (event.senderFrame !== contents.mainFrame) {
       event.returnValue = { native: true };
       return;
     }
     if (kind === "prompt") {
-      if (!forUser()) {
+      if (!forUser(gesture)) {
         event.returnValue = { value: null };
         return;
       }
@@ -170,7 +177,7 @@ export const serveDialogs = (contents: WebContents): void => {
       return;
     }
     // Not the user's: Chromium's own box (the agent's tools answer it).
-    if (!forUser() || (kind !== "alert" && kind !== "confirm")) {
+    if (!forUser(gesture) || (kind !== "alert" && kind !== "confirm")) {
       event.returnValue = { native: true };
       return;
     }
@@ -200,8 +207,9 @@ export const serveDialogs = (contents: WebContents): void => {
   };
   // The system's print dialog, never Chromium's print preview (which opened
   // hidden on Windows and froze the page). The page does not wait on it.
-  contents.ipc.on("artifact-app:print", (event) => {
-    if (event.senderFrame !== contents.mainFrame || !forUser()) return;
+  contents.ipc.on("artifact-app:print", (event, gesture: unknown) => {
+    if (event.senderFrame !== contents.mainFrame || !forUser(gesture === true))
+      return;
     contents.print({ silent: false }, (ok, reason) => {
       if (ok) return;
       console.warn("[installed-app] print did not finish:", reason);
