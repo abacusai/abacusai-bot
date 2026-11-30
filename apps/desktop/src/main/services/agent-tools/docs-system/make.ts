@@ -24,6 +24,7 @@ import { buildDocx, collectBlocks, type Block } from "./docx-export";
 import { dropNumbers } from "./drop";
 import {
   briefFigures,
+  READ_MARK,
   briefValues,
   rowDerivations,
   sharesNotGiven,
@@ -671,7 +672,17 @@ export const makeDocument = async (opts: {
   let relief = 0;
   let prints = 0;
   const briefNumbers = briefValues(opts.brief);
-  const checkFacts = opts.ask.genre !== "teaching";
+  // A how-to the bot writes from general knowledge keeps its numbers (a
+  // router guide lost 192.168.1.1 and the 2.4/5 GHz bands, 30 Nov); the
+  // check stays on once the user's words or files give a figure.
+  const request = opts.request ?? opts.brief;
+  const howTo =
+    /\b(how[- ]to|step[- ]by[- ]step|guide|tutorial|explainer|instructions|walkthrough)\b/i.test(
+      request
+    ) &&
+    // The user's words and files: the facts before what the bot read.
+    briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0]!).length === 0;
+  const checkFacts = opts.ask.genre !== "teaching" && !howTo;
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);
