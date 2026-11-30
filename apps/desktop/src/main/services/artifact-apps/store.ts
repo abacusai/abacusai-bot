@@ -265,6 +265,7 @@ const write = (id: string, from: WebContents, change: (s: Store) => void) => {
   // A view still showing data another view has changed since: its write
   // (an autosave, a first click) would undo the newer rows. Dropped; the
   // view reloads with the newest data instead.
+  if (deleted.has(id)) return;
   if (stale.has(from)) {
     stale.delete(from);
     reloadView(from);
@@ -442,7 +443,11 @@ export const wasImported = (id: string): boolean =>
   existsSync(importedFlag(id));
 
 /** Removes an app's data for good (uninstall, "Also delete its data"). */
+/** Apps whose data was deleted: a closing window's last save is dropped. */
+const deleted = new Set<string>();
+
 export const deleteStore = (id: string): void => {
+  deleted.add(id);
   clearTimeout(timers.get(id));
   timers.delete(id);
   cache.delete(id);
