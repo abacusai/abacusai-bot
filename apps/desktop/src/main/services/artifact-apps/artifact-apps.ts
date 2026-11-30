@@ -1581,9 +1581,47 @@ const restoreLaunchers = async (): Promise<void> => {
 const windows = new Map<string, BaseWindow>();
 const views = new Map<string, WebContents>();
 
+/**
+ * What the user was typing (text fields and text areas with an id or name;
+ * never a password, file or hidden field) and which had focus: carried over
+ * a reload in memory only, so a change from the chat does not lose it.
+ */
+const TYPED_FIELDS = `(() => {
+  const text = (e) => e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && /^(text|search|email|url|tel|number)$/.test(e.type));
+  const key = (e) => (e.id ? "#" + e.id : e.name ? "@" + e.name : null);
+  const fields = [];
+  for (const e of document.querySelectorAll("input, textarea"))
+    if (text(e) && key(e) && e.value) fields.push([key(e), e.value]);
+  const a = document.activeElement;
+  return { fields, focus: a && text(a) ? key(a) : null };
+})()`;
+const putTyped = (typed: unknown): string => `((t) => {
+  const text = (e) => e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && /^(text|search|email|url|tel|number)$/.test(e.type)));
+  const find = (k) => (k[0] === "#" ? document.getElementById(k.slice(1)) : document.getElementsByName(k.slice(1))[0]);
+  for (const [k, v] of t.fields) {
+    const e = find(k);
+    if (!text(e) || e.value) continue;
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), "value").set.call(e, v);
+    e.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  const f = t.focus && find(t.focus);
+  if (text(f)) f.focus();
+})(${JSON.stringify(typed)})`;
+
 const reloadWindow = (id: string): void => {
   const contents = views.get(id);
-  if (contents && !contents.isDestroyed()) contents.reload();
+  if (contents && !contents.isDestroyed())
+    void contents
+      .executeJavaScript(TYPED_FIELDS)
+      .catch(() => null)
+      .then((typed: { fields?: unknown[] } | null) => {
+        if (contents.isDestroyed()) return;
+        if (typed?.fields?.length)
+          contents.once("did-finish-load", () => {
+            contents.executeJavaScript(putTyped(typed)).catch(() => {});
+          });
+        contents.reload();
+      });
   refreshMenu(id);
 };
 
