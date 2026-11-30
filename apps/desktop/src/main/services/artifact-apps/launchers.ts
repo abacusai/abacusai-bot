@@ -10,7 +10,7 @@
  *            whose script opens the link.
  */
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -130,10 +130,20 @@ export const writeLaunchers = async (
       APPS_FOLDER
     );
     mkdirSync(startMenu, { recursive: true });
-    const paths = [
-      join(startMenu, `${name}.lnk`),
-      join(app.getPath("desktop"), `${name}.lnk`),
-    ];
+    // A shortcut of the user's own by that name is never written over (the
+    // uninstaller would delete it too): "Name (2)" instead.
+    const free = (dir: string): string => {
+      for (let n = 1; ; n++) {
+        const at = join(dir, `${n === 1 ? name : `${name} (${n})`}.lnk`);
+        if (!existsSync(at)) return at;
+        try {
+          if (shell.readShortcutLink(at).args?.includes(link)) return at;
+        } catch {
+          // Not a shortcut we can read: not ours.
+        }
+      }
+    };
+    const paths = [free(startMenu), free(app.getPath("desktop"))];
     for (const at of paths)
       shell.writeShortcutLink(at, "create", {
         target: target!,

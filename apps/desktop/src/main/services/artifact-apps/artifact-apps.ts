@@ -1632,6 +1632,7 @@ const restoreLaunchers = async (): Promise<void> => {
 // ---- The window --------------------------------------------------------------
 
 const windows = new Map<string, BaseWindow>();
+const askingDownloads = new WeakSet<Electron.Session>();
 const views = new Map<string, WebContents>();
 
 /**
@@ -1900,13 +1901,17 @@ export const openInstalledAppWindow = (
   appSession.setPermissionCheckHandler((_wc, permission) =>
     allowed.has(permission)
   );
-  // A download asks where to save it, starting in Downloads.
-  appSession.on("will-download", (_event, item) =>
-    item.setSaveDialogOptions({
-      title: entry.title,
-      defaultPath: join(app.getPath("downloads"), item.getFilename()),
-    })
-  );
+  // A download asks where to save it, starting in Downloads (one listener
+  // per app's session, however often its window opens).
+  if (!askingDownloads.has(appSession)) {
+    askingDownloads.add(appSession);
+    appSession.on("will-download", (_event, item) =>
+      item.setSaveDialogOptions({
+        title: readRegistry()[id]?.title ?? "",
+        defaultPath: join(app.getPath("downloads"), item.getFilename()),
+      })
+    );
+  }
   handleScheme(appSession, id);
 
   const window = new BaseWindow({
