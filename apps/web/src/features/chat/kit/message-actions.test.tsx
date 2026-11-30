@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { setFeedbackSettleMs } from "#renderer/components/message-feedback";
 import {
   clearFeedbackStates,
   MessageFeedback,
@@ -25,6 +26,9 @@ import { FakeRelay } from "../fixtures/relay";
 import { renderRelay } from "../testing";
 import { HOVER_INTENT_MS, preferTraySide } from "./message-actions";
 import { composeReply } from "./reply";
+
+// Thumbs here are sent at once; the wait for clicks to stop has its own test.
+setFeedbackSettleMs(0);
 
 let current: Awaited<ReturnType<typeof renderRelay>> | null = null;
 let afterRoot: (() => void) | null = null;

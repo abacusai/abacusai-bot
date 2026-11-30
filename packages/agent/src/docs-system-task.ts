@@ -265,10 +265,30 @@ export const namedSlidesUnchanged = (
   );
 };
 
+/**
+ * The HTML passed to print, unwrapped from a code fence only when the whole
+ * text is one: a guide that shows an HTML example in a fence must not print
+ * as that example.
+ */
 const htmlOf = (text: string): string => {
-  const fenced = text.match(/```html\s*\n([\s\S]*?)```/);
+  const fenced = text.trim().match(/^```html\s*\n([\s\S]*?)```$/);
   return fenced ? fenced[1]! : text;
 };
+
+/** The words a reader sees on the page: no tags, styles or scripts. */
+export const visibleWords = (html: string): number =>
+  html
+    .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+/**
+ * Fewer words than this is a test page, not a document: a sub-agent printed
+ * "Title / Hello" first and that one-page probe was handed over (30 Nov).
+ */
+const MIN_WORDS = { doc: 25, deck: 12 } as const;
 
 export async function runDocsSystemTask(
   context: DocsSystemContext,
@@ -408,7 +428,16 @@ export async function runDocsSystemTask(
     parameters: Type.Object({
       html: Type.String({ description: "The complete HTML file." }),
     }),
-    execute: async (_id: string, params: Record<string, unknown>) => {
+    // One print at a time: two in one turn wrote the same files at once.
+    execute: (_id: string, params: Record<string, unknown>) => {
+      const run = printQueue.then(() => printOnce(params));
+      printQueue = run.catch(() => undefined);
+      return run;
+    },
+  };
+  let printQueue: Promise<unknown> = Promise.resolve();
+  async function printOnce(params: Record<string, unknown>) {
+    {
       const html = htmlOf(typeof params.html === "string" ? params.html : "");
       if (!/<html|<body|<section/i.test(html))
         return {
@@ -416,6 +445,18 @@ export async function runDocsSystemTask(
             {
               type: "text" as const,
               text: "That is not an HTML file. Pass the complete HTML.",
+            },
+          ],
+          details: {},
+          isError: true,
+        };
+      const words = visibleWords(html);
+      if (words < MIN_WORDS[kind])
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `Not printed: this page has only ${words} words, so it is a test page, not the document. Never print a test page: every print is the deliverable. Call print with the complete document.`,
             },
           ],
           details: {},
@@ -452,9 +493,14 @@ export async function runDocsSystemTask(
           ],
           details: {},
         };
-      // Keep the better attempt: a retry can come back worse.
+      // Keep the better attempt: a retry can come back worse. Never a first
+      // print with far less in it: that is a draft, not the better document.
       const first = attempts[0]!;
-      if (last && first.made.sendBack.length < made.sendBack.length) {
+      if (
+        last &&
+        first.made.sendBack.length < made.sendBack.length &&
+        visibleWords(first.html) * 2 >= words
+      ) {
         made = await make(first.html, true);
       }
       final = made;
@@ -479,8 +525,8 @@ export async function runDocsSystemTask(
         ],
         details: {},
       };
-    },
-  };
+    }
+  }
 
   const what = pageAsk(brief, kind, slides);
   const task =
@@ -516,6 +562,7 @@ export async function runDocsSystemTask(
       systemPromptOverride: () => subAgentBasePrompt(true),
       appendSystemPrompt: [
         "You make finished documents and slide decks for people who will send or print them as they are.",
+        "Every print is the deliverable: never print a test page. system.css is the app's own stylesheet and is not in this folder; do not look for it or read other files to learn the classes: the guide below is the whole reference.",
         guide,
       ],
       extensionFactories: [

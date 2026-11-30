@@ -8,11 +8,17 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MessageFeedback } from "#renderer/components/message-feedback";
+import {
+  MessageFeedback,
+  setFeedbackSettleMs,
+} from "#renderer/components/message-feedback";
 
 import * as b from "../fixtures/builders";
 import { FakeRelay } from "../fixtures/relay";
 import { renderRelay, renderScenario } from "../testing";
+
+// Thumbs here are sent at once; the wait for clicks to stop has its own test.
+setFeedbackSettleMs(0);
 
 let current: Awaited<ReturnType<typeof renderScenario>> | null = null;
 const cleanups: Array<() => Promise<void>> = [];

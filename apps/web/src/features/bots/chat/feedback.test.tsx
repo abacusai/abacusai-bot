@@ -5,10 +5,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   LongNoteSaverContext,
   MessageFeedback as BaseFeedback,
+  setFeedbackSettleMs,
 } from "#renderer/components/message-feedback";
 import { renderWithDb } from "#renderer/features/chat/testing";
 
 import { MessageFeedback } from "./feedback";
+
+// Thumbs here are sent at once; the wait for clicks to stop has its own test.
+setFeedbackSettleMs(0);
 
 let current: Awaited<ReturnType<typeof renderWithDb>> | null = null;
 afterEach(async () => {
@@ -284,4 +288,28 @@ it("in a chat, a long note is saved through the chat's own saver", async () => {
       "/w/.abacusai-bot/temp/pasted-text-note-2.txt"
     )
   );
+});
+
+it("sends one rating once the clicks stop: the final one, or none when it is back where it was (30 Nov)", async () => {
+  setFeedbackSettleMs(80);
+  try {
+    const send = vi.fn(async (): Promise<TurnFeedbackOutcome> => ({
+      ok: true,
+    }));
+    current = await renderWithDb(<MessageFeedback send={send} />);
+    const up = () => screen.getByRole("button", { name: "Good response" });
+    const down = () => screen.getByRole("button", { name: "Bad response" });
+    // Ten alternating clicks, as one reply got ten posts in two minutes.
+    for (let i = 0; i < 10; i++) fireEvent.click(i % 2 === 0 ? up() : down());
+    expect(send).not.toHaveBeenCalled();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send).toHaveBeenLastCalledWith("down", undefined);
+    // Down is held now: up then down again ends where the server is.
+    fireEvent.click(up());
+    fireEvent.click(down());
+    await new Promise((done) => setTimeout(done, 200));
+    expect(send).toHaveBeenCalledTimes(1);
+  } finally {
+    setFeedbackSettleMs(0);
+  }
 });

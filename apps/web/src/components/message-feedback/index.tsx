@@ -129,6 +129,22 @@ export const useThreadHasThumb = (threadId: string): boolean => {
   return useSyncExternalStore(subscribeAny, read, read);
 };
 
+/**
+ * A thumb is sent once the clicks stop: the pressed thumb follows each click
+ * at once, and only where it settles goes out, nothing when that is what the
+ * server already holds. Ten alternating clicks once sent ten ratings.
+ */
+let settleMs = 1500;
+/** Tests: how long a thumb waits for the clicks to stop (0: next tick). */
+export const setFeedbackSettleMs = (ms: number): void => {
+  settleMs = ms;
+};
+const settling = new Map<string, ReturnType<typeof setTimeout>>();
+const stopSettling = (key: string): void => {
+  clearTimeout(settling.get(key));
+  settling.delete(key);
+};
+
 /** Tests: forget every reply's feedback state. */
 export const clearFeedbackStates = (): void => {
   states.clear();
@@ -154,6 +170,7 @@ export const MessageFeedback = ({
   );
 
   const submit = (next: Rating | "clear", text?: string): void => {
+    stopSettling(key);
     writeState(key, {
       rating: next === "clear" ? null : next,
       status: "sending",
@@ -204,10 +221,21 @@ export const MessageFeedback = ({
 
   const rate = (next: Rating): void => {
     if (status === "sending") return;
-    if (rating === next && held === next) submit("clear");
-    else if (rating === next)
-      submit(next, typed); // retry the failed send
-    else submit(next);
+    // Pressed but not held and not waiting to go: its send failed, so the
+    // thumb sends it again, now.
+    if (rating === next && held !== next && !settling.has(key)) {
+      submit(next, typed);
+      return;
+    }
+    writeState(key, { rating: rating === next ? null : next, status: "idle" });
+    stopSettling(key);
+    const settle = (): void => {
+      settling.delete(key);
+      const settled = readState(key);
+      if (settled.rating !== settled.held) submit(settled.rating ?? "clear");
+    };
+    if (settleMs === 0) settle();
+    else settling.set(key, setTimeout(settle, settleMs));
   };
 
   return (
