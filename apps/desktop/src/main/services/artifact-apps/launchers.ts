@@ -80,9 +80,8 @@ const plistEscape = (text: string): string =>
  */
 export const iconFile = (dir: string, ext: "png" | "ico"): string | null => {
   try {
-    // The plain name: an app installed by an earlier build.
     const name = readdirSync(dir).find((n) =>
-      new RegExp(`^icon(-[0-9a-f]+)?\\.${ext}$`).test(n)
+      new RegExp(`^icon-[0-9a-f]+\\.${ext}$`).test(n)
     );
     return name == null ? null : join(dir, name);
   } catch {
@@ -90,7 +89,7 @@ export const iconFile = (dir: string, ext: "png" | "ico"): string | null => {
   }
 };
 
-/** Every icon file the app had: the hashed ones and the plain names before. */
+/** Every icon file the app had. */
 export const removeIconFiles = (dir: string): void => {
   try {
     for (const name of readdirSync(dir))

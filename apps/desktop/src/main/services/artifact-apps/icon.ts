@@ -2,8 +2,8 @@
  * An installed app's icon: its initials ("Exam Timer": ET; "Dice": DI), or a
  * name in another script (म, ب, Ж) its first letter, on a colour taken from
  * its name, as a PNG (Linux, macOS) and a PNG-in-ICO (Windows). Drawn in a
- * bold system sans in a hidden page; when that fails, Latin letters from a
- * hand-made 5x7 font, and anything else as a plain circle.
+ * hidden page with the fonts the app ships (others: the system's); when no
+ * font has it or the page fails, a plain circle.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,36 +11,6 @@ import { join } from "node:path";
 import { BrowserWindow, nativeImage } from "electron";
 
 import { resourcePath } from "../../resources";
-
-// 5 columns x 7 rows, one number per row, high bit = left column.
-const GLYPHS: Record<string, number[]> = {
-  A: [14, 17, 17, 31, 17, 17, 17],
-  B: [30, 17, 17, 30, 17, 17, 30],
-  C: [14, 17, 16, 16, 16, 17, 14],
-  D: [30, 17, 17, 17, 17, 17, 30],
-  E: [31, 16, 16, 30, 16, 16, 31],
-  F: [31, 16, 16, 30, 16, 16, 16],
-  G: [14, 17, 16, 23, 17, 17, 15],
-  H: [17, 17, 17, 31, 17, 17, 17],
-  I: [14, 4, 4, 4, 4, 4, 14],
-  J: [7, 2, 2, 2, 2, 18, 12],
-  K: [17, 18, 20, 24, 20, 18, 17],
-  L: [16, 16, 16, 16, 16, 16, 31],
-  M: [17, 27, 21, 21, 17, 17, 17],
-  N: [17, 17, 25, 21, 19, 17, 17],
-  O: [14, 17, 17, 17, 17, 17, 14],
-  P: [30, 17, 17, 30, 16, 16, 16],
-  Q: [14, 17, 17, 17, 21, 18, 13],
-  R: [30, 17, 17, 30, 20, 18, 17],
-  S: [15, 16, 16, 14, 1, 1, 30],
-  T: [31, 4, 4, 4, 4, 4, 4],
-  U: [17, 17, 17, 17, 17, 17, 14],
-  V: [17, 17, 17, 17, 17, 10, 4],
-  W: [17, 17, 17, 21, 21, 21, 10],
-  X: [17, 17, 10, 4, 10, 17, 17],
-  Y: [17, 17, 10, 4, 4, 4, 4],
-  Z: [31, 1, 2, 4, 8, 16, 31],
-};
 
 // Dark enough for white letters, and told apart at a glance.
 const COLOURS: Array<[number, number, number]> = [
@@ -76,13 +46,11 @@ const firstLetter = (title: string): string | null => {
   return null;
 };
 
-/** A Latin letter (accents dropped) the 5x7 font has, else null. */
-const latinGlyph = (letter: string): number[] | null =>
-  GLYPHS[letter.normalize("NFKD").charAt(0).toUpperCase()] ?? null;
+const latin = (letter: string): boolean => /^\p{Script=Latin}/u.test(letter);
 
 /**
- * Two Latin initials the 5x7 font has: the first letters of the first two
- * words, or the first two letters of a one-word name; else null.
+ * Two Latin initials: the first letters of the first two words, or the first
+ * two letters of a one-word name; else null.
  */
 const initials = (title: string): [string, string] | null => {
   const words = title.match(/\p{L}[\p{L}\p{M}'’-]*/gu) ?? [];
@@ -90,8 +58,7 @@ const initials = (title: string): [string, string] | null => {
     words.length >= 2
       ? [words[0]![0]!, words[1]![0]!]
       : [...(words[0] ?? "")].slice(0, 2);
-  if (pair.length < 2 || !latinGlyph(pair[0]!) || !latinGlyph(pair[1]!))
-    return null;
+  if (pair.length < 2 || !latin(pair[0]!) || !latin(pair[1]!)) return null;
   return [pair[0]!.toUpperCase(), pair[1]!.toUpperCase()];
 };
 
@@ -222,37 +189,10 @@ export const appIconPng = async (title: string): Promise<Buffer> => {
   const letter = firstLetter(title);
   const text = letters?.join("") ?? letter;
   const drawn = text == null ? null : await systemGlyph(text);
-  // The hidden page failed: the 5x7 font, for Latin letters.
-  const pair =
-    drawn == null && letters != null
-      ? ([latinGlyph(letters[0]), latinGlyph(letters[1])] as [
-          number[],
-          number[],
-        ])
-      : null;
-  const glyph =
-    drawn == null && pair == null && letter != null ? latinGlyph(letter) : null;
   const [r, g, b] = colourOf(title);
   // BGRA, as nativeImage.createFromBitmap expects.
   const bitmap = Buffer.alloc(SIZE * SIZE * 4);
   const radius = 48;
-  // One letter 5 cells wide, or two with a cell between them: 11.
-  const cols = pair == null ? 5 : 11;
-  const cell = pair == null ? 24 : 18;
-  const left = (SIZE - cols * cell) / 2;
-  const top = (SIZE - 7 * cell) / 2;
-  const lit = (col: number, row: number): boolean => {
-    if (row < 0 || row >= 7) return false;
-    const [rows, at] =
-      pair == null
-        ? [glyph, col]
-        : col < 5
-          ? [pair[0], col]
-          : [pair[1], col - 6];
-    return (
-      rows != null && at >= 0 && at < 5 && ((rows[row]! >> (4 - at)) & 1) === 1
-    );
-  };
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       // Rounded square: outside the corner circles stays transparent.
@@ -261,19 +201,13 @@ export const appIconPng = async (title: string): Promise<Buffer> => {
       const cy =
         y < radius ? radius : y >= SIZE - radius ? SIZE - radius - 1 : y;
       if ((x - cx) ** 2 + (y - cy) ** 2 > radius ** 2) continue;
-      const col = Math.floor((x - left) / cell);
-      const row = Math.floor((y - top) / cell);
-      // How much white over the colour, 0..1: the letter, or a circle.
+      // How much white over the colour, 0..1: the letters, or a circle.
       const ink =
-        pair != null || glyph != null
-          ? lit(col, row)
+        drawn != null
+          ? drawn[y * SIZE + x]! / 255
+          : (x - SIZE / 2 + 0.5) ** 2 + (y - SIZE / 2 + 0.5) ** 2 <= 56 ** 2
             ? 1
-            : 0
-          : drawn != null
-            ? drawn[y * SIZE + x]! / 255
-            : (x - SIZE / 2 + 0.5) ** 2 + (y - SIZE / 2 + 0.5) ** 2 <= 56 ** 2
-              ? 1
-              : 0;
+            : 0;
       const at = (y * SIZE + x) * 4;
       bitmap[at] = Math.round(b + (255 - b) * ink);
       bitmap[at + 1] = Math.round(g + (255 - g) * ink);

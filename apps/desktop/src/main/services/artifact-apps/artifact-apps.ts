@@ -120,11 +120,6 @@ export interface InstalledApp {
   entry: string;
   /** Made by the `artifact` tool: its versions folder is not copied. */
   artifact: boolean;
-  /**
-   * Where its saved data lives: one store per source folder, as the folder's
-   * pages share one localStorage when served. Absent: the app's own id.
-   */
-  dataId?: string;
   /** "page": a page with no files of its own beside it, copied alone. */
   copies?: "page" | "folder";
   /** The chat it was made in, for "Edit in a chat". */
@@ -139,11 +134,8 @@ export interface InstalledApp {
   /** When the agent's last change was copied (ms). */
   updatedAt?: number;
   launchers: string[];
-  /**
-   * It has launchers: the user installed it. False: kept only (the agent
-   * presented it as a tool or game). Absent: installed by an earlier build.
-   */
-  installed?: boolean;
+  /** It has launchers (the user installed it); false: kept only. */
+  installed: boolean;
   /** The first open's line that its data is kept here was shown. */
   noticeShown?: boolean;
   /** What the agent said it is when it was last presented (the one source of kind). */
@@ -232,8 +224,6 @@ const within = (outer: string, inner: string): boolean => {
 const hash16 = (text: string): string =>
   createHash("sha256").update(text).digest("hex").slice(0, 16);
 
-const dataOf = (app: InstalledApp): string => app.dataId ?? app.id;
-
 // ---- Registry ----------------------------------------------------------------
 
 let registryCache: Record<string, InstalledApp> | null = null;
@@ -302,7 +292,7 @@ const saveRegistry = (): void => {
 export const installedApps = (): InstalledApp[] =>
   Object.values(readRegistry());
 
-const hasLauncher = (entry: InstalledApp): boolean => entry.installed !== false;
+const hasLauncher = (entry: InstalledApp): boolean => entry.installed;
 
 /** Kept and installed apps, for the main window's list. */
 export const appsList = (): Array<{
@@ -541,17 +531,17 @@ export const storeIdForUrl = (url: string): string | null => {
   try {
     if (url.startsWith(`${APP_SCHEME}://`)) {
       const app = readRegistry()[new URL(url).hostname];
-      return app ? dataOf(app) : null;
+      return app ? app.id : null;
     }
     if (url.startsWith("file:")) {
       const path = fileURLToPath(url.split("#")[0]!.split("?")[0]!);
       const app = HTML.test(path) ? installedAppFor(path) : null;
-      return app ? dataOf(app) : null;
+      return app ? app.id : null;
     }
     if (isLoopbackUrl(url)) {
       const served = servedFile(url);
       const app = served ? installedAppFor(served.file) : null;
-      return app ? dataOf(app) : null;
+      return app ? app.id : null;
     }
   } catch {
     // Not a URL we serve.
@@ -1118,7 +1108,6 @@ const registerApp = async (
   // A fresh id for every app kept: a new page at a reused path never meets
   // an older app's rows or data. One store per kept page.
   const id = hash16(`${pageKey(source)}\0${Date.now()}\0${Math.random()}`);
-  const dataId = id;
   const registry = readRegistry();
 
   const copies = usesFilesBeside(join(source.dir, source.entry))
@@ -1158,14 +1147,14 @@ const registerApp = async (
   // being shown as something else, or made before auto-keep) what its
   // preview kept is the user's, read in while the store is still empty.
   const page = join(source.dir, source.entry);
-  if (!wasImported(dataId)) {
-    if (!userRows && madeSince(page, keptSince())) markImported(dataId);
-    else if (storeIsEmpty(dataId))
+  if (!wasImported(id)) {
+    if (!userRows && madeSince(page, keptSince())) markImported(id);
+    else if (storeIsEmpty(id))
       try {
         for (const origin of await previewOrigins(source))
-          importLocalStorage(dataId, await readOriginStorage(origin), null);
+          importLocalStorage(id, await readOriginStorage(origin), null);
         // Nothing found: the preview's next load may still bring rows in.
-        if (!storeIsEmpty(dataId)) markImported(dataId);
+        if (!storeIsEmpty(id)) markImported(id);
       } catch (error) {
         console.warn(
           "[installed-app] could not read the page's old data",
@@ -1183,7 +1172,6 @@ const registerApp = async (
     dir: source.dir,
     entry: source.entry,
     artifact: source.artifact,
-    dataId,
     copies,
     sessionId,
     installedAt: new Date().toISOString(),
@@ -1211,9 +1199,9 @@ const registerApp = async (
   // Previews of it open now were loaded without a store: they use it from
   // now on, but never reloaded onto an empty one (their rows would vanish
   // from view); the next load reads them in then.
-  if (!storeIsEmpty(dataId))
+  if (!storeIsEmpty(id))
     for (const contents of webContents.getAllWebContents())
-      if (storeIdForUrl(contents.getURL()) === dataId) contents.reload();
+      if (storeIdForUrl(contents.getURL()) === id) contents.reload();
   deps.changed();
   return id;
 };
@@ -1372,14 +1360,9 @@ const removeApp = (entry: InstalledApp, deleteData: boolean): void => {
   removeIconFiles(appDir(id));
   for (const name of ["versions", "window.json"])
     rmSync(join(appDir(id), name), { recursive: true, force: true });
-  // Its folder's data, unless another app of that folder uses it.
-  const dataId = dataOf(entry);
-  if (
-    deleteData &&
-    !installedApps().some((other) => dataOf(other) === dataId)
-  ) {
-    deleteStore(dataId);
-    rmSync(appDir(dataId), { recursive: true, force: true });
+  if (deleteData) {
+    deleteStore(id);
+    rmSync(appDir(id), { recursive: true, force: true });
   }
   // A folder left with nothing in it goes too.
   try {
@@ -1534,10 +1517,7 @@ const exportData = async (id: string, parent: BaseWindow): Promise<void> => {
   });
   if (canceled || !filePath) return;
   const json = /\.json$/i.test(filePath);
-  writeFileSync(
-    filePath,
-    json ? exportJson(dataOf(entry)) : exportCsv(dataOf(entry))
-  );
+  writeFileSync(filePath, json ? exportJson(entry.id) : exportCsv(entry.id));
   deps.funnel("installed_app_export", json ? "json" : "csv");
 };
 
@@ -1579,11 +1559,11 @@ export const startInstalledApps = (appDeps: AppsDeps): void => {
   deps = appDeps;
   setStoreRoot(
     root(),
-    (dataId) => {
-      const entry = installedApps().find((a) => dataOf(a) === dataId);
-      console.warn("[installed-app] data over 5 MB not saved", dataId);
-      if (warnedFull.has(dataId)) return;
-      warnedFull.add(dataId);
+    (id) => {
+      const entry = readRegistry()[id];
+      console.warn("[installed-app] data over 5 MB not saved", id);
+      if (warnedFull.has(id)) return;
+      warnedFull.add(id);
       void dialog.showMessageBox({
         type: "warning",
         message: nativeT("installedAppDataFull", { name: entry?.title ?? "" }),
@@ -1593,9 +1573,6 @@ export const startInstalledApps = (appDeps: AppsDeps): void => {
   );
   // Written at this build's first start, before any page is kept.
   keptSince();
-  // An earlier build wrote the uninstaller's list as UTF-8: written again now.
-  if (process.platform === "win32" && installedApps().length > 0)
-    saveRegistry();
   for (const entry of installedApps()) {
     if (entry.detached) continue;
     try {
@@ -1751,7 +1728,7 @@ const noticeHtml = (text: string): string =>
 
 /** "Last backup: <when>", or that there is none yet. */
 const backupLine = (entry: InstalledApp): string => {
-  const at = lastBackupAt(dataOf(entry));
+  const at = lastBackupAt(entry.id);
   if (at == null) return nativeT("installedAppNoBackupYet");
   let when: string;
   try {

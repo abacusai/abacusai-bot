@@ -414,7 +414,6 @@ import { agentBrowserRunListener } from "./services/artifact-apps/agent-runs";
 import {
   appFolders,
   appsForAgent,
-  appStatus,
   installApp,
   keepApp,
   notePresented,
@@ -2087,7 +2086,6 @@ export class ServiceHost {
     routineSends: this.routineSends,
     routineDelivery: () => this.deliversRoutineReports(),
     githubFixOffered: () => this.githubFixOffered(),
-    appStatus: (target) => appStatus(target),
     keepApp: async (target, sessionId, kind) =>
       (await keepApp(target, sessionId, kind))?.created === true,
     notePresented: (target, kind, sessionId) =>

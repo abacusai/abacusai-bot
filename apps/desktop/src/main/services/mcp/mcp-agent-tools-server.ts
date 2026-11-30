@@ -392,10 +392,6 @@ export interface McpAgentToolsServerOptions {
     target: string,
     sessionId: string | null
   ) => Promise<{ title: string }>;
-  /** Whether a page (path or local URL) can be installed, and is already. */
-  appStatus?: (
-    target: string
-  ) => Promise<{ installable: boolean; installed: boolean }>;
   /**
    * Keeps a page presented as a tool or game (its own copy and data store,
    * no launcher); throws when it cannot be kept (too big, outside the chat).
@@ -2188,23 +2184,6 @@ export class McpAgentToolsServer extends McpHttpServer {
     return outcome ?? "sent";
   }
 
-  /**
-   * The end-of-turn handover, as a markdown list so each deliverable is
-   * clickable; the only record of a file written by `bash`. Missing files are
-   * named and an empty result is an error: a success with nothing behind it
-   * is worse than a failure the model can correct.
-   */
-  /** A presented page that can be installed and is not yet: the offer is due. */
-  private async offersInstall(
-    items: ReadonlyArray<{ target: string; isUrl: boolean }>
-  ): Promise<boolean> {
-    if (this.options.appStatus == null) return false;
-    const page = items.find(isPageItem);
-    if (page == null) return false;
-    const status = await this.options.appStatus(page.target).catch(() => null);
-    return status?.installable === true && !status.installed;
-  }
-
   /** `install_app`: only in the app's own chat, after the user said yes. */
   async installApp(
     args: Record<string, unknown>,
@@ -2414,6 +2393,12 @@ export class McpAgentToolsServer extends McpHttpServer {
     }
   }
 
+  /**
+   * The end-of-turn handover, as a markdown list so each deliverable is
+   * clickable; the only record of a file written by `bash`. Missing files are
+   * named and an empty result is an error: a success with nothing behind it
+   * is worse than a failure the model can correct.
+   */
   async presentDeliverable(
     args: Record<string, unknown>,
     callerSession?: string
@@ -2633,13 +2618,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       );
     if (checked.length > 0) lines.push("", "Checked:", ...checked);
     lines.push(...problemLines);
-    if (
-      !forBot &&
-      channel.pane &&
-      unanswered.length === 0 &&
-      keptNow &&
-      (await this.offersInstall(valid))
-    )
+    if (!forBot && channel.pane && unanswered.length === 0 && keptNow)
       lines.push(
         "",
         "End your reply with one line, in the user's language, offering to keep it on their computer as an app (its own window, opens offline, data kept), before any other question. Call install_app only if they say yes."

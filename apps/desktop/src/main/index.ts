@@ -1800,7 +1800,7 @@ const appOperations: AppOperations = {
     uninstall: (id) => uninstallApp(id),
     remove: (id) => deleteApp(id),
     sendCopy: (target) => sendCopy({ page: target }),
-    open: (id) => void openInstalledApp(id, "chat"),
+    open: (id) => void openInstalledAppWindow(id, "chat"),
   },
 
   markRendererActivity() {
@@ -2013,12 +2013,6 @@ function takeStartHiddenForApp(): boolean {
   startHiddenForApp = false;
   return hidden;
 }
-function openInstalledApp(
-  id: string,
-  source: "launcher" | "chat" | "list" = "launcher"
-): boolean {
-  return openInstalledAppWindow(id, source);
-}
 function startApps(): void {
   startInstalledApps({
     workspaceOf: (sessionId) =>
@@ -2062,7 +2056,9 @@ function onSecondInstance(
   const appId = artifactAppLinkInArgv(argv);
   if (appId != null) {
     if ((data as { retry?: unknown } | null)?.retry !== true)
-      void app.whenReady().then(() => openInstalledApp(appId));
+      void app
+        .whenReady()
+        .then(() => openInstalledAppWindow(appId, "launcher"));
     return;
   }
   revealOnRelaunch();
@@ -2077,7 +2073,10 @@ app.on("open-url", (event, url) => {
     if (!mainWindowStarted) {
       launchedApp = appId;
       startHiddenForApp = true;
-    } else void app.whenReady().then(() => openInstalledApp(appId));
+    } else
+      void app
+        .whenReady()
+        .then(() => openInstalledAppWindow(appId, "launcher"));
     return;
   }
   receiveOpenLink(url);
@@ -2315,7 +2314,7 @@ app
     return createWindow();
   })
   .then(async () => {
-    if (launchedApp != null && !openInstalledApp(launchedApp))
+    if (launchedApp != null && !openInstalledAppWindow(launchedApp, "launcher"))
       revealMainWindow();
     updateService.checkForUpdatesOnStartup();
 
