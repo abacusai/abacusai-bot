@@ -2099,7 +2099,7 @@ export class ServiceHost {
           keep
         )
       ).created,
-    listApps: (restore, sessionId) => appsForAgent(restore, sessionId),
+    listApps: (restore) => appsForAgent(restore),
     installApp: async (target, sessionId) => {
       const { id, title } = await installApp(target, sessionId, "agent");
       openInstalledAppWindow(id, "chat");

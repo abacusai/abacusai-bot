@@ -365,18 +365,10 @@ const restoreSource = (entry: InstalledApp): void => {
  * missing folder is put back only for the app named by `restore` (its folder
  * or page), the one the agent is about to change.
  */
-export const appsForAgent = (
-  restore?: string,
-  sessionId?: string | null
-): AgentApp[] => {
+export const appsForAgent = (restore?: string): AgentApp[] => {
   const list = installedApps()
     .filter((entry) => !entry.detached)
     .map((entry) => {
-      if (sessionId != null)
-        listedBy.set(
-          sessionId,
-          (listedBy.get(sessionId) ?? new Set()).add(entry.id)
-        );
       let restored = false;
       let problem: string | undefined;
       const page = join(entry.dir, entry.entry);
@@ -772,25 +764,22 @@ const knows = (entry: InstalledApp, sessionId: string | null | undefined) =>
   entry.sessionId === sessionId;
 
 /**
- * The apps list_my_apps showed each chat in this run (in memory): that chat
- * may change and present them, though its rows show them only once it does.
+ * A live app is its folder: whoever edits it edits that app. Only when its
+ * page went missing (folder moved aside or deleted) is a page another chat
+ * puts at that path a new app.
  */
-const listedBy = new Map<string, Set<string>>();
-
-const mayChange = (
+const takenOver = (
   entry: InstalledApp,
   sessionId: string | null | undefined
-): boolean =>
-  knows(entry, sessionId) ||
-  (sessionId != null && listedBy.get(sessionId)?.has(entry.id) === true);
+): boolean => entry.sourceGoneAt != null && !knows(entry, sessionId);
 
-/** Every app at this page that this chat does not know: a new app replaces them. */
+/** Every app at this page another chat's new page replaces. */
 const detachOthers = (source: Source, sessionId: string | null): void => {
   for (const entry of installedApps())
     if (
       !entry.detached &&
       pageOf(entry) === pageKey(source) &&
-      !mayChange(entry, sessionId)
+      takenOver(entry, sessionId)
     )
       detach(entry);
 };
@@ -919,7 +908,7 @@ export const presentPage = async (
     delete presented[old];
   writeAtomic(presentedFile(), JSON.stringify(presented));
   const live = liveAppAt(source);
-  if (live && mayChange(live, sessionId)) {
+  if (live && !takenOver(live, sessionId)) {
     if (kind != null) live.kind = kind;
     addSession(live, sessionId);
     saveRegistry();
@@ -947,7 +936,7 @@ export const installApp = async (
   if (source == null)
     throw new AppInstallError(nativeT("installedAppCannotInstall"));
   let existing = liveAppAt(source);
-  if (existing && !mayChange(existing, sessionId)) {
+  if (existing && takenOver(existing, sessionId)) {
     detachOthers(source, sessionId);
     existing = null;
   }

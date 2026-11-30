@@ -407,7 +407,7 @@ export interface McpAgentToolsServerOptions {
    * Every kept app; `restore` puts back the folder of the one about to change.
    * The asking chat may change any of them: its rows show them from now on.
    */
-  listApps?: (restore?: string, sessionId?: string | null) => AgentApp[];
+  listApps?: (restore?: string) => AgentApp[];
   /** Start the fix of a watcher event; `ok: false` is a refusal the model words. */
   githubFix?: (
     eventId: string | null,
@@ -2176,8 +2176,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       return this.err("The user's apps are listed only in the desktop app.");
     const restore = String(args.restore ?? "").trim();
     const apps = this.options.listApps(
-      restore.length > 0 ? restore : undefined,
-      callerSession ?? null
+      restore.length > 0 ? restore : undefined
     );
     if (apps.length === 0)
       return this.ok("The user keeps no apps on this computer yet.");
