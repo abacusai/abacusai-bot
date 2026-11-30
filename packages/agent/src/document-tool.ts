@@ -342,4 +342,5 @@ const DOCS_SYSTEM_DESCRIPTION = [
   "",
   "Use this instead of writing HTML, a docx script or a PDF yourself. To change something it",
   "made, call it again with the same output_path and the change; it edits the kept source.",
+  "A document from an earlier chat stays as it is: make a new one, unless the user asks to change that file.",
 ].join("\n");
