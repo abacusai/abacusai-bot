@@ -158,8 +158,8 @@ export const takeStartPrompt = (threadId: string): string | null => {
 };
 
 /**
- * A first-run pick (Build, GitHub, or the tour taken instead): a fresh draft on
- * its starters with the sample task waiting in the box, on the house. Not sent:
+ * A first-run pick of a task (a build project, or GitHub): a fresh draft on
+ * its starters with that task waiting in the box, on the house. Not sent:
  * an auto-sent sample left more people with a result they never asked for, and
  * no more starting. `firstTask` has the page point at Send until the sample is
  * sent, edited or the hint is closed.
@@ -181,8 +181,9 @@ export const openFirstTask = (
   }));
 };
 /**
- * Onboarding's Start building with no project picked: an empty box for the
- * person's own idea, with the projects under it. A waiting sample was replaced by most senders.
+ * Onboarding's Start building with no project picked, or the tour taken
+ * instead of a pick: an empty box for the person's own idea, with the projects
+ * under it. A sample they never picked was replaced by most senders.
  */
 export const openBuildIdea = (sponsored: boolean): void => {
   startDraftStore.setState(() => ({

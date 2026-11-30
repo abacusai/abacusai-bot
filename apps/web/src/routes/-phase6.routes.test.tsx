@@ -286,7 +286,7 @@ it.each([
   }
 );
 
-it("Take the tour on the pick screen tours the start page with the Build sample waiting in the box, unsent", async () => {
+it("Take the tour on the pick screen tours the start page, then asks for their own idea with no sample and no hint at Send", async () => {
   const seed = defaultSeed();
   seed.bots = [];
   seed.routines = [];
@@ -302,17 +302,16 @@ it("Take the tour on the pick screen tours the start page with the Build sample 
     )
   );
   await waitFor(() => expect(tourStore.state.active).not.toBeNull());
-  // One guide at a time: the hint at Send waits for the tour.
-  expect(document.querySelector("[data-send-hint-card]")).toBeNull();
-  // Skipped or finished, the tour ends on one Send, not an empty page.
+  // The page Start building opens: the build projects, on the house, and no first task.
   expect(startDraftStore.state).toMatchObject({
     stage: "draft",
     starters: "build",
     sponsored: true,
   });
-  expect(draftStore.state[`draft:${startDraftStore.state.id}`]?.text).toContain(
-    "Build me a one-page portfolio website"
-  );
+  expect(startDraftStore.state.firstTask).toBeUndefined();
+  expect(
+    draftStore.state[`draft:${startDraftStore.state.id}`]?.text ?? ""
+  ).toBe("");
   expect(harness.collections.bots.toArray).toHaveLength(0);
   const funnel = () =>
     harness!.calls
@@ -321,10 +320,10 @@ it("Take the tour on the pick screen tours the start page with the Build sample 
   await waitFor(() =>
     expect(funnel()).toContainEqual({
       step: "start_page_shown",
-      detail: "build_example",
+      detail: "build_blank",
     })
   );
-  // Skipping at the first stop leaves the sample in the box on screen.
+  // Skipping at the first stop leaves their own empty box, its projects under it.
   fireEvent.click(
     await waitFor(() => {
       const card = document.querySelector("[data-tour-stop]");
@@ -339,30 +338,26 @@ it("Take the tour on the pick screen tours the start page with the Build sample 
   const box = document.querySelector<HTMLTextAreaElement>(
     "[data-slot=composer] textarea"
   );
-  expect(box?.value).toContain("Build me a one-page portfolio website");
-  // Then the hint points at Send; closing it ends it for this draft.
-  const hint = await waitFor(() => {
-    const found = document.querySelector("[data-send-hint-card]");
-    expect(found).not.toBeNull();
-    return found as HTMLElement;
-  });
-  fireEvent.click(within(hint).getByRole("button", { name: "Close" }));
-  await waitFor(() =>
-    expect(document.querySelector("[data-send-hint-card]")).toBeNull()
+  expect(box?.value).toBe("");
+  expect(box?.getAttribute("placeholder")).toBe(
+    "Describe what you want to build…"
   );
-  expect(startDraftStore.state.firstTask).toBeUndefined();
-  expect(
-    document
-      .querySelector('[data-slot="composer-send"]')
-      ?.hasAttribute("data-send-hint")
-  ).toBe(false);
-  expect(funnel()).toContainEqual({
-    step: "send_hint_dismissed",
-    detail: "build",
-  });
+  // Nothing they did not pick to point Send at.
+  expect(document.querySelector("[data-send-hint-card]")).toBeNull();
   expect(funnel()).not.toContainEqual(
-    expect.objectContaining({ step: "start_sent" })
+    expect.objectContaining({ step: "send_hint_shown" })
   );
+  // The sample it used to show is one tap away, among the projects.
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Portfolio site/ })
+  );
+  await waitFor(() =>
+    expect(box?.value).toContain("Build me a one-page portfolio website")
+  );
+  expect(funnel()).toContainEqual({
+    step: "start_starter_tapped",
+    detail: "portfolio-site",
+  });
 });
 
 it("See Basic on a free account opens the upgrade dialog with the plan's whole pitch, not a page", async () => {
