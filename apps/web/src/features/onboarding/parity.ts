@@ -83,10 +83,12 @@ export const PHASE6_ONBOARDING_PARITY = [
   },
   {
     id: "OB11",
-    status: "green",
-    evidence: "R6-T40 located consumer; packaged acceptance remains open.",
-    visible: false,
-    consumer: "apps/web/src/features/onboarding/steps/models.tsx#ModelsStep",
+    status: "retired",
+    reason:
+      "Setup no longer asks you to hook up other AI providers. Connect OpenRouter, Gemini or an API key any time in Settings, Models.",
+    visible: true,
+    consumer:
+      "retired: Setup goes from the welcome straight to connectors; providers are connected in Settings, Models.",
     owner: "phase-6",
   },
   {

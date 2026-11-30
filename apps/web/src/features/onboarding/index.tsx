@@ -25,7 +25,7 @@ import {
   type FirstBotState,
 } from "./first-bot";
 import { OnboardingNavigation } from "./frame";
-import { next, connectedProviders } from "./machine";
+import { next } from "./machine";
 import { ConnectStep } from "./steps/connect";
 import { ConnectedStep } from "./steps/connected";
 import { ConnectorsStep } from "./steps/connectors";
@@ -33,7 +33,6 @@ import type { OnboardingPageProps, StepContext } from "./steps/context";
 import { DoneStep } from "./steps/done";
 import { FirstBotStep } from "./steps/first-bot";
 import { StepTitle } from "./steps/kit";
-import { ModelsStep } from "./steps/models";
 import { OfferStep } from "./steps/offer";
 import { WelcomeStep } from "./steps/welcome";
 import { onboardingStore } from "./store";
@@ -72,7 +71,6 @@ export const primaryAction = (
     case "connect":
       return actions.retry;
     case "connected":
-    case "models":
       return actions.advance;
     case "connectors":
       return actions.continueConnectors;
@@ -124,23 +122,11 @@ export const OnboardingStepPage = (props: OnboardingPageProps) => {
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const bot = first.state === "ready" ? first.result.bot : null;
-  const models = useQuery({
-    ...transport.orpc.models.list.queryOptions({ input: {} }),
-    enabled: step === "models",
-  });
-  const keys = useQuery({
-    ...transport.orpc.settings.keys.listProviders.queryOptions({ input: {} }),
-    enabled: step === "models",
-  });
   const statuses = useQuery({
     ...transport.orpc.connectors.statuses.queryOptions({ input: {} }),
     enabled: step === "connectors" || step === "first-bot",
   });
   const { data: bots } = useLiveQuery(db.collections.bots);
-  const connected = connectedProviders(
-    (models.data ?? []).filter((m) => m.configured),
-    keys.data ?? []
-  );
   useEffect(() => {
     heading.current?.focus();
   }, [step]);
@@ -357,14 +343,6 @@ export const OnboardingStepPage = (props: OnboardingPageProps) => {
         <ConnectStep ctx={ctx} attempt={attempt} heading={heading} />
       )}
       {step === "connected" && <ConnectedStep ctx={ctx} heading={heading} />}
-      {step === "models" && (
-        <ModelsStep
-          ctx={ctx}
-          connected={connected}
-          refresh={() => Promise.all([models.refetch(), keys.refetch()])}
-          heading={heading}
-        />
-      )}
       {step === "connectors" && (
         <ConnectorsStep
           ctx={ctx}

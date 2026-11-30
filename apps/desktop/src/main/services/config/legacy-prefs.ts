@@ -108,7 +108,8 @@ export const CANONICAL_ONBOARDING_STEPS: Readonly<Record<string, string>> = {
   auth: "welcome",
   welcome: "connected",
   connectors: "connectors",
-  models: "models",
+  // Setup has no providers step any more: it resumes at the next one.
+  models: "connectors",
   explainer: "first-bot",
 };
 

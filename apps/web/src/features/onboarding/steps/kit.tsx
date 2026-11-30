@@ -73,10 +73,3 @@ export const StepTitle = ({
 export const StepBody = ({ className, ...props }: ComponentProps<"p">) => (
   <p className={cn("onboarding-body", className)} {...props} />
 );
-
-export const ConnectedMark = ({ children }: { children: ReactNode }) => (
-  <span className="onboarding-connected">
-    <i aria-hidden="true" />
-    {children}
-  </span>
-);

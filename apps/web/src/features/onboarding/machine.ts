@@ -6,7 +6,6 @@ import {
   ONBOARDING_STEPS,
   type OnboardingStepId,
 } from "#renderer/lib/navigation/areas";
-import { IS_ELECTRON } from "#renderer/lib/platform";
 export const ONBOARDING_FLOW = ONBOARDING_STEPS.filter(
   (step) => step !== "done"
 );
@@ -54,28 +53,14 @@ export const next = (
         return "connect";
       return "ignore";
     case "connected":
-      return event.type === "next"
-        ? facts.payingTier || !IS_ELECTRON
-          ? "connectors"
-          : "models"
-        : "ignore";
-    case "models":
-      return event.type === "next"
-        ? "connectors"
-        : event.type === "back"
-          ? facts.signedIn
-            ? "connected"
-            : "welcome"
-          : "ignore";
+      return event.type === "next" ? "connectors" : "ignore";
     case "connectors":
       return event.type === "next"
         ? facts.offer === true
           ? "offer"
           : "first-bot"
         : event.type === "back"
-          ? facts.payingTier || !IS_ELECTRON
-            ? "connected"
-            : "models"
+          ? "connected"
           : "ignore";
     case "offer":
       return event.type === "next"
@@ -99,17 +84,19 @@ export const resumeStep = (stored: {
 }): OnboardingStepId =>
   stored.flow === 2 && stored.step === "done"
     ? "first-bot"
-    : stored.flow === 2 &&
-        stored.step !== "connect" &&
-        ONBOARDING_FLOW.some((step) => step === stored.step)
-      ? (stored.step as OnboardingStepId)
-      : "welcome";
+    : // The retired providers step resumes at the one that followed it.
+      stored.flow === 2 && stored.step === "models"
+      ? "connectors"
+      : stored.flow === 2 &&
+          stored.step !== "connect" &&
+          ONBOARDING_FLOW.some((step) => step === stored.step)
+        ? (stored.step as OnboardingStepId)
+        : "welcome";
 export const guardStep = (
   step: OnboardingStepId,
   facts: FlowFacts,
   doc: { signIn: { status: string } | null; createdBotId: string | null }
 ): OnboardingStepId => {
-  if (!IS_ELECTRON && step === "models") return "connectors";
   if (facts.signedIn && step === "welcome") return "connected";
   if (
     step === "connect" &&
@@ -135,15 +122,6 @@ export const onboardingTarget = (prefs: PrefsRow) => ({
     }),
   },
 });
-export const connectedProviders = (
-  models: readonly { provider?: string }[],
-  keys: readonly string[]
-): ReadonlySet<string> =>
-  new Set([
-    ...keys,
-    ...models.flatMap((model) => (model.provider ? [model.provider] : [])),
-  ]);
-
 /** Shared by setup completion and the route gate that resumes an unfinished exit. */
 export const onboardingExitTarget = (
   exit: NonNullable<PrefsRow["onboardingExit"]>

@@ -17,7 +17,6 @@ export const signedInQuery = (transport: Transport) =>
 export const FUNNEL_BY_STEP: Partial<Record<OnboardingStepId, FunnelStep>> = {
   welcome: "screen_auth",
   connected: "screen_welcome",
-  models: "screen_models",
   connectors: "screen_connectors",
 };
 export const enterStep = async (
