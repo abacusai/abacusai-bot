@@ -230,11 +230,21 @@ export const ArtifactsPage = ({
       .filter((row) => !row.id.startsWith(KEPT_ROW))
       .flatMap((row) => apps.get(rowKey(row))?.id ?? [])
   );
-  const rows = allRows.filter(
-    (row) =>
-      !row.id.startsWith(KEPT_ROW) ||
-      !shownByChat.has(row.id.slice(KEPT_ROW.length))
-  );
+  // A chat's row for a kept app carries the app's name, as its launcher and
+  // window do (the page's <title>), not the name the agent presented it with.
+  const appTitles = new Map(kept.map((k) => [k.id, k.title]));
+  const rows = allRows
+    .filter(
+      (row) =>
+        !row.id.startsWith(KEPT_ROW) ||
+        !shownByChat.has(row.id.slice(KEPT_ROW.length))
+    )
+    .map((row) => {
+      const title = row.id.startsWith(KEPT_ROW)
+        ? undefined
+        : appTitles.get(apps.get(rowKey(row))?.id ?? "");
+      return title ? { ...row, title } : row;
+    });
   const filtered = filterArtifacts(rows, sources, search);
   const selected = rows.find((a) => a.id === search.item);
   const viewport = useRef<HTMLDivElement>(null);

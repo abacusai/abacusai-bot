@@ -19,6 +19,7 @@ import {
   type WebContents,
 } from "electron";
 
+import { isNotchWindow } from "../../notch/registry";
 import { nativeT } from "../config/native-language";
 import { agentJustActed } from "./store";
 
@@ -26,13 +27,12 @@ import { agentJustActed } from "./store";
 const windowOf = (contents: WebContents): BaseWindow | undefined =>
   BaseWindow.getAllWindows().find(
     (w) =>
+      !isNotchWindow(w) &&
       !w.isDestroyed() &&
       w.contentView.children.some(
         (v) => "webContents" in v && v.webContents === contents
       )
-  ) ??
-  BaseWindow.getFocusedWindow() ??
-  undefined;
+  );
 
 /** The small page that asks for text: resolves to it, or null on Cancel. */
 const ASK = `new Promise((done) => {

@@ -2248,6 +2248,13 @@ export class McpAgentToolsServer extends McpHttpServer {
               : []),
           ].join("\n")
         ),
+        `Where the user finds them: an installed app has its own icon (${
+          process.platform === "win32"
+            ? "Start menu, folder AbacusAI Bot apps, and the desktop"
+            : process.platform === "darwin"
+              ? "Applications, folder AbacusAI Bot apps; Spotlight finds it"
+              : "the system's app menu"
+        }) and opens without the bot. Every app, installed or not, is on the bot's Artifacts page, whose ... menu has Open, Install or Uninstall, and Delete; an open app's window has the same in its right-click menu. Clearing this chat or the app's folder does not remove it: the bot keeps its code. Install is for this computer only: for a phone or another person, Share on the page in this chat gives a link that opens anywhere, and Send a copy (in those menus) one file; neither carries the user's saved data. Say only these places.`,
         "If the user's words fit more than one of these, ask which one, in their language, and change nothing until they answer.",
         "Change an app by editing its files in place. The bot keeps every version itself and Undo goes back, so make no backup or copy of its files.",
       ].join("\n")
