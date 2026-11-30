@@ -1,11 +1,16 @@
 /**
- * An installed app's icon: its initials ("Exam Timer": ET; "Dice": DI) on a
- * colour taken from its name, as a PNG (Linux, macOS) and a PNG-in-ICO
- * (Windows). Latin letters are drawn by hand from a 5x7 font; a name in
- * another script (म, ب, Ж) shows its first letter with the system's own
- * fonts in a hidden page, and when no font has it, a plain circle instead.
+ * An installed app's icon: its initials ("Exam Timer": ET; "Dice": DI), or a
+ * name in another script (म, ب, Ж) its first letter, on a colour taken from
+ * its name, as a PNG (Linux, macOS) and a PNG-in-ICO (Windows). Drawn in a
+ * bold system sans in a hidden page; when that fails, Latin letters from a
+ * hand-made 5x7 font, and anything else as a plain circle.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { BrowserWindow, nativeImage } from "electron";
+
+import { resourcePath } from "../../resources";
 
 // 5 columns x 7 rows, one number per row, high bit = left column.
 const GLYPHS: Record<string, number[]> = {
@@ -79,16 +84,52 @@ const latinGlyph = (letter: string): number[] | null =>
  * Two Latin initials the 5x7 font has: the first letters of the first two
  * words, or the first two letters of a one-word name; else null.
  */
-const initials = (title: string): [number[], number[]] | null => {
+const initials = (title: string): [string, string] | null => {
   const words = title.match(/\p{L}[\p{L}\p{M}'’-]*/gu) ?? [];
   const pair =
     words.length >= 2
       ? [words[0]![0]!, words[1]![0]!]
       : [...(words[0] ?? "")].slice(0, 2);
-  if (pair.length < 2) return null;
-  const first = latinGlyph(pair[0]!);
-  const second = latinGlyph(pair[1]!);
-  return first && second ? [first, second] : null;
+  if (pair.length < 2 || !latinGlyph(pair[0]!) || !latinGlyph(pair[1]!))
+    return null;
+  return [pair[0]!.toUpperCase(), pair[1]!.toUpperCase()];
+};
+
+/**
+ * The fonts the app ships (decks/fonts), as base64 by family: Inter Tight for
+ * Latin, so every OS draws the same letters; Noto Sans for Devanagari and
+ * Arabic. Read once; none when the folder is missing (system fonts then).
+ */
+let iconFonts: Array<[string, string]> | null = null;
+const shippedFonts = (): Array<[string, string]> => {
+  if (iconFonts) return iconFonts;
+  iconFonts = [];
+  try {
+    const dir = resourcePath("decks", "fonts");
+    const names = readdirSync(dir);
+    for (const [family, prefix] of [
+      ["IconLatin", "font-inter-tight-600-normal-latin-"],
+      ["IconLatinExt", "font-inter-tight-600-normal-latin-ext-"],
+      ["IconDeva", "font-noto-sans-devanagari-400-"],
+      ["IconArab", "font-noto-sans-arabic-400-"],
+    ] as const) {
+      const name = names.find(
+        (n) =>
+          n.startsWith(prefix) &&
+          n.endsWith(".woff2") &&
+          // "latin-" also starts "latin-ext-".
+          !(prefix.endsWith("latin-") && n.startsWith(`${prefix}ext-`))
+      );
+      if (name)
+        iconFonts.push([
+          family,
+          readFileSync(join(dir, name)).toString("base64"),
+        ]);
+    }
+  } catch {
+    // No fonts folder: the system's fonts draw it.
+  }
+  return iconFonts;
 };
 
 /**
@@ -111,19 +152,33 @@ const systemGlyph = async (letter: string): Promise<Buffer | null> => {
   try {
     await page.loadURL("about:blank");
     const drawn = (await Promise.race([
-      page.webContents.executeJavaScript(`(() => {
+      page.webContents.executeJavaScript(`(async () => {
+        for (const [family, data] of ${JSON.stringify(shippedFonts())}) {
+          const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0));
+          document.fonts.add(await new FontFace(family, bytes).load());
+        }
+        await document.fonts.ready;
         const S = ${SIZE};
         const c = document.createElement("canvas");
         c.width = c.height = S;
         const x = c.getContext("2d", { willReadFrequently: true });
         const draw = (text, size) => {
           x.clearRect(0, 0, S, S);
-          x.font = "600 " + size + "px system-ui, sans-serif";
+          x.font = "600 " + size + "px IconLatin, IconLatinExt, IconDeva, IconArab, system-ui, sans-serif";
           x.textAlign = "center";
           x.fillStyle = "#fff";
           const m = x.measureText(text);
           const y = S / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
-          x.fillText(text, S / 2, y);
+          // Centred on the ink, not the advance width.
+          const at = S / 2 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2;
+          x.fillText(text, at, y);
+          // Noto Sans Arabic ships at 400 only: a stroke brings it up to the others.
+          if (/\\p{Script=Arabic}/u.test(text)) {
+            x.strokeStyle = "#fff";
+            x.lineJoin = "round";
+            x.lineWidth = size * 0.05;
+            x.strokeText(text, at, y);
+          }
           const alpha = x.getImageData(0, 0, S, S).data;
           let ink = 0, hash = 0;
           for (let i = 3; i < alpha.length; i += 4) {
@@ -137,12 +192,10 @@ const systemGlyph = async (letter: string): Promise<Buffer | null> => {
         const missing = draw("\u{10FFFD}", 120);
         if (probe.ink === 0 || probe.hash === missing.hash) return null;
         const m = probe.m;
-        const wide = Math.max(
-          m.actualBoundingBoxLeft + m.actualBoundingBoxRight,
-          m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
-          1
-        );
-        const { alpha } = draw(letter, Math.floor(120 * Math.min(1.25, 140 / wide)));
+        // About 45% of the icon tall, and never wider than 72%.
+        const tall = Math.max(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, 1);
+        const wide = Math.max(m.actualBoundingBoxLeft + m.actualBoundingBoxRight, 1);
+        const { alpha } = draw(letter, Math.floor(120 * Math.min(S * 0.45 / tall, S * 0.72 / wide)));
         let out = "";
         for (let i = 3; i < alpha.length; i += 4) out += String.fromCharCode(alpha[i]);
         return btoa(out);
@@ -165,13 +218,20 @@ const systemGlyph = async (letter: string): Promise<Buffer | null> => {
 
 /** The icon as PNG bytes. */
 export const appIconPng = async (title: string): Promise<Buffer> => {
-  const pair = initials(title);
+  const letters = initials(title);
   const letter = firstLetter(title);
-  const glyph = pair == null && letter != null ? latinGlyph(letter) : null;
-  const drawn =
-    pair == null && glyph == null && letter != null
-      ? await systemGlyph(letter)
+  const text = letters?.join("") ?? letter;
+  const drawn = text == null ? null : await systemGlyph(text);
+  // The hidden page failed: the 5x7 font, for Latin letters.
+  const pair =
+    drawn == null && letters != null
+      ? ([latinGlyph(letters[0]), latinGlyph(letters[1])] as [
+          number[],
+          number[],
+        ])
       : null;
+  const glyph =
+    drawn == null && pair == null && letter != null ? latinGlyph(letter) : null;
   const [r, g, b] = colourOf(title);
   // BGRA, as nativeImage.createFromBitmap expects.
   const bitmap = Buffer.alloc(SIZE * SIZE * 4);
