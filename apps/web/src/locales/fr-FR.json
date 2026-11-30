@@ -6027,6 +6027,7 @@
       "timeout": "Le serveur n’a pas répondu à temps.",
       "passphrase": "Cette clé demande une phrase secrète, ou la phrase secrète est incorrecte.",
       "badKey": "Ceci n’est pas une clé privée.",
+      "puttyKey": "C’est une clé PuTTY (.ppk), inutilisable telle quelle. Ouvrez-la dans PuTTYgen, choisissez Conversions > Export OpenSSH key, puis collez la clé exportée.",
       "hostKey": "L’identité de ce serveur a changé depuis son enregistrement, donc rien n’a été envoyé. S’il a été réinstallé, supprimez-le dans les Réglages et ajoutez-le à nouveau.",
       "noKeyring": "Cet ordinateur n’a pas de trousseau de mots de passe (comme GNOME Keyring ou KWallet), le serveur n’a donc pas été enregistré. Sans trousseau, son mot de passe serait stocké là où toute personne utilisant cet ordinateur pourrait le lire.",
       "missing": "Saisissez un mot de passe ou une clé privée."

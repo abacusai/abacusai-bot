@@ -6027,6 +6027,7 @@
       "timeout": "Sunucu zamanında yanıt vermedi.",
       "passphrase": "Bu anahtar bir parola istiyor ya da parola yanlış.",
       "badKey": "Bu bir özel anahtar değil.",
+      "puttyKey": "Bu bir PuTTY anahtarı (.ppk) ve olduğu gibi kullanılamaz. PuTTYgen’de açın, Conversions > Export OpenSSH key’i seçin ve dışa aktarılan anahtarı yapıştırın.",
       "hostKey": "Bu sunucunun kimliği kaydedildiğinden beri değişti, bu yüzden hiçbir şey gönderilmedi. Yeniden kurulduysa Ayarlar’dan kaldırıp tekrar ekleyin.",
       "noKeyring": "Bu bilgisayarda bir parola anahtarlığı (GNOME Keyring veya KWallet gibi) yok, bu yüzden sunucu kaydedilmedi. Anahtarlık olmadan parolası, bu bilgisayarı kullanan herkesin okuyabileceği bir yerde saklanırdı.",
       "missing": "Bir parola ya da özel anahtar girin."

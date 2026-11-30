@@ -6,7 +6,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 
-import { Client, type ConnectConfig, type SFTPWrapper } from "ssh2";
+import ssh2, { Client, type ConnectConfig, type SFTPWrapper } from "ssh2";
 
 /**
  * A failure worded for the agent to pass on (in the user's language). `kind`
@@ -20,6 +20,7 @@ export type ServerErrorKind =
   | "timeout"
   | "passphrase"
   | "badKey"
+  | "puttyKey"
   | "hostKey"
   | "other";
 
@@ -141,6 +142,28 @@ export class ServerConnection {
     trusted: string | null,
     remember: (fingerprint: string) => void
   ): Promise<ServerConnection> {
+    // ssh2 reads only old PuTTY keys (v2, RSA/DSA); say how to convert the rest.
+    if (auth.key?.startsWith("PuTTY-User-Key-File-")) {
+      const parsed = ssh2.utils.parseKey(auth.key!, auth.passphrase);
+      if (
+        parsed instanceof Error &&
+        !/no passphrase|bad passphrase/i.test(parsed.message)
+      ) {
+        // A passphrase typed for a key that has none.
+        if (
+          auth.passphrase &&
+          !(ssh2.utils.parseKey(auth.key!) instanceof Error)
+        )
+          auth = { key: auth.key };
+        else
+          return Promise.reject(
+            new ServerError(
+              "This is a PuTTY key (.ppk), which can't be used as it is. Open it in PuTTYgen, choose Conversions > Export OpenSSH key, and paste the exported key instead.",
+              "puttyKey"
+            )
+          );
+      }
+    }
     const client = new Client();
     let seen: string | null = null;
     let changed = false;
@@ -148,7 +171,7 @@ export class ServerConnection {
       host: address.host,
       port: address.port,
       username: address.user,
-      readyTimeout: 20_000,
+      readyTimeout: 10_000,
       keepaliveInterval: 15_000,
       ...(auth.key
         ? { privateKey: auth.key, passphrase: auth.passphrase }

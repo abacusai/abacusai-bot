@@ -6235,6 +6235,7 @@
       "timeout": "Serwer nie odpowiedział na czas.",
       "passphrase": "Ten klucz wymaga hasła albo hasło jest błędne.",
       "badKey": "To nie jest klucz prywatny.",
+      "puttyKey": "To klucz PuTTY (.ppk), którego nie można użyć bezpośrednio. Otwórz go w PuTTYgen, wybierz Conversions > Export OpenSSH key i wklej wyeksportowany klucz.",
       "hostKey": "Tożsamość tego serwera zmieniła się od zapisania, więc nic nie zostało wysłane. Jeśli został zainstalowany od nowa, usuń go w Ustawieniach i dodaj ponownie.",
       "noKeyring": "Ten komputer nie ma pęku kluczy na hasła (takiego jak GNOME Keyring lub KWallet), więc serwer nie został zapisany. Bez niego hasło byłoby przechowywane tam, gdzie każdy użytkownik tego komputera mógłby je odczytać.",
       "missing": "Wpisz hasło albo klucz prywatny."

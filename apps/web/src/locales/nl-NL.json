@@ -6027,6 +6027,7 @@
       "timeout": "De server antwoordde niet op tijd.",
       "passphrase": "Deze sleutel heeft een wachtwoordzin nodig, of de wachtwoordzin klopt niet.",
       "badKey": "Dit is geen privésleutel.",
+      "puttyKey": "Dit is een PuTTY-sleutel (.ppk) die zo niet bruikbaar is. Open hem in PuTTYgen, kies Conversions > Export OpenSSH key en plak de geëxporteerde sleutel.",
       "hostKey": "De identiteit van deze server is veranderd sinds hij is opgeslagen, dus er is niets verstuurd. Als hij opnieuw is geïnstalleerd, verwijder hem in Instellingen en voeg hem opnieuw toe.",
       "noKeyring": "Deze computer heeft geen wachtwoordsleutelhanger (zoals GNOME Keyring of KWallet), dus de server is niet opgeslagen. Zonder sleutelhanger zou het wachtwoord worden bewaard waar iedereen die deze computer gebruikt het kan lezen.",
       "missing": "Voer een wachtwoord of een privésleutel in."

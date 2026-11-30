@@ -6027,6 +6027,7 @@
       "timeout": "服务器没有及时响应。",
       "passphrase": "这个密钥需要口令,或者口令不对。",
       "badKey": "这不是私钥。",
+      "puttyKey": "这是 PuTTY 密钥 (.ppk)，无法直接使用。请在 PuTTYgen 中打开，选择 Conversions > Export OpenSSH key，然后粘贴导出的密钥。",
       "hostKey": "这台服务器的身份在保存后发生了变化,因此没有发送任何内容。如果它重装过,请在设置中移除后重新添加。",
       "noKeyring": "这台电脑没有密码钥匙串(例如 GNOME Keyring 或 KWallet),所以没有保存这台服务器。没有钥匙串,它的密码会被存放在任何使用这台电脑的人都能读取的地方。",
       "missing": "请输入密码或私钥。"

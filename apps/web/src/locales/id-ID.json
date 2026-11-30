@@ -6027,6 +6027,7 @@
       "timeout": "Server tidak menjawab tepat waktu.",
       "passphrase": "Kunci ini memerlukan frasa sandi, atau frasa sandinya salah.",
       "badKey": "Ini bukan kunci privat.",
+      "puttyKey": "Ini kunci PuTTY (.ppk) yang tidak bisa dipakai apa adanya. Buka di PuTTYgen, pilih Conversions > Export OpenSSH key, lalu tempel kunci hasil ekspor.",
       "hostKey": "Identitas server ini berubah sejak disimpan, jadi tidak ada yang dikirim. Jika server dipasang ulang, hapus di Setelan lalu tambahkan lagi.",
       "noKeyring": "Komputer ini tidak memiliki keyring kata sandi (seperti GNOME Keyring atau KWallet), jadi server tidak disimpan. Tanpa itu, kata sandinya akan tersimpan di tempat yang bisa dibaca siapa pun yang memakai komputer ini.",
       "missing": "Masukkan kata sandi atau kunci privat."

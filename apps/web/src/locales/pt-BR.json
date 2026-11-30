@@ -6027,6 +6027,7 @@
       "timeout": "O servidor não respondeu a tempo.",
       "passphrase": "Esta chave precisa de uma frase secreta, ou a frase secreta está errada.",
       "badKey": "Isto não é uma chave privada.",
+      "puttyKey": "Esta é uma chave do PuTTY (.ppk) e não pode ser usada assim. Abra-a no PuTTYgen, escolha Conversions > Export OpenSSH key e cole a chave exportada.",
       "hostKey": "A identidade deste servidor mudou desde que foi salvo, então nada foi enviado. Se ele foi reinstalado, remova-o em Configurações e adicione de novo.",
       "noKeyring": "Este computador não tem um chaveiro de senhas (como GNOME Keyring ou KWallet), então o servidor não foi salvo. Sem ele, a senha ficaria guardada onde qualquer pessoa que use este computador poderia lê-la.",
       "missing": "Digite uma senha ou uma chave privada."
