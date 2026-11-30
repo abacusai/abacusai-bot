@@ -285,8 +285,10 @@ export const visibleWords = (html: string): number =>
     .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
 /**
- * Fewer words than this is a test page, not a document: a sub-agent printed
- * "Title / Hello" first and that one-page probe was handed over (30 Nov).
+ * Fewer words than this may be a test page: a sub-agent printed "Title /
+ * Hello" first and that one-page probe was handed over (30 Nov). It still
+ * prints (a certificate or a sign is short) but does not end the run, so a
+ * full print after it is the one kept.
  */
 const MIN_WORDS = { doc: 25, deck: 12 } as const;
 
@@ -352,7 +354,7 @@ export async function runDocsSystemTask(
     };
   }
 
-  const attempts: Array<{ html: string; made: MadeFile }> = [];
+  const attempts: Array<{ html: string; made: MadeFile; short: boolean }> = [];
   let final: MadeFile | null = null;
 
   const make = async (html: string, last: boolean): Promise<MadeFile> => {
@@ -451,17 +453,7 @@ export async function runDocsSystemTask(
           isError: true,
         };
       const words = visibleWords(html);
-      if (words < MIN_WORDS[kind])
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `Not printed: this page has only ${words} words, so it is a test page, not the document. Never print a test page: every print is the deliverable. Call print with the complete document.`,
-            },
-          ],
-          details: {},
-          isError: true,
-        };
+      const short = words < MIN_WORDS[kind];
       // A change that names a slide must change that slide: "make slide 4 a
       // chart" charted slide 3, and the deck was handed over as changed.
       if (previous != null && attempts.length === 0 && !unchangedChecked) {
@@ -480,15 +472,25 @@ export async function runDocsSystemTask(
           };
         }
       }
-      const last = attempts.length >= 1;
+      const last = attempts.some((attempt) => !attempt.short);
       let made = await make(html, last);
-      attempts.push({ html, made });
+      attempts.push({ html, made, short });
       if (!last && made.sendBack.length > 0)
         return {
           content: [
             {
               type: "text" as const,
               text: `Printed (${files(made)}), but the app found:\n- ${made.sendBack.join("\n- ")}\n\nFix these and call print once more with the complete HTML. That print is the last.`,
+            },
+          ],
+          details: {},
+        };
+      if (short && printFailure(made) == null)
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}). This print has only ${words} words; if this is a test page, print the full document now. If the request is for a page this short (a certificate, a sign, a title card), it is done: stop and say in one line what you made.`,
             },
           ],
           details: {},
