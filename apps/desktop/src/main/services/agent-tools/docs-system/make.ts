@@ -673,14 +673,13 @@ export const makeDocument = async (opts: {
   let prints = 0;
   const briefNumbers = briefValues(opts.brief);
   // A how-to the bot writes from general knowledge keeps its general numbers
-  // (a router's address, its bands). The check stays on once anything gives
-  // a figure: the user's words or files, or what the bot read. A read with no
-  // figure (a folder listing before a change) gives none (Mac, 30 Nov).
+  // (a router's address, its bands), unless the user's own words or files
+  // give a figure. What the bot read never counts here: it lists folders
+  // before every change (Mac, 30 Nov).
   const general =
     opts.ask.howTo &&
-    (opts.facts ?? opts.brief)
-      .split(READ_MARK)
-      .every((part) => briefFigures(part).length === 0);
+    briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
+      .length === 0;
   const checkFacts = opts.ask.genre !== "teaching" && !general;
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
