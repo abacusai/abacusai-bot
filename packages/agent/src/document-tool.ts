@@ -106,12 +106,11 @@ export function buildDocumentTool(
                   "True when the user wants a Word file (.docx) as well as, or instead of, the PDF.",
               })
             ),
-            how_to: Type.Optional(
-              Type.Boolean({
-                description:
-                  "True when the user asked for a guide, how-to or explainer you write from general knowledge, in any language: its general numbers (an address, a setting) stay. Leave it out for a document built on the user's own figures.",
-              })
-            ),
+            // Required: an optional flag was never set (DeepSeek Flash, Mac).
+            how_to: Type.Boolean({
+              description:
+                "True when the user asked for a guide, how-to or explainer you write from general knowledge, in any language: its general numbers (an address, a setting) stay. False for anything else, such as a document built on the user's own figures, a flyer, a letter or a report.",
+            }),
           }
         : {}),
       template: Type.Optional(
