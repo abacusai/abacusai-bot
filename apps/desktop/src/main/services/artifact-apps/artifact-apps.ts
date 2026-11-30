@@ -703,12 +703,22 @@ const uniqueTitle = (wanted: string, id: string): string => {
  * else the file origin every file preview shares.
  */
 const previewOrigins = async (source: Source): Promise<string[]> => {
-  const page = join(source.dir, source.entry);
+  // A loopback origin keeps one localStorage for every server that ever had
+  // its port: only an origin known to be this page's (served for its folder
+  // now, or where it was presented in this run), never another app's rows.
   const origins: string[] = [];
-  for (const url of [source.url, servedUrlOf(page)])
-    if (url != null) origins.push(new URL(await revivePreview(url)).origin);
+  const now = servedUrlOf(join(source.dir, source.entry));
+  const servedDir = now == null ? null : servedDirectoryNow(now);
+  if (servedDir != null && realDir(servedDir) === realDir(source.dir))
+    origins.push(new URL(now!).origin);
+  for (const origin of presentedOrigins.get(pageKey(source)) ?? [])
+    if (new URL(await revivePreview(`${origin}/`)).origin === origin)
+      origins.push(origin);
   return origins.length > 0 ? [...new Set(origins)] : ["file://"];
 };
+
+/** The origins each page was presented at in this run (in memory only). */
+const presentedOrigins = new Map<string, Set<string>>();
 
 const readOriginStorage = async (
   origin: string
@@ -899,6 +909,11 @@ export const presentPage = async (
   if (source == null) return { created: false };
   const presented = readPresented();
   const key = pageKey(source);
+  if (source.url != null)
+    presentedOrigins.set(
+      key,
+      (presentedOrigins.get(key) ?? new Set()).add(new URL(source.url).origin)
+    );
   // Shown before as something else: the user may have typed rows into it.
   const shownBefore = presented[key] != null;
   presented[key] = {

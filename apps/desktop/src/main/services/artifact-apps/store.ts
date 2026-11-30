@@ -265,7 +265,13 @@ export const agentBrowserRunEnded = (): void => {
   beforeTest.clear();
 };
 
-const write = (id: string, from: WebContents, change: (s: Store) => void) => {
+const write = (
+  id: string,
+  from: WebContents,
+  change: (s: Store) => void,
+  /** The page's own user gesture came with it. */
+  gesture: boolean
+) => {
   // A view still showing data another view has changed since: its write
   // (an autosave, a first click) would undo the newer rows. Dropped; the
   // view reloads with the newest data instead.
@@ -290,7 +296,10 @@ const write = (id: string, from: WebContents, change: (s: Store) => void) => {
   const changed = [
     ...new Set([...Object.keys(old), ...Object.keys(store)]),
   ].filter((key) => JSON.stringify(old[key]) !== JSON.stringify(store[key]));
-  const byAgent = testRuns > 0 && agentActing(from);
+  // While the agent tests pages, a write in a view it drives is the user's only
+  // with their own gesture: an agent click that saves later (a timer) is not.
+  const byAgent =
+    testRuns > 0 && agentDrives(from) && (agentActing(from) || !gesture);
   if (byAgent) {
     // The agent's test rows: put back when its run ends.
     if (!beforeTest.has(id)) beforeTest.set(id, new Map());
@@ -367,25 +376,38 @@ export const serveStore = (
       if (typeof value === "string") strings[key] = value;
     event.returnValue = strings;
   });
-  contents.ipc.on("artifact-app:ls-set", (event, key: unknown, value) => {
-    const id = appOf(event);
-    if (id == null) return;
-    try {
-      write(id, contents, (store) => {
-        if (value === null) delete store[validKey(key)];
-        else store[validKey(key)] = String(value);
-      });
-    } catch (error) {
-      console.warn("[installed-app]", (error as Error).message);
+  contents.ipc.on(
+    "artifact-app:ls-set",
+    (event, key: unknown, value, gesture: unknown) => {
+      const id = appOf(event);
+      if (id == null) return;
+      try {
+        write(
+          id,
+          contents,
+          (store) => {
+            if (value === null) delete store[validKey(key)];
+            else store[validKey(key)] = String(value);
+          },
+          gesture === true
+        );
+      } catch (error) {
+        console.warn("[installed-app]", (error as Error).message);
+      }
     }
-  });
-  contents.ipc.on("artifact-app:ls-clear", (event) => {
+  );
+  contents.ipc.on("artifact-app:ls-clear", (event, gesture: unknown) => {
     const id = appOf(event);
     if (id == null) return;
-    write(id, contents, (store) => {
-      for (const key of Object.keys(store))
-        if (typeof store[key] === "string") delete store[key];
-    });
+    write(
+      id,
+      contents,
+      (store) => {
+        for (const key of Object.keys(store))
+          if (typeof store[key] === "string") delete store[key];
+      },
+      gesture === true
+    );
   });
   contents.ipc.handle("artifact-app:store-get", (event, key: unknown) => {
     const value = load(need(appOf(event)))[validKey(key)];
@@ -396,13 +418,19 @@ export const serveStore = (
   );
   contents.ipc.handle(
     "artifact-app:store-set",
-    (event, key: unknown, value: unknown) => {
+    (event, key: unknown, value: unknown, gesture: unknown) => {
       const id = need(appOf(event));
-      write(id, contents, (store) => {
-        if (value === null || value === undefined) delete store[validKey(key)];
-        else
-          store[validKey(key)] = JSON.parse(JSON.stringify(value)) as unknown;
-      });
+      write(
+        id,
+        contents,
+        (store) => {
+          if (value === null || value === undefined)
+            delete store[validKey(key)];
+          else
+            store[validKey(key)] = JSON.parse(JSON.stringify(value)) as unknown;
+        },
+        gesture === true
+      );
     }
   );
 };
