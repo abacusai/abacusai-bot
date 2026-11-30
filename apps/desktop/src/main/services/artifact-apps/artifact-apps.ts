@@ -219,8 +219,15 @@ const realDir = (dir: string): string => {
 };
 
 /** `inner` is `outer` or inside it. */
-const within = (outer: string, inner: string): boolean =>
-  inner === outer || inner.startsWith(`${outer}${sep}`);
+const within = (outer: string, inner: string): boolean => {
+  // Windows paths ignore case: C: and c: name one drive.
+  const fold = (p: string) =>
+    process.platform === "win32" ? p.toLowerCase() : p;
+  return (
+    fold(inner) === fold(outer) ||
+    fold(inner).startsWith(`${fold(outer)}${sep}`)
+  );
+};
 
 const hash16 = (text: string): string =>
   createHash("sha256").update(text).digest("hex").slice(0, 16);
@@ -1306,18 +1313,27 @@ export const undoLastChange = (id: string): boolean => {
   const at = entry.versions.indexOf(entry.current);
   if (at <= 0) return false;
   const dropped = entry.current;
+  const back = entry.versions[at - 1]!;
+  // The page's own folder first: if that fails, it gets the dropped version
+  // again and nothing changes, so Undo is never half done.
+  try {
+    writeBack(entry, back, dropped);
+  } catch (error) {
+    console.warn("[installed-app] undo not written back", id, error);
+    try {
+      writeBack(entry, dropped, back);
+    } catch {
+      // As it was: the next update reads the folder again.
+    }
+    return false;
+  }
   entry.versions.splice(at, 1);
-  entry.current = entry.versions[at - 1]!;
+  entry.current = back;
   entry.seen = entry.current;
   // The agent's next edit starts a new change: it never lands in the version
   // the user went back to.
   entry.changeBy = null;
   entry.changeStartedAt = 0;
-  try {
-    writeBack(entry, entry.current, dropped);
-  } catch (error) {
-    console.warn("[installed-app] undo not written back", id, error);
-  }
   saveRegistry();
   rmSync(versionDir(id, dropped), { recursive: true, force: true });
   reloadWindow(id);
