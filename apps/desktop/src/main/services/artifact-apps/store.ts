@@ -38,12 +38,17 @@ let onFull: (id: string) => void = () => undefined;
  * Set once by artifact-apps.ts: where installed apps keep their files, and
  * who tells the user when a write is refused for size.
  */
+/** How a view is reloaded (artifact-apps: what the user was typing kept). */
+let reloadView = (view: WebContents): void => view.reload();
+
 export const setStoreRoot = (
   root: string,
-  full: (id: string) => void = () => undefined
+  full: (id: string) => void = () => undefined,
+  reload?: (view: WebContents) => void
 ): void => {
   rootDir = root;
   onFull = full;
+  if (reload) reloadView = reload;
 };
 
 const dataDir = (id: string): string => join(rootDir, id, "data");
@@ -223,12 +228,20 @@ export const agentBrowserRunEnded = (): void => {
       else store[key] = value;
     flush(id);
     for (const view of viewers.get(id) ?? [])
-      if (!view.isDestroyed()) view.reload();
+      if (!view.isDestroyed()) reloadView(view);
   }
   beforeTest.clear();
 };
 
 const write = (id: string, from: WebContents, change: (s: Store) => void) => {
+  // A view still showing data another view has changed since: its write
+  // (an autosave, a first click) would undo the newer rows. Dropped; the
+  // view reloads with the newest data instead.
+  if (stale.has(from)) {
+    stale.delete(from);
+    reloadView(from);
+    return;
+  }
   const store = load(id);
   const before = JSON.stringify(store);
   const old = JSON.parse(before) as Store;
@@ -290,7 +303,7 @@ export const serveStore = (
   contents.on("focus", () => {
     if (!stale.has(contents)) return;
     stale.delete(contents);
-    contents.reload();
+    reloadView(contents);
   });
   const appOf = (
     event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent

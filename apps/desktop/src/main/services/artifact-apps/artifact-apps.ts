@@ -1518,16 +1518,20 @@ const warnedFull = new Set<string>();
 
 export const startInstalledApps = (appDeps: AppsDeps): void => {
   deps = appDeps;
-  setStoreRoot(root(), (dataId) => {
-    const entry = installedApps().find((a) => dataOf(a) === dataId);
-    console.warn("[installed-app] data over 5 MB not saved", dataId);
-    if (warnedFull.has(dataId)) return;
-    warnedFull.add(dataId);
-    void dialog.showMessageBox({
-      type: "warning",
-      message: nativeT("installedAppDataFull", { name: entry?.title ?? "" }),
-    });
-  });
+  setStoreRoot(
+    root(),
+    (dataId) => {
+      const entry = installedApps().find((a) => dataOf(a) === dataId);
+      console.warn("[installed-app] data over 5 MB not saved", dataId);
+      if (warnedFull.has(dataId)) return;
+      warnedFull.add(dataId);
+      void dialog.showMessageBox({
+        type: "warning",
+        message: nativeT("installedAppDataFull", { name: entry?.title ?? "" }),
+      });
+    },
+    reloadKeepingTyped
+  );
   // Written at this build's first start, before any page is kept.
   keptSince();
   // An earlier build wrote the uninstaller's list as UTF-8: written again now.
@@ -1614,20 +1618,25 @@ const putTyped = (typed: unknown): string => `((t) => {
   if (text(f)) f.focus();
 })(${JSON.stringify(typed)})`;
 
+/** Reloads a view's page, putting back what the user was typing. */
+const reloadKeepingTyped = (contents: WebContents): void => {
+  if (contents.isDestroyed()) return;
+  void contents
+    .executeJavaScript(TYPED_FIELDS)
+    .catch(() => null)
+    .then((typed: { fields?: unknown[] } | null) => {
+      if (contents.isDestroyed()) return;
+      if (typed?.fields?.length)
+        contents.once("did-finish-load", () => {
+          contents.executeJavaScript(putTyped(typed)).catch(() => {});
+        });
+      contents.reload();
+    });
+};
+
 const reloadWindow = (id: string): void => {
   const contents = views.get(id);
-  if (contents && !contents.isDestroyed())
-    void contents
-      .executeJavaScript(TYPED_FIELDS)
-      .catch(() => null)
-      .then((typed: { fields?: unknown[] } | null) => {
-        if (contents.isDestroyed()) return;
-        if (typed?.fields?.length)
-          contents.once("did-finish-load", () => {
-            contents.executeJavaScript(putTyped(typed)).catch(() => {});
-          });
-        contents.reload();
-      });
+  if (contents) reloadKeepingTyped(contents);
   refreshMenu(id);
 };
 
