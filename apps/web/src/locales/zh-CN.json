@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "允许代理在此对话中操作 {{name}} 吗?",
+      "titleChat": "允许智能体在聊天“{{chat}}”中操作 {{name}} 吗?",
       "detail": "它会登录 {{address}} 并在那里运行命令。每条命令都会显示在此对话中。",
       "allow": "在此对话中允许",
       "deny": "不允许"
@@ -5998,7 +5999,15 @@
       "passphrase": "密钥口令",
       "save": "检查并保存",
       "checking": "正在检查…",
-      "cancel": "取消"
+      "cancel": "取消",
+      "agentSays": "智能体说:",
+      "trustTitle": "这是你的服务器吗?",
+      "fingerprint": "它的身份(主机密钥):{{fingerprint}}",
+      "trustSave": "信任并保存",
+      "replaceTitle": "替换服务器 {{name}}?",
+      "replaceFrom": "当前保存为 {{old}}。保存后将替换为上面的地址。",
+      "replaceSave": "替换并保存",
+      "back": "返回"
     },
     "settings": {
       "title": "服务器",

@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "Izinkan agen bekerja di {{name}} dalam chat ini?",
+      "titleChat": "Izinkan agen bekerja di {{name}} dalam chat “{{chat}}”?",
       "detail": "Agen akan masuk ke {{address}} dan menjalankan perintah di sana. Setiap perintah tampil di chat ini.",
       "allow": "Izinkan di chat ini",
       "deny": "Jangan izinkan"
@@ -5998,7 +5999,15 @@
       "passphrase": "Frasa sandi kunci",
       "save": "Periksa dan simpan",
       "checking": "Memeriksa…",
-      "cancel": "Batal"
+      "cancel": "Batal",
+      "agentSays": "Kata agen:",
+      "trustTitle": "Apakah ini server Anda?",
+      "fingerprint": "Identitasnya (kunci host): {{fingerprint}}",
+      "trustSave": "Percayai dan simpan",
+      "replaceTitle": "Ganti server {{name}}?",
+      "replaceFrom": "Saat ini tersimpan sebagai {{old}}. Menyimpan akan menggantinya dengan alamat di atas.",
+      "replaceSave": "Ganti dan simpan",
+      "back": "Kembali"
     },
     "settings": {
       "title": "Server",

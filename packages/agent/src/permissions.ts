@@ -341,6 +341,14 @@ export function repairEscapedPaths(
       nativeDriveCommand(input.command, cwd, exists) ?? input.command;
 }
 
+/**
+ * The server tools that change a server, under the name the desktop
+ * advertises and the `agent-tools_` one older sessions may still use.
+ */
+const SERVER_CHANGE_TOOLS = ["server_run", "server_write_file"].flatMap(
+  (name) => [name, `agent-tools_${name}`]
+);
+
 /** Tools that change something on disk or run code. */
 const MUTATING_TOOLS = new Set([
   "write",
@@ -378,6 +386,9 @@ const MUTATING_TOOLS = new Set([
   // A fetch and a write at once, and what lands is text this agent will then
   // follow.
   "skill_add",
+  // Commands and writes on the user's own servers (desktop services/servers):
+  // plan mode refuses them and Supervised asks each time (gateServerTool).
+  ...SERVER_CHANGE_TOOLS,
 ]);
 
 /**
@@ -584,6 +595,9 @@ export function gateToolCall(tool: ToolRequest, options: GateOptions): Gate {
         "Do not ask them to flip a switch themselves.",
     };
   }
+
+  if (SERVER_CHANGE_TOOLS.includes(tool.name))
+    return gateServerTool(tool, options);
 
   // bash and web_fetch have their own, narrower allowance stores; a blanket
   // tool-level "always allow" would approve every command and every host.
@@ -1168,6 +1182,32 @@ function buildHandOffRequest(
     title: String(tool.input.title ?? "").trim(),
     brief: String(tool.input.prompt ?? "").trim(),
     ownCheckout,
+  };
+}
+
+/**
+ * A command or a write on one of the user's servers. Accept-edits waves it
+ * through: the desktop's once-per-server card in the chat still asks first
+ * (as in Auto). Supervised asks every time, on a card with the exact command
+ * or file, and never with a tool-wide "always", which would approve every
+ * command on every server.
+ */
+function gateServerTool(tool: ToolRequest, options: GateOptions): Gate {
+  if (options.mode === AgentMode.AcceptEdits) return { kind: "allow" };
+  const server = String(tool.input.server ?? "");
+  const write = tool.name.endsWith("server_write_file");
+  const detail = write
+    ? `${String(tool.input.path ?? "")} (${String(tool.input.content ?? "").length} characters)`
+    : `${tool.input.sudo === true ? "sudo " : ""}${String(tool.input.command ?? "")}`;
+  return {
+    kind: "ask",
+    request: {
+      type: "generic",
+      tool,
+      displayName: tool.name,
+      toolName: tool.name,
+      inputSummary: `[${server}] ${write ? "write " : "$ "}${detail}`,
+    },
   };
 }
 

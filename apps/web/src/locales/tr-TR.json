@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "Ajanın bu sohbette {{name}} üzerinde çalışmasına izin verilsin mi?",
+      "titleChat": "Ajan “{{chat}}” sohbetinde {{name}} üzerinde çalışsın mı?",
       "detail": "{{address}} adresine giriş yapıp orada komutlar çalıştıracak. Her komut bu sohbette görünür.",
       "allow": "Bu sohbette izin ver",
       "deny": "İzin verme"
@@ -5998,7 +5999,15 @@
       "passphrase": "Anahtar parolası",
       "save": "Kontrol et ve kaydet",
       "checking": "Kontrol ediliyor…",
-      "cancel": "İptal"
+      "cancel": "İptal",
+      "agentSays": "Ajanın söylediği:",
+      "trustTitle": "Bu sizin sunucunuz mu?",
+      "fingerprint": "Kimliği (ana bilgisayar anahtarı): {{fingerprint}}",
+      "trustSave": "Güven ve kaydet",
+      "replaceTitle": "{{name}} sunucusu değiştirilsin mi?",
+      "replaceFrom": "Şu an {{old}} olarak kayıtlı. Kaydetmek onu yukarıdaki adresle değiştirir.",
+      "replaceSave": "Değiştir ve kaydet",
+      "back": "Geri"
     },
     "settings": {
       "title": "Sunucular",

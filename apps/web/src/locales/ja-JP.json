@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "このチャットで {{name}} での作業をエージェントに許可しますか?",
+      "titleChat": "チャット「{{chat}}」で、エージェントが {{name}} で作業することを許可しますか?",
       "detail": "エージェントは {{address}} にサインインしてコマンドを実行します。各コマンドはこのチャットに表示されます。",
       "allow": "このチャットで許可",
       "deny": "許可しない"
@@ -5998,7 +5999,15 @@
       "passphrase": "鍵のパスフレーズ",
       "save": "確認して保存",
       "checking": "確認中…",
-      "cancel": "キャンセル"
+      "cancel": "キャンセル",
+      "agentSays": "エージェントからのメッセージ:",
+      "trustTitle": "これはあなたのサーバーですか?",
+      "fingerprint": "サーバーの識別情報(ホストキー): {{fingerprint}}",
+      "trustSave": "信頼して保存",
+      "replaceTitle": "サーバー {{name}} を置き換えますか?",
+      "replaceFrom": "現在は {{old}} として保存されています。保存すると上のアドレスに置き換わります。",
+      "replaceSave": "置き換えて保存",
+      "back": "戻る"
     },
     "settings": {
       "title": "サーバー",

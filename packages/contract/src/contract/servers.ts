@@ -40,12 +40,21 @@ export const servers = {
         requestId: v.string(),
         conversationKey: ConversationKeySchema,
         server: v.nullable(ServerFormSchema),
+        /** The host key the user confirmed on the form; absent on the first step. */
+        trust: v.optional(v.string()),
       })
     )
     .output(
       type<{
         /** `kind` picks servers.errors.<kind>; `message` is the English fallback. */
-        problem: { kind: string; message: string } | null;
+        problem: {
+          kind: string;
+          message: string;
+          /** `confirm`: the server's host key, for the user to check. */
+          fingerprint?: string;
+          /** `confirm` when the name is taken: the saved server's user@host:port. */
+          replaces?: string;
+        } | null;
       }>()
     ),
 };

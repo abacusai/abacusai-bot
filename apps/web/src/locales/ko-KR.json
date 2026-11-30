@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "이 채팅에서 에이전트가 {{name}}에서 작업하도록 허용할까요?",
+      "titleChat": "“{{chat}}” 채팅에서 에이전트가 {{name}}에서 작업하도록 허용할까요?",
       "detail": "에이전트가 {{address}}에 로그인해 명령을 실행합니다. 모든 명령은 이 채팅에 표시됩니다.",
       "allow": "이 채팅에서 허용",
       "deny": "허용 안 함"
@@ -5998,7 +5999,15 @@
       "passphrase": "키 암호 문구",
       "save": "확인 후 저장",
       "checking": "확인 중…",
-      "cancel": "취소"
+      "cancel": "취소",
+      "agentSays": "에이전트의 말:",
+      "trustTitle": "내 서버가 맞나요?",
+      "fingerprint": "서버 식별 정보(호스트 키): {{fingerprint}}",
+      "trustSave": "신뢰하고 저장",
+      "replaceTitle": "{{name}} 서버를 바꿀까요?",
+      "replaceFrom": "지금은 {{old}}(으)로 저장되어 있습니다. 저장하면 위 주소로 바뀝니다.",
+      "replaceSave": "바꾸고 저장",
+      "back": "뒤로"
     },
     "settings": {
       "title": "서버",

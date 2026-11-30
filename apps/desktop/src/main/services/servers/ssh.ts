@@ -4,7 +4,7 @@
  * commands with a time limit and an output cap, and files over SFTP. Secrets
  * reach only ssh2's authentication and a command's stdin, never its argv.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { Client, type ConnectConfig, type SFTPWrapper } from "ssh2";
 
@@ -185,24 +185,43 @@ export class ServerConnection {
   }
 
   /**
-   * Runs `command` through `sh -c` under `timeout`, with `input` on stdin.
-   * Output (stdout and stderr together) is capped to `cap` characters.
+   * Runs `command` through `sh -c` with `input` on stdin, stopped after
+   * `seconds`: by `timeout` where the server has it, else by a shell
+   * watchdog (macOS, minimal images). Output (stdout and stderr together) is
+   * capped to `cap` characters.
    */
   run(
     command: string,
     { seconds, cap, input }: { seconds: number; cap: number; input?: string }
   ): Promise<RunResult> {
-    const quoted = `'${command.replaceAll("'", `'\\''`)}'`;
-    const wrapped = `timeout -k 5 ${seconds} sh -c ${quoted}`;
+    const inner = shQuote(command);
+    const script = [
+      `if command -v timeout >/dev/null 2>&1; then exec timeout -k 5 ${seconds} sh -c ${inner}; fi`,
+      // `<&0`: a background job's stdin would otherwise be /dev/null.
+      `s=$(date +%s); sh -c ${inner} <&0 & p=$!`,
+      // The command's whole tree, children first: killing the shell alone
+      // would leave what it started running.
+      `kt() { for c in $(ps -A -o pid= -o ppid= | awk -v p="$1" '$2==p{print $1}'); do kt "$c" "$2"; done; kill -"$2" "$1"; }`,
+      `( sleep ${seconds}; kt $p TERM; sleep 5; kt $p KILL ) >/dev/null 2>&1 & w=$!`,
+      `wait $p; c=$?; kill $w 2>/dev/null`,
+      `[ $(( $(date +%s) - s )) -ge ${seconds} ] && [ $c -gt 128 ] && c=124`,
+      "exit $c",
+    ].join("\n");
+    const wrapped = `sh -c ${shQuote(script)}`;
     return new Promise((resolve, reject) => {
       this.client.exec(wrapped, (error, channel) => {
         if (error) return reject(friendly(error, this.name));
         const output = new Capped(Math.floor(cap / 2));
         let timedOut = false;
-        // The remote `timeout` stops it; this is for a server without one.
+        // The server stops it; this is for one that does not answer.
         const guard = setTimeout(
           () => {
             timedOut = true;
+            try {
+              channel.signal("KILL");
+            } catch {
+              // Not every server takes signals; closing still ends the wait.
+            }
             channel.close();
           },
           (seconds + 10) * 1000
@@ -256,14 +275,46 @@ export class ServerConnection {
     }
   }
 
+  /**
+   * Writes the whole file at once: a temporary file beside it with the old
+   * one's mode, then renamed over it, so a dropped connection never leaves
+   * half a page. A link is written through to the file it points at. Where
+   * the folder takes no new file (or the server has no atomic rename), the
+   * file is written in place.
+   */
   async writeFile(path: string, data: string): Promise<void> {
     const sftp = await this.sftp();
-    try {
-      await new Promise<void>((resolve, reject) =>
-        sftp.writeFile(path, data, (error) =>
-          error ? reject(error) : resolve()
-        )
+    const call = <T>(
+      start: (done: (error: Error | undefined, value?: T) => void) => void
+    ) =>
+      new Promise<T>((resolve, reject) =>
+        start((error, value) => (error ? reject(error) : resolve(value as T)))
       );
+    try {
+      const link = await call<{ isSymbolicLink(): boolean }>((done) =>
+        sftp.lstat(path, done)
+      ).catch(() => null);
+      const target = link?.isSymbolicLink()
+        ? await call<string>((done) => sftp.realpath(path, done))
+        : path;
+      const mode = await call<{ mode: number }>((done) =>
+        sftp.stat(target, done)
+      ).then(
+        (stats) => stats.mode & 0o7777,
+        () => null
+      );
+      const slash = target.lastIndexOf("/");
+      const temp = `${target.slice(0, slash + 1)}.${target.slice(slash + 1)}.abacusai-${randomBytes(4).toString("hex")}.tmp`;
+      try {
+        await call((done) =>
+          sftp.writeFile(temp, data, { mode: mode ?? 0o644 }, done)
+        );
+        if (mode != null) await call((done) => sftp.chmod(temp, mode, done));
+        await call((done) => sftp.ext_openssh_rename(temp, target, done));
+      } catch {
+        await call((done) => sftp.unlink(temp, done)).catch(() => undefined);
+        await call((done) => sftp.writeFile(target, data, done));
+      }
     } catch (error) {
       throw sftpError(error, path);
     } finally {
@@ -275,6 +326,10 @@ export class ServerConnection {
     this.client.end();
   }
 }
+
+/** One POSIX shell word. */
+export const shQuote = (value: string): string =>
+  `'${value.replaceAll("'", `'\\''`)}'`;
 
 const sftpError = (error: unknown, path: string): Error => {
   if (error instanceof ServerError) return error;

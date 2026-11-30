@@ -21,7 +21,8 @@ export const serversRouter = impl.servers.router({
     problem: await servers(context, "servers.answerForm").answerForm(
       input.requestId,
       input.conversationKey,
-      input.server
+      input.server,
+      input.trust
     ),
   })),
 });

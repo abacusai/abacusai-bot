@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "Deixar o agente trabalhar em {{name}} nesta conversa?",
+      "titleChat": "Deixar o agente trabalhar em {{name}} no chat “{{chat}}”?",
       "detail": "Ele vai entrar em {{address}} e executar comandos lá. Cada comando aparece nesta conversa.",
       "allow": "Permitir nesta conversa",
       "deny": "Não permitir"
@@ -5998,7 +5999,15 @@
       "passphrase": "Frase secreta da chave",
       "save": "Verificar e salvar",
       "checking": "Verificando…",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "agentSays": "O agente diz:",
+      "trustTitle": "Este é o seu servidor?",
+      "fingerprint": "A identidade dele (chave do host): {{fingerprint}}",
+      "trustSave": "Confiar e salvar",
+      "replaceTitle": "Substituir o servidor {{name}}?",
+      "replaceFrom": "Salvo agora como {{old}}. Ao salvar, ele é substituído pelo endereço acima.",
+      "replaceSave": "Substituir e salvar",
+      "back": "Voltar"
     },
     "settings": {
       "title": "Servidores",

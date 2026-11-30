@@ -779,6 +779,10 @@ type CreatedRoutine = Routine & Pick<RoutineListItem, "hosted">;
 
 /** Routine runs whose fire is kept for their sends; far more than run at once. */
 /** How far back a routine's runs show what it reaches besides a chat app. */
+/** An unpackaged test run on Linux with no keyring may save servers in plain text. */
+const basicSecretsForTests = (): boolean =>
+  process.env.ABACUSAI_BOT_SERVERS_BASIC_SECRETS === "1";
+
 const ROUTINE_RUNS_FOR_REACH = 5;
 const ROUTINE_FIRES_KEPT = 200;
 /** On an install with the next step, how long a routine runs before the free plan's 24/7 line. */
@@ -1083,24 +1087,29 @@ export class ServiceHost {
         : new RemoteServers({
             file: () => path.join(app.getPath("userData"), "servers.json"),
             canSeal: () => {
-              // Linux with no keyring: refused, unless a test run opts into
-              // Electron's plain-text fallback (never for real users).
-              if (
-                process.platform === "linux" &&
-                process.env.ABACUSAI_BOT_SERVERS_BASIC_SECRETS === "1"
-              )
-                safeStorage.setUsePlainTextEncryption(true);
+              // Linux with no keyring: refused. An unpackaged test run may
+              // opt into Electron's plain-text fallback; a shipped app never.
+              if (process.platform === "linux") {
+                if (!app.isPackaged && basicSecretsForTests())
+                  safeStorage.setUsePlainTextEncryption(true);
+                else if (
+                  safeStorage.getSelectedStorageBackend() === "basic_text"
+                )
+                  return false;
+              }
               return safeStorage.isEncryptionAvailable();
             },
             seal: (text) => safeStorage.encryptString(text).toString("base64"),
             unseal: (sealed) => {
-              if (process.env.ABACUSAI_BOT_SERVERS_BASIC_SECRETS === "1")
+              if (!app.isPackaged && basicSecretsForTests())
                 safeStorage.setUsePlainTextEncryption(true);
               return safeStorage.decryptString(Buffer.from(sealed, "base64"));
             },
             emitEvent: (event) => this.emitEvent(event),
             conversationKeyForSession: (sessionId) =>
               this.conversationKeyForSession(sessionId),
+            chatTitle: (sessionId) =>
+              this.agentSessionManagerService.get(sessionId)?.label ?? null,
             isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
             ask: (fields, sessionId) =>
               this.builtinToolPermissions.askOnCard(fields, sessionId),

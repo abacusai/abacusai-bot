@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "允許代理在此對話中操作 {{name}} 嗎?",
+      "titleChat": "允許代理程式在聊天「{{chat}}」中操作 {{name}} 嗎?",
       "detail": "它會登入 {{address}} 並在那裡執行指令。每個指令都會顯示在此對話中。",
       "allow": "在此對話中允許",
       "deny": "不允許"
@@ -5998,7 +5999,15 @@
       "passphrase": "金鑰密語",
       "save": "檢查並儲存",
       "checking": "正在檢查…",
-      "cancel": "取消"
+      "cancel": "取消",
+      "agentSays": "代理程式說:",
+      "trustTitle": "這是你的伺服器嗎?",
+      "fingerprint": "它的身分(主機金鑰):{{fingerprint}}",
+      "trustSave": "信任並儲存",
+      "replaceTitle": "要取代伺服器 {{name}} 嗎?",
+      "replaceFrom": "目前儲存為 {{old}}。儲存後會改成上方的位址。",
+      "replaceSave": "取代並儲存",
+      "back": "返回"
     },
     "settings": {
       "title": "伺服器",

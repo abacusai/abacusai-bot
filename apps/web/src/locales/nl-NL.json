@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "Mag de agent in deze chat op {{name}} werken?",
+      "titleChat": "Mag de agent in de chat ‘{{chat}}’ op {{name}} werken?",
       "detail": "Hij logt in op {{address}} en voert daar opdrachten uit. Elke opdracht verschijnt in deze chat.",
       "allow": "Toestaan in deze chat",
       "deny": "Niet toestaan"
@@ -5998,7 +5999,15 @@
       "passphrase": "Wachtwoordzin van de sleutel",
       "save": "Controleren en opslaan",
       "checking": "Controleren…",
-      "cancel": "Annuleren"
+      "cancel": "Annuleren",
+      "agentSays": "De agent zegt:",
+      "trustTitle": "Is dit jouw server?",
+      "fingerprint": "Zijn identiteit (hostsleutel): {{fingerprint}}",
+      "trustSave": "Vertrouwen en opslaan",
+      "replaceTitle": "De server {{name}} vervangen?",
+      "replaceFrom": "Nu opgeslagen als {{old}}. Bij opslaan wordt hij vervangen door het adres hierboven.",
+      "replaceSave": "Vervangen en opslaan",
+      "back": "Terug"
     },
     "settings": {
       "title": "Servers",

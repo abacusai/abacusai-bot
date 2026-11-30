@@ -1,5 +1,5 @@
 import type { BrowserPermissionRequest } from "@abacus-ai/contract/contracts";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { followNotice } from "#renderer/data/queries/notices";
@@ -57,17 +57,33 @@ export const BrowserAskHost = () => {
         }
       />
     );
+  // The chat is named: a card from a chat in the background must not read
+  // as this one's.
+  const askTitle =
+    ask.remoteServer == null
+      ? ""
+      : ask.remoteChat
+        ? t("servers.ask.titleChat", {
+            name: ask.remoteServer,
+            chat: ask.remoteChat,
+          })
+        : t("servers.ask.title", { name: ask.remoteServer });
   if (ask.remoteServer != null)
     return (
       <section
         role="dialog"
-        aria-label={t("servers.ask.title", { name: ask.remoteServer })}
+        aria-label={askTitle}
         className="bg-popover text-popover-foreground fixed right-6 bottom-6 z-50 flex max-w-md flex-col gap-3 rounded-xl border p-4 shadow-lg"
       >
-        <h2 className="font-semibold">
-          {t("servers.ask.title", { name: ask.remoteServer })}
-        </h2>
+        <h2 className="font-semibold">{askTitle}</h2>
         <p>{t("servers.ask.detail", { address: ask.summary })}</p>
+        {ask.remoteHostKey ? (
+          <p className="text-muted-foreground font-mono text-xs break-all">
+            {t("servers.form.fingerprint", {
+              fingerprint: ask.remoteHostKey,
+            })}
+          </p>
+        ) : null}
         {error ? <p role="alert">{error}</p> : null}
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void respond("allow")}>
@@ -142,7 +158,14 @@ const ServerFormCard = ({
   const [passphrase, setPassphrase] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const answer = async (save: boolean) => {
+  const [keyFocused, setKeyFocused] = useState(false);
+  // After the first sign-in: the host key (and the server it would replace)
+  // for the user to check before anything is saved.
+  const [confirm, setConfirm] = useState<{
+    fingerprint: string;
+    replaces?: string;
+  } | null>(null);
+  const answer = async (save: boolean, trust?: string) => {
     setBusy(true);
     setProblem(null);
     try {
@@ -160,8 +183,14 @@ const ServerFormCard = ({
                 : { password }),
             }
           : null,
+        ...(trust ? { trust } : {}),
       });
-      if (problem)
+      if (problem?.kind === "confirm")
+        setConfirm({
+          fingerprint: problem.fingerprint ?? "",
+          ...(problem.replaces ? { replaces: problem.replaces } : {}),
+        });
+      else if (problem)
         setProblem(
           // A known failure in the user's language; an unforeseen one as SSH said it.
           i18n.exists(`servers.errors.${problem.kind}`)
@@ -199,70 +228,138 @@ const ServerFormCard = ({
       aria-label={t("servers.form.title")}
       className="bg-popover text-popover-foreground fixed right-6 bottom-6 z-50 flex max-h-[80vh] w-96 max-w-[calc(100vw-3rem)] flex-col gap-3 overflow-y-auto rounded-xl border p-4 shadow-lg"
     >
-      <h2 className="font-semibold">{t("servers.form.title")}</h2>
-      {ask.summary ? <p className="text-sm">{ask.summary}</p> : null}
-      <p className="text-muted-foreground text-xs">
-        {t("servers.form.private")}
-      </p>
-      {field("name", t("servers.form.name"), name, setName)}
-      {field("host", t("servers.form.host"), host, setHost)}
-      <div className="grid grid-cols-[1fr_6rem] gap-2">
-        {field("user", t("servers.form.user"), user, setUser)}
-        {field("port", t("servers.form.port"), port, setPort)}
-      </div>
-      {field(
-        "password",
-        t("servers.form.password"),
-        password,
-        setPassword,
-        "password"
-      )}
-      <label className="flex flex-col gap-1 text-sm" htmlFor="server-key">
-        {t("servers.form.key")}
-        <textarea
-          id="server-key"
-          className="border-input bg-background min-h-16 rounded-md border px-2 py-1 font-mono text-xs"
-          spellCheck={false}
-          autoComplete="off"
-          placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" /* i18n-ignore: a key file's own first line */
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-        />
-      </label>
-      {key.trim()
-        ? field(
-            "passphrase",
-            t("servers.form.passphrase"),
-            passphrase,
-            setPassphrase,
-            "password"
-          )
-        : null}
-      {problem ? (
-        <p role="alert" className="text-destructive text-sm">
-          {problem}
+      <h2 className="font-semibold">
+        {confirm?.replaces
+          ? t("servers.form.replaceTitle", { name })
+          : confirm
+            ? t("servers.form.trustTitle")
+            : t("servers.form.title")}
+      </h2>
+      {host.trim() ? (
+        <p className="font-mono text-lg font-semibold break-all">
+          {user.trim() ? `${user.trim()}@` : ""}
+          {host.trim()}
+          {port && port !== "22" ? `:${port}` : ""}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={
-            busy ||
-            !name.trim() ||
-            !host.trim() ||
-            !user.trim() ||
-            (!password && !key.trim())
-          }
-          onClick={() => void answer(true)}
-        >
-          {busy ? t("servers.form.checking") : t("servers.form.save")}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => void answer(false)}
-        >
-          {t("servers.form.cancel")}
-        </Button>
+      {confirm ? (
+        <>
+          {confirm.replaces ? (
+            <p className="text-sm">
+              {t("servers.form.replaceFrom", { old: confirm.replaces })}
+            </p>
+          ) : null}
+          <p className="text-muted-foreground font-mono text-xs break-all">
+            {t("servers.form.fingerprint", {
+              fingerprint: confirm.fingerprint,
+            })}
+          </p>
+          {problem ? (
+            <p role="alert" className="text-destructive text-sm">
+              {problem}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={busy}
+              onClick={() => void answer(true, confirm.fingerprint)}
+            >
+              {busy
+                ? t("servers.form.checking")
+                : confirm.replaces
+                  ? t("servers.form.replaceSave")
+                  : t("servers.form.trustSave")}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setConfirm(null)}
+            >
+              {t("servers.form.back")}
+            </Button>
+          </div>
+        </>
+      ) : null}
+      <div hidden={confirm != null} className="flex flex-col gap-3">
+        {ask.summary ? (
+          <p className="text-sm">
+            <span className="text-muted-foreground">
+              {t("servers.form.agentSays")}
+            </span>{" "}
+            {ask.summary}
+          </p>
+        ) : null}
+        <p className="text-muted-foreground text-xs">
+          {t("servers.form.private")}
+        </p>
+        {field("name", t("servers.form.name"), name, setName)}
+        {field("host", t("servers.form.host"), host, setHost)}
+        <div className="grid grid-cols-[1fr_6rem] gap-2">
+          {field("user", t("servers.form.user"), user, setUser)}
+          {field("port", t("servers.form.port"), port, setPort)}
+        </div>
+        {field(
+          "password",
+          t("servers.form.password"),
+          password,
+          setPassword,
+          "password"
+        )}
+        <label className="flex flex-col gap-1 text-sm" htmlFor="server-key">
+          {t("servers.form.key")}
+          <textarea
+            id="server-key"
+            className="border-input bg-background min-h-16 rounded-md border px-2 py-1 font-mono text-xs"
+            spellCheck={false}
+            autoComplete="off"
+            placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" /* i18n-ignore: a key file's own first line */
+            // Masked like a password unless it is being typed in.
+            style={
+              keyFocused
+                ? undefined
+                : ({ WebkitTextSecurity: "disc" } as CSSProperties)
+            }
+            onFocus={() => setKeyFocused(true)}
+            onBlur={() => setKeyFocused(false)}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+          />
+        </label>
+        {key.trim()
+          ? field(
+              "passphrase",
+              t("servers.form.passphrase"),
+              passphrase,
+              setPassphrase,
+              "password"
+            )
+          : null}
+        {problem ? (
+          <p role="alert" className="text-destructive text-sm">
+            {problem}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={
+              busy ||
+              !name.trim() ||
+              !host.trim() ||
+              !user.trim() ||
+              (!password && !key.trim())
+            }
+            onClick={() => void answer(true)}
+          >
+            {busy ? t("servers.form.checking") : t("servers.form.save")}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => void answer(false)}
+          >
+            {t("servers.form.cancel")}
+          </Button>
+        </div>
       </div>
     </section>
   );

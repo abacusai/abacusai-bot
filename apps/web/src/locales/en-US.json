@@ -5982,6 +5982,7 @@
   "servers": {
     "ask": {
       "title": "Let the agent work on {{name}} in this chat?",
+      "titleChat": "Let the agent work on {{name}} in the chat “{{chat}}”?",
       "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
       "allow": "Allow in this chat",
       "deny": "Don’t allow"
@@ -5998,7 +5999,15 @@
       "passphrase": "Key passphrase",
       "save": "Check and save",
       "checking": "Checking…",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "agentSays": "The agent says:",
+      "trustTitle": "Is this your server?",
+      "fingerprint": "Its identity (host key): {{fingerprint}}",
+      "trustSave": "Trust and save",
+      "replaceTitle": "Replace the server {{name}}?",
+      "replaceFrom": "Saved now as {{old}}. Saving replaces it with the address above.",
+      "replaceSave": "Replace and save",
+      "back": "Back"
     },
     "settings": {
       "title": "Servers",
