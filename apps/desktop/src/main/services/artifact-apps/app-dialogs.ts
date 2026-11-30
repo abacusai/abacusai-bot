@@ -22,7 +22,7 @@ import {
 import { isNotchWindow } from "../../notch/registry";
 import { nativeT } from "../config/native-language";
 import { safeFileName } from "./launchers";
-import { agentActing, agentDrives } from "./store";
+import { agentActing, agentDrives, lastInputWasUser } from "./store";
 
 const windowOf = (contents: WebContents): BaseWindow | undefined =>
   BaseWindow.getAllWindows().find(
@@ -121,7 +121,8 @@ export const serveDialogs = (contents: WebContents): void => {
   // only for the user's own gesture, never at the agent (its CDP session
   // would hang on a window it cannot see).
   const forUser = (userGesture: boolean): boolean =>
-    !agentActing(contents) && (!agentDrives(contents) || userGesture);
+    !agentActing(contents) &&
+    (!agentDrives(contents) || (userGesture && lastInputWasUser(contents)));
   contents.ipc.on(
     "artifact-app:dialog",
     (

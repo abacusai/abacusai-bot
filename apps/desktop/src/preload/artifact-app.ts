@@ -78,9 +78,6 @@ const replaceLocalStorage = (
   });
 };
 
-/** A write or dialog the user's own click or key started (not a timer, not a script). */
-const gesture = (): boolean => navigator.userActivation?.isActive === true;
-
 export const installArtifactAppPreload = (): void => {
   const { protocol, hostname } = window.location;
   const ours =
@@ -145,7 +142,7 @@ export const installArtifactAppPreload = (): void => {
       get: (key: string): Promise<unknown> =>
         ipcRenderer.invoke("artifact-app:store-get", key),
       set: (key: string, value: unknown): Promise<void> =>
-        ipcRenderer.invoke("artifact-app:store-set", key, value, gesture()),
+        ipcRenderer.invoke("artifact-app:store-set", key, value),
       keys: (): Promise<string[]> =>
         ipcRenderer.invoke("artifact-app:store-keys"),
     },
@@ -155,8 +152,8 @@ export const installArtifactAppPreload = (): void => {
     args: [
       initial,
       (key: string, value: string | null) =>
-        ipcRenderer.send("artifact-app:ls-set", key, value, gesture()),
-      () => ipcRenderer.send("artifact-app:ls-clear", gesture()),
+        ipcRenderer.send("artifact-app:ls-set", key, value),
+      () => ipcRenderer.send("artifact-app:ls-clear"),
     ],
   });
 };
