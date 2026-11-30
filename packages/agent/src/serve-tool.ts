@@ -60,6 +60,7 @@ export function buildServeTool(
       "preview and in the installed app. It starts with no rows: no sample, example or demo",
       "entries, not even ones dated today; the empty state says how to add the first. Only a",
       "form's date may start as today.",
+      'Never write where data is kept ("saved in this browser only"): the app says that itself.',
       "",
       "Actions:",
       '  "start": serve a directory (directory). Serving it again returns the same URL.',
