@@ -372,8 +372,11 @@ export const appsForAgent = (
   const list = installedApps()
     .filter((entry) => !entry.detached)
     .map((entry) => {
-      // The chat asked to change "my app": its rows show the app from now on.
-      addSession(entry, sessionId);
+      if (sessionId != null)
+        listedBy.set(
+          sessionId,
+          (listedBy.get(sessionId) ?? new Set()).add(entry.id)
+        );
       let restored = false;
       let problem: string | undefined;
       const page = join(entry.dir, entry.entry);
@@ -768,13 +771,26 @@ const knows = (entry: InstalledApp, sessionId: string | null | undefined) =>
   (entry.sessions ?? []).includes(sessionId) ||
   entry.sessionId === sessionId;
 
+/**
+ * The apps list_my_apps showed each chat in this run (in memory): that chat
+ * may change and present them, though its rows show them only once it does.
+ */
+const listedBy = new Map<string, Set<string>>();
+
+const mayChange = (
+  entry: InstalledApp,
+  sessionId: string | null | undefined
+): boolean =>
+  knows(entry, sessionId) ||
+  (sessionId != null && listedBy.get(sessionId)?.has(entry.id) === true);
+
 /** Every app at this page that this chat does not know: a new app replaces them. */
 const detachOthers = (source: Source, sessionId: string | null): void => {
   for (const entry of installedApps())
     if (
       !entry.detached &&
       pageOf(entry) === pageKey(source) &&
-      !knows(entry, sessionId)
+      !mayChange(entry, sessionId)
     )
       detach(entry);
 };
@@ -903,7 +919,7 @@ export const presentPage = async (
     delete presented[old];
   writeAtomic(presentedFile(), JSON.stringify(presented));
   const live = liveAppAt(source);
-  if (live && knows(live, sessionId)) {
+  if (live && mayChange(live, sessionId)) {
     if (kind != null) live.kind = kind;
     addSession(live, sessionId);
     saveRegistry();
@@ -931,7 +947,7 @@ export const installApp = async (
   if (source == null)
     throw new AppInstallError(nativeT("installedAppCannotInstall"));
   let existing = liveAppAt(source);
-  if (existing && !knows(existing, sessionId)) {
+  if (existing && !mayChange(existing, sessionId)) {
     detachOthers(source, sessionId);
     existing = null;
   }
