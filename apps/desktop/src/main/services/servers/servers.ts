@@ -74,6 +74,12 @@ const sudoCommand = (auth: ServerAuth, command: string) =>
     ? `sudo -S -p '' sh -c ${quote(`exec </dev/null; ${command}`)}`
     : `LC_ALL=C sudo -n sh -c ${quote(`unset LC_ALL; exec </dev/null; ${command}`)}`;
 
+const B64_START = "abacusai-file-start";
+const B64_END = "abacusai-file-end";
+
+/** In the declined set: the chat said no to a server, so none may be used. */
+const ANY_SERVER = "\u0000any";
+
 export class RemoteServers {
   private servers: SavedServer[];
   /** `<conversation>\n<server>` the user allowed, for this run of the app. */
@@ -193,22 +199,17 @@ export class RemoteServers {
           port,
           user,
         });
-        // The keyring once the server answered: its first use can be slow
-        // (or ask the user, on a Mac), and that is no part of "Checking…".
-        if (!this.deps.canSeal())
-          return {
-            kind: "noKeyring",
-            message:
-              "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved: without one, its password would be stored where anyone using this computer could read it.",
-          };
         const old = this.servers.find((server) => server.name === name);
-        const known = this.servers.find(
-          (server) =>
-            server.host === host &&
-            server.port === port &&
-            server.hostKey != null &&
-            server.hostKey !== fingerprint
-        );
+        // The key saved for this address: the entry this replaces, else the
+        // newest one saved for it (another name at the same place).
+        const atAddress = (server: SavedServer) =>
+          server.host === host && server.port === port;
+        const saved =
+          old && atAddress(old) ? old : this.servers.findLast(atAddress);
+        const known =
+          saved?.hostKey != null && saved.hostKey !== fingerprint
+            ? saved
+            : undefined;
         return {
           kind: "confirm",
           message: `Check that this is your server: ${user}@${host}:${port}, host key ${fingerprint}.`,
@@ -220,6 +221,14 @@ export class RemoteServers {
       (
         await ServerConnection.open(name, { host, port, user }, auth, trust)
       ).close();
+      // The keyring only at the final save: on a Mac it may ask the user,
+      // and safeStorage waits for that answer with the app's main process.
+      if (!this.deps.canSeal())
+        return {
+          kind: "noKeyring",
+          message:
+            "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved: without one, its password would be stored where anyone using this computer could read it.",
+        };
     } catch (error) {
       return error instanceof ServerError
         ? { kind: error.kind, message: error.message }
@@ -290,6 +299,12 @@ export class RemoteServers {
     const conversationKey = this.deps.conversationKeyForSession(sessionId);
     if (conversationKey == null)
       throw new ServerError("This chat cannot show the user a card.");
+    // A "no" (or no answer) to any server stops every server in this chat,
+    // so the agent cannot move on to another one at the same place.
+    if (this.declined.has(keyOf(conversationKey, ANY_SERVER)))
+      throw new ServerError(
+        "The user declined (or did not answer) working on a server in this chat. Nothing was run. Do not use another server or try another way: tell the user, and wait for their next message."
+      );
     if (tool === "server_add") {
       if (this.declined.has(keyOf(conversationKey, "")))
         throw new ServerError(
@@ -323,6 +338,8 @@ export class RemoteServers {
         sessionId
       );
       if (decision === "deny") this.declined.add(key);
+      if (decision !== "allow")
+        this.declined.add(keyOf(conversationKey, ANY_SERVER));
       if (decision !== "allow")
         throw new ServerError(
           `The user did not allow working on ${server.name} in this chat. Nothing was run. Do not try another way.`
@@ -488,7 +505,7 @@ export class RemoteServers {
     const result = await connection.run(
       sudoCommand(
         auth,
-        `s=$(wc -c < ${quote(path)}) || exit 1; [ "$s" -le ${READ_LIMIT} ] || { echo "$s bytes, too big to change whole (limit ${READ_LIMIT})."; exit 1; }; base64 < ${quote(path)}`
+        `s=$(wc -c < ${quote(path)}) || exit 1; [ "$s" -le ${READ_LIMIT} ] || { echo "$s bytes, too big to change whole (limit ${READ_LIMIT})."; exit 1; }; echo ${B64_START}; base64 < ${quote(path)}; echo ${B64_END}`
       ),
       {
         seconds: 30,
@@ -500,7 +517,12 @@ export class RemoteServers {
       throw new ServerError(
         `Could not read ${path} with sudo, so nothing was changed: ${this.masked(result.output, auth).trim()}`
       );
-    return Buffer.from(result.output, "base64");
+    // Only the file: sudo may print a warning beside it ("unable to resolve
+    // host"), which base64 would decode into stray bytes.
+    const framed = new RegExp(`${B64_START}\\n([\\s\\S]*?)${B64_END}`).exec(
+      result.output
+    );
+    return Buffer.from(framed?.[1] ?? "", "base64");
   }
 
   private masked(output: string, auth: ServerAuth) {
@@ -580,9 +602,10 @@ export class RemoteServers {
       const script = [
         "set -e",
         't=$2; [ -L "$t" ] && t=$(readlink -f -- "$t")',
-        'if [ -e "$t" ]; then cp -p -- "$t" "$3"; chmod 600 -- "$3"; echo "backed-up $3"; fi',
         'n=$(dirname -- "$t")/.$(basename -- "$t").abacusai-$$.tmp',
-        "trap 'rm -f -- \"$n\"' EXIT",
+        // A backup only of a change that lands: removed again if the write fails.
+        'trap \'rm -f -- "$n" "$3"\' EXIT',
+        'if [ -e "$t" ]; then cp -p -- "$t" "$3"; chmod 600 -- "$3"; echo "backed-up $3"; fi',
         'cat -- "$1" > "$n"',
         'if [ -e "$t" ]; then chown "$(stat -c %u:%g -- "$t")" "$n"; chmod "$(stat -c %a -- "$t")" "$n"; else chmod 644 "$n"; fi',
         'mv -f -- "$n" "$t"',
@@ -623,7 +646,16 @@ export class RemoteServers {
               : "")
         );
       backup = /backed-up (.+)/.exec(copy.output)?.[1]?.trim();
-      await connection.writeFile(path, content);
+      try {
+        await connection.writeFile(path, content);
+      } catch (error) {
+        // Not changed: no backup of a change that never happened.
+        if (backup)
+          await connection
+            .run(`rm -f -- ${quote(backup)}`, { seconds: 30, cap: 200 })
+            .catch(() => undefined);
+        throw error;
+      }
       size = (
         await connection.run(`wc -c < ${quote(path)}`, {
           seconds: 30,
