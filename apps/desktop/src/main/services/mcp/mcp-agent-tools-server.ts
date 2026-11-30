@@ -397,8 +397,10 @@ export interface McpAgentToolsServerOptions {
   /**
    * Keeps a page presented as a tool or game (its own copy and data store,
    * no launcher); throws when it cannot be kept (too big, outside the chat).
+   * True when this call kept it: the install offer comes then, once per app,
+   * never after an edit of one already kept.
    */
-  keepApp?: (target: string, sessionId: string | null) => Promise<void>;
+  keepApp?: (target: string, sessionId: string | null) => Promise<boolean>;
   /** Every kept app, for a chat asked to change one (see `appsForAgent`). */
   listApps?: () => AgentApp[];
   /** Start the fix of a watcher event; `ok: false` is a refusal the model words. */
@@ -2227,6 +2229,7 @@ export class McpAgentToolsServer extends McpHttpServer {
           ].join("\n")
         ),
         "If the user's words fit more than one of these, ask which one, in their language, and change nothing until they answer.",
+        "Change an app by editing its files in place. The bot keeps every version itself and Undo goes back, so make no backup or copy of its files.",
       ].join("\n")
     );
   }
@@ -2500,6 +2503,7 @@ export class McpAgentToolsServer extends McpHttpServer {
     const forBot = this.isBotCaller(callerSession);
     // A tool or game is kept now, before the pane shows it: what the user
     // enters in the preview is saved with the app from the first row.
+    let keptNow = false;
     if (
       !forBot &&
       channel.pane &&
@@ -2507,12 +2511,15 @@ export class McpAgentToolsServer extends McpHttpServer {
       (args.kind === "tool" || args.kind === "game") &&
       this.options.keepApp != null
     )
-      for (const page of valid.filter(isPageItem))
-        await this.options
+      for (const page of valid.filter(isPageItem)) {
+        const kept = await this.options
           .keepApp(page.target, callerSession ?? null)
-          .catch((error: unknown) =>
-            console.warn("[present] not kept:", (error as Error)?.message)
-          );
+          .catch((error: unknown) => {
+            console.warn("[present] not kept:", (error as Error)?.message);
+            return false;
+          });
+        keptNow ||= kept;
+      }
     const pane =
       !forBot && channel.pane
         ? await this.openInPane(first.target, callerSession)
@@ -2554,6 +2561,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       channel.pane &&
       unanswered.length === 0 &&
       (args.kind === "tool" || args.kind === "game") &&
+      keptNow &&
       (await this.offersInstall(valid))
     )
       lines.push(

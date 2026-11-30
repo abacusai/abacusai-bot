@@ -101,7 +101,7 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
       "change nothing yet.",
       "To change one, edit the files in its folder (never a copy in this chat's folder), then",
       "present it as usual: the app updates, its saved data stays, and Undo in its menu goes",
-      "back.",
+      "back. The bot keeps every version itself, so make no backup copies of its files.",
     ].join("\n"),
     inputSchema: {
       type: "object",

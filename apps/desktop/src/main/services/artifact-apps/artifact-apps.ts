@@ -737,18 +737,19 @@ const madeSince = (file: string, since: number): boolean => {
  * Keeps a presented tool or game: its copy and its store, no launcher. The
  * same rules as an install (one app per page, the chat's own folder, the size
  * caps); a page that is already kept or installed is left as it is.
+ * `created`: this call kept it, so the chat offers to install it this once.
  */
 export const keepApp = async (
   target: string,
   sessionId: string | null
-): Promise<{ id: string } | null> => {
+): Promise<{ id: string; created: boolean } | null> => {
   const source = await sourceOf(target);
   if (source == null) return null;
   const id = appIdFor(source.dir, source.entry);
-  if (readRegistry()[id]) return { id };
+  if (readRegistry()[id]) return { id, created: false };
   await registerApp(source, sessionId, false);
   deps.funnel("installed_app_kept");
-  return { id };
+  return { id, created: true };
 };
 
 /**

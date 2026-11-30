@@ -2057,9 +2057,8 @@ export class ServiceHost {
     routineDelivery: () => this.deliversRoutineReports(),
     githubFixOffered: () => this.githubFixOffered(),
     appStatus: (target) => appStatus(target),
-    keepApp: async (target, sessionId) => {
-      await keepApp(target, sessionId);
-    },
+    keepApp: async (target, sessionId) =>
+      (await keepApp(target, sessionId))?.created === true,
     listApps: () => appsForAgent(),
     installApp: async (target, sessionId) => {
       const { id, title } = await installApp(target, sessionId, "agent");
