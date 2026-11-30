@@ -742,48 +742,6 @@ const readOriginStorage = async (
 
 // ---- Install, update, undo, uninstall ---------------------------------------
 
-/**
- * What a page is for people: "app" when it keeps what they enter or is a game
- * (storage, a canvas) in the page or its scripts beside it; else "site", a
- * page to read, where Share stays the main action. Not an animation loop:
- * sites animate as they scroll.
- */
-const APP_SIGNS =
-  /\b(?:localStorage|sessionStorage|indexedDB)\b|abacus\.store|<canvas\b|getContext\(/;
-const pageKind = (dir: string, entry: string): "app" | "site" => {
-  const read = (path: string): string => {
-    try {
-      return readFileSync(path, "utf8");
-    } catch {
-      return "";
-    }
-  };
-  if (APP_SIGNS.test(read(join(dir, entry)))) return "app";
-  if (!usesFilesBeside(join(dir, entry))) return "site";
-  let bytes = 0;
-  const scripts = (at: string, depth: number): boolean => {
-    let names: string[] = [];
-    try {
-      names = readdirSync(at);
-    } catch {
-      return false;
-    }
-    for (const name of names) {
-      if (name.startsWith(".") || name === "node_modules") continue;
-      const full = join(at, name);
-      if (/\.(?:m?js)$/.test(name)) {
-        const text = read(full);
-        bytes += text.length;
-        if (APP_SIGNS.test(text)) return true;
-        if (bytes > 2_000_000) return false;
-      } else if (depth > 0 && !name.includes(".") && scripts(full, depth - 1))
-        return true;
-    }
-    return false;
-  };
-  return scripts(dir, 2) ? "app" : "site";
-};
-
 // ---- Presented pages ---------------------------------------------------------
 
 /**
@@ -882,45 +840,15 @@ const detach = (entry: InstalledApp): void => {
   }
 };
 
-/** A page was presented (with the agent's kind, if any): noted, and a kept app's kind follows. */
-export const notePresented = async (
-  target: string,
-  kind: DeliverableKind | undefined,
-  sessionId?: string | null
-): Promise<void> => {
-  const source = await sourceOf(target).catch(() => null);
-  if (source == null) return;
-  const presented = readPresented();
-  const key = pageKey(source);
-  presented[key] = {
-    ...((kind ?? presented[key]?.kind)
-      ? { kind: kind ?? presented[key]?.kind }
-      : {}),
-    at: presented[key]?.at ?? Date.now(),
-  };
-  // The newest 1,000 pages are enough to remember.
-  const keys = Object.keys(presented).sort(
-    (a, b) => presented[a]!.at - presented[b]!.at
-  );
-  for (const old of keys.slice(0, Math.max(0, keys.length - 1000)))
-    delete presented[old];
-  writeAtomic(presentedFile(), JSON.stringify(presented));
-  const entry = liveAppAt(source);
-  if (entry && knows(entry, sessionId)) {
-    if (kind != null) entry.kind = kind;
-    saveRegistry();
-  }
-};
-
 const asAppKind = (kind: DeliverableKind | undefined): "app" | "site" | null =>
   kind == null ? null : kind === "tool" || kind === "game" ? "app" : "site";
 
-/** The kept app's kind as presented; the page's content only when none was said. */
+/**
+ * The kept app's kind as presented. None said: an app, as only a tool or game
+ * (or the user's own Install) keeps a page.
+ */
 const kindOfApp = (entry: InstalledApp): "app" | "site" =>
-  asAppKind(entry.kind) ??
-  (existsSync(join(entry.dir, entry.entry))
-    ? pageKind(entry.dir, entry.entry)
-    : "app");
+  asAppKind(entry.kind) ?? "app";
 
 export interface AppStatus {
   installable: boolean;
@@ -950,37 +878,55 @@ export const appStatus = async (
     installed: entry != null && hasLauncher(entry),
     kind: entry
       ? kindOfApp(entry)
-      : (asAppKind(readPresented()[pageKey(source)]?.kind) ??
-        pageKind(source.dir, source.entry)),
+      : (asAppKind(readPresented()[pageKey(source)]?.kind) ?? "site"),
   };
 };
 
 /**
- * Keeps a presented tool or game: its copy and its store, no launcher. The
- * same rules as an install (one app per page, the chat's own folder, the size
- * caps); a page that is already kept or installed is left as it is.
- * `created`: this call kept it, so the chat offers to install it this once.
+ * A page the agent presented, with the kind it said: noted (the one answer to
+ * "tool or site", and that it was shown), a known app's kind follows, and a
+ * tool or game is kept (its copy and store, no launcher) when `keep`. The
+ * same rules as an install: one app per page, the chat's own folder, the size
+ * caps. `created`: this call kept it, so the chat offers to install it once.
  */
-export const keepApp = async (
+export const presentPage = async (
   target: string,
+  kind: DeliverableKind | undefined,
   sessionId: string | null,
-  kind?: DeliverableKind
-): Promise<{ id: string; created: boolean } | null> => {
-  const source = await sourceOf(target);
-  if (source == null) return null;
+  keep: boolean
+): Promise<{ created: boolean }> => {
+  const source = await sourceOf(target).catch(() => null);
+  if (source == null) return { created: false };
+  const presented = readPresented();
+  const key = pageKey(source);
+  // Shown before as something else: the user may have typed rows into it.
+  const shownBefore = presented[key] != null;
+  presented[key] = {
+    ...((kind ?? presented[key]?.kind)
+      ? { kind: kind ?? presented[key]?.kind }
+      : {}),
+    at: presented[key]?.at ?? Date.now(),
+  };
+  // The newest 1,000 pages are enough to remember.
+  const keys = Object.keys(presented).sort(
+    (a, b) => presented[a]!.at - presented[b]!.at
+  );
+  for (const old of keys.slice(0, Math.max(0, keys.length - 1000)))
+    delete presented[old];
+  writeAtomic(presentedFile(), JSON.stringify(presented));
   const live = liveAppAt(source);
   if (live && knows(live, sessionId)) {
+    if (kind != null) live.kind = kind;
     addSession(live, sessionId);
     saveRegistry();
     unfreeze(live);
-    return { id: live.id, created: false };
+    return { created: false };
   }
+  if (!keep || (kind !== "tool" && kind !== "game")) return { created: false };
   detachOthers(source, sessionId);
-  // Shown before as something else: the user may have typed rows into it.
-  const shownBefore = readPresented()[pageKey(source)] != null;
-  const id = await registerApp(source, sessionId, false, shownBefore, kind);
+  await registerApp(source, sessionId, false, shownBefore, kind);
   deps.funnel("installed_app_kept");
-  return { id, created: true };
+  return { created: true };
 };
 
 /**

@@ -393,25 +393,16 @@ export interface McpAgentToolsServerOptions {
     sessionId: string | null
   ) => Promise<{ title: string }>;
   /**
-   * Keeps a page presented as a tool or game (its own copy and data store,
-   * no launcher); throws when it cannot be kept (too big, outside the chat).
-   * True when this call kept it: the install offer comes then, once per app,
-   * never after an edit of one already kept.
+   * A page was presented with this kind: noted (the one answer to tool or site
+   * for its row and list_my_apps), and a tool or game kept when `keep`. True
+   * when this call kept it: the install offer comes then, once per app.
    */
-  keepApp?: (
-    target: string,
-    sessionId: string | null,
-    kind: "tool" | "game"
-  ) => Promise<boolean>;
-  /**
-   * A page was presented: its kind (the one answer to tool or site for its
-   * row and list_my_apps), and that it was shown (it may hold typed rows).
-   */
-  notePresented?: (
+  presentPage?: (
     target: string,
     kind: string | undefined,
-    sessionId: string | null
-  ) => Promise<void>;
+    sessionId: string | null,
+    keep: boolean
+  ) => Promise<boolean>;
   /**
    * Every kept app; `restore` puts back the folder of the one about to change.
    * The asking chat may change any of them: its rows show them from now on.
@@ -2551,35 +2542,23 @@ export class McpAgentToolsServer extends McpHttpServer {
     // A tool or game is kept now, before the pane shows it: what the user
     // enters in the preview is saved with the app from the first row.
     let keptNow = false;
-    if (
-      !forBot &&
-      channel.pane &&
-      unanswered.length === 0 &&
-      this.options.keepApp != null
-    )
+    if (!forBot && channel.pane && this.options.presentPage != null)
       for (const page of valid.filter(isPageItem)) {
-        // Each page's own kind, else the call's.
-        const kind = page.kind ?? args.kind;
-        if (kind !== "tool" && kind !== "game") continue;
         const kept = await this.options
-          .keepApp(page.target, callerSession ?? null, kind)
+          .presentPage(
+            page.target,
+            // Each page's own kind, else the call's.
+            page.kind ??
+              (typeof args.kind === "string" ? args.kind : undefined),
+            callerSession ?? null,
+            unanswered.length === 0
+          )
           .catch((error: unknown) => {
             console.warn("[present] not kept:", (error as Error)?.message);
             return false;
           });
         keptNow ||= kept;
       }
-    // After keeping: a page kept now was not "shown before" it.
-    if (!forBot && channel.pane && this.options.notePresented != null)
-      for (const page of valid.filter(isPageItem))
-        await this.options
-          .notePresented(
-            page.target,
-            page.kind ??
-              (typeof args.kind === "string" ? args.kind : undefined),
-            callerSession ?? null
-          )
-          .catch(() => undefined);
     const pane =
       !forBot && channel.pane
         ? await this.openInPane(first.target, callerSession)
@@ -2626,7 +2605,7 @@ export class McpAgentToolsServer extends McpHttpServer {
     if (
       !forBot &&
       channel.pane &&
-      this.options.keepApp != null &&
+      this.options.presentPage != null &&
       args.kind == null &&
       valid.some((item) => isPageItem(item) && item.kind == null)
     )

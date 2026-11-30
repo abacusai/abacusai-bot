@@ -415,8 +415,7 @@ import {
   appFolders,
   appsForAgent,
   installApp,
-  keepApp,
-  notePresented,
+  presentPage,
   openInstalledAppWindow,
 } from "./services/artifact-apps/artifact-apps";
 import {
@@ -2086,19 +2085,20 @@ export class ServiceHost {
     routineSends: this.routineSends,
     routineDelivery: () => this.deliversRoutineReports(),
     githubFixOffered: () => this.githubFixOffered(),
-    keepApp: async (target, sessionId, kind) =>
-      (await keepApp(target, sessionId, kind))?.created === true,
-    notePresented: (target, kind, sessionId) =>
-      notePresented(
-        target,
-        kind === "tool" ||
-          kind === "game" ||
-          kind === "site" ||
-          kind === "document"
-          ? kind
-          : undefined,
-        sessionId
-      ),
+    presentPage: async (target, kind, sessionId, keep) =>
+      (
+        await presentPage(
+          target,
+          kind === "tool" ||
+            kind === "game" ||
+            kind === "site" ||
+            kind === "document"
+            ? kind
+            : undefined,
+          sessionId,
+          keep
+        )
+      ).created,
     listApps: (restore, sessionId) => appsForAgent(restore, sessionId),
     installApp: async (target, sessionId) => {
       const { id, title } = await installApp(target, sessionId, "agent");
