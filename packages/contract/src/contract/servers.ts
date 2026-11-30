@@ -54,6 +54,8 @@ export const servers = {
           fingerprint?: string;
           /** `confirm` when the name is taken: the saved server's user@host:port. */
           replaces?: string;
+          /** `confirm` when a saved server at this address had another host key: that key. */
+          changedFrom?: string;
         } | null;
       }>()
     ),

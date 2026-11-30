@@ -6010,7 +6010,9 @@
       "replaceTitle": "Replace the server {{name}}?",
       "replaceFrom": "Saved now as {{old}}. Saving replaces it with the address above.",
       "replaceSave": "Replace and save",
-      "back": "Back"
+      "back": "Back",
+      "keyChanged": "Its identity (host key) is not the one saved for this address ({{old}}). If the server was not reinstalled, someone may be intercepting the connection: don’t save it.",
+      "sudoPassword": "Password (for sudo)"
     },
     "settings": {
       "title": "Servers",
@@ -6030,7 +6032,10 @@
       "puttyKey": "This is a PuTTY key (.ppk), which can’t be used as it is. Open it in PuTTYgen, choose Conversions > Export OpenSSH key, and paste the exported key instead.",
       "hostKey": "This server’s identity changed since it was saved, so nothing was sent. If it was reinstalled, remove it in Settings and add it again.",
       "noKeyring": "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved. Without one, its password would be stored where anyone using this computer could read it.",
-      "missing": "Enter a password or a private key."
+      "missing": "Enter a password or a private key.",
+      "other": "The connection to the server failed ({{message}}).",
+      "port": "The port is a number from 1 to 65535.",
+      "invalid": "Check the fields and try again."
     }
   }
 }

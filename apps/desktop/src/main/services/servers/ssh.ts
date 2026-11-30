@@ -5,6 +5,7 @@
  * reach only ssh2's authentication and a command's stdin, never its argv.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { constants } from "node:os";
 
 import ssh2, { Client, type ConnectConfig, type SFTPWrapper } from "ssh2";
 
@@ -93,6 +94,8 @@ const friendly = (
   return new ServerError(`SSH to ${name} failed: ${error.message}`);
 };
 
+const SFTP_TIMEOUT_MS = 60_000;
+
 export interface RunResult {
   code: number | null;
   output: string;
@@ -125,6 +128,43 @@ class Capped {
   }
 }
 
+/**
+ * The key as ssh2 will use it, checked before anything connects: a PuTTY key
+ * it cannot read says how to convert it, a passphrase typed for a key that
+ * has none is dropped, and a wrong or missing passphrase or a non-key says so.
+ */
+export const checkedAuth = (auth: ServerAuth, name: string): ServerAuth => {
+  if (!auth.key) return auth;
+  let parsed = ssh2.utils.parseKey(auth.key, auth.passphrase);
+  if (parsed instanceof Error && auth.passphrase) {
+    const plain = ssh2.utils.parseKey(auth.key);
+    if (!(plain instanceof Error)) {
+      const { passphrase: _unused, ...rest } = auth;
+      auth = rest;
+      parsed = plain;
+    }
+  }
+  if (!(parsed instanceof Error)) return auth;
+  // ssh2 reads only old PuTTY keys (v2, RSA/DSA).
+  if (
+    auth.key.startsWith("PuTTY-User-Key-File-") &&
+    !/passphrase/i.test(parsed.message)
+  )
+    throw new ServerError(
+      "This is a PuTTY key (.ppk), which can't be used as it is. Open it in PuTTYgen, choose Conversions > Export OpenSSH key, and paste the exported key instead.",
+      "puttyKey"
+    );
+  throw friendly(parsed, name);
+};
+
+const base = (address: ServerAddress): ConnectConfig => ({
+  host: address.host,
+  port: address.port,
+  username: address.user,
+  readyTimeout: 10_000,
+  keepaliveInterval: 15_000,
+});
+
 export class ServerConnection {
   private constructor(
     private readonly client: Client,
@@ -132,64 +172,72 @@ export class ServerConnection {
   ) {}
 
   /**
-   * `trusted` is the fingerprint saved for this server, or null the first
-   * time; `remember` is told a first-seen key once the login works.
+   * The server's host key, and nothing else: no password or key is offered,
+   * so a server the user has not checked yet learns nothing from them.
+   */
+  static probe(name: string, address: ServerAddress): Promise<string> {
+    const client = new Client();
+    let seen: string | null = null;
+    return new Promise<string>((resolve, reject) => {
+      client.on("error", (error) =>
+        seen != null ? resolve(seen) : reject(friendly(error, name))
+      );
+      client.on("close", () =>
+        seen != null
+          ? resolve(seen)
+          : reject(
+              new ServerError(`${name} did not answer in time.`, "timeout")
+            )
+      );
+      try {
+        client.connect({
+          ...base(address),
+          hostVerifier: (key: Buffer) => {
+            seen = fingerprintOf(key);
+            return false;
+          },
+        });
+      } catch (error) {
+        reject(friendly(error as Error, name));
+      }
+    }).finally(() => client.end());
+  }
+
+  /**
+   * Signs in to a server whose host key is `trusted` (saved, or confirmed by
+   * the user on the form); any other key is refused before any secret is sent.
    */
   static open(
     name: string,
     address: ServerAddress,
     auth: ServerAuth,
-    trusted: string | null,
-    remember: (fingerprint: string) => void
+    trusted: string
   ): Promise<ServerConnection> {
-    // ssh2 reads only old PuTTY keys (v2, RSA/DSA); say how to convert the rest.
-    if (auth.key?.startsWith("PuTTY-User-Key-File-")) {
-      const parsed = ssh2.utils.parseKey(auth.key!, auth.passphrase);
-      if (
-        parsed instanceof Error &&
-        !/no passphrase|bad passphrase/i.test(parsed.message)
-      ) {
-        // A passphrase typed for a key that has none.
-        if (
-          auth.passphrase &&
-          !(ssh2.utils.parseKey(auth.key!) instanceof Error)
-        )
-          auth = { key: auth.key };
-        else
-          return Promise.reject(
-            new ServerError(
-              "This is a PuTTY key (.ppk), which can't be used as it is. Open it in PuTTYgen, choose Conversions > Export OpenSSH key, and paste the exported key instead.",
-              "puttyKey"
-            )
-          );
-      }
+    try {
+      auth = checkedAuth(auth, name);
+    } catch (error) {
+      return Promise.reject(error);
     }
     const client = new Client();
     let seen: string | null = null;
-    let changed = false;
     const config: ConnectConfig = {
-      host: address.host,
-      port: address.port,
-      username: address.user,
-      readyTimeout: 10_000,
-      keepaliveInterval: 15_000,
+      ...base(address),
+      // The key signs in; a password saved with it is only for sudo.
       ...(auth.key
         ? { privateKey: auth.key, passphrase: auth.passphrase }
         : { password: auth.password }),
       hostVerifier: (key: Buffer) => {
         seen = fingerprintOf(key);
-        changed = trusted != null && trusted !== seen;
-        return !changed;
+        return seen === trusted;
       },
     };
     return new Promise((resolve, reject) => {
-      client.once("ready", () => {
-        if (trusted == null && seen != null) remember(seen);
-        resolve(new ServerConnection(client, name));
-      });
-      client.once("error", (error) =>
+      client.once("ready", () => resolve(new ServerConnection(client, name)));
+      // \`on\`: ssh2 can report a second error after the first (or after
+      // ready), and an unheard one would crash the app.
+      client.on("error", (error) =>
         reject(
-          changed
+          seen != null && seen !== trusted
             ? new ServerError(
                 `${name}'s identity (host key) changed since it was saved: it is now ${seen}, saved ${trusted}. ` +
                   "Someone may be intercepting the connection, so nothing was sent. If the server was " +
@@ -209,9 +257,10 @@ export class ServerConnection {
 
   /**
    * Runs `command` through `sh -c` with `input` on stdin, stopped after
-   * `seconds`: by `timeout` where the server has it, else by a shell
-   * watchdog (macOS, minimal images). Output (stdout and stderr together) is
-   * capped to `cap` characters.
+   * `seconds`: by GNU `timeout` where the server has it, else by a shell
+   * watchdog that ends the command's whole tree (BusyBox's `timeout` has no
+   * -k on older versions and leaves children running; macOS has none).
+   * Output (stdout and stderr together) is capped to `cap` characters.
    */
   run(
     command: string,
@@ -219,9 +268,10 @@ export class ServerConnection {
   ): Promise<RunResult> {
     const inner = shQuote(command);
     const script = [
-      `if command -v timeout >/dev/null 2>&1; then exec timeout -k 5 ${seconds} sh -c ${inner}; fi`,
-      // `<&0`: a background job's stdin would otherwise be /dev/null.
-      `s=$(date +%s); sh -c ${inner} <&0 & p=$!`,
+      `if timeout --version 2>/dev/null | grep -q GNU; then exec timeout -k 5 ${seconds} sh -c ${inner}; fi`,
+      // Through fd 3: a background job's stdin is /dev/null otherwise, and
+      // BusyBox's sh does that even after an explicit `<&0`.
+      `exec 3<&0; s=$(date +%s); sh -c ${inner} <&3 3<&- & p=$!; exec 3<&-`,
       // The command's whole tree, children first: killing the shell alone
       // would leave what it started running.
       `kt() { for c in $(ps -A -o pid= -o ppid= | awk -v p="$1" '$2==p{print $1}'); do kt "$c" "$2"; done; kill -"$2" "$1"; }`,
@@ -235,6 +285,7 @@ export class ServerConnection {
       this.client.exec(wrapped, (error, channel) => {
         if (error) return reject(friendly(error, this.name));
         const output = new Capped(Math.floor(cap / 2));
+        const started = Date.now();
         let timedOut = false;
         // The server stops it; this is for one that does not answer.
         const guard = setTimeout(
@@ -253,12 +304,29 @@ export class ServerConnection {
         channel.stderr.on("data", (d: Buffer) =>
           output.push(d.toString("utf8"))
         );
-        channel.on("close", (code: number | null) => {
+        // Ended by a signal (out of memory, or GNU timeout passing on its
+        // child's): the shell's way, 128 + the signal's number.
+        let signalled: number | null = null;
+        channel.on("exit", (_code: number | null, signal?: string) => {
+          const number =
+            signal == null
+              ? undefined
+              : constants.signals[signal as keyof typeof constants.signals];
+          if (number != null) signalled = 128 + number;
+        });
+        channel.on("close", (exitCode: number | null) => {
           clearTimeout(guard);
+          const code = exitCode ?? signalled;
+          // Killed (137, 143) counts as the time limit only once it was
+          // reached: before, it is the server's doing (out of memory, say).
+          const limit = Date.now() - started >= seconds * 1000;
           resolve({
             code,
             output: output.toString(),
-            timedOut: timedOut || code === 124 || code === 137,
+            timedOut:
+              timedOut ||
+              code === 124 ||
+              (limit && (code === 137 || code === 143)),
           });
         });
         channel.end(input ?? "");
@@ -266,83 +334,132 @@ export class ServerConnection {
     });
   }
 
-  private sftp(): Promise<SFTPWrapper> {
-    return new Promise((resolve, reject) =>
-      this.client.sftp((error, sftp) =>
-        error ? reject(friendly(error, this.name)) : resolve(sftp)
-      )
-    );
+  /**
+   * An SFTP session for `use`, ended after it; a server that stops
+   * answering is given up on after a minute instead of holding the tool.
+   */
+  private async withSftp<T>(
+    use: (sftp: SFTPWrapper) => Promise<T>
+  ): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () =>
+          reject(
+            new ServerError(`${this.name} did not answer in time.`, "timeout")
+          ),
+        SFTP_TIMEOUT_MS
+      );
+    });
+    try {
+      const sftp = await Promise.race([
+        new Promise<SFTPWrapper>((resolve, reject) =>
+          this.client.sftp((error, sftp) =>
+            error ? reject(friendly(error, this.name)) : resolve(sftp)
+          )
+        ),
+        late,
+      ]);
+      try {
+        return await Promise.race([use(sftp), late]);
+      } finally {
+        sftp.end();
+      }
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
-  async readFile(path: string, limit: number): Promise<Buffer> {
-    const sftp = await this.sftp();
-    try {
-      const size = await new Promise<number>((resolve, reject) =>
-        sftp.stat(path, (error, stats) =>
-          error ? reject(error) : resolve(stats.size)
-        )
-      );
-      if (size > limit)
-        throw new ServerError(
-          `${path} is ${size} bytes, too big to read whole (limit ${limit}). Use server_run with head, tail or grep.`
+  readFile(path: string, limit: number): Promise<Buffer> {
+    return this.withSftp(async (sftp) => {
+      try {
+        const size = await new Promise<number>((resolve, reject) =>
+          sftp.stat(path, (error, stats) =>
+            error ? reject(error) : resolve(stats.size)
+          )
         );
-      return await new Promise<Buffer>((resolve, reject) =>
-        sftp.readFile(path, (error, data) =>
-          error ? reject(error) : resolve(data)
-        )
-      );
-    } catch (error) {
-      throw sftpError(error, path);
-    } finally {
-      sftp.end();
-    }
+        if (size > limit)
+          throw new ServerError(
+            `${path} is ${size} bytes, too big to read whole (limit ${limit}). Use server_run with head, tail or grep.`
+          );
+        return await new Promise<Buffer>((resolve, reject) =>
+          sftp.readFile(path, (error, data) =>
+            error ? reject(error) : resolve(data)
+          )
+        );
+      } catch (error) {
+        throw sftpError(error, path);
+      }
+    });
   }
 
   /**
    * Writes the whole file at once: a temporary file beside it with the old
-   * one's mode, then renamed over it, so a dropped connection never leaves
-   * half a page. A link is written through to the file it points at. Where
-   * the folder takes no new file (or the server has no atomic rename), the
-   * file is written in place.
+   * one's owner, group and mode, then renamed over it, so a dropped
+   * connection or a full disk never leaves half a page. A link is written
+   * through to the file it points at. Where the folder takes no new file,
+   * the owner cannot be kept or the server has no atomic rename, the file is
+   * written in place (which keeps its owner and mode).
    */
-  async writeFile(path: string, data: string): Promise<void> {
-    const sftp = await this.sftp();
-    const call = <T>(
-      start: (done: (error: Error | undefined, value?: T) => void) => void
-    ) =>
-      new Promise<T>((resolve, reject) =>
-        start((error, value) => (error ? reject(error) : resolve(value as T)))
-      );
-    try {
-      const link = await call<{ isSymbolicLink(): boolean }>((done) =>
-        sftp.lstat(path, done)
-      ).catch(() => null);
-      const target = link?.isSymbolicLink()
-        ? await call<string>((done) => sftp.realpath(path, done))
-        : path;
-      const mode = await call<{ mode: number }>((done) =>
-        sftp.stat(target, done)
-      ).then(
-        (stats) => stats.mode & 0o7777,
-        () => null
-      );
-      const slash = target.lastIndexOf("/");
-      const temp = `${target.slice(0, slash + 1)}.${target.slice(slash + 1)}.abacusai-${randomBytes(4).toString("hex")}.tmp`;
-      try {
-        await call((done) =>
-          sftp.writeFile(temp, data, { mode: mode ?? 0o644 }, done)
+  writeFile(path: string, data: string): Promise<void> {
+    return this.withSftp(async (sftp) => {
+      const call = <T>(
+        start: (done: (error: Error | undefined, value?: T) => void) => void
+      ) =>
+        new Promise<T>((resolve, reject) =>
+          start((error, value) => (error ? reject(error) : resolve(value as T)))
         );
-        if (mode != null) await call((done) => sftp.chmod(temp, mode, done));
-        await call((done) => sftp.ext_openssh_rename(temp, target, done));
-      } catch {
-        await call((done) => sftp.unlink(temp, done)).catch(() => undefined);
-        await call((done) => sftp.writeFile(target, data, done));
+      try {
+        const link = await call<{ isSymbolicLink(): boolean }>((done) =>
+          sftp.lstat(path, done)
+        ).catch(() => null);
+        const target = link?.isSymbolicLink()
+          ? await call<string>((done) => sftp.realpath(path, done))
+          : path;
+        const old = await call<{ mode: number; uid: number; gid: number }>(
+          (done) => sftp.stat(target, done)
+        ).catch(() => null);
+        const slash = target.lastIndexOf("/");
+        const temp = `${target.slice(0, slash + 1)}.${target.slice(slash + 1)}.abacusai-${randomBytes(4).toString("hex")}.tmp`;
+        try {
+          await call((done) =>
+            sftp.writeFile(
+              temp,
+              data,
+              { mode: old ? old.mode & 0o7777 : 0o644 },
+              done
+            )
+          );
+          if (old) {
+            await call((done) => sftp.chown(temp, old.uid, old.gid, done));
+            await call((done) => sftp.chmod(temp, old.mode & 0o7777, done));
+          }
+          await call((done) => sftp.ext_openssh_rename(temp, target, done));
+        } catch (error) {
+          await call((done) => sftp.unlink(temp, done)).catch(() => undefined);
+          // Anything else (a full disk, a dropped connection) leaves the
+          // file as it was.
+          const code = (error as { code?: number }).code;
+          if (code !== 3 && !/does not support/.test((error as Error).message))
+            throw error;
+          await call((done) => sftp.writeFile(target, data, done));
+        }
+      } catch (error) {
+        throw sftpError(error, path);
       }
-    } catch (error) {
-      throw sftpError(error, path);
-    } finally {
-      sftp.end();
-    }
+    });
+  }
+
+  /** A new file only this user can read, by a path relative to their home. */
+  putPrivate(path: string, data: string): Promise<void> {
+    return this.withSftp(
+      (sftp) =>
+        new Promise<void>((resolve, reject) =>
+          sftp.writeFile(path, data, { mode: 0o600 }, (error) =>
+            error ? reject(sftpError(error, path)) : resolve()
+          )
+        )
+    );
   }
 
   close(): void {
@@ -360,7 +477,7 @@ const sftpError = (error: unknown, path: string): Error => {
   if (code === 2) return new ServerError(`${path} does not exist.`);
   if (code === 3)
     return new ServerError(
-      `No permission for ${path} as this user. If the user saved a password, server_run with sudo can do it; otherwise tell the user.`
+      `No permission for ${path} as this user. To read it, use server_run with sudo: true; to change it, server_write_file with sudo: true (it keeps a backup and the file's owner and mode).`
     );
   return new ServerError(`${path}: ${(error as Error).message}`);
 };

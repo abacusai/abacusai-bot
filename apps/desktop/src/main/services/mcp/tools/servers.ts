@@ -2,7 +2,8 @@ import type { ToolDefinition } from "./definition";
 
 const SERVER = {
   type: "string",
-  description: "The saved server's name, from server_list",
+  description:
+    'The saved server\'s name, from server_list. With several saved and the user not saying which ("my server"), ask them which one first, in their language; never run on all of them.',
 };
 
 /** Shared by every server_* tool: what the model must and must not claim. */
@@ -99,8 +100,8 @@ export const SERVER_TOOLS: ToolDefinition[] = [
       "Change or create a text file on a saved server, by absolute path. To change part of a file, give old_text (exact, found once)",
       "and new_text: every other byte stays as it is. Give content only for a new file or a full rewrite the user asked for.",
       "Never remove or change other content (comments included) unless the user asked. It backs the file up privately:",
-      "never make backup copies yourself.",
-      "The previous version is kept beside it as <file>.bak-<date-time>; tell the user where.",
+      "never make backup copies yourself. The result says where the previous version is kept; tell the user that path.",
+      "For a file this user cannot write (e.g. owned by root), set sudo: true: the saved password is used, and the file keeps its owner and mode.",
       HONESTY,
     ].join("\n"),
     inputSchema: {
@@ -111,6 +112,7 @@ export const SERVER_TOOLS: ToolDefinition[] = [
         old_text: { type: "string" },
         new_text: { type: "string" },
         content: { type: "string" },
+        sudo: { type: "boolean" },
       },
       required: ["server", "path"],
     },

@@ -341,7 +341,7 @@
         "properties": {
           "server": {
             "type": "string",
-            "description": "The saved server's name, from server_list"
+            "description": "The saved server's name, from server_list. With several saved and the user not saying which (\"my server\"), ask them which one first, in their language; never run on all of them."
           },
           "command": {
             "type": "string"
@@ -367,7 +367,7 @@
         "properties": {
           "server": {
             "type": "string",
-            "description": "The saved server's name, from server_list"
+            "description": "The saved server's name, from server_list. With several saved and the user not saying which (\"my server\"), ask them which one first, in their language; never run on all of them."
           },
           "path": {
             "type": "string"
@@ -381,13 +381,13 @@
     },
     {
       "name": "server_write_file",
-      "description": "Change or create a text file on a saved server, by absolute path. To change part of a file, give old_text (exact, found once)\nand new_text: every other byte stays as it is. Give content only for a new file or a full rewrite the user asked for.\nNever remove or change other content (comments included) unless the user asked. It backs the file up privately:\nnever make backup copies yourself.\nThe previous version is kept beside it as <file>.bak-<date-time>; tell the user where.\nNever say something on a server is done, installed, fixed or running unless a result here shows it. Check after each change (e.g. curl the page, systemctl status) and report what the output says.\nReach a saved server only through these server_* tools: never ssh, scp, sftp or rsync from this computer's shell, and never guess why a tool failed. If the user did not allow it or it failed, stop and tell them exactly what the result said.",
+      "description": "Change or create a text file on a saved server, by absolute path. To change part of a file, give old_text (exact, found once)\nand new_text: every other byte stays as it is. Give content only for a new file or a full rewrite the user asked for.\nNever remove or change other content (comments included) unless the user asked. It backs the file up privately:\nnever make backup copies yourself. The result says where the previous version is kept; tell the user that path.\nFor a file this user cannot write (e.g. owned by root), set sudo: true: the saved password is used, and the file keeps its owner and mode.\nNever say something on a server is done, installed, fixed or running unless a result here shows it. Check after each change (e.g. curl the page, systemctl status) and report what the output says.\nReach a saved server only through these server_* tools: never ssh, scp, sftp or rsync from this computer's shell, and never guess why a tool failed. If the user did not allow it or it failed, stop and tell them exactly what the result said.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "server": {
             "type": "string",
-            "description": "The saved server's name, from server_list"
+            "description": "The saved server's name, from server_list. With several saved and the user not saying which (\"my server\"), ask them which one first, in their language; never run on all of them."
           },
           "path": {
             "type": "string"
@@ -400,6 +400,9 @@
           },
           "content": {
             "type": "string"
+          },
+          "sudo": {
+            "type": "boolean"
           }
         },
         "required": [

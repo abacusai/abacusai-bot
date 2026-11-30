@@ -87,11 +87,11 @@ const MESSAGING =
 const MEDIA_OFF =
   "its toolset is off on the hosted bot, and audio or video cannot go to the chat";
 
-/** The built-in tools the phone does not get, each with why. */
 /** The user's servers over SSH: a card in the app approves each chat's first use. */
 const SERVER_TOOLS_REASON =
   "the user's servers: approved on a card in the app's own chat";
 
+/** The built-in tools the phone does not get, each with why. */
 export const PHONE_EXCLUDED_MCP_TOOLS: Readonly<Record<string, string>> = {
   server_list: SERVER_TOOLS_REASON,
   server_add: SERVER_TOOLS_REASON,

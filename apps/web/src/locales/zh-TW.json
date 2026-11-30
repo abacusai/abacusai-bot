@@ -6010,7 +6010,9 @@
       "replaceTitle": "要取代伺服器 {{name}} 嗎?",
       "replaceFrom": "目前儲存為 {{old}}。儲存後會改成上方的位址。",
       "replaceSave": "取代並儲存",
-      "back": "返回"
+      "back": "返回",
+      "keyChanged": "它的身分（主機金鑰）與此位址已儲存的（{{old}}）不同。如果伺服器沒有重新安裝，可能有人在攔截連線：請不要儲存。",
+      "sudoPassword": "密碼（用於 sudo）"
     },
     "settings": {
       "title": "伺服器",
@@ -6030,7 +6032,10 @@
       "puttyKey": "這是 PuTTY 金鑰 (.ppk)，無法直接使用。請在 PuTTYgen 中開啟，選擇 Conversions > Export OpenSSH key，再貼上匯出的金鑰。",
       "hostKey": "這台伺服器的身分在儲存後已變更,因此沒有傳送任何內容。如果它重新安裝過,請在設定中移除後再新增一次。",
       "noKeyring": "這台電腦沒有密碼鑰匙圈(例如 GNOME Keyring 或 KWallet),所以沒有儲存這台伺服器。沒有鑰匙圈,它的密碼會存放在任何使用這台電腦的人都能讀取的地方。",
-      "missing": "請輸入密碼或私密金鑰。"
+      "missing": "請輸入密碼或私密金鑰。",
+      "other": "無法連線到伺服器（{{message}}）。",
+      "port": "連接埠是 1 到 65535 之間的數字。",
+      "invalid": "請檢查各欄位後再試一次。"
     }
   }
 }

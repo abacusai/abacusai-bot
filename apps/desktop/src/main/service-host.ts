@@ -777,12 +777,12 @@ const SENDER_CHAT_POLICY: UnattendedPolicy = {
 /** A new routine; a hosted one carries what the server says of it. */
 type CreatedRoutine = Routine & Pick<RoutineListItem, "hosted">;
 
-/** Routine runs whose fire is kept for their sends; far more than run at once. */
-/** How far back a routine's runs show what it reaches besides a chat app. */
 /** An unpackaged test run on Linux with no keyring may save servers in plain text. */
 const basicSecretsForTests = (): boolean =>
   process.env.ABACUSAI_BOT_SERVERS_BASIC_SECRETS === "1";
 
+/** Routine runs whose fire is kept for their sends; far more than run at once. */
+/** How far back a routine's runs show what it reaches besides a chat app. */
 const ROUTINE_RUNS_FOR_REACH = 5;
 const ROUTINE_FIRES_KEPT = 200;
 /** On an install with the next step, how long a routine runs before the free plan's 24/7 line. */

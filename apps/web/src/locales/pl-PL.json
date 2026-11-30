@@ -6218,7 +6218,9 @@
       "replaceTitle": "Zastąpić serwer {{name}}?",
       "replaceFrom": "Teraz zapisany jako {{old}}. Zapisanie zastąpi go adresem powyżej.",
       "replaceSave": "Zastąp i zapisz",
-      "back": "Wstecz"
+      "back": "Wstecz",
+      "keyChanged": "Jego tożsamość (klucz hosta) nie jest tą zapisaną dla tego adresu ({{old}}). Jeśli serwer nie był instalowany od nowa, ktoś może przechwytywać połączenie: nie zapisuj go.",
+      "sudoPassword": "Hasło (do sudo)"
     },
     "settings": {
       "title": "Serwery",
@@ -6238,7 +6240,10 @@
       "puttyKey": "To klucz PuTTY (.ppk), którego nie można użyć bezpośrednio. Otwórz go w PuTTYgen, wybierz Conversions > Export OpenSSH key i wklej wyeksportowany klucz.",
       "hostKey": "Tożsamość tego serwera zmieniła się od zapisania, więc nic nie zostało wysłane. Jeśli został zainstalowany od nowa, usuń go w Ustawieniach i dodaj ponownie.",
       "noKeyring": "Ten komputer nie ma pęku kluczy na hasła (takiego jak GNOME Keyring lub KWallet), więc serwer nie został zapisany. Bez niego hasło byłoby przechowywane tam, gdzie każdy użytkownik tego komputera mógłby je odczytać.",
-      "missing": "Wpisz hasło albo klucz prywatny."
+      "missing": "Wpisz hasło albo klucz prywatny.",
+      "other": "Nie udało się połączyć z serwerem ({{message}}).",
+      "port": "Port to liczba od 1 do 65535.",
+      "invalid": "Sprawdź pola i spróbuj ponownie."
     }
   }
 }

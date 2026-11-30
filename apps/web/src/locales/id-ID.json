@@ -6010,7 +6010,9 @@
       "replaceTitle": "Ganti server {{name}}?",
       "replaceFrom": "Saat ini tersimpan sebagai {{old}}. Menyimpan akan menggantinya dengan alamat di atas.",
       "replaceSave": "Ganti dan simpan",
-      "back": "Kembali"
+      "back": "Kembali",
+      "keyChanged": "Identitasnya (kunci host) bukan yang tersimpan untuk alamat ini ({{old}}). Jika server tidak dipasang ulang, mungkin ada yang menyadap koneksi: jangan simpan.",
+      "sudoPassword": "Kata sandi (untuk sudo)"
     },
     "settings": {
       "title": "Server",
@@ -6030,7 +6032,10 @@
       "puttyKey": "Ini kunci PuTTY (.ppk) yang tidak bisa dipakai apa adanya. Buka di PuTTYgen, pilih Conversions > Export OpenSSH key, lalu tempel kunci hasil ekspor.",
       "hostKey": "Identitas server ini berubah sejak disimpan, jadi tidak ada yang dikirim. Jika server dipasang ulang, hapus di Setelan lalu tambahkan lagi.",
       "noKeyring": "Komputer ini tidak memiliki keyring kata sandi (seperti GNOME Keyring atau KWallet), jadi server tidak disimpan. Tanpa itu, kata sandinya akan tersimpan di tempat yang bisa dibaca siapa pun yang memakai komputer ini.",
-      "missing": "Masukkan kata sandi atau kunci privat."
+      "missing": "Masukkan kata sandi atau kunci privat.",
+      "other": "Koneksi ke server gagal ({{message}}).",
+      "port": "Port adalah angka dari 1 sampai 65535.",
+      "invalid": "Periksa isian lalu coba lagi."
     }
   }
 }

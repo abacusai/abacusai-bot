@@ -6010,7 +6010,9 @@
       "replaceTitle": "Substituir o servidor {{name}}?",
       "replaceFrom": "Salvo agora como {{old}}. Ao salvar, ele é substituído pelo endereço acima.",
       "replaceSave": "Substituir e salvar",
-      "back": "Voltar"
+      "back": "Voltar",
+      "keyChanged": "A identidade dele (chave de host) não é a salva para este endereço ({{old}}). Se o servidor não foi reinstalado, alguém pode estar interceptando a conexão: não salve.",
+      "sudoPassword": "Senha (para sudo)"
     },
     "settings": {
       "title": "Servidores",
@@ -6030,7 +6032,10 @@
       "puttyKey": "Esta é uma chave do PuTTY (.ppk) e não pode ser usada assim. Abra-a no PuTTYgen, escolha Conversions > Export OpenSSH key e cole a chave exportada.",
       "hostKey": "A identidade deste servidor mudou desde que foi salvo, então nada foi enviado. Se ele foi reinstalado, remova-o em Configurações e adicione de novo.",
       "noKeyring": "Este computador não tem um chaveiro de senhas (como GNOME Keyring ou KWallet), então o servidor não foi salvo. Sem ele, a senha ficaria guardada onde qualquer pessoa que use este computador poderia lê-la.",
-      "missing": "Digite uma senha ou uma chave privada."
+      "missing": "Digite uma senha ou uma chave privada.",
+      "other": "A conexão com o servidor falhou ({{message}}).",
+      "port": "A porta é um número de 1 a 65535.",
+      "invalid": "Confira os campos e tente de novo."
     }
   }
 }

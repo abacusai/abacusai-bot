@@ -294,7 +294,10 @@ describe("the user's servers", () => {
   it("Supervised asks every time, showing the exact command or file", () => {
     for (const [tool, shown] of [
       [run, "[shop] $ sudo systemctl restart nginx"],
-      [write, "[shop] write /var/www/html/index.html (9 characters)"],
+      [
+        write,
+        "[shop] write /var/www/html/index.html (9 characters:\n<p>hi</p>)",
+      ],
     ] as const) {
       // A tool-wide "always" from an older card does not skip it.
       const gate = gateToolCall(

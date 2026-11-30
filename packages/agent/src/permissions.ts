@@ -341,13 +341,8 @@ export function repairEscapedPaths(
       nativeDriveCommand(input.command, cwd, exists) ?? input.command;
 }
 
-/**
- * The server tools that change a server, under the name the desktop
- * advertises and the `agent-tools_` one older sessions may still use.
- */
-const SERVER_CHANGE_TOOLS = ["server_run", "server_write_file"].flatMap(
-  (name) => [name, `agent-tools_${name}`]
-);
+/** The tools that change one of the user's servers (desktop services/servers). */
+const SERVER_CHANGE_TOOLS = ["server_run", "server_write_file"];
 
 /** Tools that change something on disk or run code. */
 const MUTATING_TOOLS = new Set([
@@ -1192,15 +1187,21 @@ function buildHandOffRequest(
  * or file, and never with a tool-wide "always", which would approve every
  * command on every server.
  */
+/** A whole new text for a file, as the card shows it: its start and its end. */
+const wholeFile = (content: string) =>
+  content.length <= 1600
+    ? `${content.length} characters:\n${content}`
+    : `${content.length} characters, start and end:\n${content.slice(0, 1000)}\n[…]\n${content.slice(-500)}`;
+
 function gateServerTool(tool: ToolRequest, options: GateOptions): Gate {
   if (options.mode === AgentMode.AcceptEdits) return { kind: "allow" };
   const server = String(tool.input.server ?? "");
-  const write = tool.name.endsWith("server_write_file");
+  const write = tool.name === "server_write_file";
   const detail = !write
     ? `${tool.input.sudo === true ? "sudo " : ""}${String(tool.input.command ?? "")}`
     : typeof tool.input.old_text === "string"
       ? `${String(tool.input.path ?? "")}: ${JSON.stringify(tool.input.old_text)} → ${JSON.stringify(String(tool.input.new_text ?? ""))}`
-      : `${String(tool.input.path ?? "")} (${String(tool.input.content ?? "").length} characters)`;
+      : `${String(tool.input.path ?? "")} (${wholeFile(String(tool.input.content ?? ""))})`;
   return {
     kind: "ask",
     request: {
@@ -1208,7 +1209,7 @@ function gateServerTool(tool: ToolRequest, options: GateOptions): Gate {
       tool,
       displayName: tool.name,
       toolName: tool.name,
-      inputSummary: `[${server}] ${write ? "write " : "$ "}${detail}`,
+      inputSummary: `[${server}] ${write ? (tool.input.sudo === true ? "sudo write " : "write ") : "$ "}${detail}`,
     },
   };
 }

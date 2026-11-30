@@ -214,8 +214,17 @@ const ServerFormCard = ({
   const [confirm, setConfirm] = useState<{
     fingerprint: string;
     replaces?: string;
+    changedFrom?: string;
   } | null>(null);
   const answer = async (save: boolean, trust?: string) => {
+    const portNumber = Number(port);
+    if (
+      save &&
+      !(Number.isInteger(portNumber) && portNumber >= 1 && portNumber <= 65535)
+    ) {
+      setProblem(t("servers.errors.port"));
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
@@ -226,11 +235,13 @@ const ServerFormCard = ({
           ? {
               name,
               host,
-              port: Number(port) || 22,
+              port: portNumber,
               user,
+              // Both may be given: the key signs in, the password is for sudo.
               ...(key.trim()
                 ? { key, ...(passphrase ? { secret: passphrase } : {}) }
-                : { password }),
+                : {}),
+              ...(password ? { password } : {}),
             }
           : null,
         ...(trust ? { trust } : {}),
@@ -239,17 +250,23 @@ const ServerFormCard = ({
         setConfirm({
           fingerprint: problem.fingerprint ?? "",
           ...(problem.replaces ? { replaces: problem.replaces } : {}),
+          ...(problem.changedFrom ? { changedFrom: problem.changedFrom } : {}),
         });
-      else if (problem)
+      else if (problem) {
+        // Back to the fields, where a wrong password can be put right.
+        setConfirm(null);
         setProblem(
           // A known failure in the user's language; an unforeseen one as SSH said it.
           i18n.exists(`servers.errors.${problem.kind}`)
-            ? t(`servers.errors.${problem.kind}`, { name })
+            ? t(`servers.errors.${problem.kind}`, {
+                name,
+                message: problem.message,
+              })
             : problem.message
         );
-      else done();
+      } else done();
     } catch (e) {
-      setProblem(failureText(e));
+      setProblem(failureText(e, "servers.errors.invalid"));
     } finally {
       setBusy(false);
     }
@@ -294,6 +311,14 @@ const ServerFormCard = ({
       ) : null}
       {confirm ? (
         <>
+          {confirm.changedFrom ? (
+            <p
+              role="alert"
+              className="border-destructive text-destructive rounded-md border p-2 text-sm font-semibold"
+            >
+              {t("servers.form.keyChanged", { old: confirm.changedFrom })}
+            </p>
+          ) : null}
           {confirm.replaces ? (
             <p className="text-sm">
               {t("servers.form.replaceFrom", { old: confirm.replaces })}
@@ -350,7 +375,9 @@ const ServerFormCard = ({
         </div>
         {field(
           "password",
-          t("servers.form.password"),
+          key.trim()
+            ? t("servers.form.sudoPassword")
+            : t("servers.form.password"),
           password,
           setPassword,
           "password"

@@ -383,13 +383,13 @@ export interface McpAgentToolsServerOptions {
   routineDelivery?: () => boolean;
   /** Phone fixes of what the GitHub watcher found are on (`github_fix` is listed). */
   githubFixOffered?: () => boolean;
-  /** Start the fix of a watcher event; `ok: false` is a refusal the model words. */
   /** The server_* tools (services/servers): the result text, or a refusal. */
   servers?: (
     tool: string,
     args: Record<string, unknown>,
     callerSession: string | undefined
   ) => Promise<string>;
+  /** Start the fix of a watcher event; `ok: false` is a refusal the model words. */
   githubFix?: (
     eventId: string | null,
     callerSession: string | undefined

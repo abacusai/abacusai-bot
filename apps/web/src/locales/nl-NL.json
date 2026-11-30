@@ -6010,7 +6010,9 @@
       "replaceTitle": "De server {{name}} vervangen?",
       "replaceFrom": "Nu opgeslagen als {{old}}. Bij opslaan wordt hij vervangen door het adres hierboven.",
       "replaceSave": "Vervangen en opslaan",
-      "back": "Terug"
+      "back": "Terug",
+      "keyChanged": "De identiteit (hostsleutel) is niet die voor dit adres is opgeslagen ({{old}}). Als de server niet opnieuw is geïnstalleerd, onderschept iemand misschien de verbinding: sla hem niet op.",
+      "sudoPassword": "Wachtwoord (voor sudo)"
     },
     "settings": {
       "title": "Servers",
@@ -6030,7 +6032,10 @@
       "puttyKey": "Dit is een PuTTY-sleutel (.ppk) die zo niet bruikbaar is. Open hem in PuTTYgen, kies Conversions > Export OpenSSH key en plak de geëxporteerde sleutel.",
       "hostKey": "De identiteit van deze server is veranderd sinds hij is opgeslagen, dus er is niets verstuurd. Als hij opnieuw is geïnstalleerd, verwijder hem in Instellingen en voeg hem opnieuw toe.",
       "noKeyring": "Deze computer heeft geen wachtwoordsleutelhanger (zoals GNOME Keyring of KWallet), dus de server is niet opgeslagen. Zonder sleutelhanger zou het wachtwoord worden bewaard waar iedereen die deze computer gebruikt het kan lezen.",
-      "missing": "Voer een wachtwoord of een privésleutel in."
+      "missing": "Voer een wachtwoord of een privésleutel in.",
+      "other": "De verbinding met de server is mislukt ({{message}}).",
+      "port": "De poort is een getal van 1 tot 65535.",
+      "invalid": "Controleer de velden en probeer het opnieuw."
     }
   }
 }

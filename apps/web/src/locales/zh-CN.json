@@ -6010,7 +6010,9 @@
       "replaceTitle": "替换服务器 {{name}}?",
       "replaceFrom": "当前保存为 {{old}}。保存后将替换为上面的地址。",
       "replaceSave": "替换并保存",
-      "back": "返回"
+      "back": "返回",
+      "keyChanged": "它的身份（主机密钥）与此地址已保存的（{{old}}）不同。如果服务器没有重装，可能有人在拦截连接：请不要保存。",
+      "sudoPassword": "密码（用于 sudo）"
     },
     "settings": {
       "title": "服务器",
@@ -6030,7 +6032,10 @@
       "puttyKey": "这是 PuTTY 密钥 (.ppk)，无法直接使用。请在 PuTTYgen 中打开，选择 Conversions > Export OpenSSH key，然后粘贴导出的密钥。",
       "hostKey": "这台服务器的身份在保存后发生了变化,因此没有发送任何内容。如果它重装过,请在设置中移除后重新添加。",
       "noKeyring": "这台电脑没有密码钥匙串(例如 GNOME Keyring 或 KWallet),所以没有保存这台服务器。没有钥匙串,它的密码会被存放在任何使用这台电脑的人都能读取的地方。",
-      "missing": "请输入密码或私钥。"
+      "missing": "请输入密码或私钥。",
+      "other": "连接服务器失败（{{message}}）。",
+      "port": "端口是 1 到 65535 之间的数字。",
+      "invalid": "请检查各项后重试。"
     }
   }
 }
