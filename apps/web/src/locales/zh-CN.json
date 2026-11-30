@@ -5985,7 +5985,10 @@
       "titleChat": "允许智能体在聊天“{{chat}}”中操作 {{name}} 吗?",
       "detail": "它会登录 {{address}} 并在那里运行命令。每条命令都会显示在此对话中。",
       "allow": "在此对话中允许",
-      "deny": "不允许"
+      "deny": "不允许",
+      "elsewhere": "“{{chat}}”需要你的批准",
+      "anotherChat": "另一个聊天",
+      "openChat": "打开聊天"
     },
     "form": {
       "title": "添加服务器",

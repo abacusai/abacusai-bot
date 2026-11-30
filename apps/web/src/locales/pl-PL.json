@@ -6193,7 +6193,10 @@
       "titleChat": "Pozwolić agentowi pracować na {{name}} w czacie „{{chat}}”?",
       "detail": "Zaloguje się na {{address}} i będzie tam uruchamiać polecenia. Każde polecenie widać w tym czacie.",
       "allow": "Zezwól w tym czacie",
-      "deny": "Nie zezwalaj"
+      "deny": "Nie zezwalaj",
+      "elsewhere": "„{{chat}}” czeka na Twoją zgodę",
+      "anotherChat": "Inny czat",
+      "openChat": "Otwórz czat"
     },
     "form": {
       "title": "Dodaj serwer",

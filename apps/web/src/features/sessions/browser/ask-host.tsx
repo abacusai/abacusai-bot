@@ -1,4 +1,9 @@
 import type { BrowserPermissionRequest } from "@abacus-ai/contract/contracts";
+import {
+  type ConversationKey,
+  conversationRefFromKey,
+} from "@abacus-ai/contract/conversation-scope";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,9 +13,21 @@ import { Button } from "#renderer/ui/button";
 import { Input } from "#renderer/ui/input";
 
 import { useSessionsTransport } from "../data/queries";
+
+/** The chat an ask belongs to, or null for one not tied to a saved chat. */
+const sessionOf = (key: ConversationKey): string | null => {
+  const ref = conversationRefFromKey(key);
+  return ref?.kind === "session" ? ref.sessionId : null;
+};
+
 export const BrowserAskHost = () => {
   const { t } = useTranslation();
   const transport = useSessionsTransport();
+  const navigate = useNavigate();
+  const openChat = useRouterState({
+    select: (state) =>
+      /^\/sessions\/([^/?#]+)/.exec(state.location.pathname)?.[1] ?? null,
+  });
   const [asks, setAsks] = useState<BrowserPermissionRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -33,7 +50,9 @@ export const BrowserAskHost = () => {
     );
     return () => abort.abort();
   }, [transport]);
-  const ask = asks[0];
+  // The open chat's own ask first.
+  const ask =
+    asks.find((r) => sessionOf(r.conversationKey) === openChat) ?? asks[0];
   if (!ask) return null;
   const respond = async (decision: "allow" | "deny" | "session" | "always") => {
     try {
@@ -47,6 +66,37 @@ export const BrowserAskHost = () => {
       setError(failureText(e));
     }
   };
+  // A server's card or form shows only in its own chat; from anywhere else
+  // it is a small notice that opens that chat, never a card over this one.
+  const askChat = sessionOf(ask.conversationKey);
+  if (
+    (ask.serverForm != null || ask.remoteServer != null) &&
+    askChat != null &&
+    askChat !== openChat
+  )
+    return (
+      <section
+        role="status"
+        className="bg-popover text-popover-foreground fixed top-14 right-6 z-50 flex max-w-sm items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg"
+      >
+        <span>
+          {t("servers.ask.elsewhere", {
+            chat: ask.remoteChat ?? t("servers.ask.anotherChat"),
+          })}
+        </span>
+        <Button
+          size="sm"
+          onClick={() =>
+            void navigate({
+              to: "/sessions/$sessionId",
+              params: { sessionId: askChat },
+            })
+          }
+        >
+          {t("servers.ask.openChat")}
+        </Button>
+      </section>
+    );
   if (ask.serverForm)
     return (
       <ServerFormCard

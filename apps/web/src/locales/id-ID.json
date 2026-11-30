@@ -5985,7 +5985,10 @@
       "titleChat": "Izinkan agen bekerja di {{name}} dalam chat “{{chat}}”?",
       "detail": "Agen akan masuk ke {{address}} dan menjalankan perintah di sana. Setiap perintah tampil di chat ini.",
       "allow": "Izinkan di chat ini",
-      "deny": "Jangan izinkan"
+      "deny": "Jangan izinkan",
+      "elsewhere": "“{{chat}}” memerlukan persetujuan Anda",
+      "anotherChat": "Chat lain",
+      "openChat": "Buka chat"
     },
     "form": {
       "title": "Tambahkan server",

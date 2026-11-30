@@ -5985,7 +5985,10 @@
       "titleChat": "Lasciare che l’agente lavori su {{name}} nella chat “{{chat}}”?",
       "detail": "Accederà a {{address}} ed eseguirà comandi lì. Ogni comando viene mostrato in questa chat.",
       "allow": "Consenti in questa chat",
-      "deny": "Non consentire"
+      "deny": "Non consentire",
+      "elsewhere": "“{{chat}}” richiede la tua approvazione",
+      "anotherChat": "Un’altra chat",
+      "openChat": "Apri la chat"
     },
     "form": {
       "title": "Aggiungi un server",

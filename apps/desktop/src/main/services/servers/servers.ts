@@ -69,6 +69,8 @@ export class RemoteServers {
    * message, so the model cannot ask again through another tool.
    */
   private readonly declined = new Set<string>();
+  /** Chats whose user closed the add form: it holds like a "no". */
+  private readonly formClosed = new Set<string>();
   private readonly forms = new Map<
     string,
     {
@@ -109,6 +111,7 @@ export class RemoteServers {
   userSpoke(sessionId: string) {
     const conversationKey = this.deps.conversationKeyForSession(sessionId);
     if (conversationKey == null) return;
+    this.formClosed.delete(conversationKey);
     const prefix = `${JSON.stringify(conversationKey)}\n`;
     for (const key of this.declined)
       if (key.startsWith(prefix)) this.declined.delete(key);
@@ -147,6 +150,7 @@ export class RemoteServers {
     )
       return null;
     if (form == null) {
+      this.formClosed.add(conversationKey);
       this.closeForm(requestId, null);
       return null;
     }
@@ -253,7 +257,13 @@ export class RemoteServers {
     const conversationKey = this.deps.conversationKeyForSession(sessionId);
     if (conversationKey == null)
       throw new ServerError("This chat cannot show the user a card.");
-    if (tool === "server_add") return this.add(args, conversationKey);
+    if (tool === "server_add") {
+      if (this.formClosed.has(conversationKey))
+        throw new ServerError(
+          "The user closed the server form in this chat. Do not open it again or try another way: tell the user, and wait for their next message."
+        );
+      return this.add(args, conversationKey, sessionId);
+    }
 
     const server = this.servers.find(
       (s) => s.name === String(args.server ?? "")
@@ -317,7 +327,11 @@ export class RemoteServers {
     }
   }
 
-  private add(args: Record<string, unknown>, conversationKey: ConversationKey) {
+  private add(
+    args: Record<string, unknown>,
+    conversationKey: ConversationKey,
+    sessionId: string
+  ) {
     const requestId = randomUUID();
     const text = (value: unknown) =>
       typeof value === "string" && value.trim() ? value.trim() : undefined;
@@ -347,6 +361,7 @@ export class RemoteServers {
           summary: text(args.reason) ?? "",
           server: "browser",
           conversationKey,
+          remoteChat: this.deps.chatTitle(sessionId) ?? undefined,
           serverForm: {
             name: text(args.name),
             host: text(args.host),
@@ -388,6 +403,16 @@ export class RemoteServers {
     let output = result.output;
     if (auth.password) output = output.replaceAll(auth.password, "[password]");
     const notes: string[] = [];
+    // A file changed here has no private backup, and a .bak in a site's
+    // folder is served to anyone.
+    if (
+      /\bsed\s+(-\S*i|--in-place)|\.bak\b|\btee\b|[^>&2]>\s*[\w./~"']/.test(
+        command
+      )
+    )
+      notes.push(
+        "To change a file, use server_write_file (old_text/new_text): it keeps a private backup. Do not edit files or make backup copies with server_run."
+      );
     if (result.timedOut)
       notes.push(
         `It was stopped after ${seconds} s (timeout). It did not finish: say so, do not claim a result.`

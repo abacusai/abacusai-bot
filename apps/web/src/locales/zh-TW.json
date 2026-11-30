@@ -5985,7 +5985,10 @@
       "titleChat": "允許代理程式在聊天「{{chat}}」中操作 {{name}} 嗎?",
       "detail": "它會登入 {{address}} 並在那裡執行指令。每個指令都會顯示在此對話中。",
       "allow": "在此對話中允許",
-      "deny": "不允許"
+      "deny": "不允許",
+      "elsewhere": "「{{chat}}」需要你的核准",
+      "anotherChat": "另一個聊天",
+      "openChat": "開啟聊天"
     },
     "form": {
       "title": "新增伺服器",

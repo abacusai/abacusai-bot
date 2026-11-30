@@ -5985,7 +5985,10 @@
       "titleChat": "Ajan “{{chat}}” sohbetinde {{name}} üzerinde çalışsın mı?",
       "detail": "{{address}} adresine giriş yapıp orada komutlar çalıştıracak. Her komut bu sohbette görünür.",
       "allow": "Bu sohbette izin ver",
-      "deny": "İzin verme"
+      "deny": "İzin verme",
+      "elsewhere": "“{{chat}}” onayınızı bekliyor",
+      "anotherChat": "Başka bir sohbet",
+      "openChat": "Sohbeti aç"
     },
     "form": {
       "title": "Sunucu ekle",

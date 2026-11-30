@@ -5985,7 +5985,10 @@
       "titleChat": "Let the agent work on {{name}} in the chat “{{chat}}”?",
       "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
       "allow": "Allow in this chat",
-      "deny": "Don’t allow"
+      "deny": "Don’t allow",
+      "elsewhere": "“{{chat}}” needs your approval",
+      "anotherChat": "Another chat",
+      "openChat": "Open chat"
     },
     "form": {
       "title": "Add a server",

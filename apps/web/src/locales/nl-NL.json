@@ -5985,7 +5985,10 @@
       "titleChat": "Mag de agent in de chat ‘{{chat}}’ op {{name}} werken?",
       "detail": "Hij logt in op {{address}} en voert daar opdrachten uit. Elke opdracht verschijnt in deze chat.",
       "allow": "Toestaan in deze chat",
-      "deny": "Niet toestaan"
+      "deny": "Niet toestaan",
+      "elsewhere": "‘{{chat}}’ wacht op je goedkeuring",
+      "anotherChat": "Een andere chat",
+      "openChat": "Chat openen"
     },
     "form": {
       "title": "Een server toevoegen",

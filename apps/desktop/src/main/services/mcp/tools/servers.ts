@@ -61,6 +61,7 @@ export const SERVER_TOOLS: ToolDefinition[] = [
       "its start and end). No interactive programs (editors, top, prompts): use flags like -y, --no-pager. It is stopped",
       "after timeout_seconds (default 60, max 600). For administrator rights set sudo: true and do not write sudo in the",
       "command; the saved password is used if there is one. The first use of a server in a chat asks the user.",
+      "Change files only with server_write_file, never here (no sed -i, cp to .bak, echo > or tee): it keeps a private backup.",
       HONESTY,
     ].join("\n"),
     inputSchema: {
@@ -97,7 +98,8 @@ export const SERVER_TOOLS: ToolDefinition[] = [
     description: [
       "Change or create a text file on a saved server, by absolute path. To change part of a file, give old_text (exact, found once)",
       "and new_text: every other byte stays as it is. Give content only for a new file or a full rewrite the user asked for.",
-      "Never remove or change other content (comments included) unless the user asked.",
+      "Never remove or change other content (comments included) unless the user asked. It backs the file up privately:",
+      "never make backup copies yourself.",
       "The previous version is kept beside it as <file>.bak-<date-time>; tell the user where.",
       HONESTY,
     ].join("\n"),
