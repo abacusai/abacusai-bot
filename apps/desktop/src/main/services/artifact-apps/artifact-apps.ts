@@ -104,6 +104,7 @@ import {
   setStoreRoot,
   storeIsEmpty,
   wasImported,
+  renameRetrying,
   writeAtomic,
 } from "./store";
 
@@ -230,22 +231,53 @@ const dataOf = (app: InstalledApp): string => app.dataId ?? app.id;
 
 let registryCache: Record<string, InstalledApp> | null = null;
 
+/** Set when the registry could not be read: nothing may overwrite it then. */
+let registryUnreadable = false;
+
 const readRegistry = (): Record<string, InstalledApp> => {
   if (registryCache) return registryCache;
+  const file = registryFile();
+  const parse = (from: string) =>
+    JSON.parse(readFileSync(from, "utf8")) as Record<string, InstalledApp>;
   try {
-    registryCache = JSON.parse(readFileSync(registryFile(), "utf8")) as Record<
-      string,
-      InstalledApp
-    >;
-  } catch {
-    registryCache = {};
+    registryCache = parse(file);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") registryCache = {};
+    else if (error instanceof SyntaxError) {
+      // Damaged: set aside (never written over), the last good copy instead.
+      console.warn("[installed-app] registry damaged; restoring its backup");
+      try {
+        renameSync(file, `${file}.damaged-${Date.now()}`);
+      } catch {
+        registryUnreadable = true;
+      }
+      try {
+        registryCache = parse(`${file}.bak`);
+      } catch {
+        registryCache = {};
+      }
+    } else {
+      // Locked or not ours to read: shown empty, and never saved over.
+      console.warn("[installed-app] registry unreadable", error);
+      registryUnreadable = true;
+      registryCache = {};
+    }
   }
   return registryCache;
 };
 
 const saveRegistry = (): void => {
   const registry = readRegistry();
-  writeAtomic(registryFile(), JSON.stringify(registry, null, 2));
+  if (registryUnreadable) return;
+  const file = registryFile();
+  // The last good registry, for the damaged case above.
+  try {
+    if (existsSync(file)) copyFileSync(file, `${file}.bak`);
+  } catch {
+    // No backup this time: the save still goes ahead.
+  }
+  writeAtomic(file, JSON.stringify(registry, null, 2));
   // UTF-16LE with a BOM: the uninstaller reads it with FileReadUTF16LE, so
   // names in any script (a Hindi app's shortcut) are found.
   if (process.platform === "win32")
@@ -632,8 +664,19 @@ const copyVersion = (
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(dir, file.rel), to);
   }
-  rmSync(target, { recursive: true, force: true });
-  renameSync(part, target);
+  // The old copy goes aside first and comes back if the new one cannot
+  // take its place: a failed rename never loses a version.
+  const old = `${target}.old`;
+  rmSync(old, { recursive: true, force: true });
+  const hadOld = existsSync(target);
+  if (hadOld) renameRetrying(target, old);
+  try {
+    renameRetrying(part, target);
+  } catch (error) {
+    if (hadOld) renameRetrying(old, target);
+    throw error;
+  }
+  rmSync(old, { recursive: true, force: true });
 };
 
 /** The page's own <title>, else null. */

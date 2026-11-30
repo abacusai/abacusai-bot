@@ -13,15 +13,18 @@
  *   <root>/<id>/data/imported          the page's old localStorage was read in
  */
 import {
+  closeSync,
   copyFileSync,
   existsSync,
+  fsyncSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
-  writeFileSync,
+  writeSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -55,11 +58,36 @@ const dataDir = (id: string): string => join(rootDir, id, "data");
 const storeFile = (id: string): string => join(dataDir(id), "store.json");
 const importedFlag = (id: string): string => join(dataDir(id), "imported");
 
+/**
+ * A rename that waits out a moment's lock: on Windows an antivirus scan holds
+ * a new file briefly (EPERM, EBUSY, EACCES). Tries for about a second.
+ */
+export const renameRetrying = (from: string, to: string): void => {
+  for (let tries = 0; ; tries++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (tries >= 10 || !["EPERM", "EBUSY", "EACCES"].includes(code ?? ""))
+        throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+};
+
 export const writeAtomic = (file: string, data: string | Buffer): void => {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, data);
-  renameSync(tmp, file);
+  // On the disk before it takes the old file's place: a crash leaves either.
+  const fd = openSync(tmp, "w");
+  try {
+    writeSync(fd, typeof data === "string" ? Buffer.from(data) : data);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameRetrying(tmp, file);
 };
 
 type Store = Record<string, unknown>;
