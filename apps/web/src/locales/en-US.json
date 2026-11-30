@@ -1262,13 +1262,10 @@
   "onboarding": {
     "connectCta": "Sign up for free",
     "haveAccountCta": "I already have an account",
-    "setupDoneCta": "Continue",
     "setupKeyInvalid": "That doesn't look like an API key. Check the paste for a stray line or URL.",
     "welcomeTagline": "Your open-source AI coworker.",
     "welcomeTitle": "Your 100% free coding agent",
     "connectedCta": "Get started",
-    "setupExistingTitle": "Existing subscriptions",
-    "setupExistingBody": "Bring your paid models and tools into one place",
     "setupExistingLater": "Connect later",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "Couldn't verify which account this key belongs to. Nothing was saved. Please try signing in again.",
@@ -1280,10 +1277,9 @@
     "offer.title": "Start free, or get more from day one",
     "offer.body": "Your free credits are ready. Or upgrade now for everything below. You can also upgrade any time later.",
     "offer.startFree": "Start free",
-    "frame.progress": "Step {{n}} of 5",
+    "frame.progress": "Step {{n}} of {{total}}",
     "frame.failed": "Something went wrong. Try again.",
     "pages.connectedLabel": "Connected",
-    "pages.connectLabel": "Connect",
     "pages.newSession": "New session",
     "pages.newBot": "New bot",
     "pages.keyPrivate": "Stored on this machine only.",
@@ -1291,9 +1287,6 @@
     "pages.connect.title": "Connecting your account",
     "pages.connect.body": "Finish signing in in the browser window.",
     "pages.connect.waiting": "Waiting for the browser…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "Connect your email and code, or message your bot from your chat apps. Google Calendar, Drive, Slack and more are in Connectors any time.",
     "pages.done.title": "You’re set",
     "pages.done.body": "Say hello, or start a session in a folder.",
@@ -1312,7 +1305,6 @@
     "setupConnectorsCta": "Browse connectors",
     "setupConnectorsTitle": "Connectors",
     "setupKeyHint": "Stored on this machine only.",
-    "setupKeyPlaceholder": "Paste your {{provider}} API key",
     "setupSaveCta": "Save",
     "setupSignInCta": "Sign in / Create Free Account",
     "signInCta": "Sign in to Abacus.AI",
@@ -1327,18 +1319,6 @@
     "connectorsSubtitle": "Chat where you work.",
     "connectorsConnectCta": "Connect",
     "connectorsConnectedCta": "Connected",
-    "setupTitleLead": "Hook up your",
-    "setupTitleAccent": "AI",
-    "setupSubtitle": "Connect powerful models to unlock more inside your bot.",
-    "setupBlurbAbacusLead": "Get world-class models with",
-    "setupBlurbAbacusAccent": "2000 free credits",
-    "setupBlurbOpenrouterLead": "Unlock",
-    "setupBlurbOpenrouterAccent": "FREE models",
-    "setupBlurbOpenrouterTail": "with one connection",
-    "setupBlurbGeminiLead": "Use Gemini",
-    "setupBlurbGeminiAccent": "free to create anything",
-    "setupKeyDialogBody": "Open the console, create a key, then paste it here. This window stays open while you do.",
-    "setupKeyDialogLink": "Open {{provider}}",
     "webSignIn": {
       "body": "Connecting the account signed in on this site. If your session has expired, sign in again to continue.",
       "waiting": "Connecting your account…",
@@ -1349,7 +1329,6 @@
       "network": "The account connection lost its network connection. Check your connection and try again."
     },
     "pages.connect.browserTitle": "Sign in to Abacus.AI in your browser",
-    "pages.pasteKey": "Paste a key",
     "pages.done.checkIn": "{{name}} is ready. Your weekday check-in is set up.",
     "soundOn": "Sound on",
     "soundOff": "Sound off",
@@ -1890,7 +1869,9 @@
       "markUnread": "Mark as unread",
       "openBeside": "Open beside this chat",
       "newWorktree": "New worktree from here",
-      "emptyDescription": "Start one with {{key}}, or drop a folder here."
+      "emptyDescription": "Start one with {{key}}, or drop a folder here.",
+      "deleteCheckout_one": "Its checkout {{branches}} goes with it, unless another chat still works in it or it holds work you may want (commits, changes never committed, or ignored files like .env). Then it is kept, and you are told.",
+      "deleteCheckout_other": "Its checkouts {{branches}} go with it, unless another chat still works in one or one holds work you may want (commits, changes never committed, or ignored files like .env). Then that one is kept, and you are told."
     },
     "gone": "This session was deleted",
     "untitled": "Untitled",
@@ -2117,6 +2098,7 @@
     "missing": {
       "worktree": "The worktree folder is missing.",
       "folder": "The workspace folder is missing.",
+      "deleted": "This workspace was deleted. Add its folder again to use it.",
       "primary": "Use primary checkout",
       "choose": "Choose folder",
       "deleteWorkspace": "Delete workspace",
@@ -2157,6 +2139,12 @@
       "busyTitle": "Stop {{program}}?",
       "busyBody": "{{program}} is still running in this terminal. Closing the terminal stops it.",
       "busyConfirm": "Close terminal",
+      "deleteSessionStops": "Deleting this session stops what's running in its terminals: {{list}}.",
+      "deleteSessionCloses": "Deleting this session closes its open terminals: {{list}}.",
+      "deleteWorkspaceStops": "Deleting this workspace stops what's running in its terminals: {{list}}.",
+      "deleteWorkspaceCloses": "Deleting this workspace closes its open terminals: {{list}}.",
+      "andMore": "{{list}} and {{count}} more",
+      "inChat": "{{terminal}} in {{chat}}",
       "folderMissing": "This chat's folder isn't there any more: {{path}}. Put it back, then press Restart.",
       "folderDenied": "You don't have permission to open this chat's folder: {{path}}. Fix its permissions, then press Restart.",
       "signalled": "Process stopped (signal {{signal}})"
@@ -2317,7 +2305,8 @@
       "from": "Continued from",
       "into": "Continued in",
       "startsFrom": "Starts from a summary of “{{label}}”",
-      "drop": "Start without it"
+      "drop": "Start without it",
+      "handedOffFrom": "Handed off from"
     },
     "websitePrompt": {
       "label": "Your task from the website",
@@ -2338,6 +2327,24 @@
       "outsideTitle": "This file is outside this chat's folders",
       "remove": "Remove {{name}}",
       "removeFailed": "The folder couldn't be removed. Try again."
+    },
+    "handoff": {
+      "cardLabel": "In its own chat",
+      "starting": "Starting…",
+      "ready": "Done",
+      "stopped": "Stopped",
+      "deleted": "Chat deleted",
+      "keptBranchTitle": "Kept {{branch}}",
+      "keptBranch": "It has commits of its own. Delete the branch with git when you no longer need it.",
+      "keptChangesTitle": "Kept the checkout of “{{title}}”",
+      "keptChanges": "It has changes that were never committed, in {{path}}.",
+      "keptBranchUndeletable": "git would not delete it. Delete it with git when you no longer need it.",
+      "keptIgnored": "It has ignored files you may want, like {{file}}, in {{path}}.",
+      "keptUnreadable": "git could not read it, so nothing in it was removed: {{path}}.",
+      "keptBranchMoved": "The chat's checkout had moved to this branch, so it was kept. Delete it with git when you no longer need it.",
+      "keptCommits": "It has commits that are on no branch, in {{path}}.",
+      "keptIgnoredCleaned": "It has ignored files you may want, like {{file}}, in {{path}}. Its installed dependencies and caches were deleted to save space.",
+      "keptNoHistory": "git kept no history of it and its HEAD moved, so commits may be only there: {{path}}."
     }
   },
   "terminalShells": {
@@ -2407,11 +2414,15 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "Restarting closes {{count}} terminal.",
+    "closesTerminals_other": "Restarting closes {{count}} terminals.",
     "dismiss": "Dismiss",
     "stalled": "Couldn't restart automatically. Quit and reopen the app to finish updating.",
     "subtitle": "Relaunch to get the latest improvements and fixes.",
     "title": "A new version is ready",
-    "whatsChanged": "See what changed"
+    "whatsChanged": "See what changed",
+    "showTerminals": "See which",
+    "terminalsTitle": "Terminals a restart closes"
   },
   "updateCritical": {
     "body": "This release fixes a critical issue and has to be installed before you continue. The app will restart to apply it.",
@@ -3431,7 +3442,8 @@
         "outside": "Outside the folder",
         "plan": "Approve the plan",
         "question": "Answer a question",
-        "runCommand": "Run command"
+        "runCommand": "Run command",
+        "handOff": "New chat: {{title}}"
       },
       "notePlaceholder": "Tell the agent what to do instead",
       "pending_one": "{{count}} request waiting",
@@ -3476,7 +3488,10 @@
         "runCommand": "Run this command?",
         "sandboxDenied": "The sandbox refused something this command tried",
         "sandboxDeniedDescription": "It tried something outside what the sandbox allows.",
-        "writeOutside": "Write outside the folder?"
+        "writeOutside": "Write outside the folder?",
+        "handOff": "Start a new chat: {{title}}",
+        "handOffOwnCheckout": "It works in a checkout of its own, made from this chat's last commit, on the same model and mode.",
+        "handOffSharedFolder": "It works in this same folder, at the same time as this chat, on the same model and mode."
       },
       "verb": {
         "reach": "reach",
@@ -3712,7 +3727,12 @@
       "webBody": "Basic includes creating and editing images and videos, and making audio, on the web in Abacus AI Agent.",
       "agentTitle": "{{feature}} is in Abacus AI Agent on the web",
       "agentBody": "Your plan includes creating and editing images and videos, and making audio, on the web in Abacus AI Agent. Your request is filled in there; attach any image you want edited.",
-      "openAgent": "Open in Abacus AI Agent"
+      "openAgent": "Open in Abacus AI Agent",
+      "generate": {
+        "video_gen": "Generate this video",
+        "image_gen": "Generate this image",
+        "tts": "Make this voice-over"
+      }
     },
     "botHelp": {
       "open": "Open"
@@ -5770,6 +5790,10 @@
     "routinePrompt": "Set up a scheduled task that runs 24/7, called “{{name}}”. Schedule (cron, my local time): {{schedule}}. Each run: {{prompt}}",
     "routinePromptOnce": "Set up a scheduled task called “{{name}}” that runs even with my computer off. What it does: {{prompt}}",
     "routinePromptNameOnly": "Set up a scheduled task that runs 24/7, like my AbacusAI Bot routine “{{name}}”. Ask me what it should do and when."
+  },
+  "planAsk": {
+    "title": "Keep going with {{plan}}",
+    "line": "Fresh credits every month, plus everything below."
   },
   "coderPitch": {
     "router": "RouteLLM Code: our router built for code, picking the best coding model for each step",

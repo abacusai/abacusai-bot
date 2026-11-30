@@ -1262,13 +1262,10 @@
   "onboarding": {
     "connectCta": "Ücretsiz kaydol",
     "haveAccountCta": "Zaten bir hesabım var",
-    "setupDoneCta": "Devam et",
     "setupKeyInvalid": "Bu bir API anahtarına benzemiyor. Yapıştırdığın metinde fazladan bir satır veya URL olup olmadığını kontrol et.",
     "welcomeTagline": "Açık kaynaklı yapay zekâ iş arkadaşın.",
     "welcomeTitle": "%100 ücretsiz kodlama ajanın",
     "connectedCta": "Başla",
-    "setupExistingTitle": "Mevcut abonelikler",
-    "setupExistingBody": "Ücretli modellerini ve araçlarını tek bir yerde topla",
     "setupExistingLater": "Daha sonra bağlan",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "Bu anahtarın hangi hesaba ait olduğu doğrulanamadı. Hiçbir şey kaydedilmedi. Lütfen yeniden giriş yapmayı dene.",
@@ -1280,10 +1277,9 @@
     "offer.title": "Ücretsiz başlayın ya da ilk günden daha fazlasını alın",
     "offer.body": "Ücretsiz kredileriniz hazır. İsterseniz şimdi yükseltip her şeyi kullanmaya başlayın: yükseltmeyi daha sonra da istediğiniz zaman yapabilirsiniz.",
     "offer.startFree": "Ücretsiz başla",
-    "frame.progress": "Adım {{n}} / 5",
+    "frame.progress": "Adım {{n}} / {{total}}",
     "frame.failed": "Bir şeyler ters gitti. Yeniden dene.",
     "pages.connectedLabel": "Bağlı",
-    "pages.connectLabel": "Bağlan",
     "pages.newSession": "Yeni oturum",
     "pages.newBot": "Yeni bot",
     "pages.keyPrivate": "Yalnızca bu makinede saklanır.",
@@ -1291,9 +1287,6 @@
     "pages.connect.title": "Hesabın bağlanıyor",
     "pages.connect.body": "Tarayıcı penceresinde girişi tamamla.",
     "pages.connect.waiting": "Tarayıcı bekleniyor…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "E-postanı ve kodunu bağla ya da sohbet uygulamalarından botuna yaz. Google Takvim, Drive, Slack ve fazlası Bağlayıcılar'da.",
     "pages.done.title": "Her şey hazır",
     "pages.done.body": "Merhaba de veya bir klasörde oturum başlat.",
@@ -1312,7 +1305,6 @@
     "setupConnectorsCta": "Bağlayıcılara göz at",
     "setupConnectorsTitle": "Bağlayıcılar",
     "setupKeyHint": "Yalnızca bu makinede saklanır.",
-    "setupKeyPlaceholder": "{{provider}} API anahtarını yapıştır",
     "setupSaveCta": "Kaydet",
     "setupSignInCta": "Giriş yap / Ücretsiz hesap oluştur",
     "signInCta": "Abacus.AI'a giriş yap",
@@ -1327,18 +1319,6 @@
     "connectorsSubtitle": "Çalıştığın yerde sohbet et.",
     "connectorsConnectCta": "Bağlan",
     "connectorsConnectedCta": "Bağlı",
-    "setupTitleLead": "Bağla:",
-    "setupTitleAccent": "yapay zekân",
-    "setupSubtitle": "Botunda daha fazlasının kilidini açmak için güçlü modelleri bağla.",
-    "setupBlurbAbacusLead": "Dünya standartlarında modeller:",
-    "setupBlurbAbacusAccent": "2.000 ücretsiz kredi",
-    "setupBlurbOpenrouterLead": "Kilidini aç:",
-    "setupBlurbOpenrouterAccent": "ÜCRETSİZ modeller",
-    "setupBlurbOpenrouterTail": "tek bir bağlantıyla",
-    "setupBlurbGeminiLead": "Gemini'yi kullan,",
-    "setupBlurbGeminiAccent": "her şeyi ücretsiz oluştur",
-    "setupKeyDialogBody": "Konsolu aç, bir anahtar oluştur, ardından buraya yapıştır. Sen bunu yaparken bu pencere açık kalır.",
-    "setupKeyDialogLink": "{{provider}} sitesini aç",
     "webSignIn": {
       "body": "Bu sitede giriş yapılmış hesap bağlanıyor. Oturumunun süresi dolduysa devam etmek için yeniden giriş yap.",
       "waiting": "Hesabın bağlanıyor…",
@@ -1349,7 +1329,6 @@
       "network": "Hesap bağlantısı sırasında ağ bağlantısı koptu. Bağlantını kontrol et ve yeniden dene."
     },
     "pages.connect.browserTitle": "Tarayıcında Abacus.AI'a giriş yap",
-    "pages.pasteKey": "Anahtar yapıştır",
     "pages.done.checkIn": "{{name}} hazır. Hafta içi yoklaman ayarlandı.",
     "soundOn": "Ses açık",
     "soundOff": "Ses kapalı",
@@ -1890,7 +1869,9 @@
       "markUnread": "Okunmadı olarak işaretle",
       "openBeside": "Bu sohbetin yanında aç",
       "newWorktree": "Buradan yeni worktree",
-      "emptyDescription": "{{key}} ile bir tane başlat ya da buraya bir klasör bırak."
+      "emptyDescription": "{{key}} ile bir tane başlat ya da buraya bir klasör bırak.",
+      "deleteCheckout_one": "{{branches}} kopyası da silinir; ancak başka bir sohbet hâlâ onda çalışıyorsa ya da saklamak isteyebileceğin bir çalışma (commit’ler, commit edilmemiş değişiklikler veya .env gibi yok sayılan dosyalar) içeriyorsa saklanır ve sana bildirilir.",
+      "deleteCheckout_other": "{{branches}} kopyaları da silinir; ancak başka bir sohbet hâlâ birinde çalışıyorsa ya da biri saklamak isteyebileceğin bir çalışma (commit’ler, commit edilmemiş değişiklikler veya .env gibi yok sayılan dosyalar) içeriyorsa o saklanır ve sana bildirilir."
     },
     "gone": "Bu oturum silindi",
     "untitled": "Adsız",
@@ -2117,6 +2098,7 @@
     "missing": {
       "worktree": "Worktree klasörü bulunamıyor.",
       "folder": "Çalışma alanı klasörü bulunamıyor.",
+      "deleted": "Bu çalışma alanı silindi. Kullanmak için klasörünü yeniden ekleyin.",
       "primary": "Ana checkout'u kullan",
       "choose": "Klasör seç",
       "deleteWorkspace": "Çalışma alanını sil",
@@ -2157,6 +2139,12 @@
       "busyTitle": "{{program}} durdurulsun mu?",
       "busyBody": "{{program}} bu terminalde hâlâ çalışıyor. Terminali kapatmak onu durdurur.",
       "busyConfirm": "Terminali kapat",
+      "deleteSessionStops": "Bu oturumu silmek, terminallerinde çalışanları durdurur: {{list}}.",
+      "deleteSessionCloses": "Bu oturumu silmek, açık terminallerini kapatır: {{list}}.",
+      "deleteWorkspaceStops": "Bu çalışma alanını silmek, terminallerinde çalışanları durdurur: {{list}}.",
+      "deleteWorkspaceCloses": "Bu çalışma alanını silmek, açık terminallerini kapatır: {{list}}.",
+      "andMore": "{{list}} ve {{count}} tane daha",
+      "inChat": "{{chat}} içindeki {{terminal}}",
       "folderMissing": "Bu sohbetin klasörü artık yok: {{path}}. Geri koyun, ardından Yeniden başlat’a basın.",
       "folderDenied": "Bu sohbetin klasörünü açma izniniz yok: {{path}}. İzinlerini düzeltin, ardından Yeniden başlat’a basın.",
       "signalled": "İşlem durduruldu (sinyal {{signal}})"
@@ -2317,7 +2305,8 @@
       "from": "Şuradan devam:",
       "into": "Şurada devam ediyor:",
       "startsFrom": "“{{label}}” sohbetinin özetiyle başlar",
-      "drop": "Özetsiz başla"
+      "drop": "Özetsiz başla",
+      "handedOffFrom": "Şuradan devredildi:"
     },
     "websitePrompt": {
       "label": "Web sitesinden gelen göreviniz",
@@ -2338,6 +2327,24 @@
       "outsideTitle": "Bu dosya bu sohbetin klasörlerinin dışında",
       "remove": "{{name}} klasörünü kaldır",
       "removeFailed": "Klasör kaldırılamadı. Tekrar deneyin."
+    },
+    "handoff": {
+      "cardLabel": "Kendi sohbetinde",
+      "starting": "Başlatılıyor…",
+      "ready": "Bitti",
+      "stopped": "Durduruldu",
+      "deleted": "Sohbet silindi",
+      "keptBranchTitle": "{{branch}} saklandı",
+      "keptBranch": "Kendi commit’leri var. Artık gerekmediğinde dalı git ile silin.",
+      "keptChangesTitle": "“{{title}}” kopyası saklandı",
+      "keptChanges": "Commit edilmemiş değişiklikleri var: {{path}}.",
+      "keptBranchUndeletable": "git dalı silemedi. Artık gerekmediğinde git ile silin.",
+      "keptIgnored": "{{path}} içinde {{file}} gibi isteyebileceğin yok sayılan dosyalar var.",
+      "keptUnreadable": "git okuyamadı, bu yüzden hiçbir şey silinmedi: {{path}}.",
+      "keptBranchMoved": "Sohbetin kopyası bu dala geçmişti, bu yüzden dal saklandı. Artık gerekmediğinde git ile silin.",
+      "keptCommits": "{{path}} içinde hiçbir dalda olmayan commit’ler var.",
+      "keptIgnoredCleaned": "{{path}} içinde {{file}} gibi isteyebileceğin yok sayılan dosyalar var. Yer açmak için kurulu bağımlılıklar ve önbellekler silindi.",
+      "keptNoHistory": "git geçmişini tutmadı ve HEAD taşındı, bu yüzden bazı commit’ler yalnızca orada olabilir: {{path}}."
     }
   },
   "terminalShells": {
@@ -2407,11 +2414,15 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "Yeniden başlatma {{count}} terminali kapatır.",
+    "closesTerminals_other": "Yeniden başlatma {{count}} terminali kapatır.",
     "dismiss": "Kapat",
     "stalled": "Otomatik olarak yeniden başlatılamadı. Güncellemeyi tamamlamak için uygulamadan çıkıp yeniden aç.",
     "subtitle": "En son iyileştirmeleri ve düzeltmeleri almak için yeniden başlat.",
     "title": "Yeni bir sürüm hazır",
-    "whatsChanged": "Nelerin değiştiğini gör"
+    "whatsChanged": "Nelerin değiştiğini gör",
+    "showTerminals": "Hangileri?",
+    "terminalsTitle": "Yeniden başlatmanın kapattığı terminaller"
   },
   "updateCritical": {
     "body": "Bu sürüm kritik bir sorunu düzeltiyor ve devam etmeden önce yüklenmesi gerekiyor. Uygulamak için uygulama yeniden başlatılacak.",
@@ -3431,7 +3442,8 @@
         "outside": "Klasörün dışında",
         "plan": "Planı onayla",
         "question": "Bir soruyu yanıtla",
-        "runCommand": "Komutu çalıştır"
+        "runCommand": "Komutu çalıştır",
+        "handOff": "Yeni sohbet: {{title}}"
       },
       "notePlaceholder": "Ajana bunun yerine ne yapacağını söyle",
       "pending_one": "{{count}} istek bekliyor",
@@ -3476,7 +3488,10 @@
         "runCommand": "Bu komut çalıştırılsın mı?",
         "sandboxDenied": "Korumalı alan bu komutun denediği bir şeyi reddetti",
         "sandboxDeniedDescription": "Komut, korumalı alanın izin verdiklerinin dışında bir şey denedi.",
-        "writeOutside": "Klasörün dışına yazılsın mı?"
+        "writeOutside": "Klasörün dışına yazılsın mı?",
+        "handOff": "Yeni sohbet başlat: {{title}}",
+        "handOffOwnCheckout": "Bu sohbetin son commit’inden oluşturulan kendi kopyasında, aynı model ve modla çalışır.",
+        "handOffSharedFolder": "Bu sohbetle aynı anda, aynı klasörde, aynı model ve modla çalışır."
       },
       "verb": {
         "reach": "eriş",
@@ -3712,7 +3727,12 @@
       "webBody": "Basic, web'de Abacus AI Agent'ta görsel ve video oluşturmayı ve düzenlemeyi, ayrıca ses oluşturmayı içerir.",
       "agentTitle": "{{feature}} web'de Abacus AI Agent'ta",
       "agentBody": "Planınız, web'de Abacus AI Agent'ta görsel ve video oluşturmayı ve düzenlemeyi, ayrıca ses oluşturmayı içerir. İsteğiniz orada hazır; düzenlemek istediğiniz görseli orada ekleyin.",
-      "openAgent": "Abacus AI Agent'ta aç"
+      "openAgent": "Abacus AI Agent'ta aç",
+      "generate": {
+        "video_gen": "Bu videoyu oluştur",
+        "image_gen": "Bu görseli oluştur",
+        "tts": "Bu seslendirmeyi oluştur"
+      }
     },
     "botHelp": {
       "open": "Aç"
@@ -5770,6 +5790,10 @@
     "routinePrompt": "7/24 çalışan, “{{name}}” adlı zamanlanmış bir görev kur. Zamanlama (cron, yerel saatim): {{schedule}}. Her çalışmada: {{prompt}}",
     "routinePromptOnce": "Bilgisayarım kapalıyken de çalışan, “{{name}}” adlı zamanlanmış bir görev kur. Ne yapacağı: {{prompt}}",
     "routinePromptNameOnly": "AbacusAI Bot'taki “{{name}}” rutinim gibi 7/24 çalışan zamanlanmış bir görev kur. Ne yapması ve ne zaman çalışması gerektiğini bana sor."
+  },
+  "planAsk": {
+    "title": "{{plan}} ile devam et",
+    "line": "Her ay yeni krediler ve aşağıdaki her şey."
   },
   "coderPitch": {
     "router": "RouteLLM Code: kod için yapılmış yönlendiricimiz, her adımda en iyi kodlama modelini seçer",

@@ -1262,13 +1262,10 @@
   "onboarding": {
     "connectCta": "免費註冊",
     "haveAccountCta": "我已經有帳號",
-    "setupDoneCta": "繼續",
     "setupKeyInvalid": "這看起來不像 API 金鑰。請檢查貼上的內容是否混入多餘的行或 URL。",
     "welcomeTagline": "你的開源 AI 工作夥伴。",
     "welcomeTitle": "你的 100% 免費程式開發 AI 代理",
     "connectedCta": "開始使用",
-    "setupExistingTitle": "現有的訂閱",
-    "setupExistingBody": "把你付費的模型和工具集中在同一個地方",
     "setupExistingLater": "稍後再連線",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "無法驗證這組金鑰屬於哪個帳號。沒有儲存任何內容。請重新登入。",
@@ -1280,10 +1277,9 @@
     "offer.title": "免費開始，或從第一天就獲得更多",
     "offer.body": "你的免費點數已經準備好了。你也可以現在升級，取得下方所有內容。之後隨時都能升級。",
     "offer.startFree": "免費開始",
-    "frame.progress": "第 {{n}} 步，共 5 步",
+    "frame.progress": "第 {{n}} 步，共 {{total}} 步",
     "frame.failed": "發生問題。請再試一次。",
     "pages.connectedLabel": "已連接",
-    "pages.connectLabel": "連接",
     "pages.newSession": "新增工作階段",
     "pages.newBot": "新增機器人",
     "pages.keyPrivate": "只儲存在這台電腦上。",
@@ -1291,9 +1287,6 @@
     "pages.connect.title": "正在連線你的帳號",
     "pages.connect.body": "請在瀏覽器視窗中完成登入。",
     "pages.connect.waiting": "正在等待瀏覽器…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "連接你的電子郵件和程式碼，或在聊天應用程式裡傳訊息給機器人。Google Calendar、Drive、Slack 等服務隨時可以在「連接器」中新增。",
     "pages.done.title": "都準備好了",
     "pages.done.body": "打聲招呼，或在資料夾中開始一個工作階段。",
@@ -1312,7 +1305,6 @@
     "setupConnectorsCta": "瀏覽連接器",
     "setupConnectorsTitle": "連接器",
     "setupKeyHint": "只儲存在這台電腦上。",
-    "setupKeyPlaceholder": "貼上你的 {{provider}} API 金鑰",
     "setupSaveCta": "儲存",
     "setupSignInCta": "登入 / 建立免費帳號",
     "signInCta": "登入 Abacus.AI",
@@ -1327,18 +1319,6 @@
     "connectorsSubtitle": "在你工作的地方聊天。",
     "connectorsConnectCta": "連接",
     "connectorsConnectedCta": "已連接",
-    "setupTitleLead": "接上你的",
-    "setupTitleAccent": "AI",
-    "setupSubtitle": "連接強大的模型，讓你的機器人解鎖更多能力。",
-    "setupBlurbAbacusLead": "取得世界一流的模型，附贈",
-    "setupBlurbAbacusAccent": "2000 免費點數",
-    "setupBlurbOpenrouterLead": "解鎖",
-    "setupBlurbOpenrouterAccent": "免費模型",
-    "setupBlurbOpenrouterTail": "只要一次連線",
-    "setupBlurbGeminiLead": "使用 Gemini",
-    "setupBlurbGeminiAccent": "免費創作任何內容",
-    "setupKeyDialogBody": "開啟主控台，建立一組金鑰，然後貼到這裡。這段期間這個視窗會保持開啟。",
-    "setupKeyDialogLink": "開啟 {{provider}}",
     "webSignIn": {
       "body": "正在連線這個網站上已登入的帳號。如果你的工作階段已過期，請重新登入後繼續。",
       "waiting": "正在連線你的帳號…",
@@ -1349,7 +1329,6 @@
       "network": "帳號連線過程中網路已中斷。請檢查你的網路後再試一次。"
     },
     "pages.connect.browserTitle": "在瀏覽器中登入 Abacus.AI",
-    "pages.pasteKey": "貼上金鑰",
     "pages.done.checkIn": "{{name}} 已就緒。你的平日定期回報已設定完成。",
     "soundOn": "開啟聲音",
     "soundOff": "關閉聲音",
@@ -1890,7 +1869,9 @@
       "markUnread": "標示為未讀",
       "openBeside": "在這個聊天旁開啟",
       "newWorktree": "從這裡新增工作樹",
-      "emptyDescription": "按 {{key}} 開始一個，或把資料夾拖到這裡。"
+      "emptyDescription": "按 {{key}} 開始一個，或把資料夾拖到這裡。",
+      "deleteCheckout_one": "它的檢出 {{branches}} 會一併刪除；但如果仍有其他對話在其中工作，或其中有你可能想保留的內容（提交、尚未提交的變更，或 .env 等被忽略的檔案），則會保留並通知你。",
+      "deleteCheckout_other": "它的檢出 {{branches}} 會一併刪除；但仍有其他對話在其中工作的，或其中有你可能想保留的內容（提交、尚未提交的變更，或 .env 等被忽略的檔案）的，會保留並通知你。"
     },
     "gone": "這個工作階段已被刪除",
     "untitled": "未命名",
@@ -2117,6 +2098,7 @@
     "missing": {
       "worktree": "找不到工作樹資料夾。",
       "folder": "找不到工作區資料夾。",
+      "deleted": "此工作區已刪除。重新加入其資料夾即可使用。",
       "primary": "使用主要簽出",
       "choose": "選擇資料夾",
       "deleteWorkspace": "刪除工作區",
@@ -2157,6 +2139,12 @@
       "busyTitle": "要停止 {{program}} 嗎？",
       "busyBody": "{{program}} 仍在此終端機中執行。關閉終端機會停止它。",
       "busyConfirm": "關閉終端機",
+      "deleteSessionStops": "刪除此工作階段會停止其終端機中執行的內容：{{list}}。",
+      "deleteSessionCloses": "刪除此工作階段會關閉其開啟中的終端機：{{list}}。",
+      "deleteWorkspaceStops": "刪除此工作區會停止其終端機中執行的內容：{{list}}。",
+      "deleteWorkspaceCloses": "刪除此工作區會關閉其開啟中的終端機：{{list}}。",
+      "andMore": "{{list}} 及另外 {{count}} 個",
+      "inChat": "{{chat}} 中的 {{terminal}}",
       "folderMissing": "此聊天的資料夾已不存在：{{path}}。請放回原處，然後按「重新啟動」。",
       "folderDenied": "你沒有開啟此聊天資料夾的權限：{{path}}。請修正權限，然後按「重新啟動」。",
       "signalled": "程序已停止（訊號 {{signal}}）"
@@ -2317,7 +2305,8 @@
       "from": "接續自",
       "into": "接續於",
       "startsFrom": "從「{{label}}」的摘要開始",
-      "drop": "不帶摘要開始"
+      "drop": "不帶摘要開始",
+      "handedOffFrom": "交接自"
     },
     "websitePrompt": {
       "label": "你在網站上提交的任務",
@@ -2338,6 +2327,24 @@
       "outsideTitle": "此檔案不在此聊天的資料夾中",
       "remove": "移除 {{name}}",
       "removeFailed": "無法移除資料夾。請再試一次。"
+    },
+    "handoff": {
+      "cardLabel": "在獨立的對話中",
+      "starting": "正在啟動…",
+      "ready": "已完成",
+      "stopped": "已停止",
+      "deleted": "對話已刪除",
+      "keptBranchTitle": "已保留 {{branch}}",
+      "keptBranch": "它有自己的提交。不再需要時，請用 git 刪除該分支。",
+      "keptChangesTitle": "已保留「{{title}}」的檢出",
+      "keptChanges": "其中有尚未提交的變更，位於 {{path}}。",
+      "keptBranchUndeletable": "git 無法刪除該分支。不再需要時，請用 git 刪除。",
+      "keptIgnored": "{{path}} 中有你可能需要的被忽略檔案，例如 {{file}}。",
+      "keptUnreadable": "git 無法讀取它，因此沒有刪除任何內容：{{path}}。",
+      "keptBranchMoved": "該對話的檢出已切換到此分支，因此保留了它。不再需要時，請用 git 刪除。",
+      "keptCommits": "{{path}} 中有不在任何分支上的提交。",
+      "keptIgnoredCleaned": "{{path}} 中有你可能需要的被忽略檔案，例如 {{file}}。為節省空間，已刪除其中安裝的相依套件和快取。",
+      "keptNoHistory": "git 沒有保留它的歷史且 HEAD 已移動，可能有只存在於那裡的提交：{{path}}。"
     }
   },
   "terminalShells": {
@@ -2407,11 +2414,15 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "重新啟動會關閉 {{count}} 個終端機。",
+    "closesTerminals_other": "重新啟動會關閉 {{count}} 個終端機。",
     "dismiss": "關閉",
     "stalled": "無法自動重新啟動。請結束並重新開啟應用程式以完成更新。",
     "subtitle": "重新啟動就能取得最新的改善和修正。",
     "title": "新版本已準備就緒",
-    "whatsChanged": "查看更新內容"
+    "whatsChanged": "查看更新內容",
+    "showTerminals": "查看是哪些",
+    "terminalsTitle": "重新啟動會關閉的終端機"
   },
   "updateCritical": {
     "body": "這個版本修正了一個嚴重問題，必須先安裝才能繼續。應用程式會重新啟動以完成套用。",
@@ -3431,7 +3442,8 @@
         "outside": "資料夾以外",
         "plan": "核准計畫",
         "question": "回答問題",
-        "runCommand": "執行指令"
+        "runCommand": "執行指令",
+        "handOff": "新對話：{{title}}"
       },
       "notePlaceholder": "告訴 AI 代理應該改做什麼",
       "pending_one": "{{count}} 個要求等待處理",
@@ -3476,7 +3488,10 @@
         "runCommand": "要執行這個指令嗎？",
         "sandboxDenied": "沙箱拒絕了這個指令嘗試的某項動作",
         "sandboxDeniedDescription": "它嘗試了沙箱允許範圍以外的動作。",
-        "writeOutside": "要寫入資料夾以外的位置嗎？"
+        "writeOutside": "要寫入資料夾以外的位置嗎？",
+        "handOff": "開始新對話：{{title}}",
+        "handOffOwnCheckout": "它在自己的檢出中工作，以此對話的最新提交建立，使用相同的模型和模式。",
+        "handOffSharedFolder": "它與此對話同時在同一個資料夾中工作，使用相同的模型和模式。"
       },
       "verb": {
         "reach": "存取",
@@ -3712,7 +3727,12 @@
       "webBody": "Basic 包含建立和編輯圖片與影片，以及製作音訊，這些功能可在網頁版 Abacus AI Agent 中使用。",
       "agentTitle": "{{feature}} 位於網頁版 Abacus AI Agent 中",
       "agentBody": "你的方案包含建立和編輯圖片與影片，以及製作音訊，這些功能可在網頁版 Abacus AI Agent 中使用。你的要求已在那裡填好；如要編輯圖片，請附上該圖片。",
-      "openAgent": "在 Abacus AI Agent 中開啟"
+      "openAgent": "在 Abacus AI Agent 中開啟",
+      "generate": {
+        "video_gen": "生成這部影片",
+        "image_gen": "生成這張圖片",
+        "tts": "製作這段配音"
+      }
     },
     "botHelp": {
       "open": "開啟"
@@ -5770,6 +5790,10 @@
     "routinePrompt": "設定一個全天候運作的排程任務，名為「{{name}}」。排程(cron，我的當地時間)：{{schedule}}。每次執行：{{prompt}}",
     "routinePromptOnce": "設定一個名為「{{name}}」的排程任務，電腦關機時也能運作。它要做的事：{{prompt}}",
     "routinePromptNameOnly": "設定一個全天候運作的排程任務，類似我在 AbacusAI Bot 的例行任務「{{name}}」。問我它該做什麼、什麼時候做。"
+  },
+  "planAsk": {
+    "title": "用 {{plan}} 繼續",
+    "line": "每月都有新點數，還有下方的所有功能。"
   },
   "coderPitch": {
     "router": "RouteLLM Code：專為程式碼打造的路由器，每一步都選最合適的程式模型",

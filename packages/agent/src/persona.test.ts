@@ -4,6 +4,7 @@ import path from "path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { planFactsPrompt } from "./account-plan.js";
 import {
   PROGRESS_UPDATES_PROMPT,
   ATTACHMENTS_PROMPT,
@@ -12,6 +13,9 @@ import {
   DELIVERABLE_QUALITY_PROMPT,
   MEDIA_ASKS_PROMPT,
   PRODUCT_FACTS_PROMPT,
+  FACTS_PROMPT,
+  FIRST_VERSION_PROMPT,
+  USER_DATA_PROMPT,
   basePrompt,
   subAgentBasePrompt,
 } from "./base-prompt.js";
@@ -25,14 +29,19 @@ import { PLAN_ASKS_PROMPT } from "./plan-asks.js";
 
 let dir: string;
 const previousEnv = process.env.ABACUSAI_BOT_PERSONA;
+const previousRemote = process.env.ABACUSAI_BOT_REMOTE_SENDER;
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "agent-persona-"));
+  // The prompt differs in a remote sender's chat: start every case as the owner's.
+  delete process.env.ABACUSAI_BOT_REMOTE_SENDER;
 });
 
 afterEach(() => {
   if (previousEnv == null) delete process.env.ABACUSAI_BOT_PERSONA;
   else process.env.ABACUSAI_BOT_PERSONA = previousEnv;
+  if (previousRemote == null) delete process.env.ABACUSAI_BOT_REMOTE_SENDER;
+  else process.env.ABACUSAI_BOT_REMOTE_SENDER = previousRemote;
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -90,15 +99,15 @@ describe("questions about the app itself", () => {
   /**
    * From memory the model said routines run on a server and that outside
    * models cannot be added; bot_help reads the app instead. One fixed line
-   * right after who the agent is, the same for every session, so the cached
-   * prefix never changes.
+   * right after who the agent is, fixed for the life of a session, so the
+   * cached prefix never changes.
    */
   it("go to bot_help, in one fixed line after the identity block", () => {
     for (const edit of ["ours", "builtin"] as const) {
       const prompt = basePrompt(edit);
       expect(
         prompt.startsWith(
-          `${identityPrompt()}\n${PRODUCT_FACTS_PROMPT}\n${PROGRESS_UPDATES_PROMPT}\n${MEDIA_ASKS_PROMPT}\n${PLAN_ASKS_PROMPT}\n${DELIVERABLE_QUALITY_PROMPT}\n${ATTACHMENTS_PROMPT}\n${CONNECTION_PROMPT}\n${ASKED_FOR_PROMPT}\n\n`
+          `${identityPrompt()}\n${PRODUCT_FACTS_PROMPT}\n${PROGRESS_UPDATES_PROMPT}\n${MEDIA_ASKS_PROMPT}\n${PLAN_ASKS_PROMPT}\n${USER_DATA_PROMPT}\n${FACTS_PROMPT}\n${FIRST_VERSION_PROMPT}\n${DELIVERABLE_QUALITY_PROMPT}\n${ATTACHMENTS_PROMPT}\n${CONNECTION_PROMPT}\n${ASKED_FOR_PROMPT}\n\n`
         )
       ).toBe(true);
       expect(basePrompt(edit)).toBe(prompt);
@@ -110,19 +119,102 @@ describe("questions about the app itself", () => {
     expect(PROGRESS_UPDATES_PROMPT).toMatch(
       /in the same message as your next tool call/
     );
-    // A media ask calls paid_feature before any words, so the reply opens with the plan.
+    // When to call paid_feature is the tool's word (the free plan plans first);
+    // a call still comes before any words, so no reply opens on a refusal.
     expect(MEDIA_ASKS_PROMPT).toMatch(
-      /paid_feature: call it first, before you write anything/
+      /paid_feature: its description says when to call it\. When you call it, call it before you write anything/
+    );
+    expect(MEDIA_ASKS_PROMPT).not.toMatch(/call it first/);
+    // A vague ask gets a first version and one line on what was assumed; asking
+    // is kept for what has no sensible default and for money, sends and deletes.
+    expect(FIRST_VERSION_PROMPT).toMatch(/gets a first version in this turn/);
+    expect(FIRST_VERSION_PROMPT).toMatch(/say in one line what you assumed/);
+    // Destructive and outward steps are named, come before "make it now",
+    // and wait for a yes on the exact list or draft, even when asked outright.
+    for (const step of [
+      "deleting or trashing anything",
+      "overwriting, moving, renaming or reorganizing the user's files",
+      "discarding uncommitted changes (git checkout, reset, restore, clean or stash)",
+      "cancelling or deleting calendar events",
+      "unsubscribing",
+      "sending, replying, posting or messaging anyone",
+      "buying, booking or paying",
+    ])
+      expect(FIRST_VERSION_PROMPT).toContain(step);
+    expect(FIRST_VERSION_PROMPT.indexOf("never done on a guess")).toBeLessThan(
+      FIRST_VERSION_PROMPT.indexOf("gets a first version in this turn")
+    );
+    // Open-ended ones list first; an exact command and a routine's saved
+    // instruction are the yes for exactly what they name.
+    expect(FIRST_VERSION_PROMPT).toMatch(
+      /the open-ended ask itself is not that yes/
+    );
+    expect(FIRST_VERSION_PROMPT).toMatch(
+      /A request that names the exact target and the result is one/
+    );
+    expect(FIRST_VERSION_PROMPT).toMatch(
+      /a saved instruction the user set up earlier, which a routine or check-in run carries out: do the steps it names/
+    );
+    expect(FIRST_VERSION_PROMPT).toMatch(
+      /Anything either one does not name .* still waits for a yes/
+    );
+    expect(FIRST_VERSION_PROMPT).toMatch(
+      /picked by a description rather than a name .* is open-ended: list them first/
+    );
+    expect(ASKED_FOR_PROMPT).toMatch(
+      /a delete, move, send or cancel follows the rule above/
+    );
+    expect(FIRST_VERSION_PROMPT).toMatch(/a short sample of the result/);
+    // One owner: the document rule points at it instead of its own copy.
+    expect(DELIVERABLE_QUALITY_PROMPT).toMatch(
+      /as the first-version rule above says/
+    );
+    expect(DELIVERABLE_QUALITY_PROMPT).not.toMatch(
+      /Do not ask which kind first/
     );
     // A file is done when it opens; data is sourced or called sample; a long job counts.
     expect(DELIVERABLE_QUALITY_PROMPT).toMatch(
       /done only when it opens and nothing is left broken/
     );
     expect(DELIVERABLE_QUALITY_PROMPT).toMatch(/it is sample data/);
+    // One owner for facts: a file's data points at the facts rule, not a copy of it.
+    expect(DELIVERABLE_QUALITY_PROMPT).toMatch(/follow the facts rule above/);
+    expect(DELIVERABLE_QUALITY_PROMPT).not.toMatch(/invented data/i);
+    // The user's data keeps its owner; asked to decide, it decides; facts are sourced.
+    expect(USER_DATA_PROMPT).toMatch(/applies to the whole block/);
+    expect(USER_DATA_PROMPT).toMatch(/assign or decide, decide/);
+    expect(USER_DATA_PROMPT).toMatch(
+      /their own messages and files from the first/
+    );
+    expect(FACTS_PROMPT).toMatch(/Never present invented data as real/);
+    expect(FACTS_PROMPT).toMatch(/not from the web/);
     expect(DELIVERABLE_QUALITY_PROMPT).toMatch(/count done against total/);
     // A file said to be attached but missing is asked for again, never stood in for.
     expect(ATTACHMENTS_PROMPT).toMatch(/`@<path>` lines/);
     expect(ATTACHMENTS_PROMPT).toMatch(/attach it again/);
+  });
+
+  /**
+   * A remote sender's chat answers for the user and defers what is theirs to
+   * decide, so the owner's data rules (decide, ask) stay out of it.
+   */
+  it("leave the user-data block out of a remote sender's chat", () => {
+    expect(basePrompt("builtin")).toContain(USER_DATA_PROMPT);
+    process.env.ABACUSAI_BOT_REMOTE_SENDER = "1";
+    expect(basePrompt("builtin")).not.toContain(USER_DATA_PROMPT);
+    expect(basePrompt("builtin")).toContain(FACTS_PROMPT);
+  });
+
+  /** Channel turns and bot asks are sender chats the user reads: they keep it. */
+  it("keep the user-data block in any other sender chat", () => {
+    const previous = process.env.ABACUSAI_BOT_SENDER_CHAT;
+    try {
+      process.env.ABACUSAI_BOT_SENDER_CHAT = "1";
+      expect(basePrompt("builtin")).toContain(USER_DATA_PROMPT);
+    } finally {
+      if (previous == null) delete process.env.ABACUSAI_BOT_SENDER_CHAT;
+      else process.env.ABACUSAI_BOT_SENDER_CHAT = previous;
+    }
   });
 
   /**
@@ -147,6 +239,25 @@ describe("questions about the app itself", () => {
     expect(PLAN_ASKS_PROMPT).toMatch(
       /never send them to another company's service for it/
     );
+  });
+
+  /**
+   * Asked for free alternatives with the free credits nearly gone, the model
+   * named other AI products and packaged the project to move there.
+   */
+  it("sends a free account's asks for something free or cheaper to billing_plan, never a paid one's, and never to other AI products", () => {
+    const ask =
+      /When the user \(never a contact you reply to for them\) asks for something free or cheaper \(more free credits, a free or cheaper way to keep going, a free alternative to this app\), or says their credits are low or gone: call billing_plan with upgrade: true and ask: "cheaper" before you answer, and answer from it, the free ways first \(a model the model menu lists as free runs without credits, and so does a model on a provider key of their own\), never hiding one/;
+    const free = planFactsPrompt({ tier: "free", name: null });
+    expect(free).toMatch(ask);
+    expect(free).toMatch(
+      /Never recommend other AI products or apps in place of this one, compare them, or help move their work to one/
+    );
+    expect(free).toMatch(/their files are theirs, in their folder/);
+    // A paid account's ask is not a plan pitch; the fixed prompt stays the same for every plan.
+    for (const tier of ["basic", "paid", "unknown"] as const)
+      expect(planFactsPrompt({ tier, name: null })).not.toMatch(ask);
+    expect(PLAN_ASKS_PROMPT).not.toMatch(/free or cheaper/);
   });
 
   it("is not a sub-agent's: it has no bot_help", () => {

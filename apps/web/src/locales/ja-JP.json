@@ -1262,13 +1262,10 @@
   "onboarding": {
     "connectCta": "無料で登録",
     "haveAccountCta": "アカウントをお持ちの方",
-    "setupDoneCta": "Continue to AbacusAI Bot",
     "setupKeyInvalid": "API キーとは思えません。ペーストに迷い線や URL がないか確認してください。",
     "welcomeTagline": "ツールを接続して、最初のボットを作りましょう。",
     "welcomeTitle": "新しい仲間に会いましょう",
     "connectedCta": "はじめる",
-    "setupExistingTitle": "既存のサブスクリプション",
-    "setupExistingBody": "有料モデルとツールを 1 か所にまとめます",
     "setupExistingLater": "後で接続する",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "このキーがどのアカウントに属しているかを確認できませんでした。何も救われませんでした。もう一度サインインしてください。",
@@ -1280,10 +1277,9 @@
     "offer.title": "無料で始めるか、初日からもっと活用するか",
     "offer.body": "無料クレジットの準備ができました。今すぐアップグレードしてすべてを使うこともできます。アップグレードはあとからいつでも可能です。",
     "offer.startFree": "無料で始める",
-    "frame.progress": "5 ステップ中 {{n}}",
+    "frame.progress": "{{total}} ステップ中 {{n}}",
     "frame.failed": "問題が発生しました。もう一度お試しください。",
     "pages.connectedLabel": "Connected",
-    "pages.connectLabel": "Connect",
     "pages.newSession": "New session",
     "pages.newBot": "新しいボット",
     "pages.keyPrivate": "Stored on this machine only.",
@@ -1291,9 +1287,6 @@
     "pages.connect.title": "アカウントを接続中",
     "pages.connect.body": "Finish signing in in your browser…",
     "pages.connect.waiting": "ブラウザーを待っています…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "メールとコードを接続するか、チャットアプリからボットにメッセージを送りましょう。Google カレンダー、ドライブ、Slack などはコネクタにあります。",
     "pages.done.title": "準備完了",
     "pages.done.body": "あいさつするか、フォルダーでセッションを始めましょう。",
@@ -1312,7 +1305,6 @@
     "setupConnectorsCta": "コネクタを参照する",
     "setupConnectorsTitle": "コネクタ",
     "setupKeyHint": "このマシンにのみ保存されます。",
-    "setupKeyPlaceholder": "{{provider}} API キーを貼り付けます",
     "setupSaveCta": "保存",
     "setupSignInCta": "サインイン/無料アカウントの作成",
     "signInCta": "Abacus.AIにサインイン",
@@ -1327,18 +1319,6 @@
     "connectorsSubtitle": "いつもの場所でチャット。",
     "connectorsConnectCta": "接続する",
     "connectorsConnectedCta": "接続済み",
-    "setupTitleLead": "接続してください",
-    "setupTitleAccent": "AI",
-    "setupSubtitle": "強力なモデルを接続して、ボット内でさらに多くのロックを解除します。",
-    "setupBlurbAbacusLead": "Get world-class models free",
-    "setupBlurbAbacusAccent": "2000 の無料クレジット",
-    "setupBlurbOpenrouterLead": "ロックを解除する",
-    "setupBlurbOpenrouterAccent": "無料モデル",
-    "setupBlurbOpenrouterTail": "1 つの接続で",
-    "setupBlurbGeminiLead": "ジェミニを使用する",
-    "setupBlurbGeminiAccent": "何でも自由に創れます",
-    "setupKeyDialogBody": "コンソールを開いてキーを作成し、ここに貼り付けます。実行中、このウィンドウは開いたままになります。",
-    "setupKeyDialogLink": "{{provider}}を開く",
     "webSignIn": {
       "body": "Connecting the account signed in on this site. If your session has expired, sign in again to continue.",
       "waiting": "Connecting your account…",
@@ -1349,7 +1329,6 @@
       "network": "The account connection lost its network connection. Check your connection and try again."
     },
     "pages.connect.browserTitle": "ブラウザーで Abacus.AI にサインイン",
-    "pages.pasteKey": "キーを貼り付け",
     "pages.done.checkIn": "{{name}} がカレンダーを確認しています。あいさつするか、フォルダーでセッションを始めましょう。",
     "soundOn": "サウンドオン",
     "soundOff": "サウンドオフ",
@@ -1890,7 +1869,9 @@
       "markUnread": "Mark as unread",
       "openBeside": "Open beside this chat",
       "newWorktree": "New worktree from here",
-      "emptyDescription": "Start one with {{key}}, or drop a folder here."
+      "emptyDescription": "Start one with {{key}}, or drop a folder here.",
+      "deleteCheckout_one": "このチャットのチェックアウト {{branches}} も削除されます。ただし、別のチャットがまだ使っている場合や、残したい作業（コミット、未コミットの変更、.env などの無視されたファイル）がある場合は残し、お知らせします。",
+      "deleteCheckout_other": "このチャットのチェックアウト {{branches}} も削除されます。ただし、別のチャットがまだ使っているものや、残したい作業（コミット、未コミットの変更、.env などの無視されたファイル）があるものは残し、お知らせします。"
     },
     "gone": "This session was deleted",
     "untitled": "Untitled",
@@ -2117,6 +2098,7 @@
     "missing": {
       "worktree": "The worktree folder is missing.",
       "folder": "The workspace folder is missing.",
+      "deleted": "このワークスペースは削除されました。使うにはフォルダをもう一度追加してください。",
       "primary": "Use primary checkout",
       "choose": "フォルダーを選択",
       "deleteWorkspace": "ワークスペースを削除",
@@ -2157,6 +2139,12 @@
       "busyTitle": "{{program}} を停止しますか？",
       "busyBody": "このターミナルでは {{program}} がまだ実行中です。ターミナルを閉じると停止します。",
       "busyConfirm": "ターミナルを閉じる",
+      "deleteSessionStops": "このセッションを削除すると、ターミナルで実行中のものが停止します：{{list}}。",
+      "deleteSessionCloses": "このセッションを削除すると、開いているターミナルが閉じます：{{list}}。",
+      "deleteWorkspaceStops": "このワークスペースを削除すると、ターミナルで実行中のものが停止します：{{list}}。",
+      "deleteWorkspaceCloses": "このワークスペースを削除すると、開いているターミナルが閉じます：{{list}}。",
+      "andMore": "{{list}} ほか {{count}} 件",
+      "inChat": "{{chat}} の {{terminal}}",
       "folderMissing": "このチャットのフォルダーが見つかりません: {{path}}。元に戻してから「再起動」を押してください。",
       "folderDenied": "このチャットのフォルダーを開く権限がありません: {{path}}。権限を直してから「再起動」を押してください。",
       "signalled": "プロセスが停止されました (シグナル {{signal}})"
@@ -2317,7 +2305,8 @@
       "from": "続きの元:",
       "into": "続きの先:",
       "startsFrom": "「{{label}}」の要約から始まります",
-      "drop": "要約なしで始める"
+      "drop": "要約なしで始める",
+      "handedOffFrom": "引き継ぎ元:"
     },
     "websitePrompt": {
       "label": "ウェブサイトからのあなたのタスク",
@@ -2338,6 +2327,24 @@
       "outsideTitle": "このファイルはこのチャットのフォルダーの外にあります",
       "remove": "{{name}} を削除",
       "removeFailed": "フォルダーを削除できませんでした。もう一度お試しください。"
+    },
+    "handoff": {
+      "cardLabel": "別のチャット",
+      "starting": "開始しています…",
+      "ready": "完了",
+      "stopped": "停止しました",
+      "deleted": "チャットは削除されました",
+      "keptBranchTitle": "{{branch}} を残しました",
+      "keptBranch": "独自のコミットがあります。不要になったら git でブランチを削除してください。",
+      "keptChangesTitle": "「{{title}}」のチェックアウトを残しました",
+      "keptChanges": "コミットされていない変更があります（{{path}}）。",
+      "keptBranchUndeletable": "git がブランチを削除できませんでした。不要になったら git で削除してください。",
+      "keptIgnored": "{{path}} に {{file}} など残したい可能性のある無視されたファイルがあります。",
+      "keptUnreadable": "git が読み取れなかったため、何も削除していません: {{path}}",
+      "keptBranchMoved": "チャットのチェックアウトがこのブランチに切り替わっていたため、残しました。不要になったら git で削除してください。",
+      "keptCommits": "{{path}} に、どのブランチにも含まれないコミットがあります。",
+      "keptIgnoredCleaned": "{{path}} に {{file}} など残したい可能性のある無視されたファイルがあります。容量節約のため、インストール済みの依存関係とキャッシュは削除しました。",
+      "keptNoHistory": "git が履歴を残しておらず HEAD が移動しているため、そこにしかないコミットがある可能性があります: {{path}}"
     }
   },
   "terminalShells": {
@@ -2407,11 +2414,15 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "再起動でターミナル {{count}} 個が閉じます。",
+    "closesTerminals_other": "再起動でターミナル {{count}} 個が閉じます。",
     "dismiss": "解雇する",
     "stalled": "自動的に再起動できませんでした。アップデートを完了するには、アプリを終了してから再度開いてください。",
     "subtitle": "再起動して最新の改善点と修正を入手してください。",
     "title": "新しいバージョンが完成しました",
-    "whatsChanged": "何が変わったかを見る"
+    "whatsChanged": "何が変わったかを見る",
+    "showTerminals": "どれか見る",
+    "terminalsTitle": "再起動で閉じるターミナル"
   },
   "updateCritical": {
     "body": "このリリースでは重大な問題が修正されているため、続行する前にインストールする必要があります。適用するためにアプリが再起動されます。",
@@ -3431,7 +3442,8 @@
         "outside": "Outside the folder",
         "plan": "Approve the plan",
         "question": "Answer a question",
-        "runCommand": "Run command"
+        "runCommand": "Run command",
+        "handOff": "新しいチャット: {{title}}"
       },
       "notePlaceholder": "Tell the agent what to do instead",
       "pending_one": "{{count}} request waiting",
@@ -3476,7 +3488,10 @@
         "runCommand": "Run this command?",
         "sandboxDenied": "The sandbox refused something this command tried",
         "sandboxDeniedDescription": "It tried something outside what the sandbox allows.",
-        "writeOutside": "Write outside the folder?"
+        "writeOutside": "Write outside the folder?",
+        "handOff": "新しいチャットを開始: {{title}}",
+        "handOffOwnCheckout": "このチャットの最新コミットから作った専用のチェックアウトで、同じモデルとモードで作業します。",
+        "handOffSharedFolder": "このチャットと同時に同じフォルダーで、同じモデルとモードで作業します。"
       },
       "verb": {
         "reach": "reach",
@@ -3712,7 +3727,12 @@
       "webBody": "Basicでは、Web版のAbacus AI Agentで画像や動画の作成・編集、音声の作成ができます。",
       "agentTitle": "{{feature}}はWeb版のAbacus AI Agentで利用できます",
       "agentBody": "ご利用のプランでは、Web版のAbacus AI Agentで画像や動画の作成・編集、音声の作成ができます。リクエストは入力済みです。編集したい画像はそちらで添付してください。",
-      "openAgent": "Abacus AI Agentで開く"
+      "openAgent": "Abacus AI Agentで開く",
+      "generate": {
+        "video_gen": "この動画を生成",
+        "image_gen": "この画像を生成",
+        "tts": "このナレーションを作成"
+      }
     },
     "botHelp": {
       "open": "開く"
@@ -5770,6 +5790,10 @@
     "routinePrompt": "「{{name}}」という名前で、24時間動くスケジュールタスクを設定してください。スケジュール(cron、私の現地時間)：{{schedule}}。毎回の実行内容：{{prompt}}",
     "routinePromptOnce": "コンピューターがオフでも動く「{{name}}」という名前のスケジュールタスクを設定してください。内容：{{prompt}}",
     "routinePromptNameOnly": "AbacusAI Botのルーティン「{{name}}」のように、24時間動くスケジュールタスクを設定してください。何をいつ実行するか私に聞いてください。"
+  },
+  "planAsk": {
+    "title": "{{plan}}で続けましょう",
+    "line": "毎月新しいクレジットに加えて、以下のすべてが使えます。"
   },
   "coderPitch": {
     "router": "RouteLLM Code: コード専用のルーターが、ステップごとに最適なコーディングモデルを選択",

@@ -109,21 +109,24 @@ it.each([null, "telegram"] as const)(
     const seed = defaultSeed();
     seed.bots = [];
     seed.routines = [];
-    harness = await renderApp("/onboarding/models", {
+    harness = await renderApp("/onboarding/connected", {
       onboarded: false,
       signedIn: true,
       seed,
     });
     await waitFor(() =>
-      expect(harness!.router.state.location.pathname).toBe("/onboarding/models")
+      expect(harness!.router.state.location.pathname).toBe(
+        "/onboarding/connected"
+      )
     );
-    const continueModels = await screen.findByRole("button", {
-      name: "Continue",
+    // The welcome goes straight to connectors: setup has no providers step.
+    const getStarted = await screen.findByRole("button", {
+      name: "Get started",
     });
     await waitFor(() =>
-      expect((continueModels as HTMLButtonElement).disabled).toBe(false)
+      expect((getStarted as HTMLButtonElement).disabled).toBe(false)
     );
-    fireEvent.click(continueModels);
+    fireEvent.click(getStarted);
     await waitFor(() =>
       expect(harness!.router.state.location.pathname).toBe(
         "/onboarding/connectors"
@@ -238,6 +241,13 @@ it("Start building opens an empty box for the person's own idea, the build proje
   );
   // No sample, so nothing to point Send at.
   expect(document.querySelector("[data-send-hint-card]")).toBeNull();
+  // The projects keep their own order: nothing leads them here.
+  expect(startDraftStore.state.leadStarter).toBeUndefined();
+  expect(
+    document.querySelector<HTMLElement>(
+      '[data-slot="sessions-start"] .grid button'
+    )?.textContent
+  ).toContain("Orders and bookings app");
   const funnel = () =>
     harness!.calls
       .filter(([name]) => name === "system.funnelStep")
@@ -286,7 +296,7 @@ it.each([
   }
 );
 
-it("Take the tour on the pick screen tours the start page with the Build sample waiting in the box, unsent", async () => {
+it("Take the tour on the pick screen tours the start page, then asks for their own idea with no sample and no hint at Send", async () => {
   const seed = defaultSeed();
   seed.bots = [];
   seed.routines = [];
@@ -294,6 +304,16 @@ it("Take the tour on the pick screen tours the start page with the Build sample 
     onboarded: false,
     signedIn: true,
     seed,
+    models: [
+      {
+        id: "abacus/route-llm",
+        label: "RouteLLM",
+        provider: "abacus",
+        tier: "default",
+        configured: true,
+        recommended: true,
+      },
+    ],
   });
   fireEvent.click(await screen.findByRole("button", { name: "Take the tour" }));
   await waitFor(() =>
@@ -302,17 +322,16 @@ it("Take the tour on the pick screen tours the start page with the Build sample 
     )
   );
   await waitFor(() => expect(tourStore.state.active).not.toBeNull());
-  // One guide at a time: the hint at Send waits for the tour.
-  expect(document.querySelector("[data-send-hint-card]")).toBeNull();
-  // Skipped or finished, the tour ends on one Send, not an empty page.
+  // The page Start building opens: the build projects, on the house, and no first task.
   expect(startDraftStore.state).toMatchObject({
     stage: "draft",
     starters: "build",
     sponsored: true,
   });
-  expect(draftStore.state[`draft:${startDraftStore.state.id}`]?.text).toContain(
-    "Build me a one-page portfolio website"
-  );
+  expect(startDraftStore.state.firstTask).toBeUndefined();
+  expect(
+    draftStore.state[`draft:${startDraftStore.state.id}`]?.text ?? ""
+  ).toBe("");
   expect(harness.collections.bots.toArray).toHaveLength(0);
   const funnel = () =>
     harness!.calls
@@ -321,10 +340,10 @@ it("Take the tour on the pick screen tours the start page with the Build sample 
   await waitFor(() =>
     expect(funnel()).toContainEqual({
       step: "start_page_shown",
-      detail: "build_example",
+      detail: "build_lead",
     })
   );
-  // Skipping at the first stop leaves the sample in the box on screen.
+  // Skipping at the first stop leaves their own empty box, its projects under it.
   fireEvent.click(
     await waitFor(() => {
       const card = document.querySelector("[data-tour-stop]");
@@ -339,30 +358,43 @@ it("Take the tour on the pick screen tours the start page with the Build sample 
   const box = document.querySelector<HTMLTextAreaElement>(
     "[data-slot=composer] textarea"
   );
-  expect(box?.value).toContain("Build me a one-page portfolio website");
-  // Then the hint points at Send; closing it ends it for this draft.
-  const hint = await waitFor(() => {
-    const found = document.querySelector("[data-send-hint-card]");
-    expect(found).not.toBeNull();
-    return found as HTMLElement;
-  });
-  fireEvent.click(within(hint).getByRole("button", { name: "Close" }));
-  await waitFor(() =>
-    expect(document.querySelector("[data-send-hint-card]")).toBeNull()
+  expect(box?.value).toBe("");
+  expect(box?.getAttribute("placeholder")).toBe(
+    "Describe what you want to build…"
   );
-  expect(startDraftStore.state.firstTask).toBeUndefined();
-  expect(
-    document
-      .querySelector('[data-slot="composer-send"]')
-      ?.hasAttribute("data-send-hint")
-  ).toBe(false);
-  expect(funnel()).toContainEqual({
-    step: "send_hint_dismissed",
-    detail: "build",
-  });
+  // Nothing they did not pick to point Send at.
+  expect(document.querySelector("[data-send-hint-card]")).toBeNull();
   expect(funnel()).not.toContainEqual(
-    expect.objectContaining({ step: "start_sent" })
+    expect.objectContaining({ step: "send_hint_shown" })
   );
+  // The sample it used to leave in the box leads the projects, one tap away.
+  const starters = [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-slot="sessions-start"] .grid button'
+    ),
+  ];
+  expect(starters[0]?.textContent).toContain("Portfolio site");
+  fireEvent.click(starters[0]!);
+  await waitFor(() =>
+    expect(box?.value).toContain("Build me a one-page portfolio website")
+  );
+  expect(funnel()).toContainEqual({
+    step: "start_starter_tapped",
+    detail: "portfolio-site",
+  });
+  // Sent as it is, it goes exactly as the old sample did.
+  const send = document.querySelector<HTMLElement>(
+    '[data-slot="composer-send"]'
+  )!;
+  await waitFor(() =>
+    expect(send.getAttribute("aria-disabled")).not.toBe("true")
+  );
+  fireEvent.click(send);
+  await waitFor(() => expect(startDraftStore.state.stage).not.toBe("draft"));
+  expect(JSON.stringify(startDraftStore.state.envelope?.parts)).toContain(
+    "Build me a one-page portfolio website"
+  );
+  expect(funnel()).toContainEqual({ step: "start_sent", detail: "starter" });
 });
 
 it("See Basic on a free account opens the upgrade dialog with the plan's whole pitch, not a page", async () => {
@@ -786,7 +818,7 @@ it("a website signup is welcomed and set up like any sign-in", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Get started" }));
   await waitFor(() =>
     expect(harness!.router.state.location.pathname).toMatch(
-      /^\/onboarding\/(models|connectors)$/
+      /^\/onboarding\/connectors$/
     )
   );
   expect(harness.collections.bots.toArray).toHaveLength(0);
@@ -1031,26 +1063,26 @@ it.each(["telegram", "discord"] as const)(
 );
 it("a slow connectors read past the pending skeleton still opens the connectors step", async () => {
   const os = implement(contract);
-  // Slower than defaultPendingMs: the skeleton unmounts the models step,
-  // whose statuses observer was the query's last, while the loader waits.
+  // Slower than defaultPendingMs: the skeleton unmounts the welcome step
+  // while the connectors loader waits on the statuses read.
   const slow = () =>
     new Promise<Record<string, never>>((resolve) =>
       setTimeout(() => resolve({}), 800)
     );
-  harness = await renderApp("/onboarding/models", {
+  harness = await renderApp("/onboarding/connected", {
     onboarded: false,
     signedIn: true,
     procedures: {
       connectors: { statuses: os.connectors.statuses.handler(slow) },
     },
   });
-  const continueModels = await screen.findByRole("button", {
-    name: "Continue",
+  const getStarted = await screen.findByRole("button", {
+    name: "Get started",
   });
   await waitFor(() =>
-    expect((continueModels as HTMLButtonElement).disabled).toBe(false)
+    expect((getStarted as HTMLButtonElement).disabled).toBe(false)
   );
-  fireEvent.click(continueModels);
+  fireEvent.click(getStarted);
   await screen.findByRole(
     "heading",
     { name: /Connect with your tools & services\./ },

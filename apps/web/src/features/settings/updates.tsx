@@ -36,6 +36,10 @@ import {
 } from "#renderer/ui/alert-dialog";
 import { Button } from "#renderer/ui/button";
 
+import {
+  terminalInChat,
+  terminalName,
+} from "../sessions/terminal/terminal-names";
 import { LicenseSection } from "./license-section";
 /**
  * What an install failure adds under its title: the service's own words
@@ -48,6 +52,37 @@ export const installNote = (
   installError != null && installError !== t("phase5.updates.installFailed")
     ? installError
     : null;
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/**
+ * How many terminals a restart would close, which keep it from happening by
+ * itself: said on the offer, so the restart is the user's call. Which ones
+ * is a list of its own (`openTerminalNames`), one a keyboard can reach.
+ */
+export const terminalsNote = (
+  status: UpdateStatus | undefined,
+  t: Translate
+): string | null => {
+  const count = status?.openTerminals?.length ?? 0;
+  return count === 0 ? null : t("updateBanner.closesTerminals", { count });
+};
+
+/** Every terminal a restart would close, by tab and chat, programs first. */
+export const openTerminalNames = (
+  status: UpdateStatus | undefined,
+  t: Translate
+): string[] =>
+  [...(status?.openTerminals ?? [])]
+    .sort((a, b) => Number(b.program != null) - Number(a.program != null))
+    .map((terminal) => {
+      const name = terminalName(terminal, t);
+      return terminalInChat(
+        terminal,
+        terminal.program ? `${name} (${terminal.program})` : name,
+        t,
+        true
+      );
+    });
 export const updatePhase = (
   status: UpdateStatus | undefined,
   clicked = false
@@ -515,11 +550,21 @@ export const UpdatePillButton = ({
       data-slot={compact ? "rail-update" : undefined}
       title={
         compact
-          ? t(label, { percent: Math.round(status.progress?.percent ?? 0) })
+          ? [
+              t(label, { percent: Math.round(status.progress?.percent ?? 0) }),
+              install ? terminalsNote(status, t) : null,
+            ]
+              .filter(Boolean)
+              .join("\n")
           : install
-            ? t("phase5.updates.downloaded", {
-                version: status.updateInfo?.version,
-              })
+            ? [
+                t("phase5.updates.downloaded", {
+                  version: status.updateInfo?.version,
+                }),
+                terminalsNote(status, t),
+              ]
+                .filter(Boolean)
+                .join("\n")
             : manual
               ? t("phase5.updates.manualInstall")
               : undefined

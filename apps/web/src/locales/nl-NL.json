@@ -1262,13 +1262,10 @@
   "onboarding": {
     "connectCta": "Gratis aanmelden",
     "haveAccountCta": "Ik heb al een account",
-    "setupDoneCta": "Doorgaan",
     "setupKeyInvalid": "Dat lijkt geen API-sleutel. Controleer of er geen losse regel of URL is meegeplakt.",
     "welcomeTagline": "Je opensource AI-collega.",
     "welcomeTitle": "Je 100% gratis coding agent",
     "connectedCta": "Aan de slag",
-    "setupExistingTitle": "Bestaande abonnementen",
-    "setupExistingBody": "Breng je betaalde modellen en tools samen op één plek",
     "setupExistingLater": "Later koppelen",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "We konden niet controleren bij welk account deze sleutel hoort. Er is niets opgeslagen. Probeer opnieuw in te loggen.",
@@ -1280,10 +1277,9 @@
     "offer.title": "Begin gratis, of haal er vanaf dag één meer uit",
     "offer.body": "Je gratis credits staan klaar. Of upgrade nu voor alles hieronder. Je kunt ook later op elk moment upgraden.",
     "offer.startFree": "Gratis beginnen",
-    "frame.progress": "Stap {{n}} van 5",
+    "frame.progress": "Stap {{n}} van {{total}}",
     "frame.failed": "Er ging iets mis. Probeer het opnieuw.",
     "pages.connectedLabel": "Gekoppeld",
-    "pages.connectLabel": "Koppelen",
     "pages.newSession": "Nieuwe sessie",
     "pages.newBot": "Nieuwe bot",
     "pages.keyPrivate": "Alleen op deze computer opgeslagen.",
@@ -1291,9 +1287,6 @@
     "pages.connect.title": "Je account koppelen",
     "pages.connect.body": "Rond het inloggen af in het browservenster.",
     "pages.connect.waiting": "Wachten op de browser…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "Koppel je e-mail en code, of stuur je bot berichten vanuit je chatapps. Google Calendar, Drive, Slack en meer vind je altijd onder Connectors.",
     "pages.done.title": "Je bent klaar",
     "pages.done.body": "Zeg hallo, of start een sessie in een map.",
@@ -1312,7 +1305,6 @@
     "setupConnectorsCta": "Connectors bekijken",
     "setupConnectorsTitle": "Connectors",
     "setupKeyHint": "Alleen op deze computer opgeslagen.",
-    "setupKeyPlaceholder": "Plak je API-sleutel van {{provider}}",
     "setupSaveCta": "Opslaan",
     "setupSignInCta": "Inloggen / Gratis account maken",
     "signInCta": "Inloggen bij Abacus.AI",
@@ -1327,18 +1319,6 @@
     "connectorsSubtitle": "Chat waar je werkt.",
     "connectorsConnectCta": "Koppelen",
     "connectorsConnectedCta": "Gekoppeld",
-    "setupTitleLead": "Koppel je",
-    "setupTitleAccent": "AI",
-    "setupSubtitle": "Koppel krachtige modellen om meer uit je bot te halen.",
-    "setupBlurbAbacusLead": "Krijg modellen van wereldklasse met",
-    "setupBlurbAbacusAccent": "2000 gratis credits",
-    "setupBlurbOpenrouterLead": "Ontgrendel",
-    "setupBlurbOpenrouterAccent": "GRATIS modellen",
-    "setupBlurbOpenrouterTail": "met één koppeling",
-    "setupBlurbGeminiLead": "Gebruik Gemini",
-    "setupBlurbGeminiAccent": "gratis om alles te maken",
-    "setupKeyDialogBody": "Open de console, maak een sleutel aan en plak die hier. Dit venster blijft ondertussen open.",
-    "setupKeyDialogLink": "{{provider}} openen",
     "webSignIn": {
       "body": "Het account waarmee je op deze site bent ingelogd wordt gekoppeld. Is je sessie verlopen, log dan opnieuw in om verder te gaan.",
       "waiting": "Je account wordt gekoppeld…",
@@ -1349,7 +1329,6 @@
       "network": "De netwerkverbinding is weggevallen tijdens het koppelen van je account. Controleer je verbinding en probeer het opnieuw."
     },
     "pages.connect.browserTitle": "Log in bij Abacus.AI in je browser",
-    "pages.pasteKey": "Sleutel plakken",
     "pages.done.checkIn": "{{name}} is klaar. Je check-in op werkdagen is ingesteld.",
     "soundOn": "Geluid aan",
     "soundOff": "Geluid uit",
@@ -1890,7 +1869,9 @@
       "markUnread": "Markeren als ongelezen",
       "openBeside": "Openen naast deze chat",
       "newWorktree": "Nieuwe worktree vanaf hier",
-      "emptyDescription": "Start er een met {{key}}, of sleep hier een map naartoe."
+      "emptyDescription": "Start er een met {{key}}, of sleep hier een map naartoe.",
+      "deleteCheckout_one": "De checkout {{branches}} wordt mee verwijderd, tenzij een andere chat er nog in werkt of er werk in staat dat je wilt houden (commits, niet-gecommitte wijzigingen of genegeerde bestanden zoals .env). Dan blijft hij staan en krijg je bericht.",
+      "deleteCheckout_other": "De checkouts {{branches}} worden mee verwijderd, tenzij een andere chat nog in een ervan werkt of er in een ervan werk staat dat je wilt houden (commits, niet-gecommitte wijzigingen of genegeerde bestanden zoals .env). Die blijft dan staan en je krijgt bericht."
     },
     "gone": "Deze sessie is verwijderd",
     "untitled": "Naamloos",
@@ -2117,6 +2098,7 @@
     "missing": {
       "worktree": "De worktree-map ontbreekt.",
       "folder": "De workspacemap ontbreekt.",
+      "deleted": "Deze werkruimte is verwijderd. Voeg de map opnieuw toe om hem te gebruiken.",
       "primary": "Primaire checkout gebruiken",
       "choose": "Map kiezen",
       "deleteWorkspace": "Workspace verwijderen",
@@ -2157,6 +2139,12 @@
       "busyTitle": "{{program}} stoppen?",
       "busyBody": "{{program}} draait nog in deze terminal. Als je de terminal sluit, stopt het.",
       "busyConfirm": "Terminal sluiten",
+      "deleteSessionStops": "Als je deze sessie verwijdert, stopt wat er in de terminals draait: {{list}}.",
+      "deleteSessionCloses": "Als je deze sessie verwijdert, worden de open terminals gesloten: {{list}}.",
+      "deleteWorkspaceStops": "Als je deze werkruimte verwijdert, stopt wat er in de terminals draait: {{list}}.",
+      "deleteWorkspaceCloses": "Als je deze werkruimte verwijdert, worden de open terminals gesloten: {{list}}.",
+      "andMore": "{{list}} en nog {{count}}",
+      "inChat": "{{terminal}} in {{chat}}",
       "folderMissing": "De map van deze chat is er niet meer: {{path}}. Zet hem terug en druk dan op Herstarten.",
       "folderDenied": "Je hebt geen toestemming om de map van deze chat te openen: {{path}}. Pas de rechten aan en druk dan op Herstarten.",
       "signalled": "Proces gestopt (signaal {{signal}})"
@@ -2317,7 +2305,8 @@
       "from": "Vervolg van",
       "into": "Vervolgd in",
       "startsFrom": "Begint met een samenvatting van ‘{{label}}’",
-      "drop": "Zonder beginnen"
+      "drop": "Zonder beginnen",
+      "handedOffFrom": "Overgedragen vanuit"
     },
     "websitePrompt": {
       "label": "Je taak van de website",
@@ -2338,6 +2327,24 @@
       "outsideTitle": "Dit bestand staat buiten de mappen van deze chat",
       "remove": "{{name}} verwijderen",
       "removeFailed": "De map kon niet worden verwijderd. Probeer het opnieuw."
+    },
+    "handoff": {
+      "cardLabel": "In een eigen chat",
+      "starting": "Starten…",
+      "ready": "Klaar",
+      "stopped": "Gestopt",
+      "deleted": "Chat verwijderd",
+      "keptBranchTitle": "{{branch}} bewaard",
+      "keptBranch": "Deze branch heeft eigen commits. Verwijder hem met git als je hem niet meer nodig hebt.",
+      "keptChangesTitle": "Checkout van ‘{{title}}’ bewaard",
+      "keptChanges": "Er staan wijzigingen in die nooit zijn gecommit, in {{path}}.",
+      "keptBranchUndeletable": "git kon de branch niet verwijderen. Verwijder hem met git als je hem niet meer nodig hebt.",
+      "keptIgnored": "Er staan genegeerde bestanden in die je misschien wilt houden, zoals {{file}}, in {{path}}.",
+      "keptUnreadable": "git kon hem niet lezen, dus er is niets verwijderd: {{path}}.",
+      "keptBranchMoved": "De checkout van de chat was naar deze branch gewisseld, dus die is bewaard. Verwijder hem met git als je hem niet meer nodig hebt.",
+      "keptCommits": "Er staan commits in die op geen enkele branch staan, in {{path}}.",
+      "keptIgnoredCleaned": "Er staan genegeerde bestanden in die je misschien wilt houden, zoals {{file}}, in {{path}}. Geïnstalleerde afhankelijkheden en caches zijn verwijderd om ruimte te besparen.",
+      "keptNoHistory": "git hield er geen geschiedenis van bij en HEAD is verplaatst, dus er staan misschien commits alleen daar: {{path}}."
     }
   },
   "terminalShells": {
@@ -2407,11 +2414,15 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "Opnieuw starten sluit {{count}} terminal.",
+    "closesTerminals_other": "Opnieuw starten sluit {{count}} terminals.",
     "dismiss": "Sluiten",
     "stalled": "Automatisch herstarten is mislukt. Sluit de app en open hem opnieuw om de update te voltooien.",
     "subtitle": "Start opnieuw voor de nieuwste verbeteringen en oplossingen.",
     "title": "Er staat een nieuwe versie klaar",
-    "whatsChanged": "Bekijk wat er is veranderd"
+    "whatsChanged": "Bekijk wat er is veranderd",
+    "showTerminals": "Welke?",
+    "terminalsTitle": "Terminals die opnieuw starten sluit"
   },
   "updateCritical": {
     "body": "Deze release lost een kritiek probleem op en moet worden geïnstalleerd voordat je verdergaat. De app start opnieuw om de update toe te passen.",
@@ -3431,7 +3442,8 @@
         "outside": "Buiten de map",
         "plan": "Plan goedkeuren",
         "question": "Vraag beantwoorden",
-        "runCommand": "Opdracht uitvoeren"
+        "runCommand": "Opdracht uitvoeren",
+        "handOff": "Nieuwe chat: {{title}}"
       },
       "notePlaceholder": "Vertel de agent wat hij in plaats daarvan moet doen",
       "pending_one": "{{count}} verzoek wacht",
@@ -3476,7 +3488,10 @@
         "runCommand": "Deze opdracht uitvoeren?",
         "sandboxDenied": "De sandbox heeft iets geweigerd wat deze opdracht probeerde",
         "sandboxDeniedDescription": "De opdracht probeerde iets wat de sandbox niet toestaat.",
-        "writeOutside": "Buiten de map schrijven?"
+        "writeOutside": "Buiten de map schrijven?",
+        "handOff": "Nieuwe chat starten: {{title}}",
+        "handOffOwnCheckout": "Hij werkt in een eigen checkout, gemaakt van de laatste commit van deze chat, met hetzelfde model en dezelfde modus.",
+        "handOffSharedFolder": "Hij werkt in dezelfde map, tegelijk met deze chat, met hetzelfde model en dezelfde modus."
       },
       "verb": {
         "reach": "bereiken",
@@ -3712,7 +3727,12 @@
       "webBody": "Met Basic kun je op het web in Abacus AI Agent afbeeldingen en video's maken en bewerken, en audio maken.",
       "agentTitle": "{{feature}} vind je in Abacus AI Agent op het web",
       "agentBody": "Met je abonnement kun je op het web in Abacus AI Agent afbeeldingen en video's maken en bewerken, en audio maken. Je verzoek staat daar al ingevuld; voeg een afbeelding toe als je die wilt laten bewerken.",
-      "openAgent": "Openen in Abacus AI Agent"
+      "openAgent": "Openen in Abacus AI Agent",
+      "generate": {
+        "video_gen": "Deze video maken",
+        "image_gen": "Deze afbeelding maken",
+        "tts": "Deze voice-over maken"
+      }
     },
     "botHelp": {
       "open": "Openen"
@@ -5770,6 +5790,10 @@
     "routinePrompt": "Stel een geplande taak in die 24/7 draait, genaamd “{{name}}”. Planning (cron, mijn lokale tijd): {{schedule}}. Bij elke run: {{prompt}}",
     "routinePromptOnce": "Stel een geplande taak in genaamd “{{name}}” die ook draait als mijn computer uit staat. Wat hij doet: {{prompt}}",
     "routinePromptNameOnly": "Stel een geplande taak in die 24/7 draait, zoals mijn AbacusAI Bot-routine “{{name}}”. Vraag me wat hij moet doen en wanneer."
+  },
+  "planAsk": {
+    "title": "Ga verder met {{plan}}",
+    "line": "Elke maand nieuwe credits, plus alles hieronder."
   },
   "coderPitch": {
     "router": "RouteLLM Code: onze router gemaakt voor code, die bij elke stap het beste codeermodel kiest",

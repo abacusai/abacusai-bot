@@ -17,6 +17,7 @@ export const FUNNEL_STEPS = [
   "screen_auth",
   "screen_welcome",
   "screen_connectors",
+  // Setup's providers step is gone; older builds still send it.
   "screen_models",
   "screen_explainer",
   "onboarding_done",

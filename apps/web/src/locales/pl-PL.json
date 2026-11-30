@@ -1276,13 +1276,10 @@
   "onboarding": {
     "connectCta": "Zarejestruj się za darmo",
     "haveAccountCta": "Mam już konto",
-    "setupDoneCta": "Dalej",
     "setupKeyInvalid": "To nie wygląda na klucz API. Sprawdź, czy we wklejonym tekście nie ma zbędnej linii albo adresu URL.",
     "welcomeTagline": "Twój open-source’owy współpracownik AI.",
     "welcomeTitle": "Twój w 100% darmowy agent do kodowania",
     "connectedCta": "Zaczynamy",
-    "setupExistingTitle": "Masz już subskrypcje",
-    "setupExistingBody": "Zbierz swoje płatne modele i narzędzia w jednym miejscu",
     "setupExistingLater": "Połącz później",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "Nie udało się ustalić, do którego konta należy ten klucz. Nic nie zostało zapisane. Spróbuj zalogować się ponownie.",
@@ -1294,10 +1291,9 @@
     "offer.title": "Zacznij za darmo albo zyskaj więcej od pierwszego dnia",
     "offer.body": "Twoje darmowe kredyty czekają. Możesz też od razu przejść na wyższy plan i dostać wszystko poniżej. Zrobisz to również w dowolnym momencie później.",
     "offer.startFree": "Zacznij za darmo",
-    "frame.progress": "Krok {{n}} z 5",
+    "frame.progress": "Krok {{n}} z {{total}}",
     "frame.failed": "Coś poszło nie tak. Spróbuj ponownie.",
     "pages.connectedLabel": "Połączono",
-    "pages.connectLabel": "Połącz",
     "pages.newSession": "Nowa sesja",
     "pages.newBot": "Nowy bot",
     "pages.keyPrivate": "Przechowywany tylko na tym komputerze.",
@@ -1305,9 +1301,6 @@
     "pages.connect.title": "Łączenie konta",
     "pages.connect.body": "Dokończ logowanie w oknie przeglądarki.",
     "pages.connect.waiting": "Czekam na przeglądarkę…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "Połącz pocztę i kod albo pisz do bota z komunikatorów. Google Calendar, Drive, Slack i inne znajdziesz w każdej chwili w Konektorach.",
     "pages.done.title": "Wszystko gotowe",
     "pages.done.body": "Przywitaj się albo rozpocznij sesję w folderze.",
@@ -1326,7 +1319,6 @@
     "setupConnectorsCta": "Przeglądaj konektory",
     "setupConnectorsTitle": "Konektory",
     "setupKeyHint": "Przechowywany tylko na tym komputerze.",
-    "setupKeyPlaceholder": "Wklej klucz API {{provider}}",
     "setupSaveCta": "Zapisz",
     "setupSignInCta": "Zaloguj się / Załóż darmowe konto",
     "signInCta": "Zaloguj się do Abacus.AI",
@@ -1341,18 +1333,6 @@
     "connectorsSubtitle": "Czatuj tam, gdzie pracujesz.",
     "connectorsConnectCta": "Połącz",
     "connectorsConnectedCta": "Połączono",
-    "setupTitleLead": "Podłącz swoje",
-    "setupTitleAccent": "AI",
-    "setupSubtitle": "Połącz potężne modele, aby Twój bot mógł więcej.",
-    "setupBlurbAbacusLead": "Korzystaj z modeli światowej klasy dzięki",
-    "setupBlurbAbacusAccent": "2000 darmowych kredytów",
-    "setupBlurbOpenrouterLead": "Odblokuj",
-    "setupBlurbOpenrouterAccent": "DARMOWE modele",
-    "setupBlurbOpenrouterTail": "jednym połączeniem",
-    "setupBlurbGeminiLead": "Używaj Gemini",
-    "setupBlurbGeminiAccent": "za darmo i twórz, co chcesz",
-    "setupKeyDialogBody": "Otwórz konsolę, utwórz klucz i wklej go tutaj. To okno pozostanie otwarte.",
-    "setupKeyDialogLink": "Otwórz {{provider}}",
     "webSignIn": {
       "body": "Łączymy konto zalogowane na tej stronie. Jeśli sesja wygasła, zaloguj się ponownie, aby kontynuować.",
       "waiting": "Łączenie konta…",
@@ -1363,7 +1343,6 @@
       "network": "Podczas łączenia konta utracono połączenie z siecią. Sprawdź połączenie i spróbuj ponownie."
     },
     "pages.connect.browserTitle": "Zaloguj się do Abacus.AI w przeglądarce",
-    "pages.pasteKey": "Wklej klucz",
     "pages.done.checkIn": "{{name}} jest gotowy. Codzienne podsumowanie w dni robocze zostało skonfigurowane.",
     "soundOn": "Dźwięk wł.",
     "soundOff": "Dźwięk wył.",
@@ -1912,7 +1891,11 @@
       "markUnread": "Oznacz jako nieprzeczytane",
       "openBeside": "Otwórz obok tego czatu",
       "newWorktree": "Nowy worktree stąd",
-      "emptyDescription": "Zacznij skrótem {{key}} albo upuść tu folder."
+      "emptyDescription": "Zacznij skrótem {{key}} albo upuść tu folder.",
+      "deleteCheckout_one": "Jego kopia {{branches}} zostanie usunięta razem z nim, chyba że inny czat nadal w niej pracuje albo zawiera pracę wartą zachowania (commity, niezacommitowane zmiany lub ignorowane pliki, np. .env). Wtedy zostanie zachowana, a my Cię powiadomimy.",
+      "deleteCheckout_other": "Jego kopie {{branches}} zostaną usunięte razem z nim, chyba że inny czat nadal pracuje w którejś z nich albo któraś zawiera pracę wartą zachowania (commity, niezacommitowane zmiany lub ignorowane pliki, np. .env). Wtedy ta zostanie zachowana, a my Cię powiadomimy.",
+      "deleteCheckout_few": "Jego kopie {{branches}} zostaną usunięte razem z nim, chyba że inny czat nadal pracuje w którejś z nich albo któraś zawiera pracę wartą zachowania (commity, niezacommitowane zmiany lub ignorowane pliki, np. .env). Wtedy ta zostanie zachowana, a my Cię powiadomimy.",
+      "deleteCheckout_many": "Jego kopie {{branches}} zostaną usunięte razem z nim, chyba że inny czat nadal pracuje w którejś z nich albo któraś zawiera pracę wartą zachowania (commity, niezacommitowane zmiany lub ignorowane pliki, np. .env). Wtedy ta zostanie zachowana, a my Cię powiadomimy."
     },
     "gone": "Ta sesja została usunięta",
     "untitled": "Bez tytułu",
@@ -2139,6 +2122,7 @@
     "missing": {
       "worktree": "Brakuje folderu worktree.",
       "folder": "Brakuje folderu obszaru roboczego.",
+      "deleted": "Ten obszar roboczy został usunięty. Dodaj jego folder ponownie, aby z niego korzystać.",
       "primary": "Użyj głównego checkoutu",
       "choose": "Wybierz folder",
       "deleteWorkspace": "Usuń obszar roboczy",
@@ -2179,6 +2163,12 @@
       "busyTitle": "Zatrzymać {{program}}?",
       "busyBody": "{{program}} nadal działa w tym terminalu. Zamknięcie terminala go zatrzyma.",
       "busyConfirm": "Zamknij terminal",
+      "deleteSessionStops": "Usunięcie tej sesji zatrzyma to, co działa w jej terminalach: {{list}}.",
+      "deleteSessionCloses": "Usunięcie tej sesji zamknie jej otwarte terminale: {{list}}.",
+      "deleteWorkspaceStops": "Usunięcie tego obszaru roboczego zatrzyma to, co działa w jego terminalach: {{list}}.",
+      "deleteWorkspaceCloses": "Usunięcie tego obszaru roboczego zamknie jego otwarte terminale: {{list}}.",
+      "andMore": "{{list}} i jeszcze {{count}}",
+      "inChat": "{{terminal}} w {{chat}}",
       "folderMissing": "Folderu tego czatu już nie ma: {{path}}. Przywróć go, a potem naciśnij Uruchom ponownie.",
       "folderDenied": "Nie masz uprawnień do otwarcia folderu tego czatu: {{path}}. Popraw uprawnienia, a potem naciśnij Uruchom ponownie.",
       "signalled": "Proces zatrzymany (sygnał {{signal}})"
@@ -2339,7 +2329,8 @@
       "from": "Kontynuacja rozmowy",
       "into": "Kontynuowane w",
       "startsFrom": "Zaczyna od podsumowania „{{label}}”",
-      "drop": "Zacznij bez niego"
+      "drop": "Zacznij bez niego",
+      "handedOffFrom": "Przekazano z"
     },
     "websitePrompt": {
       "label": "Twoje zadanie ze strony",
@@ -2360,6 +2351,24 @@
       "outsideTitle": "Ten plik jest poza folderami tego czatu",
       "remove": "Usuń {{name}}",
       "removeFailed": "Nie udało się usunąć folderu. Spróbuj ponownie."
+    },
+    "handoff": {
+      "cardLabel": "We własnym czacie",
+      "starting": "Uruchamianie…",
+      "ready": "Gotowe",
+      "stopped": "Zatrzymano",
+      "deleted": "Czat usunięty",
+      "keptBranchTitle": "Zachowano {{branch}}",
+      "keptBranch": "Gałąź ma własne commity. Usuń ją przez git, gdy nie będzie już potrzebna.",
+      "keptChangesTitle": "Zachowano kopię „{{title}}”",
+      "keptChanges": "Zawiera niezacommitowane zmiany, w {{path}}.",
+      "keptBranchUndeletable": "git nie mógł usunąć gałęzi. Usuń ją przez git, gdy nie będzie już potrzebna.",
+      "keptIgnored": "Zawiera ignorowane pliki, które mogą Ci się przydać, np. {{file}}, w {{path}}.",
+      "keptUnreadable": "git nie mógł jej odczytać, więc nic nie zostało usunięte: {{path}}.",
+      "keptBranchMoved": "Kopia czatu została przełączona na tę gałąź, więc ją zachowano. Usuń ją przez git, gdy nie będzie już potrzebna.",
+      "keptCommits": "Zawiera commity, których nie ma w żadnej gałęzi, w {{path}}.",
+      "keptIgnoredCleaned": "Zawiera ignorowane pliki, które mogą Ci się przydać, np. {{file}}, w {{path}}. Zainstalowane zależności i pamięć podręczną usunięto, aby oszczędzić miejsce.",
+      "keptNoHistory": "git nie prowadził jej historii, a HEAD się przesunął, więc commity mogą być tylko tam: {{path}}."
     }
   },
   "terminalShells": {
@@ -2429,11 +2438,17 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "Ponowne uruchomienie zamknie {{count}} terminal.",
+    "closesTerminals_other": "Ponowne uruchomienie zamknie {{count}} terminali.",
+    "closesTerminals_few": "Ponowne uruchomienie zamknie {{count}} terminale.",
+    "closesTerminals_many": "Ponowne uruchomienie zamknie {{count}} terminali.",
     "dismiss": "Zamknij",
     "stalled": "Nie udało się automatycznie uruchomić ponownie. Zamknij i otwórz aplikację, aby dokończyć aktualizację.",
     "subtitle": "Uruchom ponownie, aby otrzymać najnowsze ulepszenia i poprawki.",
     "title": "Nowa wersja jest gotowa",
-    "whatsChanged": "Zobacz, co się zmieniło"
+    "whatsChanged": "Zobacz, co się zmieniło",
+    "showTerminals": "Pokaż które",
+    "terminalsTitle": "Terminale zamykane przy ponownym uruchomieniu"
   },
   "updateCritical": {
     "body": "Ta wersja naprawia krytyczny błąd i trzeba ją zainstalować, zanim przejdziesz dalej. Aplikacja uruchomi się ponownie, aby ją zastosować.",
@@ -3483,7 +3498,8 @@
         "outside": "Poza folderem",
         "plan": "Zatwierdź plan",
         "question": "Odpowiedz na pytanie",
-        "runCommand": "Uruchom polecenie"
+        "runCommand": "Uruchom polecenie",
+        "handOff": "Nowy czat: {{title}}"
       },
       "notePlaceholder": "Powiedz agentowi, co ma zrobić zamiast tego",
       "pending_one": "{{count}} prośba czeka",
@@ -3530,7 +3546,10 @@
         "runCommand": "Uruchomić to polecenie?",
         "sandboxDenied": "Sandbox zablokował jedną z akcji tego polecenia",
         "sandboxDeniedDescription": "Polecenie próbowało zrobić coś, na co sandbox nie pozwala.",
-        "writeOutside": "Zapisać poza folderem?"
+        "writeOutside": "Zapisać poza folderem?",
+        "handOff": "Rozpocznij nowy czat: {{title}}",
+        "handOffOwnCheckout": "Pracuje we własnej kopii utworzonej z ostatniego commita tego czatu, z tym samym modelem i trybem.",
+        "handOffSharedFolder": "Pracuje w tym samym folderze, równocześnie z tym czatem, z tym samym modelem i trybem."
       },
       "verb": {
         "reach": "połączyć się",
@@ -3852,7 +3871,12 @@
       "webBody": "Plan Basic obejmuje tworzenie i edycję obrazów i filmów oraz generowanie dźwięku w Abacus AI Agent w przeglądarce.",
       "agentTitle": "{{feature}} jest dostępne w Abacus AI Agent w przeglądarce",
       "agentBody": "Twój plan obejmuje tworzenie i edycję obrazów i filmów oraz generowanie dźwięku w Abacus AI Agent w przeglądarce. Twoja prośba jest już tam wpisana – dołącz obraz, który chcesz edytować.",
-      "openAgent": "Otwórz w Abacus AI Agent"
+      "openAgent": "Otwórz w Abacus AI Agent",
+      "generate": {
+        "video_gen": "Wygeneruj ten film",
+        "image_gen": "Wygeneruj ten obraz",
+        "tts": "Utwórz to nagranie lektorskie"
+      }
     },
     "botHelp": {
       "open": "Otwórz"
@@ -5964,6 +5988,10 @@
     "routinePrompt": "Utwórz zaplanowane zadanie działające 24/7 o nazwie „{{name}}”. Harmonogram (cron, mój czas lokalny): {{schedule}}. Przy każdym uruchomieniu: {{prompt}}",
     "routinePromptOnce": "Utwórz zaplanowane zadanie o nazwie „{{name}}”, które działa nawet przy wyłączonym komputerze. Co robi: {{prompt}}",
     "routinePromptNameOnly": "Utwórz zaplanowane zadanie działające 24/7, jak moja rutyna „{{name}}” w AbacusAI Bot. Zapytaj mnie, co ma robić i kiedy."
+  },
+  "planAsk": {
+    "title": "Działaj dalej z planem {{plan}}",
+    "line": "Nowe kredyty co miesiąc i wszystko poniżej."
   },
   "coderPitch": {
     "router": "RouteLLM Code: nasz router stworzony do kodu, który na każdym kroku wybiera najlepszy model do kodowania",

@@ -1,6 +1,9 @@
 import * as path from "node:path";
 
-import { GATEWAY_SERVER_NAME } from "@abacus-ai/connectors/registry";
+import {
+  connectorById,
+  GATEWAY_SERVER_NAME,
+} from "@abacus-ai/connectors/registry";
 import {
   createAgentSession,
   DefaultResourceLoader,
@@ -24,7 +27,10 @@ import {
   PYTHON_SETUP_TIMEOUT_MS,
   setPythonProvisioner,
 } from "./backends.js";
-import { notifyConversationQueueCleared } from "./background-processes.js";
+import {
+  notifyConversationQueueCleared,
+  notifyUserMessageWaiting,
+} from "./background-processes.js";
 import { basePrompt } from "./base-prompt.js";
 /**
  * The bridge: one pi `AgentSession`, presented as the desktop's event stream.
@@ -119,6 +125,7 @@ import {
   MEMORY_CONTEXT_TYPE,
   MEMORY_SAVE_CHECK_TYPE,
 } from "./memory/chat.js";
+import { MidRunMessages } from "./mid-run-message.js";
 import { refreshLiveModelIds } from "./model-catalog.js";
 import { MODEL_PATH_RESOURCES, modelPath } from "./model-path.js";
 import {
@@ -149,6 +156,7 @@ import { OwnedTurn } from "./owned-turn.js";
 import { PendingSteers } from "./pending-steers.js";
 import {
   gateToolCall,
+  hasLastCommit,
   MODE_NAMES,
   parseMode,
   parseModeStrict,
@@ -364,6 +372,12 @@ export function planModePrompt(
   ].join("\n");
 }
 
+/** A server another app ships and serves only while that app runs (Roblox Studio's). */
+const isLocalAppServer = (id: string): boolean => {
+  const connector = connectorById(id);
+  return connector?.kind === "mcp" && connector.local != null;
+};
+
 /**
  * The roster as the prompt describes it, for telling whether the prompt is
  * stale: a server added, gone, or its first tool arrived. Counts are left
@@ -398,12 +412,22 @@ export function mcpPrompt(statuses: readonly McpServerStatus[]): string | null {
   const connected = userServers.filter(
     (status) => status.status === "connected" && status.toolCount > 0
   );
+  // An app's own server (Roblox Studio's) connected with nothing to offer
+  // yet: the app is closed or not ready. Its tools join the list by themselves
+  // once it serves them (mcp/index.ts), so the model is told to wait, not hunt.
+  const waiting = userServers.filter(
+    (status) =>
+      status.status === "connected" &&
+      status.toolCount === 0 &&
+      isLocalAppServer(status.id)
+  );
   // A server the user switched off is not a fact worth prompt space: they know.
   const failed = userServers.filter(
     (status) => status.status === "error" || status.status === "auth-required"
   );
 
-  if (connected.length === 0 && failed.length === 0) return null;
+  if (connected.length === 0 && waiting.length === 0 && failed.length === 0)
+    return null;
 
   const lines = ["Connected services:", ""];
 
@@ -419,6 +443,18 @@ export function mcpPrompt(statuses: readonly McpServerStatus[]): string | null {
     );
   }
 
+  if (waiting.length > 0) {
+    const described = waiting.map((status) => `\`${status.name}\``).join(", ");
+
+    if (connected.length > 0) lines.push("");
+    lines.push(
+      `Connected, but serving no tools yet: ${described}. The app behind it is closed, still starting, or`,
+      "has its MCP server switched off. Its tools join your list by themselves once it serves them, so",
+      "never look for them in files, logs or settings. Only when what the user asks needs that app, tell",
+      "them in one line to open it (and switch its MCP server on); otherwise do not mention it."
+    );
+  }
+
   if (failed.length > 0) {
     const described = failed
       .map(
@@ -427,7 +463,7 @@ export function mcpPrompt(statuses: readonly McpServerStatus[]): string | null {
       )
       .join(", ");
 
-    if (connected.length > 0) lines.push("");
+    if (connected.length > 0 || waiting.length > 0) lines.push("");
     lines.push(
       `These are configured but not usable: ${described}. Say so plainly if the user asks for one,`,
       "rather than reporting work you could not do."
@@ -648,6 +684,9 @@ const APP_SERVERS: ReadonlySet<string> = new Set([
 
 export class AbacusBotSession {
   private readonly pendingSteers = new PendingSteers();
+  private readonly midRunMessages = new MidRunMessages({
+    unheard: isSenderChat,
+  });
   /** What a send with an id answers (`turn_answer`, `turn_reply`), as the forever engine reports it. */
   private readonly reply = new TurnReply();
   private session: AgentSession | undefined;
@@ -1151,6 +1190,10 @@ export class AbacusBotSession {
               factory: requestSize as unknown as (pi: ExtensionAPI) => void,
             },
             {
+              name: "abacusai-bot-mid-run-message",
+              factory: this.midRunMessages.extension,
+            },
+            {
               name: "abacusai-bot-web",
               factory: webTools as unknown as (pi: ExtensionAPI) => void,
             },
@@ -1487,6 +1530,8 @@ export class AbacusBotSession {
   // ---------------------------------------------------------------- commands
 
   async send(text: string, turn?: TurnHandle): Promise<void> {
+    // A new turn of the user's: a message steered into the last one is past.
+    this.midRunMessages.clear();
     const slot: { owned?: OwnedTurn } = {};
     try {
       await this.sendTurn(text, turn, slot);
@@ -1521,6 +1566,10 @@ export class AbacusBotSession {
     // Their language, read before the prompt is, so this turn's prompt names it.
     if (this.mode !== AgentMode.Unattended && !isSenderChat())
       this.languageFollower.follow(words);
+    // A server that connected with no tools (an app not open yet) is asked
+    // again now, so a turn that follows "I opened it" has its tools, and the
+    // prompt rebuilt below says so.
+    await this.mcp.askWaiting?.();
     // Edited instructions apply to this turn, not the next session.
     await this.refreshCustomInstructions();
     this.userWords.beginTurn(words);
@@ -2924,8 +2973,16 @@ export class AbacusBotSession {
    * Mid-turn input. pi keeps its own steering queue; the text is remembered
    * here so its arrival (a user message_start) can be reported to the desktop.
    */
-  async steer(text: string, messageId?: string): Promise<void> {
+  async steer(
+    text: string,
+    messageId?: string,
+    options: { answer?: boolean } = {}
+  ): Promise<void> {
     this.pendingSteers.add(text, messageId);
+    // Answered at once (mid-run-message.ts), unless it answers the model's own question.
+    if (options.answer !== true) this.midRunMessages.note(text);
+    // A wait on a background job ends now, so this is answered first.
+    notifyUserMessageWaiting();
     this.userWords.add(ownWords(text));
     userSaid.note(text);
     // The user spoke: they go first, not a test run nobody asked for.
@@ -2939,6 +2996,7 @@ export class AbacusBotSession {
    */
   dropSteers(): void {
     this.pendingSteers.clear();
+    this.midRunMessages.clear();
     this.session?.clearQueue();
   }
 
@@ -3804,6 +3862,10 @@ export class AbacusBotSession {
       const gate = gateToolCall(tool, {
         mode: this.mode,
         cwd: ctx.cwd,
+        // Asked here, off the gate's synchronous path.
+        ...(tool.name === "hand_off_session"
+          ? { hasLastCommit: await hasLastCommit(ctx.cwd) }
+          : {}),
         ...this.gateAllowances(),
         userWords: this.userWords.window,
         promptableCredentialPaths: this.promptableCredentialPaths(ctx.cwd),
@@ -4285,9 +4347,9 @@ export class AbacusBotSession {
         return undefined;
 
       case "question_answers":
-        void this.steer(JSON.stringify(decision.answers)).catch(
-          () => undefined
-        );
+        void this.steer(JSON.stringify(decision.answers), undefined, {
+          answer: true,
+        }).catch(() => undefined);
 
         return undefined;
 

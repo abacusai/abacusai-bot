@@ -61,8 +61,8 @@ import {
   UpgradeDialogHost,
 } from "#renderer/features/upgrade-dialog";
 import {
-  BUILD_SAMPLE_ID,
   GITHUB_FIRST_TASK,
+  TOUR_LEAD_STARTER_ID,
 } from "#renderer/lib/build-starters";
 import {
   ONBOARDING_STEPS,
@@ -113,10 +113,6 @@ const OnboardingRoute = () => {
       });
     }
     return () => {
-      if (step === "models") {
-        void transport.client.auth.openRouter.cancel({}).catch(() => undefined);
-        void cancelSignIn(transport).catch(() => undefined);
-      }
       if (step === "connectors") releaseOnboardingConnect();
     };
   }, [db, transport, step]);
@@ -124,10 +120,6 @@ const OnboardingRoute = () => {
     if (
       startSignIn(transport, intent, async (outcome) => {
         const attemptId = onboardingStore.state.signIn?.id;
-        if (step === "models") {
-          void queryClient.invalidateQueries();
-          return;
-        }
         if (outcome.ok) {
           await transport.client.account.abacus({ refresh: true });
           if (onboardingStore.state.signIn?.id !== attemptId) return;
@@ -140,8 +132,7 @@ const OnboardingRoute = () => {
           await queryClient.invalidateQueries({
             queryKey: transport.orpc.account.payment.key(),
           });
-      }) &&
-      step !== "models"
+      })
     )
       void go("connect");
   };
@@ -284,12 +275,10 @@ const OnboardingRoute = () => {
         else requestPlanDialog("onboarding");
         return;
       case "tour":
-        // The tour runs over the Build sample, waiting in the box for Send.
-        openFirstTask(
-          "build",
-          sponsored,
-          t(`sessions.start.build.${BUILD_SAMPLE_ID}.prompt`)
-        );
+        // No pick: the tour ends where Start building does, on their own idea
+        // with the build projects under the box, never on a task they did not
+        // choose. Its old sample leads the projects, one tap from the box.
+        openBuildIdea(sponsored, TOUR_LEAD_STARTER_ID);
         await finish({ to: "new-session" }, true);
         return;
       case "bot":
@@ -492,21 +481,6 @@ export const Route = createFileRoute("/_bare/onboarding/$step")({
         { refresh: true },
         { signal }
       );
-    if (params.step === "models")
-      await Promise.all([
-        warm(
-          context.queryClient.ensureQueryData(
-            context.transport.orpc.settings.keys.listProviders.queryOptions({
-              input: {},
-            })
-          )
-        ),
-        warm(
-          context.queryClient.ensureQueryData(
-            context.transport.orpc.models.list.queryOptions({ input: {} })
-          )
-        ),
-      ]);
     // A network read: the step shows at once, its tiles waiting on it.
     if (params.step === "connectors")
       void warm(

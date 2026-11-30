@@ -49,7 +49,9 @@ export type ToolHost = Pick<
   | "paidFeature"
   | "botHelp"
   | "routineOfferClosed"
+  | "planCardFor"
   | "githubFix"
+  | "handOffSession"
   | "ok"
   | "err"
 >;
@@ -75,6 +77,8 @@ export interface HostCapabilities {
   routineDelivery?: boolean;
   /** The user allowed fixes of what the GitHub watcher found from their chats. */
   githubFix?: boolean;
+  /** The account is on the free plan: billing_plan takes its free-or-cheaper `ask`. */
+  freePlan?: boolean;
 }
 
 export interface ToolDefinition {
@@ -118,6 +122,11 @@ export interface ToolDefinition {
    * and the Capabilities toggles: never a run nobody is watching.
    */
   sessionsWhen?: (host: HostCapabilities) => boolean;
+  /**
+   * Only a plain chat in the app with someone watching: never a bot's chat,
+   * a chat app's, a routine's run or editor. Left out of their tool lists.
+   */
+  appChatOnly?: boolean;
   /**
    * Only a bot's own chat in the app, where a card can be clicked: never a
    * bot that lives in a chat app, a sender's chat or a routine's run.

@@ -1262,13 +1262,10 @@
   "onboarding": {
     "connectCta": "Kostenlos registrieren",
     "haveAccountCta": "Ich habe bereits ein Konto",
-    "setupDoneCta": "Continue to AbacusAI Bot",
     "setupKeyInvalid": "Das sieht nicht wie ein API-Schlüssel aus. Überprüfen Sie die Einfügung auf eine fehlerhafte Zeile oder URL.",
     "welcomeTagline": "Verbinde deine Tools und erstelle deinen ersten Bot.",
     "welcomeTitle": "Dein neuer Helfer",
     "connectedCta": "Los geht’s",
-    "setupExistingTitle": "Bestehende Abonnements",
-    "setupExistingBody": "Bringen Sie Ihre kostenpflichtigen Modelle und Tools an einen Ort",
     "setupExistingLater": "Später verbinden",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "Es konnte nicht überprüft werden, zu welchem Konto dieser Schlüssel gehört. Es wurde nichts gerettet. Bitte versuchen Sie erneut, sich anzumelden.",
@@ -1280,10 +1277,9 @@
     "offer.title": "Kostenlos starten oder vom ersten Tag an mehr bekommen",
     "offer.body": "Deine kostenlosen Credits sind bereit. Oder upgrade jetzt und hol dir alles: Du kannst auch später jederzeit upgraden.",
     "offer.startFree": "Kostenlos starten",
-    "frame.progress": "Schritt {{n}} von 5",
+    "frame.progress": "Schritt {{n}} von {{total}}",
     "frame.failed": "Etwas ist schiefgelaufen. Versuche es erneut.",
     "pages.connectedLabel": "Connected",
-    "pages.connectLabel": "Connect",
     "pages.newSession": "New session",
     "pages.newBot": "Neuer Bot",
     "pages.keyPrivate": "Stored on this machine only.",
@@ -1291,9 +1287,6 @@
     "pages.connect.title": "Dein Konto wird verbunden",
     "pages.connect.body": "Finish signing in in your browser…",
     "pages.connect.waiting": "Warten auf den Browser…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "Verbinde E-Mail und Code oder schreib deinem Bot aus deinen Chat-Apps. Google Kalender, Drive, Slack und mehr findest du unter Konnektoren.",
     "pages.done.title": "Alles bereit",
     "pages.done.body": "Sag Hallo oder starte eine Sitzung in einem Ordner.",
@@ -1312,7 +1305,6 @@
     "setupConnectorsCta": "Durchsuchen Sie Konnektoren",
     "setupConnectorsTitle": "Konnektoren",
     "setupKeyHint": "Nur auf dieser Maschine gespeichert.",
-    "setupKeyPlaceholder": "Fügen Sie Ihren {{provider}} API-Schlüssel ein",
     "setupSaveCta": "Speichern",
     "setupSignInCta": "Anmelden / Kostenloses Konto erstellen",
     "signInCta": "Bei Abacus.AI anmelden",
@@ -1327,18 +1319,6 @@
     "connectorsSubtitle": "Chatte dort, wo du arbeitest.",
     "connectorsConnectCta": "Verbinden",
     "connectorsConnectedCta": "Verbunden",
-    "setupTitleLead": "Schließen Sie Ihr an",
-    "setupTitleAccent": "KI",
-    "setupSubtitle": "Verbinden Sie leistungsstarke Modelle, um mehr in Ihrem Bot freizuschalten.",
-    "setupBlurbAbacusLead": "Get world-class models free",
-    "setupBlurbAbacusAccent": "2000 kostenlose Credits",
-    "setupBlurbOpenrouterLead": "Entsperren",
-    "setupBlurbOpenrouterAccent": "KOSTENLOSE Modelle",
-    "setupBlurbOpenrouterTail": "mit einem Anschluss",
-    "setupBlurbGeminiLead": "Benutze Zwillinge",
-    "setupBlurbGeminiAccent": "frei, alles zu erschaffen",
-    "setupKeyDialogBody": "Öffnen Sie die Konsole, erstellen Sie einen Schlüssel und fügen Sie ihn dann hier ein. Dieses Fenster bleibt währenddessen geöffnet.",
-    "setupKeyDialogLink": "Öffnen Sie {{provider}}",
     "webSignIn": {
       "body": "Connecting the account signed in on this site. If your session has expired, sign in again to continue.",
       "waiting": "Connecting your account…",
@@ -1349,7 +1329,6 @@
       "network": "The account connection lost its network connection. Check your connection and try again."
     },
     "pages.connect.browserTitle": "Melde dich in deinem Browser bei Abacus.AI an",
-    "pages.pasteKey": "Schlüssel einfügen",
     "pages.done.checkIn": "{{name}} prüft gerade deinen Kalender. Sag Hallo oder starte eine Sitzung in einem Ordner.",
     "soundOn": "Ton an",
     "soundOff": "Ton aus",
@@ -1890,7 +1869,9 @@
       "markUnread": "Mark as unread",
       "openBeside": "Open beside this chat",
       "newWorktree": "New worktree from here",
-      "emptyDescription": "Start one with {{key}}, or drop a folder here."
+      "emptyDescription": "Start one with {{key}}, or drop a folder here.",
+      "deleteCheckout_one": "Sein Checkout {{branches}} wird mit gelöscht, außer ein anderer Chat arbeitet noch darin oder er enthält Arbeit, die du behalten willst (Commits, nicht committete Änderungen oder ignorierte Dateien wie .env). Dann bleibt er erhalten, und du wirst informiert.",
+      "deleteCheckout_other": "Seine Checkouts {{branches}} werden mit gelöscht, außer ein anderer Chat arbeitet noch in einem davon oder einer enthält Arbeit, die du behalten willst (Commits, nicht committete Änderungen oder ignorierte Dateien wie .env). Dann bleibt dieser erhalten, und du wirst informiert."
     },
     "gone": "This session was deleted",
     "untitled": "Untitled",
@@ -2117,6 +2098,7 @@
     "missing": {
       "worktree": "The worktree folder is missing.",
       "folder": "The workspace folder is missing.",
+      "deleted": "Dieser Arbeitsbereich wurde gelöscht. Fügen Sie seinen Ordner erneut hinzu, um ihn zu verwenden.",
       "primary": "Use primary checkout",
       "choose": "Ordner wählen",
       "deleteWorkspace": "Workspace löschen",
@@ -2157,6 +2139,12 @@
       "busyTitle": "{{program}} beenden?",
       "busyBody": "{{program}} läuft noch in diesem Terminal. Wenn du das Terminal schließt, wird es beendet.",
       "busyConfirm": "Terminal schließen",
+      "deleteSessionStops": "Wenn Sie diese Sitzung löschen, wird beendet, was in ihren Terminals läuft: {{list}}.",
+      "deleteSessionCloses": "Wenn Sie diese Sitzung löschen, werden ihre offenen Terminals geschlossen: {{list}}.",
+      "deleteWorkspaceStops": "Wenn Sie diesen Arbeitsbereich löschen, wird beendet, was in seinen Terminals läuft: {{list}}.",
+      "deleteWorkspaceCloses": "Wenn Sie diesen Arbeitsbereich löschen, werden seine offenen Terminals geschlossen: {{list}}.",
+      "andMore": "{{list}} und noch {{count}}",
+      "inChat": "{{terminal}} in {{chat}}",
       "folderMissing": "Der Ordner dieses Chats ist nicht mehr da: {{path}}. Stell ihn wieder her und drück dann auf „Neu starten“.",
       "folderDenied": "Du hast keine Berechtigung, den Ordner dieses Chats zu öffnen: {{path}}. Korrigiere die Berechtigungen und drück dann auf „Neu starten“.",
       "signalled": "Prozess gestoppt (Signal {{signal}})"
@@ -2317,7 +2305,8 @@
       "from": "Fortgesetzt aus",
       "into": "Fortgesetzt in",
       "startsFrom": "Beginnt mit einer Zusammenfassung von „{{label}}“",
-      "drop": "Ohne sie beginnen"
+      "drop": "Ohne sie beginnen",
+      "handedOffFrom": "Übergeben aus"
     },
     "websitePrompt": {
       "label": "Deine Aufgabe von der Website",
@@ -2338,6 +2327,24 @@
       "outsideTitle": "Diese Datei liegt außerhalb der Ordner dieses Chats",
       "remove": "{{name}} entfernen",
       "removeFailed": "Der Ordner konnte nicht entfernt werden. Versuche es erneut."
+    },
+    "handoff": {
+      "cardLabel": "In einem eigenen Chat",
+      "starting": "Wird gestartet…",
+      "ready": "Fertig",
+      "stopped": "Gestoppt",
+      "deleted": "Chat gelöscht",
+      "keptBranchTitle": "{{branch}} behalten",
+      "keptBranch": "Der Branch hat eigene Commits. Lösche ihn mit git, wenn du ihn nicht mehr brauchst.",
+      "keptChangesTitle": "Checkout von „{{title}}“ behalten",
+      "keptChanges": "Er enthält nicht committete Änderungen, in {{path}}.",
+      "keptBranchUndeletable": "git konnte den Branch nicht löschen. Lösche ihn mit git, wenn du ihn nicht mehr brauchst.",
+      "keptIgnored": "Er enthält ignorierte Dateien, die du vielleicht brauchst, etwa {{file}}, in {{path}}.",
+      "keptUnreadable": "git konnte ihn nicht lesen, daher wurde nichts darin entfernt: {{path}}.",
+      "keptBranchMoved": "Der Checkout des Chats war auf diesen Branch gewechselt, daher wurde er behalten. Lösche ihn mit git, wenn du ihn nicht mehr brauchst.",
+      "keptCommits": "Er enthält Commits, die auf keinem Branch liegen, in {{path}}.",
+      "keptIgnoredCleaned": "Er enthält ignorierte Dateien, die du vielleicht brauchst, etwa {{file}}, in {{path}}. Installierte Abhängigkeiten und Caches darin wurden gelöscht, um Platz zu sparen.",
+      "keptNoHistory": "git hat keinen Verlauf dazu geführt und HEAD wurde verschoben, daher liegen Commits womöglich nur dort: {{path}}."
     }
   },
   "terminalShells": {
@@ -2407,11 +2414,15 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "Ein Neustart schließt {{count}} Terminal.",
+    "closesTerminals_other": "Ein Neustart schließt {{count}} Terminals.",
     "dismiss": "Entlassen",
     "stalled": "Automatischer Neustart nicht möglich. Beenden Sie die App und öffnen Sie sie erneut, um das Update abzuschließen.",
     "subtitle": "Starten Sie neu, um die neuesten Verbesserungen und Korrekturen zu erhalten.",
     "title": "Eine neue Version ist fertig",
-    "whatsChanged": "Sehen Sie, was sich geändert hat"
+    "whatsChanged": "Sehen Sie, was sich geändert hat",
+    "showTerminals": "Welche?",
+    "terminalsTitle": "Terminals, die ein Neustart schließt"
   },
   "updateCritical": {
     "body": "Diese Version behebt ein kritisches Problem und muss installiert werden, bevor Sie fortfahren. Die App wird neu gestartet, um sie anzuwenden.",
@@ -3431,7 +3442,8 @@
         "outside": "Outside the folder",
         "plan": "Approve the plan",
         "question": "Answer a question",
-        "runCommand": "Run command"
+        "runCommand": "Run command",
+        "handOff": "Neuer Chat: {{title}}"
       },
       "notePlaceholder": "Tell the agent what to do instead",
       "pending_one": "{{count}} request waiting",
@@ -3476,7 +3488,10 @@
         "runCommand": "Run this command?",
         "sandboxDenied": "The sandbox refused something this command tried",
         "sandboxDeniedDescription": "It tried something outside what the sandbox allows.",
-        "writeOutside": "Write outside the folder?"
+        "writeOutside": "Write outside the folder?",
+        "handOff": "Neuen Chat starten: {{title}}",
+        "handOffOwnCheckout": "Er arbeitet in einem eigenen Checkout, erstellt aus dem letzten Commit dieses Chats, mit demselben Modell und Modus.",
+        "handOffSharedFolder": "Er arbeitet im selben Ordner, gleichzeitig mit diesem Chat, mit demselben Modell und Modus."
       },
       "verb": {
         "reach": "reach",
@@ -3712,7 +3727,12 @@
       "webBody": "Basic umfasst das Erstellen und Bearbeiten von Bildern und Videos sowie das Erzeugen von Audio, im Web in Abacus AI Agent.",
       "agentTitle": "{{feature}} gibt es in Abacus AI Agent im Web",
       "agentBody": "Dein Plan umfasst das Erstellen und Bearbeiten von Bildern und Videos sowie das Erzeugen von Audio, im Web in Abacus AI Agent. Deine Anfrage ist dort schon eingetragen; hänge dort jedes Bild an, das du bearbeiten möchtest.",
-      "openAgent": "In Abacus AI Agent öffnen"
+      "openAgent": "In Abacus AI Agent öffnen",
+      "generate": {
+        "video_gen": "Dieses Video erstellen",
+        "image_gen": "Dieses Bild erstellen",
+        "tts": "Dieses Voice-over erstellen"
+      }
     },
     "botHelp": {
       "open": "Öffnen"
@@ -5770,6 +5790,10 @@
     "routinePrompt": "Richte eine geplante Aufgabe ein, die rund um die Uhr läuft, namens „{{name}}“. Zeitplan (Cron, meine Ortszeit): {{schedule}}. Bei jedem Lauf: {{prompt}}",
     "routinePromptOnce": "Richte eine geplante Aufgabe namens „{{name}}“ ein, die auch bei ausgeschaltetem Computer läuft. Was sie tut: {{prompt}}",
     "routinePromptNameOnly": "Richte eine geplante Aufgabe ein, die rund um die Uhr läuft, wie meine AbacusAI-Bot-Routine „{{name}}“. Frag mich, was sie tun soll und wann."
+  },
+  "planAsk": {
+    "title": "Mit {{plan}} weitermachen",
+    "line": "Jeden Monat neue Credits und alles hier unten."
   },
   "coderPitch": {
     "router": "RouteLLM Code: unser Router für Code, der für jeden Schritt das beste Coding-Modell wählt",

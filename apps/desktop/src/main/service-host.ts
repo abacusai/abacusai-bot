@@ -252,6 +252,7 @@ import type { StatusDetail } from "@abacus-ai/contract/status";
 import { isPositiveReactionEmoji } from "@abacus-ai/contract/success-pitch";
 import type {
   TerminalShellId,
+  TerminalInUse,
   TerminalShellState,
 } from "@abacus-ai/contract/terminal-shells";
 import { TimeoutError } from "@abacus-ai/contract/timeout-error";
@@ -455,6 +456,7 @@ import {
   removeSenderSession,
   senderSessionKey,
 } from "./services/bots/bot-store";
+import { isRemoteSenderOwner } from "./services/bots/sender-kind";
 import { BrowserProfilesService } from "./services/browser/browser-profiles-service";
 import type { BrowserTargetSource } from "./services/browser/browser-target";
 import { ChromeBrowserService } from "./services/browser/chrome/chrome-browser-service";
@@ -686,6 +688,16 @@ import { ArtifactResolverService } from "./services/session/artifact-resolver-se
 import { AgentCommunicationService } from "./services/session/cli-communication-service";
 import { AgentManagerService } from "./services/session/cli-manager-service";
 import { continuationNote } from "./services/session/continuation";
+import {
+  HANDOFFS_PER_DAY_MAX,
+  HANDOFFS_PER_TURN_MAX,
+  HANDOFFS_WORKING_MAX,
+  handOffEndOf,
+  handOffNote,
+  subfolderOf,
+  type HandOffCheckout,
+  type HandOffResult,
+} from "./services/session/hand-off";
 import { IdleAgentReaper } from "./services/session/idle-agent-reaper";
 import { deliverMessage } from "./services/session/message-delivery";
 import { ModelSwitchWaiters } from "./services/session/model-switch";
@@ -734,11 +746,15 @@ import {
   githubRoutineLine,
   localDay,
 } from "./services/workspace/github-watch";
-import { resolveSessionWorkspacePath } from "./services/workspace/session-workspace-context";
+import {
+  resolveSessionWorkspacePath,
+  sessionCheckoutDirectory,
+} from "./services/workspace/session-workspace-context";
 import { SkillsService } from "./services/workspace/skills-service";
 import { TerminalSessionService } from "./services/workspace/terminal-session-service";
 import {
   effectiveTerminalShell,
+  learnTerminalShells,
   preferredTerminalShell,
   terminalShellStatuses,
 } from "./services/workspace/terminal-shells";
@@ -1119,6 +1135,7 @@ export class ServiceHost {
       }
       this.messagingGatewayService.noteTurnClosed(record);
       this.settleRoutineRun(record);
+      this.settleHandOff(record);
       this.settleTurnWaiter(record);
       void this.successPitch.turnClosed(record).catch((error: unknown) => {
         console.warn(`[success-pitch] deciding failed: ${String(error)}`);
@@ -1666,7 +1683,17 @@ export class ServiceHost {
    * anything starts. The wall is the server's own refusal, so it is the only
    * threshold; the account is re-read so a top-up starts the run at once.
    */
-  private async routineAtCreditWall(job?: CronJob): Promise<boolean> {
+  private routineAtCreditWall(job?: CronJob): Promise<boolean> {
+    return this.atCreditWall(
+      (job == null ? null : routineAsk(job)) ?? OPENLLM_ID
+    );
+  }
+
+  /**
+   * Whether a run the app starts on `model` (a routine's, a hand-off's) would
+   * stop at the credit wall: false for a model that bills no Abacus credits.
+   */
+  private async atCreditWall(model: string): Promise<boolean> {
     const prefs = this.prefs?.();
     if (prefs == null) return false;
     const stops = (): boolean =>
@@ -1675,14 +1702,13 @@ export class ServiceHost {
         creditSnapshot(),
         Date.now()
       );
-    if (!stops() || !(await this.routineSpendsCredits(job))) return false;
+    if (!stops() || !(await this.spendsCredits(model))) return false;
     await fetchAbacusAccount(true).catch(() => null);
     return stops();
   }
 
-  /** Whether the model this routine runs on bills Abacus credits. */
-  private async routineSpendsCredits(job?: CronJob): Promise<boolean> {
-    const model = (job == null ? null : routineAsk(job)) ?? OPENLLM_ID;
+  /** Whether `model` bills Abacus credits. */
+  private async spendsCredits(model: string): Promise<boolean> {
     if (model === OPENLLM_ID) return true;
     if (!model.startsWith("abacus/")) return false;
     const models = await listAvailableModels();
@@ -1975,6 +2001,10 @@ export class ServiceHost {
         routineOfferClosed(account?.credits_used, account?.credits_granted)
       );
     },
+    // The card shows only in the app, never under a chat app's turn.
+    planCard: (sessionId) =>
+      this.turnLedger.channelOf(sessionId) == null &&
+      this.successPitch.planCardFor(sessionId),
     planName: () => cachedAbacusAccount()?.plan ?? null,
     models: () => listAvailableModels(),
     bots: () =>
@@ -2130,6 +2160,9 @@ export class ServiceHost {
         : ((await this.browserRuntime?.checkServedPage(url, signal)) ?? null),
     routineEditorFor: (sessionId) =>
       this.agentSessionManagerService.get(sessionId)?.editorFor ?? null,
+    handOffSession: (fromSessionId, task) =>
+      this.handOffSession(fromSessionId, task),
+    mayHandOff: (sessionId) => this.mayHandOff(sessionId),
     isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
     sessionRole: (sessionId) =>
       this.agentSessionManagerService.get(sessionId)?.owner?.role ?? null,
@@ -3641,6 +3674,7 @@ export class ServiceHost {
         workspaceId,
         ...(sessionId != null ? { sessionId } : {}),
       }),
+    isWorkspaceDeleted: (workspaceId) => this.isWorkspaceDeleted(workspaceId),
     emitTerminalOutput: (event) => {
       this.emitEvent({
         type: "terminal-output",
@@ -3935,7 +3969,7 @@ export class ServiceHost {
         session?.workspaceId === workspaceId &&
         session.worktreePath != null
       ) {
-        return session.worktreePath;
+        return sessionCheckoutDirectory(session);
       }
       const workspace = this.workspaceService
         .getWorkspaces()
@@ -4261,9 +4295,84 @@ export class ServiceHost {
     }));
   }
 
-  /** True while any terminal PTY (user shell or preview server) is alive. */
+  /**
+   * True while any terminal PTY is alive: a restart ends every shell with its
+   * jobs, scrollback, folder and environment, so only the user takes one.
+   */
   hasLiveTerminalSessions(): boolean {
     return this.terminalSessionService.hasLiveSessions();
+  }
+
+  /** Main owns the shells: a tab, or a whole conversation, closes by key. */
+  closeTerminal(request: {
+    conversationKey: ConversationKey;
+    terminalId?: string;
+  }): boolean {
+    return this.terminalSessionService.close(
+      request.conversationKey,
+      request.terminalId
+    );
+  }
+
+  /**
+   * What deleting a chat, or a workspace, would stop in its terminals: the
+   * programs running in them (every terminal on Windows, which cannot tell).
+   */
+  busyTerminalsIn(scope: {
+    workspaceId: string;
+    sessionId?: string;
+  }): TerminalInUse[] {
+    return this.terminalsInUse(
+      this.terminalSessionService.stoppable((key) => {
+        const ref = conversationRefFromKey(key);
+        if (ref == null || ref.workspaceId !== scope.workspaceId) return false;
+        const id = ref.kind === "session" ? ref.sessionId : ref.draftId;
+        return scope.sessionId == null || id === scope.sessionId;
+      })
+    );
+  }
+
+  /**
+   * What an update restart would end, for the offer that names it. Asked
+   * every poll while an update waits, so nothing is built with no terminal.
+   */
+  openTerminals(): TerminalInUse[] {
+    if (!this.terminalSessionService.hasLiveSessions()) return [];
+    return this.terminalsInUse(
+      this.terminalSessionService
+        .listStates()
+        .map(({ conversationKey: key, terminalId }) => ({
+          key,
+          terminalId,
+          program: this.terminalSessionService.busyProgram(key, terminalId),
+        }))
+    );
+  }
+
+  /** With each terminal's chat name; the window adds the tab's own name. */
+  private terminalsInUse(
+    terminals: {
+      key: ConversationKey;
+      terminalId: string;
+      program: string | null;
+    }[]
+  ): TerminalInUse[] {
+    if (terminals.length === 0) return [];
+    const labels = new Map(
+      this.listAllAgentSessions().map((session) => [session.id, session.label])
+    );
+    return terminals.map(({ key, terminalId, program }) => {
+      const ref = conversationRefFromKey(key);
+      return {
+        conversationKey: key,
+        terminalId,
+        program,
+        chat:
+          ref?.kind === "session"
+            ? (labels.get(ref.sessionId)?.trim() ?? "")
+            : "",
+      };
+    });
   }
 
   /** Every agent process this run, as the log dump wants it. */
@@ -4777,6 +4886,11 @@ export class ServiceHost {
       return { success: false, error: WORKSPACE_NOT_FOUND };
     }
 
+    // Its shells end at the first delete, with its agents: a deleted
+    // workspace's chats can't be opened, so its terminals could be neither
+    // shown nor closed, yet would hold the update. Restoring it points it at a
+    // folder again; its chats' terminals start there when shown.
+    this.terminalSessionService.disposeWorkspace(workspaceId);
     if (workspace.status !== "deleted") {
       for (const session of this.agentSessionManagerService.list(workspaceId)) {
         this.agentManagerService.stopSession(workspaceId, session.id);
@@ -4787,6 +4901,9 @@ export class ServiceHost {
       return { success: true };
     }
 
+    // Read while its chats are still there; removed once they are gone.
+    const checkouts =
+      this.agentSessionManagerService.handOffCheckoutsIn(workspaceId);
     const sessionIds =
       this.agentSessionManagerService.removeAllForWorkspace(workspaceId);
     for (const sessionId of sessionIds) {
@@ -4804,6 +4921,9 @@ export class ServiceHost {
         emittedAt: new Date().toISOString(),
       });
     }
+    // Before the workspace goes: its repository is where they are removed from.
+    for (const { checkout, label } of checkouts)
+      await this.releaseHandOffCheckout(workspaceId, checkout, label);
     this.workspaceService.removeWorkspace(workspaceId);
     this.sessionArtifactsService.removeForWorkspace(workspaceId);
     this.workspaceRuntimeService.ensureWorkspaceWatchers();
@@ -5027,6 +5147,11 @@ export class ServiceHost {
     });
   }
 
+  /** The key a conversation's terminals live under (a promoted draft's chat). */
+  canonicalTerminalKey(key: ConversationKey): ConversationKey {
+    return this.terminalSessionService.canonicalKey(key);
+  }
+
   /** Running terminals' states, for `terminal.events`' opening snapshot. */
   listTerminalStates(key?: ConversationKey): TerminalSessionSnapshot[] {
     return this.terminalSessionService.listStates(key);
@@ -5107,13 +5232,7 @@ export class ServiceHost {
     /** The caller's own id (an optimistic insert); a taken one is `ConflictError`. */
     id?: string,
     /** `db.sessions.insert`'s model and mode, persisted at creation. */
-    initial: {
-      model?: string | null;
-      mode?: AgentMode | null;
-      sponsoredUntil?: number;
-      continuedFrom?: { sessionId: string; summary: string };
-      chatAppSender?: boolean;
-    } = {}
+    initial: Parameters<AgentSessionManagerService["create"]>[5] = {}
   ): AgentSessionListItem {
     if (this.isWorkspaceDeleted(workspaceId)) {
       throw new Error(
@@ -5136,6 +5255,287 @@ export class ServiceHost {
       emittedAt: new Date().toISOString(),
     });
     return session;
+  }
+
+  /**
+   * The user's own chat in the app, with them at the keyboard: never a bot's,
+   * a chat app's (theirs or a stranger's), a routine's run or editor, a run
+   * nobody watches, or a chat on the hosted computer.
+   */
+  private isPlainAppChat(sessionId: string): boolean {
+    const session = this.agentSessionManagerService.get(sessionId);
+    return (
+      session != null &&
+      this.platform !== "web-host" &&
+      session.routineId == null &&
+      session.editorFor == null &&
+      !session.botOwned &&
+      session.owner == null &&
+      this.agentSessionManagerService.laneOf(sessionId) == null &&
+      !this.agentSessionManagerService.isChatAppSender(sessionId) &&
+      !this.messagingGatewayService.servesSession(sessionId) &&
+      !this.hostedRunSessions.has(sessionId) &&
+      !this.isUnattendedSession(sessionId)
+    );
+  }
+
+  /** Where `hand_off_session` is offered: the user's own chat, never a handed-off one. */
+  private mayHandOff(sessionId: string): boolean {
+    return (
+      this.isPlainAppChat(sessionId) &&
+      this.agentSessionManagerService.get(sessionId)?.continuationKind !==
+        "handoff"
+    );
+  }
+
+  /**
+   * `hand_off_session`: a task split off from a chat into a new one that runs
+   * beside it, on the chat's model, mode, folders and attached files (it is
+   * minted as a continuation, which carries them). In a git project it gets a
+   * checkout of its own, made from the chat's last commit the way the start
+   * page makes one, so two agents never edit the same files; anywhere else
+   * it shares the folder and both chats are told. Its first message is the
+   * brief as the app's note, never the user's words.
+   *
+   * Only the user's own chat hands off, never a chat that was itself handed
+   * off (no chains), and within caps: per turn, per day, and working at once.
+   */
+  async handOffSession(
+    fromSessionId: string,
+    task: { title: string; prompt: string }
+  ): Promise<HandOffResult> {
+    const source = this.agentSessionManagerService.get(fromSessionId);
+    if (source == null || !this.isPlainAppChat(fromSessionId))
+      return {
+        error:
+          "Handing work off works only in the user's own chat in the app. Do the work here.",
+      };
+    if (source.continuationKind === "handoff")
+      return {
+        error:
+          "This chat was handed off from another, and a handed-off chat does not hand off again. Do the work here.",
+      };
+    // Counted against the message that asked: there is always one while the
+    // agent calls a tool, and without one nothing is started.
+    const turnId = this.turnLedger.openTurnId(source.id);
+    if (turnId == null)
+      return {
+        error:
+          "Hand work off only while answering the user's message. Do the work here.",
+      };
+    const handOffs = this.agentSessionManagerService
+      .list(source.workspaceId)
+      .filter(
+        (session) =>
+          session.continuedFrom === source.id &&
+          session.continuationKind === "handoff"
+      );
+    const thisTurn = this.handOffTurns.get(source.id);
+    const inTurn = thisTurn?.turnId === turnId ? thisTurn.count : 0;
+    if (inTurn >= HANDOFFS_PER_TURN_MAX)
+      return {
+        error: `${inTurn} chats were already started from this message, the most one message may start. Do the rest here.`,
+      };
+    const dayAgo = Date.now() - 24 * 60 * 60_000;
+    const today = handOffs.filter(
+      (session) => Date.parse(session.createdAt) >= dayAgo
+    ).length;
+    if (today >= HANDOFFS_PER_DAY_MAX)
+      return {
+        error: `${today} chats were handed off from this one in the last day, the most it may start. Do this here.`,
+      };
+    // Hand-offs still being set up hold a slot, so parallel calls cannot pass the cap.
+    const reserved = this.handOffsReserved.get(source.id) ?? 0;
+    const working =
+      reserved +
+      handOffs.filter(
+        (session) =>
+          this.sessionTurnStateService.get(session.workspaceId, session.id)
+            .isBusy
+      ).length;
+    if (working >= HANDOFFS_WORKING_MAX)
+      return {
+        error: `${working} chats handed off from this one are still working. Do this here, or wait for one to finish.`,
+      };
+    // Both taken before anything awaits; given back if nothing starts.
+    this.handOffTurns.set(source.id, { turnId, count: inTurn + 1 });
+    this.handOffsReserved.set(source.id, reserved + 1);
+    let started = false;
+    let session: AgentSessionListItem | null = null;
+    let checkout: HandOffCheckout | null = null;
+    // Nothing of a start that failed stays: its checkout and branch, then the chat.
+    const fail = async (error: string): Promise<HandOffResult> => {
+      if (session == null) return { error };
+      if (checkout != null)
+        await this.releaseHandOffCheckout(session.workspaceId, checkout, null);
+      this.removeAgentSession(session.workspaceId, session.id);
+      return { error };
+    };
+    try {
+      // A paid run is started only where the user's own send would run.
+      if (await this.atCreditWall(source.model ?? OPENLLM_ID))
+        return await fail(
+          "The account is out of credits, so no chat was started. Tell the user, and do not try again until they have credits."
+        );
+      const sourceDir = this.sessionDirectory(source.id);
+      const base =
+        sourceDir == null ? null : await this.gitService.headCommit(sourceDir);
+      const location =
+        base == null || sourceDir == null
+          ? null
+          : await this.gitService.repositoryLocation(sourceDir);
+      session = this.createAgentSession(
+        source.workspaceId,
+        null,
+        null,
+        undefined,
+        {
+          model: source.model,
+          mode: source.mode,
+          continuedFrom: { sessionId: source.id, kind: "handoff" },
+        }
+      );
+      if (base != null) {
+        const made = await this.materializeSessionWorktree({
+          workspaceId: session.workspaceId,
+          sessionId: session.id,
+          baseRef: base,
+          name: task.title,
+          operationId: randomUUID(),
+        });
+        if (!made.success || made.worktree == null)
+          return await fail(
+            "A checkout for the new chat could not be made. Do this here."
+          );
+        checkout = {
+          path: made.worktree.path,
+          branch: made.worktree.branch,
+          base,
+        };
+        // Its own record of what it made, which its removal takes away.
+        this.agentSessionManagerService.setHandOffCheckout(
+          session.id,
+          checkout,
+          // A project in a subfolder of its repository starts there. git
+          // writes the prefix with "/" on every platform; kept native.
+          subfolderOf(location?.prefix ?? "")
+        );
+      }
+      this.updateAgentSessionLabel(session.workspaceId, session.id, task.title);
+      const note = handOffNote(source.label, base != null, task.prompt);
+      const sent = await this.sendAgentMessage({
+        workspaceId: session.workspaceId,
+        sessionId: session.id,
+        message: note,
+        userText: {
+          operator: {
+            kind: "handoff",
+            handoff: { fromSessionId: source.id, brief: task.prompt },
+          },
+        },
+      });
+      if (!sent)
+        return await fail("The new chat could not start. Do this here.");
+      started = true;
+      return { sessionId: session.id, sharedFolder: base == null };
+    } finally {
+      const left = (this.handOffsReserved.get(source.id) ?? 1) - 1;
+      if (left > 0) this.handOffsReserved.set(source.id, left);
+      else this.handOffsReserved.delete(source.id);
+      if (!started) {
+        const counted = this.handOffTurns.get(source.id);
+        if (counted?.turnId === turnId)
+          this.handOffTurns.set(source.id, {
+            turnId,
+            count: Math.max(0, counted.count - 1),
+          });
+      }
+    }
+  }
+
+  /**
+   * Takes away the checkout a hand-off made (never one of the user's): its
+   * worktree, and its branch while that has no commit past where it began.
+   * A branch with commits, or a checkout with changes never committed, is
+   * kept, and the user is told why. `label` null: a start rolled back, which
+   * made nothing worth telling.
+   */
+  private async releaseHandOffCheckout(
+    workspaceId: string,
+    checkout: HandOffCheckout,
+    label: string | null
+  ): Promise<void> {
+    const repo = this.localWorkspacePath(workspaceId);
+    if (repo == null) return;
+    const release = await this.gitService
+      .releaseWorktree(repo, this.managedWorktreeRoot(workspaceId), checkout)
+      .catch((error: unknown) => {
+        console.warn(`[hand-off] releasing ${checkout.path}: ${String(error)}`);
+        return null;
+      });
+    const outcome = release?.kind;
+    if (
+      label == null ||
+      outcome == null ||
+      outcome === "removed" ||
+      outcome === "not-managed"
+    )
+      return;
+    const { t } = await this.channelWordsNow();
+    const branch = release?.branch ?? checkout.branch ?? "";
+    this.userNotifier?.({
+      ...(outcome === "kept-branch" || outcome === "kept-branch-undeletable"
+        ? {
+            title: t("sessions.handoff.keptBranchTitle", { branch }),
+            body: t(
+              outcome === "kept-branch-undeletable"
+                ? "sessions.handoff.keptBranchUndeletable"
+                : branch === checkout.branch
+                  ? "sessions.handoff.keptBranch"
+                  : "sessions.handoff.keptBranchMoved"
+            ),
+          }
+        : {
+            title: t("sessions.handoff.keptChangesTitle", { title: label }),
+            body: t(
+              outcome === "kept-changes"
+                ? "sessions.handoff.keptChanges"
+                : outcome === "kept-commits"
+                  ? "sessions.handoff.keptCommits"
+                  : outcome === "kept-no-history"
+                    ? "sessions.handoff.keptNoHistory"
+                    : outcome === "kept-ignored"
+                      ? release?.cleaned === true
+                        ? "sessions.handoff.keptIgnoredCleaned"
+                        : "sessions.handoff.keptIgnored"
+                      : "sessions.handoff.keptUnreadable",
+              { path: checkout.path, file: release?.found ?? "" }
+            ),
+          }),
+      dedupeKey: `hand-off-kept:${checkout.path}`,
+    });
+  }
+
+  /** A turn ended: its hand-off count goes, and a handed-off chat's source card reads how it ended. */
+  private settleHandOff(record: TurnRecord): void {
+    // The message that counted this chat's hand-offs is over.
+    this.handOffTurns.delete(record.sessionId);
+    if (
+      !this.agentSessionManagerService.setHandOffEnd(
+        record.sessionId,
+        handOffEndOf(record.kind)
+      )
+    )
+      return;
+    const session = this.agentSessionManagerService.get(record.sessionId);
+    if (session != null)
+      this.emitEvent({
+        type: "local-cli-session-updated",
+        workspaceId: session.workspaceId,
+        sessionId: session.id,
+        label: session.label,
+        emittedAt: new Date().toISOString(),
+      });
   }
 
   listAgentSessions(workspaceId: string): AgentSessionListItem[] {
@@ -5491,11 +5891,20 @@ export class ServiceHost {
   }
 
   removeAgentSession(workspaceId: string, sessionId: string): boolean {
+    const record = this.agentSessionManagerService.get(sessionId);
+    // Each passed to another chat still on it, or returned for removal.
+    const checkouts =
+      record?.workspaceId === workspaceId
+        ? this.agentSessionManagerService.leaveHandOffCheckouts(sessionId)
+        : [];
     const removed = this.agentSessionManagerService.remove(
       workspaceId,
       sessionId
     );
     if (removed) {
+      this.handOffTurns.delete(sessionId);
+      for (const checkout of checkouts)
+        void this.releaseHandOffCheckout(workspaceId, checkout, record!.label);
       this.sessionArtifactsService.removeForSession(sessionId);
       this.sessionTurnStateService.clearSession(sessionId);
       environmentNoticeService.forgetSession(sessionId);
@@ -5504,6 +5913,7 @@ export class ServiceHost {
       this.transcriptService.remove(sessionId);
       this.aguiRelay.forgetThread(sessionId);
       this.agentManagerService.stopSession(workspaceId, sessionId);
+      this.terminalSessionService.disposeConversation(workspaceId, sessionId);
       this.emitEvent({
         type: "local-cli-session-removed",
         workspaceId,
@@ -7132,6 +7542,13 @@ export class ServiceHost {
   >();
   /** Hosted routine runs on this computer: routine runs, though not stamped with a routine. */
   private readonly hostedRunSessions = new Set<string>();
+  /** Per source chat: hand-offs still being set up, each holding a working slot. */
+  private readonly handOffsReserved = new Map<string, number>();
+  /** Per source chat: how many hand-offs its open turn has started. */
+  private readonly handOffTurns = new Map<
+    string,
+    { turnId: string; count: number }
+  >();
   /** Time routine runs spent waiting for the network; the reaper allows it. */
   private readonly routineNetworkWaits = new NetworkWaitClock();
 
@@ -10118,6 +10535,12 @@ export class ServiceHost {
       this.agentSessionManagerService.get(sessionId)?.owner?.role === "sender"
         ? { ABACUSAI_BOT_SENDER_CHAT: "1" }
         : {}),
+      // Only a person on a chat app goes without the owner's data rules; channel
+      // turns and bot asks are sender sessions the user reads.
+      ...(sessionId != null &&
+      isRemoteSenderOwner(this.agentSessionManagerService.get(sessionId)?.owner)
+        ? { ABACUSAI_BOT_REMOTE_SENDER: "1" }
+        : {}),
       // The reply fallback; read at spawn, so a UI change reaches the next session.
       ABACUSAI_BOT_LOCALE: this.appLanguage(),
       // Read once by the agent runtime and removed from its environment.
@@ -10358,6 +10781,15 @@ export class ServiceHost {
       effective: resolveBackend(stored),
       statuses: backendStatuses(),
     };
+  }
+
+  /**
+   * The roster, once what takes a process to learn is known (WSL's
+   * distributions, asked of the registry off the main thread).
+   */
+  async terminalShellState(): Promise<TerminalShellState> {
+    await learnTerminalShells();
+    return this.getTerminalShellState();
   }
 
   /** The shell roster for the settings pane and the terminal panel's `+` menu. */

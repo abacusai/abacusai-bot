@@ -12,6 +12,7 @@ import { ConflictError } from "@abacus-ai/contract/conflict";
 import type {
   AgentSessionListItem,
   AgentSessionSnapshot,
+  HandOffEnd,
   RoutineRunOutcome,
   RunReportStamp,
   SessionOwner,
@@ -24,6 +25,7 @@ import {
   readSessionStash,
   writeSessionStash,
 } from "./account-session-stash";
+import type { HandOffCheckout } from "./hand-off";
 import { workspaceStore } from "./workspace-store";
 
 type SessionRecord = {
@@ -77,6 +79,22 @@ type SessionRecord = {
   sponsoredUntil?: number;
   /** The chat this one continues, stamped at mint. See continuationFrom. */
   continuedFrom?: string;
+  /** "handoff": a task split off from `continuedFrom`, which goes on beside it. */
+  continuationKind?: "handoff";
+  /** A handoff's last turn's ending. See AgentSessionListItem.handOffEnd. */
+  handOffEnd?: HandOffEnd;
+  /**
+   * The checkouts hand-offs made that this chat owns: the one its own
+   * hand-off made, and any it inherited (a chat on a checkout when its owner
+   * was deleted takes it over). Each is owned until the chat is deleted, on it
+   * or not (the picker can switch away and back); then each passes to another
+   * chat on it, or is released. See ServiceHost.releaseHandOffCheckout.
+   */
+  handOffCheckouts?: HandOffCheckout[];
+  /** Legacy (one checkout per chat): read as `handOffCheckouts`, never written. */
+  handOffCheckout?: HandOffCheckout;
+  /** Legacy: the subfolder before it moved onto the checkout's `subdir`. */
+  worktreeSubdir?: string;
   /** That chat's summary, owed to this one's first message and then dropped. */
   continuationSeed?: string;
   /** Folders the user added to this chat beyond its own, real paths. See addFolder. */
@@ -89,6 +107,14 @@ type SessionRecord = {
    */
   chatAppSender?: boolean;
 };
+
+/**
+ * The chat a new one continues: a summary its first message carries (a move
+ * to another model), or a handoff, whose first message is the task itself.
+ */
+export type SessionContinuedFrom =
+  | { sessionId: string; summary: string }
+  | { sessionId: string; kind: "handoff" };
 
 // Persisted, so the old name stays. See workspace-store.ts.
 const SESSIONS_STORAGE_KEY = "localCode.agentSessions";
@@ -106,6 +132,30 @@ const isWithinFolder = (child: string, parent: string): boolean => {
 
 /** How often a session list a full disk refused tries to save again. */
 const SESSIONS_DISK_FULL_RETRY_MS = 30_000;
+
+/** The hand-off checkouts a record owns, its legacy single one included. */
+const ownedCheckouts = (record: SessionRecord): HandOffCheckout[] =>
+  record.handOffCheckouts ??
+  (record.handOffCheckout != null ? [record.handOffCheckout] : []);
+
+/** Sets what a record owns, dropping the legacy field. */
+const setOwned = (record: SessionRecord, owned: HandOffCheckout[]): void => {
+  delete record.handOffCheckout;
+  if (owned.length > 0) record.handOffCheckouts = owned;
+  else delete record.handOffCheckouts;
+};
+
+/** The project's subfolder in the worktree the session is on: only a hand-off checkout it owns has one. */
+const worktreeSubdirOf = (
+  record: SessionRecord
+): { worktreeSubdir?: string } => {
+  const checkout = ownedCheckouts(record).find(
+    (owned) => owned.path === record.worktreePath
+  );
+  if (checkout == null) return {};
+  const subdir = checkout.subdir ?? record.worktreeSubdir;
+  return subdir != null && subdir !== "" ? { worktreeSubdir: subdir } : {};
+};
 
 const toListItem = (record: SessionRecord): AgentSessionListItem => ({
   id: record.id,
@@ -134,6 +184,19 @@ const toListItem = (record: SessionRecord): AgentSessionListItem => ({
   ...(record.folders != null && record.folders.length > 0
     ? { folders: [...record.folders] }
     : {}),
+  ...(record.continuationKind != null
+    ? { continuationKind: record.continuationKind }
+    : {}),
+  ...(record.handOffEnd != null ? { handOffEnd: record.handOffEnd } : {}),
+  ...(ownedCheckouts(record).length > 0
+    ? {
+        ownsWorktree: true,
+        ownedWorktreeBranches: ownedCheckouts(record).map(
+          (owned) => owned.branch ?? owned.path
+        ),
+      }
+    : {}),
+  ...worktreeSubdirOf(record),
   editorFor: record.editorFor ?? null,
   botOwned: record.botOwned === true || record.owner != null,
   owner: record.owner ?? null,
@@ -217,7 +280,7 @@ export class AgentSessionManagerService {
       model?: string | null;
       mode?: AgentMode | null;
       sponsoredUntil?: number;
-      continuedFrom?: { sessionId: string; summary: string };
+      continuedFrom?: SessionContinuedFrom;
       chatAppSender?: boolean;
     } = {}
   ): AgentSessionListItem {
@@ -274,10 +337,14 @@ export class AgentSessionManagerService {
     workspaceId: string,
     routineId: string | null,
     owner: SessionOwner | null,
-    initial: { continuedFrom?: { sessionId: string; summary: string } }
+    initial: { continuedFrom?: SessionContinuedFrom }
   ): Pick<
     SessionRecord,
-    "continuedFrom" | "continuationSeed" | "folders" | "attachedFiles"
+    | "continuedFrom"
+    | "continuationSeed"
+    | "continuationKind"
+    | "folders"
+    | "attachedFiles"
   > {
     const from = initial.continuedFrom;
     if (from == null || routineId != null || owner != null) return {};
@@ -295,7 +362,9 @@ export class AgentSessionManagerService {
     // The work goes on in the same folders.
     return {
       continuedFrom: source.id,
-      continuationSeed: from.summary,
+      ...("kind" in from
+        ? { continuationKind: from.kind }
+        : { continuationSeed: from.summary }),
       ...(source.folders != null ? { folders: [...source.folders] } : {}),
       ...(source.attachedFiles != null
         ? { attachedFiles: [...source.attachedFiles] }
@@ -436,6 +505,100 @@ export class AgentSessionManagerService {
     if (session.runOutcome === outcome) return false;
     session.runOutcome = outcome;
     session.updatedAt = new Date().toISOString();
+    this.persist();
+    return true;
+  }
+
+  /**
+   * The checkout a hand-off made for this chat, on the worktree attached to
+   * it, and the project's subfolder inside it. Only a handed-off chat on
+   * that very worktree takes it.
+   */
+  setHandOffCheckout(
+    sessionId: string,
+    checkout: HandOffCheckout,
+    subdir: string | null
+  ): boolean {
+    const session = this.sessions.get(sessionId);
+    if (
+      session?.continuationKind !== "handoff" ||
+      session.worktreePath !== checkout.path
+    )
+      return false;
+    setOwned(session, [
+      ...ownedCheckouts(session).filter(
+        (owned) => owned.path !== checkout.path
+      ),
+      subdir != null && subdir !== "" ? { ...checkout, subdir } : checkout,
+    ]);
+    delete session.worktreeSubdir;
+    this.persist();
+    return true;
+  }
+
+  /** The checkouts hand-offs made that this chat owns, whichever worktree it is on now. */
+  handOffCheckouts(sessionId: string): HandOffCheckout[] {
+    const session = this.sessions.get(sessionId);
+    return session == null ? [] : [...ownedCheckouts(session)];
+  }
+
+  /**
+   * The checkouts this chat owns, now that the chat goes. Another chat still
+   * on one (a continuation on another model, a chat that picked it) takes it
+   * over, adding it to whatever it already owns, so the last chat on a
+   * checkout is the one whose removal takes it away. Those no chat is on are
+   * returned, for the caller to remove. Read before `remove`.
+   */
+  leaveHandOffCheckouts(sessionId: string): HandOffCheckout[] {
+    const owner = this.sessions.get(sessionId);
+    if (owner == null) return [];
+    const owned = ownedCheckouts(owner);
+    if (owned.length === 0) return [];
+    setOwned(owner, []);
+    const orphaned: HandOffCheckout[] = [];
+    for (const checkout of owned) {
+      const heir = [...this.sessions.values(), ...this.orphanedRecords].find(
+        (record) =>
+          record.id !== sessionId && record.worktreePath === checkout.path
+      );
+      if (heir == null) orphaned.push(checkout);
+      else
+        setOwned(heir, [
+          ...ownedCheckouts(heir).filter(
+            (inherited) => inherited.path !== checkout.path
+          ),
+          checkout,
+        ]);
+    }
+    this.persist();
+    return orphaned;
+  }
+
+  /**
+   * The checkouts hand-offs made in a workspace whose chats are all going,
+   * once each: none of them can pass to a chat that stays.
+   */
+  handOffCheckoutsIn(
+    workspaceId: string
+  ): Array<{ checkout: HandOffCheckout; label: string }> {
+    const found = new Map<
+      string,
+      { checkout: HandOffCheckout; label: string }
+    >();
+    for (const id of this.workspaceSessionIds.get(workspaceId) ?? []) {
+      const label = this.sessions.get(id)?.label ?? "";
+      for (const checkout of this.handOffCheckouts(id))
+        found.set(checkout.path, { checkout, label });
+    }
+    return [...found.values()];
+  }
+
+  /** A handed-off chat's turn ended: its source's card shows how. True when it changed. */
+  setHandOffEnd(sessionId: string, end: HandOffEnd): boolean {
+    const session = this.sessions.get(sessionId);
+    if (session?.continuationKind !== "handoff" || session.handOffEnd === end)
+      return false;
+    session.handOffEnd = end;
     this.persist();
     return true;
   }

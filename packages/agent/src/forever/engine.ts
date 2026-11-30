@@ -22,7 +22,10 @@ import { planFactsPrompt } from "../account-plan.js";
 import { Allowances } from "../allowances.js";
 import { freeBytes } from "../atomic-file.js";
 import { PYTHON_SETUP_TIMEOUT_MS, setPythonProvisioner } from "../backends.js";
-import { notifyConversationQueueCleared } from "../background-processes.js";
+import {
+  notifyConversationQueueCleared,
+  notifyUserMessageWaiting,
+} from "../background-processes.js";
 import { basePrompt } from "../base-prompt.js";
 import { tidyBotText } from "../bot/bot-output.js";
 import { BOT_REACTION_TOOL_NAME } from "../bot/bot-reaction-tool.js";
@@ -100,6 +103,7 @@ import {
 } from "../mcp/index.js";
 import { McpToolSync } from "../mcp/tool-sync.js";
 import { buildMcpToolDefinitions, mcpToolCaller } from "../mcp/tools.js";
+import { MidRunMessages } from "../mid-run-message.js";
 import { MidTaskInbox, type MidTaskMessage } from "../mid-task-inbox.js";
 import { refreshLiveModelIds } from "../model-catalog.js";
 import { MODEL_PATH_RESOURCES } from "../model-path.js";
@@ -280,6 +284,10 @@ function approvalTimeoutMs(): number {
 
 export class ForeverEngine {
   private readonly pendingSteers = new PendingSteers();
+  private readonly midRunMessages = new MidRunMessages({
+    progressTools: () => this.profile.checkIns?.tools,
+    unheard: isSenderChat,
+  });
   /** While a browser run takes the user's messages, the only place they go. */
   private readonly midTask = new MidTaskInbox((message) =>
     this.noteMidTaskRead(message)
@@ -678,6 +686,10 @@ export class ForeverEngine {
           factory: requestSize as unknown as (pi: ExtensionAPI) => void,
         },
         {
+          name: "abacusai-bot-mid-run-message",
+          factory: this.midRunMessages.extension,
+        },
+        {
           name: "abacusai-bot-web",
           factory: webTools as unknown as (pi: ExtensionAPI) => void,
         },
@@ -932,6 +944,8 @@ export class ForeverEngine {
   // ---------------------------------------------------------------- commands
 
   async send(text: string, turn?: TurnHandle): Promise<void> {
+    // A new turn of the user's: a message steered into the last one is past.
+    this.midRunMessages.clear();
     const slot: { owned?: OwnedTurn } = {};
     try {
       await this.sendTurn(text, turn, slot);
@@ -979,6 +993,10 @@ export class ForeverEngine {
     // Their language, read before the prompt is, so this turn's prompt names it.
     if (turn?.continueCut !== true && this.speaksForUser())
       this.languageFollower.follow(ownWords(text, turn?.userText));
+    // A server that connected with no tools (an app not open yet) is asked
+    // again now, so a turn that follows "I opened it" has its tools, and the
+    // prompt rebuilt next says so.
+    await this.mcp.askWaiting?.();
     await this.refreshStandingPrompt();
     await this.startTurnOnBestPoolModel();
     // The sponsored window closing (or opening) changes the headers the
@@ -2137,7 +2155,11 @@ export class ForeverEngine {
    * Mid-turn input. pi delivers it at the next step boundary; the text is
    * remembered so its arrival can be reported to the desktop.
    */
-  async steer(text: string, messageId?: string): Promise<void> {
+  async steer(
+    text: string,
+    messageId?: string,
+    options: { answer?: boolean } = {}
+  ): Promise<void> {
     // Steered into housekeeping it would be answered where no one reads.
     if (this.upkeep || this.hiddenTurn) return;
     this.profile.noteUserWords?.(text);
@@ -2158,6 +2180,10 @@ export class ForeverEngine {
       return;
     }
     this.pendingSteers.add(text, messageId);
+    // Answered at once (mid-run-message.ts), unless it answers the model's own question.
+    if (options.answer !== true) this.midRunMessages.note(text);
+    // A wait on a background job ends now, so this is answered first.
+    notifyUserMessageWaiting();
     await this.requireSession().steer(text);
   }
 
@@ -2167,6 +2193,7 @@ export class ForeverEngine {
    */
   dropSteers(): void {
     this.pendingSteers.clear();
+    this.midRunMessages.clear();
     this.session?.clearQueue();
   }
 
@@ -3175,9 +3202,9 @@ export class ForeverEngine {
         return undefined;
 
       case "question_answers":
-        void this.steer(JSON.stringify(decision.answers)).catch(
-          () => undefined
-        );
+        void this.steer(JSON.stringify(decision.answers), undefined, {
+          answer: true,
+        }).catch(() => undefined);
 
         return undefined;
 

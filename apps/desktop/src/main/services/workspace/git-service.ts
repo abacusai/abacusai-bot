@@ -180,6 +180,59 @@ type GitChangeStats = {
   deletions: number | null;
 };
 
+/** How `releaseWorktree` went. */
+export type WorktreeRelease =
+  | "removed"
+  | "kept-branch"
+  | "kept-branch-undeletable"
+  | "kept-changes"
+  | "kept-commits"
+  | "kept-no-history"
+  | "kept-ignored"
+  | "kept-unreadable"
+  | "not-managed";
+
+/**
+ * Ignored folders a checkout can always make again: installed dependencies,
+ * caches and framework build folders. Not generic output folders (`out/`,
+ * `dist/`, `exports/`): those can hold a report or a file someone wants.
+ */
+const DISPOSABLE_IGNORED = new Set([
+  "node_modules",
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".turbo",
+  ".cache",
+  ".parcel-cache",
+  ".gradle",
+  "target",
+  ".venv",
+  "venv",
+  "__pycache__",
+  // Tool caches, rebuilt on the next run.
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  ".tox",
+  ".nox",
+  ".eslintcache",
+  ".stylelintcache",
+  ".sass-cache",
+  ".angular",
+  // Clutter the OS leaves in folders.
+  ".DS_Store",
+  "Thumbs.db",
+  "desktop.ini",
+]);
+
+/** An ignored path inside one of those, or one of them. */
+const disposableIgnored = (entry: string): boolean =>
+  entry
+    .replace(/^"|"$/g, "")
+    .split("/")
+    .some((segment) => DISPOSABLE_IGNORED.has(segment));
+
 export class GitService {
   // Workspaces are long-lived and rev-parse would run on every git op.
   // Invalidated by initRepository() and invalidateRepoCache().
@@ -562,6 +615,147 @@ export class GitService {
       checkoutPath,
     ]).catch(() => undefined);
     await fs.rm(checkoutPath, { recursive: true, force: true }).catch(() => {});
+  }
+
+  /**
+   * Takes away a worktree the app made for one chat (a hand-off's): the
+   * checkout, then its branch while that is still on `base`. Only for that:
+   * the user's own removals go through removeManagedWorktree.
+   *
+   * It fails safe, keeping the checkout when git cannot read it, when it has
+   * changes never committed, when any commit it ever had checked out would be
+   * left on no branch or tag (a commit on a detached HEAD, say), or when that
+   * cannot be known (reflogs off, HEAD moved). It keeps it, too, for ignored
+   * files worth keeping (an `.env`, `dist/`), and then deletes only what can
+   * be made again (dependencies, caches) to save disk. A branch with commits
+   * of its own, one git would not delete, or another branch the checkout
+   * moved to, is kept. Says which, and for ignored files, the first found.
+   */
+  async releaseWorktree(
+    workspacePath: string,
+    managedRoot: string,
+    checkout: { path: string; branch: string | null; base: string }
+  ): Promise<{
+    kind: WorktreeRelease;
+    /** The branch kept, for "kept-branch" and "kept-branch-undeletable". */
+    branch?: string;
+    /** For "kept-ignored": the first ignored file worth keeping that was found. */
+    found?: string;
+    /** For "kept-ignored": its dependencies and caches were deleted. */
+    cleaned?: boolean;
+  }> {
+    // Only a checkout under the app's own root is ever taken away.
+    if (!isPathInside(managedRoot, checkout.path))
+      return { kind: "not-managed" };
+    const git = async (cwd: string, ...args: string[]): Promise<string> =>
+      (await execFileAsync("git", ["-C", cwd, ...args])).stdout;
+    const tip =
+      checkout.branch == null
+        ? null
+        : await git(
+            workspacePath,
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            `refs/heads/${checkout.branch}`
+          ).then(
+            (out) => out.trim() || null,
+            () => null
+          );
+    // Deleted with the checkout only while it holds nothing of its own.
+    const dropBranch = checkout.branch != null && tip === checkout.base;
+    const present = await fs.stat(checkout.path).then(
+      () => true,
+      () => false
+    );
+    let movedTo: string | null = null;
+    if (present) {
+      try {
+        const entries =
+          // Each ignored path as its pattern matched it, never a folder
+          // folded around it: `img/Thumbs.db`, not `img/`.
+          (
+            await git(
+              checkout.path,
+              "status",
+              "--porcelain",
+              "--ignored=matching",
+              "--untracked-files=all"
+            )
+          )
+            .split("\n")
+            .filter((line) => line.length > 3);
+        if (entries.some((line) => !line.startsWith("!! ")))
+          return { kind: "kept-changes" };
+        // Every commit this checkout has had checked out, from its HEAD's reflog.
+        const reflog = (
+          await git(checkout.path, "reflog", "show", "--format=%H", "HEAD")
+        )
+          .split("\n")
+          .filter(Boolean);
+        const head = (await git(checkout.path, "rev-parse", "HEAD")).trim();
+        // With reflogs off (core.logAllRefUpdates=false) there is no history
+        // to check: a HEAD that moved off its start may have left commits.
+        if (reflog.length === 0 && head !== checkout.base)
+          return { kind: "kept-no-history" };
+        const lost = await git(
+          workspacePath,
+          "rev-list",
+          ...new Set([...reflog, head]),
+          "--not",
+          ...(dropBranch ? [`--exclude=refs/heads/${checkout.branch}`] : []),
+          "--glob=refs/*"
+        );
+        if (lost.trim() !== "") return { kind: "kept-commits" };
+        const ignored = entries.map((line) =>
+          line.slice(3).trim().replace(/^"|"$/g, "")
+        );
+        const worth = ignored.find((entry) => !disposableIgnored(entry));
+        if (worth != null) {
+          // Kept for those files alone: what can be made again goes, to save disk.
+          for (const entry of ignored.filter(disposableIgnored)) {
+            const target = path.join(checkout.path, entry);
+            if (isPathInside(checkout.path, target))
+              await fs.rm(target, { recursive: true, force: true });
+          }
+          return {
+            kind: "kept-ignored",
+            found: worth,
+            cleaned: ignored.some(disposableIgnored),
+          };
+        }
+        const branchHead = await git(
+          checkout.path,
+          "symbolic-ref",
+          "--quiet",
+          "HEAD"
+        )
+          .then((out) => out.trim().replace(/^refs\/heads\//, ""))
+          .catch(() => null);
+        if (branchHead != null && branchHead !== checkout.branch)
+          movedTo = branchHead;
+      } catch {
+        return { kind: "kept-unreadable" };
+      }
+    }
+    await this.removeManagedWorktree(workspacePath, managedRoot, checkout.path);
+    // Drop git's record of the checkout whichever way its folder went: a
+    // folder already gone, or `worktree remove` failing (a file held open on
+    // Windows) before the folder was deleted, leaves the record, and with it
+    // the branch counts as checked out and cannot be deleted.
+    await git(workspacePath, "worktree", "prune").catch(() => undefined);
+    if (checkout.branch != null && tip != null && !dropBranch)
+      return { kind: "kept-branch", branch: checkout.branch };
+    if (dropBranch) {
+      try {
+        await git(workspacePath, "branch", "-D", checkout.branch!);
+      } catch {
+        return { kind: "kept-branch-undeletable", branch: checkout.branch! };
+      }
+    }
+    return movedTo == null
+      ? { kind: "removed" }
+      : { kind: "kept-branch", branch: movedTo };
   }
 
   /**

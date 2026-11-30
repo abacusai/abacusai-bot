@@ -32,17 +32,16 @@ export const PROGRESS_MARK: Record<OnboardingStepId, number> = {
   welcome: 1,
   connect: 2,
   connected: 2,
-  models: 3,
-  connectors: 4,
-  offer: 5,
-  "first-bot": 5,
-  done: 5,
+  connectors: 3,
+  offer: 4,
+  "first-bot": 4,
+  done: 4,
 };
 export const stepDirection = (from: OnboardingStepId, to: OnboardingStepId) =>
   ONBOARDING_STEPS.indexOf(to) < ONBOARDING_STEPS.indexOf(from)
     ? "back"
     : "forward";
-const MARKS = [1, 2, 3, 4, 5] as const;
+const MARKS = [1, 2, 3, 4] as const;
 
 export const OnboardingProgress = ({ step }: { step: OnboardingStepId }) => {
   const { t } = useTranslation();
@@ -51,11 +50,17 @@ export const OnboardingProgress = ({ step }: { step: OnboardingStepId }) => {
     <div
       className="onboarding-progress titlebar-drag"
       role="progressbar"
-      aria-label={t("onboarding.frame.progress", { n: mark })}
+      aria-label={t("onboarding.frame.progress", {
+        n: mark,
+        total: MARKS.length,
+      })}
       aria-valuemin={1}
-      aria-valuemax={5}
+      aria-valuemax={MARKS.length}
       aria-valuenow={mark}
-      aria-valuetext={t("onboarding.frame.progress", { n: mark })}
+      aria-valuetext={t("onboarding.frame.progress", {
+        n: mark,
+        total: MARKS.length,
+      })}
     >
       {MARKS.map((n) => (
         <span key={n} data-current={n === mark} data-done={n < mark} />

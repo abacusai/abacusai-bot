@@ -13,6 +13,7 @@
  *     not approve `npm publish`, and approving one docs page must not approve
  *     every host on the internet.
  */
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -30,9 +31,11 @@ import { Allowances } from "./allowances.js";
 import { modelPath } from "./model-path.js";
 import {
   gateToolCall,
+  hasLastCommit,
   isMutatingTool,
   parseMode,
   parseModeStrict,
+  nativeDriveCommand,
   repairEscapedPaths,
   unescapedToolPath,
   type GateOptions,
@@ -631,6 +634,84 @@ describe("sub-agent tools", () => {
     expect(gate.kind === "ask" && gate.request.displayName).toContain(
       "unsupervised"
     );
+  });
+});
+
+describe("hand_off_session", () => {
+  // It starts another chat's agent on a brief this one wrote: a run the user
+  // agrees to first, like delegate_task, and never from plan mode.
+  const handOff = call("hand_off_session", {
+    title: "Release notes",
+    prompt: "Write the release notes",
+  });
+
+  it.each([
+    [AgentMode.Normal, "ask"],
+    [AgentMode.AcceptEdits, "ask"],
+    [AgentMode.PlanMode, "refuse"],
+    [AgentMode.Auto, "allow"],
+    [AgentMode.Yolo, "allow"],
+  ])("in %s mode: %s", (mode, kind) => {
+    expect(gateToolCall(handOff, options({ mode })).kind).toBe(kind);
+    expect(
+      gateToolCall(call("delegate_task", { task: "x" }), options({ mode })).kind
+    ).toBe(kind);
+  });
+
+  it("asks on its own card: the title, the whole brief, and where it will work", async () => {
+    const brief = "Write the release notes. ".repeat(60).trim();
+    const plain = fs.mkdtempSync(path.join(os.tmpdir(), "handoff-plain-"));
+    const unborn = fs.mkdtempSync(path.join(os.tmpdir(), "handoff-unborn-"));
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "handoff-git-"));
+    const run = (cwd: string, ...args: string[]) =>
+      execFileSync("git", ["-C", cwd, ...args], { stdio: "ignore" });
+    run(unborn, "init", "-q");
+    run(repo, "init", "-q");
+    fs.mkdirSync(path.join(repo, "apps", "site"), { recursive: true });
+    fs.writeFileSync(path.join(repo, "apps", "site", "index.html"), "x");
+    run(repo, "add", ".");
+    run(
+      repo,
+      "-c",
+      "user.email=t@example.com",
+      "-c",
+      "user.name=t",
+      "commit",
+      "-qm",
+      "first"
+    );
+    try {
+      const card = (lastCommit?: boolean) => {
+        const gate = gateToolCall(
+          call("hand_off_session", { title: " Release notes ", prompt: brief }),
+          options({
+            cwd: repo,
+            ...(lastCommit != null ? { hasLastCommit: lastCommit } : {}),
+          })
+        );
+        return gate.kind === "ask" ? gate.request : null;
+      };
+      expect(card(false)).toMatchObject({
+        type: "hand_off",
+        title: "Release notes",
+        brief,
+        ownCheckout: false,
+      });
+      expect(card(true)).toMatchObject({ ownCheckout: true });
+      // The gate never asks git itself: unasked, it is not claimed.
+      expect(card()).toMatchObject({ ownCheckout: false });
+      // The host's test, asked ahead: a last commit, not merely a .git.
+      await expect(hasLastCommit(plain)).resolves.toBe(false);
+      await expect(hasLastCommit(unborn)).resolves.toBe(false);
+      await expect(hasLastCommit(repo)).resolves.toBe(true);
+      await expect(
+        hasLastCommit(path.join(repo, "apps", "site"))
+      ).resolves.toBe(true);
+    } finally {
+      fs.rmSync(plain, { recursive: true, force: true });
+      fs.rmSync(unborn, { recursive: true, force: true });
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
   });
 });
 
@@ -1536,5 +1617,74 @@ describe("a path the model sent with an unescaped backslash", () => {
       paths: [`${routine}\\notes.md`, "plain.md"],
       content: "line one\nline two",
     });
+  });
+});
+
+describe("a shell command with Git Bash drive paths, on Windows", () => {
+  const cwd = "C:\\Users\\someone\\project";
+  // Forward slashes, the spelling the repair checks; the shell's own reading
+  // of `/c/x` is `C:\c\x`, which exists only where listed.
+  const existing = new Set([
+    "C:/",
+    "C:/Users",
+    "C:/Program Files",
+    "D:/",
+    "D:/Games",
+    "C:/c/Tools",
+  ]);
+  const exists = (target: string): boolean =>
+    existing.has(target.replaceAll("\\", "/").replace(/(?<=.)\/$/, "")) ||
+    existing.has(target.replaceAll("\\", "/"));
+
+  const rows: [command: string, repaired: string | null][] = [
+    [
+      "cd /c/Users/someone/.abacusai-bot/bot-home && ls",
+      "cd C:/Users/someone/.abacusai-bot/bot-home && ls",
+    ],
+    [
+      'ls "/c/Users/someone/My Game" | head',
+      'ls "C:/Users/someone/My Game" | head',
+    ],
+    [
+      "ls /c/Program\\ Files/GitHub\\ CLI/bin",
+      "ls C:/Program\\ Files/GitHub\\ CLI/bin",
+    ],
+    ['cmd /c "dir /b" && taskkill /f /im app.exe', null],
+    // WSL, other hosts and containers own their paths: left as written.
+    ["grep -rn foo /mnt/c/Users/someone/src", null],
+    [
+      `wsl.exe -d Debian -e bash -c "cd '/mnt/c/Users/someone/app' && ls /c/Users"`,
+      null,
+    ],
+    ['ssh build-box "ls /c/Users/someone"', null],
+    ["docker exec web ls /c/Users/someone", null],
+    ["cp out.exe /cygdrive/d/Games", null],
+    // Text that is printed or handed to an interpreter is not a path to run.
+    ['echo "Files are in /c/Users/someone"', null],
+    [`python -c "print(open('/c/Users/someone/a.txt').read())"`, null],
+    // A heredoc's body is data; the command before it is still repaired.
+    [
+      "ls /c/Users/someone && cat > notes.md <<'EOF'\nSee /c/Users/someone\nEOF",
+      "ls C:/Users/someone && cat > notes.md <<'EOF'\nSee /c/Users/someone\nEOF",
+    ],
+    ["sed -n '/d/p' notes.txt", null],
+    ["curl https://example.com/c/Users", null],
+    ["ls /c/Tools", null],
+    ["ls /e/Users", null],
+    ["ls /tmp /dev/null", null],
+  ];
+
+  it.each(rows)("%s", (command, repaired) => {
+    expect(nativeDriveCommand(command, cwd, exists)).toBe(repaired);
+  });
+
+  it("is repaired in place on a call's command, and only on Windows", () => {
+    const call = { command: "cd /c/Users/someone && ls" };
+    repairEscapedPaths(call, cwd, "win32", exists);
+    expect(call.command).toBe("cd C:/Users/someone && ls");
+
+    const posix = { command: "cd /c/Users/someone && ls" };
+    repairEscapedPaths(posix, "/home/someone", "linux", exists);
+    expect(posix.command).toBe("cd /c/Users/someone && ls");
   });
 });

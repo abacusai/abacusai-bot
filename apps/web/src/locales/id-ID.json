@@ -1262,13 +1262,10 @@
   "onboarding": {
     "connectCta": "Daftar gratis",
     "haveAccountCta": "Saya sudah punya akun",
-    "setupDoneCta": "Continue to AbacusAI Bot",
     "setupKeyInvalid": "Itu tidak terlihat seperti kunci API. Periksa tempelan apakah ada garis atau URL yang menyimpang.",
     "welcomeTagline": "Hubungkan alat Anda dan buat bot pertama.",
     "welcomeTitle": "Kenali rekan baru Anda",
     "connectedCta": "Mulai",
-    "setupExistingTitle": "Langganan yang ada",
-    "setupExistingBody": "Bawa model dan alat berbayar Anda ke satu tempat",
     "setupExistingLater": "Hubungkan nanti",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "Tidak dapat memverifikasi akun mana yang memiliki kunci ini. Tidak ada yang terselamatkan. Silakan coba masuk lagi.",
@@ -1280,10 +1277,9 @@
     "offer.title": "Mulai gratis, atau dapatkan lebih banyak sejak hari pertama",
     "offer.body": "Kredit gratis Anda sudah siap. Atau upgrade sekarang dan nikmati semuanya: Anda juga bisa upgrade kapan saja nanti.",
     "offer.startFree": "Mulai gratis",
-    "frame.progress": "Langkah {{n}} dari 5",
+    "frame.progress": "Langkah {{n}} dari {{total}}",
     "frame.failed": "Terjadi kesalahan. Coba lagi.",
     "pages.connectedLabel": "Connected",
-    "pages.connectLabel": "Connect",
     "pages.newSession": "New session",
     "pages.newBot": "Bot baru",
     "pages.keyPrivate": "Stored on this machine only.",
@@ -1291,9 +1287,6 @@
     "pages.connect.title": "Menghubungkan akun Anda",
     "pages.connect.body": "Finish signing in in your browser…",
     "pages.connect.waiting": "Menunggu browser…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "Hubungkan email dan kode Anda, atau kirim pesan ke bot dari aplikasi chat Anda. Google Kalender, Drive, Slack, dan lainnya ada di Konektor.",
     "pages.done.title": "Semua siap",
     "pages.done.body": "Sapa dia, atau mulai sesi di sebuah folder.",
@@ -1312,7 +1305,6 @@
     "setupConnectorsCta": "Telusuri konektor",
     "setupConnectorsTitle": "Konektor",
     "setupKeyHint": "Disimpan di mesin ini saja.",
-    "setupKeyPlaceholder": "Tempel kunci {{provider}} API Anda",
     "setupSaveCta": "Simpan",
     "setupSignInCta": "Masuk / Buat Akun Gratis",
     "signInCta": "Masuk ke Abacus.AI",
@@ -1327,18 +1319,6 @@
     "connectorsSubtitle": "Mengobrol di tempat Anda bekerja.",
     "connectorsConnectCta": "Hubungkan",
     "connectorsConnectedCta": "Terhubung",
-    "setupTitleLead": "Hubungkan Anda",
-    "setupTitleAccent": "AI",
-    "setupSubtitle": "Hubungkan model canggih untuk membuka lebih banyak hal di dalam bot Anda.",
-    "setupBlurbAbacusLead": "Get world-class models free",
-    "setupBlurbAbacusAccent": "2000 kredit gratis",
-    "setupBlurbOpenrouterLead": "Buka kunci",
-    "setupBlurbOpenrouterAccent": "model GRATIS",
-    "setupBlurbOpenrouterTail": "dengan satu koneksi",
-    "setupBlurbGeminiLead": "Gunakan Gemini",
-    "setupBlurbGeminiAccent": "bebas menciptakan apa pun",
-    "setupKeyDialogBody": "Buka konsol, buat kunci, lalu tempel di sini. Jendela ini tetap terbuka saat Anda melakukannya.",
-    "setupKeyDialogLink": "Buka {{provider}}",
     "webSignIn": {
       "body": "Connecting the account signed in on this site. If your session has expired, sign in again to continue.",
       "waiting": "Connecting your account…",
@@ -1349,7 +1329,6 @@
       "network": "The account connection lost its network connection. Check your connection and try again."
     },
     "pages.connect.browserTitle": "Masuk ke Abacus.AI di browser Anda",
-    "pages.pasteKey": "Tempel kunci",
     "pages.done.checkIn": "{{name}} sedang memeriksa kalender Anda. Sapa dia, atau mulai sesi di sebuah folder.",
     "soundOn": "Suara aktif",
     "soundOff": "Suara nonaktif",
@@ -1890,7 +1869,9 @@
       "markUnread": "Mark as unread",
       "openBeside": "Open beside this chat",
       "newWorktree": "New worktree from here",
-      "emptyDescription": "Start one with {{key}}, or drop a folder here."
+      "emptyDescription": "Start one with {{key}}, or drop a folder here.",
+      "deleteCheckout_one": "Checkout {{branches}} ikut dihapus, kecuali masih dipakai chat lain atau berisi pekerjaan yang mungkin Anda perlukan (commit, perubahan yang belum di-commit, atau file yang diabaikan seperti .env). Dalam hal itu checkout disimpan dan Anda diberi tahu.",
+      "deleteCheckout_other": "Checkout {{branches}} ikut dihapus, kecuali salah satunya masih dipakai chat lain atau berisi pekerjaan yang mungkin Anda perlukan (commit, perubahan yang belum di-commit, atau file yang diabaikan seperti .env). Dalam hal itu checkout tersebut disimpan dan Anda diberi tahu."
     },
     "gone": "This session was deleted",
     "untitled": "Untitled",
@@ -2117,6 +2098,7 @@
     "missing": {
       "worktree": "The worktree folder is missing.",
       "folder": "The workspace folder is missing.",
+      "deleted": "Ruang kerja ini telah dihapus. Tambahkan foldernya lagi untuk menggunakannya.",
       "primary": "Use primary checkout",
       "choose": "Pilih folder",
       "deleteWorkspace": "Hapus workspace",
@@ -2157,6 +2139,12 @@
       "busyTitle": "Hentikan {{program}}?",
       "busyBody": "{{program}} masih berjalan di terminal ini. Menutup terminal akan menghentikannya.",
       "busyConfirm": "Tutup terminal",
+      "deleteSessionStops": "Menghapus sesi ini akan menghentikan yang berjalan di terminalnya: {{list}}.",
+      "deleteSessionCloses": "Menghapus sesi ini akan menutup terminalnya yang terbuka: {{list}}.",
+      "deleteWorkspaceStops": "Menghapus ruang kerja ini akan menghentikan yang berjalan di terminalnya: {{list}}.",
+      "deleteWorkspaceCloses": "Menghapus ruang kerja ini akan menutup terminalnya yang terbuka: {{list}}.",
+      "andMore": "{{list}} dan {{count}} lainnya",
+      "inChat": "{{terminal}} di {{chat}}",
       "folderMissing": "Folder obrolan ini sudah tidak ada: {{path}}. Kembalikan, lalu tekan Mulai ulang.",
       "folderDenied": "Anda tidak punya izin membuka folder obrolan ini: {{path}}. Perbaiki izinnya, lalu tekan Mulai ulang.",
       "signalled": "Proses dihentikan (sinyal {{signal}})"
@@ -2317,7 +2305,8 @@
       "from": "Lanjutan dari",
       "into": "Dilanjutkan di",
       "startsFrom": "Dimulai dari ringkasan “{{label}}”",
-      "drop": "Mulai tanpa ringkasan"
+      "drop": "Mulai tanpa ringkasan",
+      "handedOffFrom": "Dialihkan dari"
     },
     "websitePrompt": {
       "label": "Tugas Anda dari situs web",
@@ -2338,6 +2327,24 @@
       "outsideTitle": "File ini berada di luar folder chat ini",
       "remove": "Hapus {{name}}",
       "removeFailed": "Folder tidak bisa dihapus. Coba lagi."
+    },
+    "handoff": {
+      "cardLabel": "Di chat tersendiri",
+      "starting": "Memulai…",
+      "ready": "Selesai",
+      "stopped": "Dihentikan",
+      "deleted": "Chat dihapus",
+      "keptBranchTitle": "{{branch}} disimpan",
+      "keptBranch": "Branch ini punya commit sendiri. Hapus dengan git jika sudah tidak diperlukan.",
+      "keptChangesTitle": "Checkout “{{title}}” disimpan",
+      "keptChanges": "Ada perubahan yang belum di-commit, di {{path}}.",
+      "keptBranchUndeletable": "git tidak bisa menghapus branch ini. Hapus dengan git jika sudah tidak diperlukan.",
+      "keptIgnored": "Ada file yang diabaikan yang mungkin Anda perlukan, seperti {{file}}, di {{path}}.",
+      "keptUnreadable": "git tidak bisa membacanya, jadi tidak ada yang dihapus: {{path}}.",
+      "keptBranchMoved": "Checkout chat ini sudah pindah ke branch ini, jadi branch disimpan. Hapus dengan git jika sudah tidak diperlukan.",
+      "keptCommits": "Ada commit yang tidak berada di branch mana pun, di {{path}}.",
+      "keptIgnoredCleaned": "Ada file yang diabaikan yang mungkin Anda perlukan, seperti {{file}}, di {{path}}. Dependensi terpasang dan cache di dalamnya dihapus untuk menghemat ruang.",
+      "keptNoHistory": "git tidak menyimpan riwayatnya dan HEAD-nya berpindah, jadi mungkin ada commit yang hanya ada di sana: {{path}}."
     }
   },
   "terminalShells": {
@@ -2407,11 +2414,15 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "Memulai ulang menutup {{count}} terminal.",
+    "closesTerminals_other": "Memulai ulang menutup {{count}} terminal.",
     "dismiss": "Singkirkan",
     "stalled": "Tidak dapat memulai ulang secara otomatis. Tutup aplikasi lalu buka kembali untuk menyelesaikan pembaruan.",
     "subtitle": "Luncurkan kembali untuk mendapatkan peningkatan dan perbaikan terbaru.",
     "title": "Versi baru sudah siap",
-    "whatsChanged": "Lihat apa yang berubah"
+    "whatsChanged": "Lihat apa yang berubah",
+    "showTerminals": "Lihat yang mana",
+    "terminalsTitle": "Terminal yang ditutup saat memulai ulang"
   },
   "updateCritical": {
     "body": "Rilis ini memperbaiki masalah kritis dan harus diinstal sebelum Anda melanjutkan. Aplikasi akan dimulai ulang untuk menerapkannya.",
@@ -3431,7 +3442,8 @@
         "outside": "Outside the folder",
         "plan": "Approve the plan",
         "question": "Answer a question",
-        "runCommand": "Run command"
+        "runCommand": "Run command",
+        "handOff": "Chat baru: {{title}}"
       },
       "notePlaceholder": "Tell the agent what to do instead",
       "pending_one": "{{count}} request waiting",
@@ -3476,7 +3488,10 @@
         "runCommand": "Run this command?",
         "sandboxDenied": "The sandbox refused something this command tried",
         "sandboxDeniedDescription": "It tried something outside what the sandbox allows.",
-        "writeOutside": "Write outside the folder?"
+        "writeOutside": "Write outside the folder?",
+        "handOff": "Mulai chat baru: {{title}}",
+        "handOffOwnCheckout": "Chat ini bekerja di checkout sendiri, dibuat dari commit terakhir chat ini, dengan model dan mode yang sama.",
+        "handOffSharedFolder": "Chat ini bekerja di folder yang sama, bersamaan dengan chat ini, dengan model dan mode yang sama."
       },
       "verb": {
         "reach": "reach",
@@ -3712,7 +3727,12 @@
       "webBody": "Basic mencakup membuat dan mengedit gambar dan video, serta membuat audio, di web dalam Abacus AI Agent.",
       "agentTitle": "{{feature}} ada di Abacus AI Agent di web",
       "agentBody": "Paket Anda mencakup membuat dan mengedit gambar dan video, serta membuat audio, di web dalam Abacus AI Agent. Permintaan Anda sudah terisi di sana; lampirkan gambar apa pun yang ingin Anda edit.",
-      "openAgent": "Buka di Abacus AI Agent"
+      "openAgent": "Buka di Abacus AI Agent",
+      "generate": {
+        "video_gen": "Buat video ini",
+        "image_gen": "Buat gambar ini",
+        "tts": "Buat sulih suara ini"
+      }
     },
     "botHelp": {
       "open": "Buka"
@@ -5770,6 +5790,10 @@
     "routinePrompt": "Buat tugas terjadwal yang berjalan 24/7, bernama “{{name}}”. Jadwal (cron, waktu lokal saya): {{schedule}}. Setiap kali berjalan: {{prompt}}",
     "routinePromptOnce": "Buat tugas terjadwal bernama “{{name}}” yang tetap berjalan meski komputer saya mati. Yang dilakukannya: {{prompt}}",
     "routinePromptNameOnly": "Buat tugas terjadwal yang berjalan 24/7, seperti rutinitas AbacusAI Bot saya “{{name}}”. Tanyakan kepada saya apa yang harus dilakukan dan kapan."
+  },
+  "planAsk": {
+    "title": "Lanjutkan dengan {{plan}}",
+    "line": "Kredit baru setiap bulan, plus semua yang ada di bawah."
   },
   "coderPitch": {
     "router": "RouteLLM Code: router kami yang dibuat untuk kode, memilih model coding terbaik di setiap langkah",

@@ -1262,13 +1262,10 @@
   "onboarding": {
     "connectCta": "Regístrate gratis",
     "haveAccountCta": "Ya tengo una cuenta",
-    "setupDoneCta": "Continue to AbacusAI Bot",
     "setupKeyInvalid": "Eso no parece una clave API. Revisa la pasta para ver si hay alguna línea o URL perdida.",
     "welcomeTagline": "Conecta tus herramientas y crea tu primer bot.",
     "welcomeTitle": "Conoce a tu nuevo compañero",
     "connectedCta": "Comenzar",
-    "setupExistingTitle": "Suscripciones existentes",
-    "setupExistingBody": "Reúna sus modelos y herramientas pagos en un solo lugar",
     "setupExistingLater": "Conéctate más tarde",
     "connectedTitleName": "AbacusAI Bot",
     "abacusUnidentified": "No se pudo verificar a qué cuenta pertenece esta clave. No se salvó nada. Intente iniciar sesión nuevamente.",
@@ -1280,10 +1277,9 @@
     "offer.title": "Empieza gratis o consigue más desde el primer día",
     "offer.body": "Tus créditos gratis ya están listos. O mejora tu plan ahora y tenlo todo: también puedes hacerlo más adelante cuando quieras.",
     "offer.startFree": "Empezar gratis",
-    "frame.progress": "Paso {{n}} de 5",
+    "frame.progress": "Paso {{n}} de {{total}}",
     "frame.failed": "Algo salió mal. Inténtalo de nuevo.",
     "pages.connectedLabel": "Connected",
-    "pages.connectLabel": "Connect",
     "pages.newSession": "New session",
     "pages.newBot": "Nuevo bot",
     "pages.keyPrivate": "Stored on this machine only.",
@@ -1291,9 +1287,6 @@
     "pages.connect.title": "Conectando tu cuenta",
     "pages.connect.body": "Finish signing in in your browser…",
     "pages.connect.waiting": "Esperando al navegador…",
-    "pages.models.abacus": "Abacus.AI",
-    "pages.models.openrouter": "OpenRouter",
-    "pages.models.gemini": "Google Gemini",
     "pages.connectors.body": "Conecta tu correo y tu código, o escríbele a tu bot desde tus apps de chat. Google Calendar, Drive, Slack y más están en Conectores.",
     "pages.done.title": "Todo listo",
     "pages.done.body": "Saluda o inicia una sesión en una carpeta.",
@@ -1312,7 +1305,6 @@
     "setupConnectorsCta": "Explorar conectores",
     "setupConnectorsTitle": "Conectores",
     "setupKeyHint": "Almacenado únicamente en esta máquina.",
-    "setupKeyPlaceholder": "Pega tu clave {{provider}} API",
     "setupSaveCta": "Guardar",
     "setupSignInCta": "Iniciar sesión / Crear cuenta gratuita",
     "signInCta": "Iniciar sesión en Abacus.AI",
@@ -1327,18 +1319,6 @@
     "connectorsSubtitle": "Chatea donde trabajas.",
     "connectorsConnectCta": "Conectar",
     "connectorsConnectedCta": "Conectado",
-    "setupTitleLead": "Conecta tu",
-    "setupTitleAccent": "IA",
-    "setupSubtitle": "Conecta modelos potentes para desbloquear más dentro de tu bot.",
-    "setupBlurbAbacusLead": "Get world-class models free",
-    "setupBlurbAbacusAccent": "2000 créditos gratis",
-    "setupBlurbOpenrouterLead": "Desbloquear",
-    "setupBlurbOpenrouterAccent": "modelos GRATIS",
-    "setupBlurbOpenrouterTail": "con una conexión",
-    "setupBlurbGeminiLead": "Usa Géminis",
-    "setupBlurbGeminiAccent": "libre de crear cualquier cosa",
-    "setupKeyDialogBody": "Abra la consola, cree una clave y luego péguela aquí. Esta ventana permanece abierta mientras lo haces.",
-    "setupKeyDialogLink": "Abrir {{provider}}",
     "webSignIn": {
       "body": "Connecting the account signed in on this site. If your session has expired, sign in again to continue.",
       "waiting": "Connecting your account…",
@@ -1349,7 +1329,6 @@
       "network": "The account connection lost its network connection. Check your connection and try again."
     },
     "pages.connect.browserTitle": "Inicia sesión en Abacus.AI desde tu navegador",
-    "pages.pasteKey": "Pegar una clave",
     "pages.done.checkIn": "{{name}} está revisando tu calendario. Saluda o inicia una sesión en una carpeta.",
     "soundOn": "Sonido activado",
     "soundOff": "Sonido desactivado",
@@ -1890,7 +1869,9 @@
       "markUnread": "Mark as unread",
       "openBeside": "Open beside this chat",
       "newWorktree": "New worktree from here",
-      "emptyDescription": "Start one with {{key}}, or drop a folder here."
+      "emptyDescription": "Start one with {{key}}, or drop a folder here.",
+      "deleteCheckout_one": "Su copia {{branches}} se elimina con él, salvo que otro chat siga trabajando en ella o tenga trabajo que quieras conservar (commits, cambios sin commit o archivos ignorados como .env). En ese caso se conserva y te avisamos.",
+      "deleteCheckout_other": "Sus copias {{branches}} se eliminan con él, salvo que otro chat siga trabajando en una o alguna tenga trabajo que quieras conservar (commits, cambios sin commit o archivos ignorados como .env). En ese caso esa se conserva y te avisamos."
     },
     "gone": "This session was deleted",
     "untitled": "Untitled",
@@ -2117,6 +2098,7 @@
     "missing": {
       "worktree": "The worktree folder is missing.",
       "folder": "The workspace folder is missing.",
+      "deleted": "Este espacio de trabajo se eliminó. Vuelve a agregar su carpeta para usarlo.",
       "primary": "Use primary checkout",
       "choose": "Elegir carpeta",
       "deleteWorkspace": "Eliminar workspace",
@@ -2157,6 +2139,12 @@
       "busyTitle": "¿Detener {{program}}?",
       "busyBody": "{{program}} sigue en ejecución en esta terminal. Si cierras la terminal, se detendrá.",
       "busyConfirm": "Cerrar la terminal",
+      "deleteSessionStops": "Al eliminar esta sesión se detendrá lo que se ejecuta en sus terminales: {{list}}.",
+      "deleteSessionCloses": "Al eliminar esta sesión se cerrarán sus terminales abiertas: {{list}}.",
+      "deleteWorkspaceStops": "Al eliminar este espacio de trabajo se detendrá lo que se ejecuta en sus terminales: {{list}}.",
+      "deleteWorkspaceCloses": "Al eliminar este espacio de trabajo se cerrarán sus terminales abiertas: {{list}}.",
+      "andMore": "{{list}} y {{count}} más",
+      "inChat": "{{terminal}} en {{chat}}",
       "folderMissing": "La carpeta de este chat ya no está: {{path}}. Vuelve a ponerla y luego pulsa Reiniciar.",
       "folderDenied": "No tienes permiso para abrir la carpeta de este chat: {{path}}. Corrige sus permisos y luego pulsa Reiniciar.",
       "signalled": "Proceso detenido (señal {{signal}})"
@@ -2317,7 +2305,8 @@
       "from": "Continuación de",
       "into": "Continúa en",
       "startsFrom": "Empieza con un resumen de “{{label}}”",
-      "drop": "Empezar sin él"
+      "drop": "Empezar sin él",
+      "handedOffFrom": "Delegado desde"
     },
     "websitePrompt": {
       "label": "Tu tarea del sitio web",
@@ -2338,6 +2327,24 @@
       "outsideTitle": "Este archivo está fuera de las carpetas de este chat",
       "remove": "Quitar {{name}}",
       "removeFailed": "No se pudo quitar la carpeta. Inténtalo de nuevo."
+    },
+    "handoff": {
+      "cardLabel": "En su propio chat",
+      "starting": "Iniciando…",
+      "ready": "Listo",
+      "stopped": "Detenido",
+      "deleted": "Chat eliminado",
+      "keptBranchTitle": "Se conservó {{branch}}",
+      "keptBranch": "Tiene commits propios. Borra la rama con git cuando ya no la necesites.",
+      "keptChangesTitle": "Se conservó la copia de “{{title}}”",
+      "keptChanges": "Tiene cambios sin hacer commit, en {{path}}.",
+      "keptBranchUndeletable": "git no pudo borrar la rama. Bórrala con git cuando ya no la necesites.",
+      "keptIgnored": "Tiene archivos ignorados que quizá quieras, como {{file}}, en {{path}}.",
+      "keptUnreadable": "git no pudo leerla, así que no se eliminó nada: {{path}}.",
+      "keptBranchMoved": "La copia del chat se había cambiado a esta rama, así que se conservó. Bórrala con git cuando ya no la necesites.",
+      "keptCommits": "Tiene commits que no están en ninguna rama, en {{path}}.",
+      "keptIgnoredCleaned": "Tiene archivos ignorados que quizá quieras, como {{file}}, en {{path}}. Se borraron sus dependencias instaladas y cachés para ahorrar espacio.",
+      "keptNoHistory": "git no guardó su historial y su HEAD cambió, así que puede haber commits solo ahí: {{path}}."
     }
   },
   "terminalShells": {
@@ -2407,11 +2414,15 @@
     }
   },
   "updateBanner": {
+    "closesTerminals_one": "Al reiniciar se cierra {{count}} terminal.",
+    "closesTerminals_other": "Al reiniciar se cierran {{count}} terminales.",
     "dismiss": "Descartar",
     "stalled": "No se pudo reiniciar automáticamente: cierra la app y vuelve a abrirla para completar la actualización.",
     "subtitle": "Reinicie para obtener las últimas mejoras y correcciones.",
     "title": "Una nueva versión está lista",
-    "whatsChanged": "Mira lo que cambió"
+    "whatsChanged": "Mira lo que cambió",
+    "showTerminals": "Ver cuáles",
+    "terminalsTitle": "Terminales que se cierran al reiniciar"
   },
   "updateCritical": {
     "body": "Esta versión soluciona un problema crítico y debe instalarse antes de continuar. La aplicación se reiniciará para aplicarla.",
@@ -3431,7 +3442,8 @@
         "outside": "Outside the folder",
         "plan": "Approve the plan",
         "question": "Answer a question",
-        "runCommand": "Run command"
+        "runCommand": "Run command",
+        "handOff": "Chat nuevo: {{title}}"
       },
       "notePlaceholder": "Tell the agent what to do instead",
       "pending_one": "{{count}} request waiting",
@@ -3476,7 +3488,10 @@
         "runCommand": "Run this command?",
         "sandboxDenied": "The sandbox refused something this command tried",
         "sandboxDeniedDescription": "It tried something outside what the sandbox allows.",
-        "writeOutside": "Write outside the folder?"
+        "writeOutside": "Write outside the folder?",
+        "handOff": "Iniciar un chat nuevo: {{title}}",
+        "handOffOwnCheckout": "Trabaja en una copia propia, creada desde el último commit de este chat, con el mismo modelo y modo.",
+        "handOffSharedFolder": "Trabaja en esta misma carpeta, al mismo tiempo que este chat, con el mismo modelo y modo."
       },
       "verb": {
         "reach": "reach",
@@ -3712,7 +3727,12 @@
       "webBody": "Basic incluye crear y editar imágenes y videos, y generar audio, en la web en Abacus AI Agent.",
       "agentTitle": "{{feature}} está en Abacus AI Agent en la web",
       "agentBody": "Tu plan incluye crear y editar imágenes y videos, y generar audio, en la web en Abacus AI Agent. Tu solicitud ya está escrita allí; adjunta allí cualquier imagen que quieras editar.",
-      "openAgent": "Abrir en Abacus AI Agent"
+      "openAgent": "Abrir en Abacus AI Agent",
+      "generate": {
+        "video_gen": "Generar este video",
+        "image_gen": "Generar esta imagen",
+        "tts": "Crear esta locución"
+      }
     },
     "botHelp": {
       "open": "Abrir"
@@ -5770,6 +5790,10 @@
     "routinePrompt": "Crea una tarea programada que funcione 24/7, llamada “{{name}}”. Horario (cron, mi hora local): {{schedule}}. En cada ejecución: {{prompt}}",
     "routinePromptOnce": "Crea una tarea programada llamada “{{name}}” que funcione aunque mi computadora esté apagada. Qué hace: {{prompt}}",
     "routinePromptNameOnly": "Crea una tarea programada que funcione 24/7, como mi rutina “{{name}}” de AbacusAI Bot. Pregúntame qué debe hacer y cuándo."
+  },
+  "planAsk": {
+    "title": "Sigue adelante con {{plan}}",
+    "line": "Créditos nuevos cada mes, y todo lo de abajo."
   },
   "coderPitch": {
     "router": "RouteLLM Code: nuestro router hecho para código, que elige el mejor modelo de código en cada paso",
