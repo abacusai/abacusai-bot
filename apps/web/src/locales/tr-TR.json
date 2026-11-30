@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Kaldır…",
     "installedAppUninstall": "Kaldır",
     "installedAppCancel": "İptal",
+    "installedAppOk": "Tamam",
     "installedAppUninstallQuestion": "\"{{name}}\" kaldırılsın mı?",
     "installedAppUninstallDetail": "Kısayolu kaldırılır. Uygulama ve verileri, verileri de silmedikçe Çıktılar'da kalır.",
     "installedAppDeleteData": "Verilerini de sil",

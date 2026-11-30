@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Verwijderen…",
     "installedAppUninstall": "Verwijderen",
     "installedAppCancel": "Annuleren",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "\"{{name}}\" verwijderen?",
     "installedAppUninstallDetail": "De snelkoppeling wordt verwijderd. De app en de gegevens blijven in Artefacten, tenzij je de gegevens ook wist.",
     "installedAppDeleteData": "Ook de gegevens verwijderen",

@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Désinstaller…",
     "installedAppUninstall": "Désinstaller",
     "installedAppCancel": "Annuler",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "Désinstaller « {{name}} » ?",
     "installedAppUninstallDetail": "Son raccourci est supprimé. L'app et ses données restent dans Artefacts, sauf si tu supprimes aussi ses données.",
     "installedAppDeleteData": "Supprimer aussi ses données",

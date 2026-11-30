@@ -200,6 +200,15 @@ export const markAgentInput = (contentsId: number): void => {
   agentInputAt.set(contentsId, Date.now());
 };
 
+/** A view the agent's browser drives too (the chat preview). */
+export const agentDrives = (contents: WebContents): boolean =>
+  agentReachable.has(contents);
+
+/** The agent's browser just sent this view an input or script. */
+export const agentJustActed = (contents: WebContents): boolean =>
+  agentReachable.has(contents) &&
+  Date.now() - (agentInputAt.get(contents.id) ?? 0) < AGENT_WRITE_MS;
+
 export const agentBrowserRunStarted = (): void => {
   testRuns += 1;
 };
@@ -235,10 +244,7 @@ const write = (id: string, from: WebContents, change: (s: Store) => void) => {
   const changed = [
     ...new Set([...Object.keys(old), ...Object.keys(store)]),
   ].filter((key) => JSON.stringify(old[key]) !== JSON.stringify(store[key]));
-  const byAgent =
-    testRuns > 0 &&
-    agentReachable.has(from) &&
-    Date.now() - (agentInputAt.get(from.id) ?? 0) < AGENT_WRITE_MS;
+  const byAgent = testRuns > 0 && agentJustActed(from);
   if (byAgent) {
     // The agent's test rows: put back when its run ends.
     if (!beforeTest.has(id)) beforeTest.set(id, new Map());

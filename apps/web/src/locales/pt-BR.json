@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Desinstalar…",
     "installedAppUninstall": "Desinstalar",
     "installedAppCancel": "Cancelar",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "Desinstalar \"{{name}}\"?",
     "installedAppUninstallDetail": "O atalho é removido. O app e os dados continuam em Artefatos, a menos que você também apague os dados.",
     "installedAppDeleteData": "Apagar também os dados",

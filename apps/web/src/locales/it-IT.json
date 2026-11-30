@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Disinstalla…",
     "installedAppUninstall": "Disinstalla",
     "installedAppCancel": "Annulla",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "Disinstallare \"{{name}}\"?",
     "installedAppUninstallDetail": "Il collegamento viene rimosso. L'app e i suoi dati restano in Artefatti, a meno che non elimini anche i dati.",
     "installedAppDeleteData": "Elimina anche i dati",

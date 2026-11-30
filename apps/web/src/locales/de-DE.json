@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Deinstallieren…",
     "installedAppUninstall": "Deinstallieren",
     "installedAppCancel": "Abbrechen",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "„{{name}}“ deinstallieren?",
     "installedAppUninstallDetail": "Der Starter wird entfernt. App und Daten bleiben unter Artefakte, außer du löschst die Daten auch.",
     "installedAppDeleteData": "Auch die Daten löschen",

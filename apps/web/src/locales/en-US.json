@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Uninstall…",
     "installedAppUninstall": "Uninstall",
     "installedAppCancel": "Cancel",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "Uninstall \"{{name}}\"?",
     "installedAppUninstallDetail": "Its launcher is removed. The app and its data stay in Artifacts unless you delete its data too.",
     "installedAppDeleteData": "Also delete its data",

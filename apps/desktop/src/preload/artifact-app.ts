@@ -85,6 +85,42 @@ export const installArtifactAppPreload = (): void => {
     protocol === "file:" ||
     (protocol === "http:" && LOCAL_HOSTS.has(hostname));
   if (!ours) return;
+  // alert, confirm and prompt ask main (app-dialogs.ts), print too; a page
+  // in the agent's own browser keeps Chromium's alert and confirm.
+  contextBridge.executeInMainWorld({
+    func: (
+      ask: (
+        kind: string,
+        message: string,
+        value: string
+      ) => { native?: boolean; value?: unknown },
+      print: () => void
+    ) => {
+      const own = { alert: window.alert, confirm: window.confirm };
+      const text = (v: unknown): string => (v === undefined ? "" : String(v));
+      window.alert = (message?: unknown) => {
+        const r = ask("alert", text(message), "");
+        if (r.native) own.alert.call(window, message);
+      };
+      window.confirm = (message?: string) => {
+        const r = ask("confirm", text(message), "");
+        return r.native ? own.confirm.call(window, message) : r.value === true;
+      };
+      window.prompt = (message?: string, value?: string) => {
+        const r = ask("prompt", text(message), text(value));
+        return typeof r.value === "string" ? r.value : null;
+      };
+      window.print = () => print();
+    },
+    args: [
+      (kind: string, message: string, value: string) =>
+        ipcRenderer.sendSync("artifact-app:dialog", kind, message, value) as {
+          native?: boolean;
+          value?: unknown;
+        },
+      () => ipcRenderer.send("artifact-app:print"),
+    ],
+  });
 
   // What the page kept in this browser's own storage: main reads it in the
   // first time (a page made before its data moved to the store).

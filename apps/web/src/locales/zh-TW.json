@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "解除安裝…",
     "installedAppUninstall": "解除安裝",
     "installedAppCancel": "取消",
+    "installedAppOk": "確定",
     "installedAppUninstallQuestion": "要解除安裝「{{name}}」嗎？",
     "installedAppUninstallDetail": "它的捷徑會被移除。除非你也刪除資料，應用程式和資料會保留在「成果」中。",
     "installedAppDeleteData": "同時刪除它的資料",

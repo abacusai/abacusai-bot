@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Desinstalar…",
     "installedAppUninstall": "Desinstalar",
     "installedAppCancel": "Cancelar",
+    "installedAppOk": "Aceptar",
     "installedAppUninstallQuestion": "¿Desinstalar \"{{name}}\"?",
     "installedAppUninstallDetail": "Se quita su acceso directo. La app y sus datos siguen en Artefactos, a menos que también borres sus datos.",
     "installedAppDeleteData": "Borrar también sus datos",

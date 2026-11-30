@@ -84,6 +84,7 @@ import { nativeLocaleTag, nativeT } from "../config/native-language";
 import { scrubForShare } from "../providers/abacus-share-service";
 import { bundlePage } from "../providers/share-bundle";
 import { lastEditingSession } from "./agent-runs";
+import { serveDialogs } from "./app-dialogs";
 import {
   appUserModelId,
   iconFile,
@@ -535,7 +536,10 @@ export const isPagePreviewUrl = (src: string): boolean =>
 export const servePageStore = (
   contents: WebContents,
   agentCanDrive = false
-): void => serveStore(contents, storeIdForUrl, mayImport, agentCanDrive);
+): void => {
+  serveStore(contents, storeIdForUrl, mayImport, agentCanDrive);
+  serveDialogs(contents);
+};
 
 // ---- Copies ----------------------------------------------------------------
 
@@ -1773,12 +1777,20 @@ export const openInstalledAppWindow = (
 
   const partition = `persist:artifact-app-${id}`;
   const appSession = session.fromPartition(partition);
-  // No powers in v1: no permissions (camera, notifications, ...), no downloads.
-  appSession.setPermissionRequestHandler((_wc, _perm, callback) =>
-    callback(false)
+  // No powers in v1 (camera, notifications, ...) but full screen.
+  appSession.setPermissionRequestHandler((_wc, permission, callback) =>
+    callback(permission === "fullscreen")
   );
-  appSession.setPermissionCheckHandler(() => false);
-  appSession.on("will-download", (event) => event.preventDefault());
+  appSession.setPermissionCheckHandler(
+    (_wc, permission) => permission === "fullscreen"
+  );
+  // A download asks where to save it, starting in Downloads.
+  appSession.on("will-download", (_event, item) =>
+    item.setSaveDialogOptions({
+      title: entry.title,
+      defaultPath: join(app.getPath("downloads"), item.getFilename()),
+    })
+  );
   handleScheme(appSession, id);
 
   const window = new BaseWindow({
@@ -1881,6 +1893,15 @@ export const openInstalledAppWindow = (
   contents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: "deny" };
+  });
+  // A page's full screen fills the window's screen (a view in a BaseWindow
+  // gets none by itself); F11 toggles it as in a browser, Esc leaves it.
+  contents.on("enter-html-full-screen", () => window.setFullScreen(true));
+  contents.on("leave-html-full-screen", () => window.setFullScreen(false));
+  contents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.key !== "F11") return;
+    event.preventDefault();
+    window.setFullScreen(!window.isFullScreen());
   });
   contents.on("page-title-updated", (event) => {
     event.preventDefault();

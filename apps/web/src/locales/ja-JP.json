@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "アンインストール…",
     "installedAppUninstall": "アンインストール",
     "installedAppCancel": "キャンセル",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "「{{name}}」をアンインストールしますか？",
     "installedAppUninstallDetail": "ショートカットが削除されます。アプリとデータは、データも削除しない限り成果物に残ります。",
     "installedAppDeleteData": "データも削除する",

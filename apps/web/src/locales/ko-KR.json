@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "제거…",
     "installedAppUninstall": "제거",
     "installedAppCancel": "취소",
+    "installedAppOk": "확인",
     "installedAppUninstallQuestion": "\"{{name}}\"을(를) 제거할까요?",
     "installedAppUninstallDetail": "바로가기가 삭제돼요. 앱과 데이터는 데이터까지 삭제하지 않으면 산출물에 남아요.",
     "installedAppDeleteData": "데이터도 삭제",

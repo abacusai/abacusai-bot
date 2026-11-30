@@ -5570,6 +5570,7 @@
     "installedAppUninstallMenu": "Copot…",
     "installedAppUninstall": "Copot",
     "installedAppCancel": "Batal",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "Copot \"{{name}}\"?",
     "installedAppUninstallDetail": "Pintasannya dihapus. Aplikasi dan datanya tetap ada di Artefak, kecuali kamu juga menghapus datanya.",
     "installedAppDeleteData": "Hapus juga datanya",

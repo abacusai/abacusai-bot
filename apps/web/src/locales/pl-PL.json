@@ -5750,6 +5750,7 @@
     "installedAppUninstallMenu": "Odinstaluj…",
     "installedAppUninstall": "Odinstaluj",
     "installedAppCancel": "Anuluj",
+    "installedAppOk": "OK",
     "installedAppUninstallQuestion": "Odinstalować „{{name}}”?",
     "installedAppUninstallDetail": "Skrót zostanie usunięty. Aplikacja i jej dane zostaną w Artefaktach, chyba że usuniesz też dane.",
     "installedAppDeleteData": "Usuń też dane",
