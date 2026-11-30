@@ -37,13 +37,13 @@ const FLUSH_MS = 250;
 
 let rootDir = "";
 let onFull: (id: string) => void = () => undefined;
-/**
- * Set once by artifact-apps.ts: where installed apps keep their files, and
- * who tells the user when a write is refused for size.
- */
 /** How a view is reloaded (artifact-apps: what the user was typing kept). */
 let reloadView = (view: WebContents): void => view.reload();
 
+/**
+ * Set once by artifact-apps.ts: where installed apps keep their files, who
+ * tells the user when a write is refused for size, and how a view reloads.
+ */
 export const setStoreRoot = (
   root: string,
   full: (id: string) => void = () => undefined,
@@ -231,11 +231,11 @@ export const markAgentInput = (contentsId: number): void => {
   agentInputAt.set(contentsId, Date.now());
 };
 
-/** The agent's browser just sent this view an input or script. */
 /** A view the agent's browser drives too (the chat preview). */
 export const agentDrives = (contents: WebContents): boolean =>
   agentReachable.has(contents);
 
+/** The agent's browser just sent this view an input or script. */
 export const agentJustActed = (contents: WebContents): boolean =>
   agentReachable.has(contents) &&
   Date.now() - (agentInputAt.get(contents.id) ?? 0) < AGENT_WRITE_MS;
@@ -440,10 +440,10 @@ export const markImported = (id: string): void =>
 export const wasImported = (id: string): boolean =>
   existsSync(importedFlag(id));
 
-/** Removes an app's data for good (uninstall, "Also delete its data"). */
 /** Apps whose data was deleted: a closing window's last save is dropped. */
 const deleted = new Set<string>();
 
+/** Removes an app's data for good (uninstall, "Also delete its data"). */
 export const deleteStore = (id: string): void => {
   deleted.add(id);
   clearTimeout(timers.get(id));

@@ -598,7 +598,6 @@ const usesFilesBeside = (page: string): boolean => {
   }
 };
 
-/** The files a copy takes: no dot files, node_modules, or an artifact's versions. */
 /** The files of an app's source: its folder, or its page alone. */
 const sourceFiles = (entry: InstalledApp): SourceFile[] =>
   listFiles(
@@ -607,6 +606,7 @@ const sourceFiles = (entry: InstalledApp): SourceFile[] =>
     entry.copies === "page" ? entry.entry : null
   );
 
+/** The files a copy takes: no dot files, node_modules, or an artifact's versions. */
 const listFiles = (
   dir: string,
   artifact: boolean,
@@ -1538,9 +1538,9 @@ const watchSource = (entry: InstalledApp): void => {
   }
 };
 
-/** At start: catch up on edits made while the app was closed, then watch. */
 const warnedFull = new Set<string>();
 
+/** At start: catch up on edits made while the app was closed, then watch. */
 export const startInstalledApps = (appDeps: AppsDeps): void => {
   deps = appDeps;
   setStoreRoot(
@@ -1798,7 +1798,6 @@ export const relabelAppWindows = (): void => {
   for (const id of windows.keys()) refreshMenu(id);
 };
 
-/** Opens (or focuses) the window of an installed app. False when unknown. */
 /** Where each app's window was last; none saved: a step down from the others. */
 const windowBounds = (id: string): Partial<Rectangle> => {
   try {
@@ -1835,6 +1834,7 @@ const saveWindowBounds = (id: string, bounds: Rectangle): void => {
   }
 };
 
+/** Opens (or focuses) the window of an installed app. False when unknown. */
 export const openInstalledAppWindow = (
   id: string,
   source: "launcher" | "chat" | "list"
