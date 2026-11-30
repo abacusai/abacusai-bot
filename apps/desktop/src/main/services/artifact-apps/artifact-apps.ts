@@ -1851,11 +1851,9 @@ export const openInstalledAppWindow = (
     openOutside(url);
     return { action: "deny" };
   });
-  // A page's full screen fills the window's screen (a view in a BaseWindow
-  // gets none by itself); F11 toggles it as in a browser, Esc leaves it.
-  contents.on("enter-html-full-screen", () => window.setFullScreen(true));
-  contents.on("leave-html-full-screen", () => window.setFullScreen(false));
-  // A browser's keys (the Mac menu has them): reload, close, zoom.
+  // A page's full screen is Electron's own (it needs only the permission
+  // above): setting it here as well hid the menu bar for good on leaving.
+  // A browser's keys (the Mac menu has them): F11, reload, close, zoom.
   contents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown") return;
     const ctrl = input.control && !input.alt && !input.meta;
