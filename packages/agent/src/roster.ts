@@ -245,7 +245,7 @@ export const OWN_TOOLS: readonly RosterEntry[] = [
   {
     name: "present_deliverable",
     unlessProvided: true,
-    build: (ctx) => buildPresentDeliverableTool(() => ctx.cwd),
+    build: (ctx) => buildPresentDeliverableTool(() => ctx.cwd, ctx.sessionId),
   },
   // The other half of that workflow: a page is only a deliverable once
   // something is serving it, and `bash` cannot hold a server open.

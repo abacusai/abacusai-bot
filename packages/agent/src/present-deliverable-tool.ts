@@ -10,6 +10,7 @@ import path from "path";
 import { pathToFileURL } from "url";
 
 import { checkLocalUrl, isLoopbackUrl } from "./deliverable-url.js";
+import { chatOf } from "./docs-system-task.js";
 import {
   checkDeliverableFile,
   deliverableProblemLines,
@@ -74,7 +75,8 @@ const locate = (candidate: string): string | null => {
 };
 
 export function buildPresentDeliverableTool(
-  workspacePath: () => string
+  workspacePath: () => string,
+  chat: () => string | undefined = () => undefined
 ): PiToolDefinitionLike {
   const resolve = (raw: string): string =>
     path.isAbsolute(raw) ? raw : path.resolve(workspacePath(), raw);
@@ -82,6 +84,9 @@ export function buildPresentDeliverableTool(
   // The problems each file was last presented with, to notice a fix round
   // that changed nothing.
   const lastProblems = new Map<string, string>();
+  // Another chat's document, held back once: a new chat handed over an
+  // earlier chat's guide as its own, unchecked (Mac and Windows, 30 Nov).
+  const heldBack = new Set<string>();
 
   return {
     name: PRESENT_DELIVERABLE_TOOL_NAME,
@@ -189,6 +194,19 @@ export function buildPresentDeliverableTool(
           notes.push(`${raw} answered (HTTP ${check.status}).`);
         }
 
+        const madeIn = isUrl ? null : await chatOf(target);
+        const here = chat();
+        if (madeIn != null && here != null && madeIn !== here) {
+          const key = `${here}:${target}`;
+          if (!heldBack.has(key)) {
+            heldBack.add(key);
+            unopened.push(
+              `${raw}: made in another chat, not by this one. For a new request, make it now with document (or ppt); present this file only if the user asked for that earlier file, by presenting it again.`
+            );
+            continue;
+          }
+        }
+
         // A file is opened the way a viewer would before it counts.
         if (!isUrl) {
           const from = String(item.translatedFrom ?? "").trim();
@@ -218,7 +236,7 @@ export function buildPresentDeliverableTool(
         const detail = [...missing, ...dead, ...unopened];
 
         return text(
-          `Nothing could be presented: none of those exist or answer. Check the paths, and get the server running.${detail.length > 0 ? `\n\n${detail.join("\n")}` : ""}`,
+          `Nothing could be presented${missing.length + dead.length > 0 ? ": none of those exist or answer. Check the paths, and get the server running" : ""}.${detail.length > 0 ? `\n\n${detail.join("\n")}` : ""}`,
           true
         );
       }

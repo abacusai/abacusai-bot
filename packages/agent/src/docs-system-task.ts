@@ -240,6 +240,10 @@ const factsFileFor = (sourcePath: string): string =>
 const chatFileFor = (sourcePath: string): string =>
   sourcePath.replace(/\.html$/, ".chat.txt");
 
+/** The chat that last printed this file, if the document tool made it. */
+export const chatOf = (outputPath: string): Promise<string | null> =>
+  fs.readFile(chatFileFor(sourceFor(outputPath)), "utf8").catch(() => null);
+
 const taken = (p: string): Promise<boolean> =>
   fs
     .stat(p)
