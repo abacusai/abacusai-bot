@@ -85,18 +85,26 @@ const useArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
     globalThis.addEventListener(INSTALLED_APPS_CHANGED, load);
     return () => globalThis.removeEventListener(INSTALLED_APPS_CHANGED, load);
   }, [transport, fixtureRows]);
+  const workspaces = useLiveQuery(c.workspaces).data ?? [];
+  // A kept app's row belongs to the workspace that holds its page, so the
+  // Source filter keeps it (its chat may be gone).
+  const workspaceOf = (page: string): string =>
+    workspaces
+      .filter(
+        (w) =>
+          w.path != null &&
+          (page.startsWith(`${w.path}/`) || page.startsWith(`${w.path}\\`))
+      )
+      .sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0))[0]?.id ??
+    "";
   const rows: ArtifactRow[] = [
     ...chatRows,
     ...kept
-      // A chat's row of the same page stands for it, unless a newer app
-      // lives at that page now (this one was moved aside).
-      .filter(
-        (app) =>
-          app.detached || !chatRows.some((row) => row.location === app.page)
-      )
+      // Hidden only once a chat's row is known to stand for this very app
+      // (by id, below): a row of the same path may be another chat's.
       .map((app) => ({
         id: `${KEPT_ROW}${app.id}`,
-        workspaceId: "",
+        workspaceId: workspaceOf(app.page),
         sessionId: app.sessionId ?? "",
         kind: "file" as const,
         title: app.title,
@@ -109,7 +117,6 @@ const useArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const sessions = useLiveQuery(c.sessions).data ?? [];
   const bots = useLiveQuery(c.bots).data ?? [];
   const routines = useLiveQuery(c.routines).data ?? [];
-  const workspaces = useLiveQuery(c.workspaces).data ?? [];
   return {
     rows,
     kept,

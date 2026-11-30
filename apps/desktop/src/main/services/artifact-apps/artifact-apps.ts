@@ -153,6 +153,12 @@ export interface InstalledApp {
   sessions?: string[];
   /** A newer app took its page's path: kept, listed and opened by id only. */
   detached?: boolean;
+  /**
+   * Its page went missing (folder moved or deleted): frozen on its own last
+   * version until list_my_apps restores it or a chat that knows it presents
+   * it again, so a page someone else puts at the path never becomes it.
+   */
+  sourceGoneAt?: number;
   /** The change being made now: which chat started it, and when (ONE_CHANGE_MS). */
   changeBy?: string | null;
   changeStartedAt?: number;
@@ -334,6 +340,7 @@ const restoreSource = (entry: InstalledApp): void => {
       entry.copies === "page" ? entry.entry : null
     )
   );
+  delete entry.sourceGoneAt;
   saveRegistry();
   watchers.get(entry.id)?.close();
   watchers.delete(entry.id);
@@ -789,9 +796,42 @@ const liveAppAt = (source: Source): InstalledApp | null =>
 /** This chat knows this app: it kept, presented or listed it (or no chat is named). */
 const knows = (entry: InstalledApp, sessionId: string | null | undefined) =>
   sessionId == null ||
-  entry.sessions == null ||
-  entry.sessions.includes(sessionId) ||
+  (entry.sessions ?? []).includes(sessionId) ||
   entry.sessionId === sessionId;
+
+/** Every app at this page that this chat does not know: a new app replaces them. */
+const detachOthers = (source: Source, sessionId: string | null): void => {
+  for (const entry of installedApps())
+    if (
+      !entry.detached &&
+      pageOf(entry) === pageKey(source) &&
+      !knows(entry, sessionId)
+    )
+      detach(entry);
+};
+
+/** The app at this page this chat knows: the live one, else its own older one. */
+const knownAppAt = (
+  source: Source,
+  sessionId: string | null | undefined
+): InstalledApp | null => {
+  const here = installedApps().filter((a) => pageOf(a) === pageKey(source));
+  const known = here.filter((a) => knows(a, sessionId));
+  return (
+    known.find((a) => !a.detached) ??
+    known.sort((a, b) => b.installedAt.localeCompare(a.installedAt))[0] ??
+    null
+  );
+};
+
+/** A chat that knows a frozen app presented it again: it follows its page once more. */
+const unfreeze = (entry: InstalledApp): void => {
+  if (entry.sourceGoneAt == null) return;
+  delete entry.sourceGoneAt;
+  saveRegistry();
+  updateFromSource(entry.id);
+  watchSource(entry);
+};
 
 const addSession = (
   entry: InstalledApp,
@@ -876,9 +916,10 @@ export const appStatus = async (
   const source = await sourceOf(target).catch(() => null);
   if (source == null)
     return { installable: false, appId: null, installed: false, kind: "site" };
-  const entry = liveAppAt(source);
-  // An older page of this path, from a chat that never knew the app here now.
-  if (entry && !knows(entry, sessionId))
+  // The app this row's chat knows at this page: the live one, or the chat's
+  // own older app a newer one replaced (it opens its own last version).
+  const entry = knownAppAt(source, sessionId);
+  if (entry == null && liveAppAt(source) != null)
     return { installable: false, appId: null, installed: false, kind: "site" };
   return {
     installable: true,
@@ -935,9 +976,10 @@ export const keepApp = async (
   if (live && knows(live, sessionId)) {
     addSession(live, sessionId);
     saveRegistry();
+    unfreeze(live);
     return { id: live.id, created: false };
   }
-  if (live) detach(live);
+  detachOthers(source, sessionId);
   // Shown before as something else: the user may have typed rows into it.
   const shownBefore = readPresented()[pageKey(source)] != null;
   const id = await registerApp(source, sessionId, false, shownBefore, kind);
@@ -960,9 +1002,10 @@ export const installApp = async (
     throw new AppInstallError(nativeT("installedAppCannotInstall"));
   let existing = liveAppAt(source);
   if (existing && !knows(existing, sessionId)) {
-    detach(existing);
+    detachOthers(source, sessionId);
     existing = null;
   }
+  if (existing) unfreeze(existing);
   if (existing && hasLauncher(existing))
     return { id: existing.id, title: existing.title };
   let id: string;
@@ -1114,8 +1157,16 @@ const registerApp = async (
 /** Copies the source folder again when the agent changed it. True when it did. */
 const updateFromSource = (id: string): boolean => {
   const entry = readRegistry()[id];
-  if (!entry || entry.detached || !existsSync(join(entry.dir, entry.entry)))
+  if (!entry || entry.detached || entry.sourceGoneAt != null) return false;
+  if (!existsSync(join(entry.dir, entry.entry))) {
+    // Gone (moved aside or deleted): frozen from now on, never taking a
+    // page someone else puts here later as its own.
+    entry.sourceGoneAt = Date.now();
+    watchers.get(entry.id)?.close();
+    watchers.delete(entry.id);
+    saveRegistry();
     return false;
+  }
   let files: SourceFile[];
   try {
     files = listFiles(
