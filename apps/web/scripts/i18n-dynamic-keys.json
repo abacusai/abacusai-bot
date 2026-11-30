@@ -1246,7 +1246,6 @@
     "prefix": "onboarding.pages.",
     "values": [
       "connectedLabel",
-      "connectLabel",
       "newSession",
       "newBot",
       "keyPrivate",
@@ -1254,9 +1253,6 @@
       "connect.title",
       "connect.body",
       "connect.waiting",
-      "models.abacus",
-      "models.openrouter",
-      "models.gemini",
       "connectors.body",
       "done.title",
       "done.body",
@@ -1267,21 +1263,6 @@
       "pairing",
       "finishPairing"
     ],
-    "sources": ["features/onboarding/index.tsx"]
-  },
-  {
-    "prefix": "onboarding.pages.models.abacus",
-    "values": [""],
-    "sources": ["features/onboarding/index.tsx"]
-  },
-  {
-    "prefix": "onboarding.pages.models.openrouter",
-    "values": [""],
-    "sources": ["features/onboarding/index.tsx"]
-  },
-  {
-    "prefix": "onboarding.pages.models.gemini",
-    "values": [""],
     "sources": ["features/onboarding/index.tsx"]
   },
   {
@@ -1331,16 +1312,8 @@
     "values": [
       "pages.connect.body",
       "pages.connectors.body",
-      "pages.done.body",
-      "pages.models.abacus",
-      "pages.models.openrouter",
-      "pages.models.gemini"
+      "pages.done.body"
     ],
-    "sources": ["runtime template with finite families"]
-  },
-  {
-    "prefix": "onboarding.pages.models.",
-    "values": ["abacus", "openrouter", "gemini"],
     "sources": ["runtime template with finite families"]
   },
   {

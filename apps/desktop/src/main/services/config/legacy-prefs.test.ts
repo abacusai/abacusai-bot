@@ -99,7 +99,7 @@ describe("mapLegacyKey", () => {
 
   it("reads onboarding.step as the old UI does: an unknown step is none", () => {
     expect(mapLegacyKey("onboarding.step", "models")?.values).toEqual({
-      onboardingStep: "models",
+      onboardingStep: "connectors",
       onboardingFlow: 2,
     });
     expect(mapLegacyKey("onboarding.step", "connect-whatsapp")?.values).toEqual(
@@ -120,7 +120,8 @@ describe("mapLegacyKey", () => {
       onboardingFlow: 2,
     });
     expect(canonical("connectors")?.onboardingStep).toBe("connectors");
-    expect(canonical("models")?.onboardingStep).toBe("models");
+    // Setup has no providers step: an old profile there resumes at connectors.
+    expect(canonical("models")?.onboardingStep).toBe("connectors");
     expect(canonical("explainer")?.onboardingStep).toBe("first-bot");
     // New-vocabulary ids are not legacy ids: outside the order, none.
     expect(canonical("first-bot")).toEqual({

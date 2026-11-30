@@ -109,21 +109,24 @@ it.each([null, "telegram"] as const)(
     const seed = defaultSeed();
     seed.bots = [];
     seed.routines = [];
-    harness = await renderApp("/onboarding/models", {
+    harness = await renderApp("/onboarding/connected", {
       onboarded: false,
       signedIn: true,
       seed,
     });
     await waitFor(() =>
-      expect(harness!.router.state.location.pathname).toBe("/onboarding/models")
+      expect(harness!.router.state.location.pathname).toBe(
+        "/onboarding/connected"
+      )
     );
-    const continueModels = await screen.findByRole("button", {
-      name: "Continue",
+    // The welcome goes straight to connectors: setup has no providers step.
+    const getStarted = await screen.findByRole("button", {
+      name: "Get started",
     });
     await waitFor(() =>
-      expect((continueModels as HTMLButtonElement).disabled).toBe(false)
+      expect((getStarted as HTMLButtonElement).disabled).toBe(false)
     );
-    fireEvent.click(continueModels);
+    fireEvent.click(getStarted);
     await waitFor(() =>
       expect(harness!.router.state.location.pathname).toBe(
         "/onboarding/connectors"
@@ -786,7 +789,7 @@ it("a website signup is welcomed and set up like any sign-in", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Get started" }));
   await waitFor(() =>
     expect(harness!.router.state.location.pathname).toMatch(
-      /^\/onboarding\/(models|connectors)$/
+      /^\/onboarding\/connectors$/
     )
   );
   expect(harness.collections.bots.toArray).toHaveLength(0);
@@ -1031,26 +1034,26 @@ it.each(["telegram", "discord"] as const)(
 );
 it("a slow connectors read past the pending skeleton still opens the connectors step", async () => {
   const os = implement(contract);
-  // Slower than defaultPendingMs: the skeleton unmounts the models step,
-  // whose statuses observer was the query's last, while the loader waits.
+  // Slower than defaultPendingMs: the skeleton unmounts the welcome step
+  // while the connectors loader waits on the statuses read.
   const slow = () =>
     new Promise<Record<string, never>>((resolve) =>
       setTimeout(() => resolve({}), 800)
     );
-  harness = await renderApp("/onboarding/models", {
+  harness = await renderApp("/onboarding/connected", {
     onboarded: false,
     signedIn: true,
     procedures: {
       connectors: { statuses: os.connectors.statuses.handler(slow) },
     },
   });
-  const continueModels = await screen.findByRole("button", {
-    name: "Continue",
+  const getStarted = await screen.findByRole("button", {
+    name: "Get started",
   });
   await waitFor(() =>
-    expect((continueModels as HTMLButtonElement).disabled).toBe(false)
+    expect((getStarted as HTMLButtonElement).disabled).toBe(false)
   );
-  fireEvent.click(continueModels);
+  fireEvent.click(getStarted);
   await screen.findByRole(
     "heading",
     { name: /Connect with your tools & services\./ },

@@ -13,17 +13,26 @@ const facts: FlowFacts[] = [false, true].flatMap((signedIn) =>
   )
 );
 describe("R6-T4 step machine and R6-T5 resume", () => {
-  it("has seven steps and resumes the retired done URL at final setup", () => {
+  it("has six steps and resumes the retired done URL at final setup", () => {
     expect(ONBOARDING_FLOW).toEqual([
       "welcome",
       "connect",
       "connected",
-      "models",
       "connectors",
       "offer",
       "first-bot",
     ]);
     expect(resumeStep({ step: "done", flow: 2 })).toBe("first-bot");
+    // A profile saved on the retired providers step resumes at connectors,
+    // or at the welcome once signed out.
+    expect(resumeStep({ step: "models", flow: 2 })).toBe("connectors");
+    expect(
+      guardStep(
+        "connectors",
+        { signedIn: false, payingTier: false, ownsBot: false },
+        { signIn: null, createdBotId: null }
+      )
+    ).toBe("welcome");
     expect(
       guardStep(
         "done",
@@ -49,13 +58,8 @@ describe("R6-T4 step machine and R6-T5 resume", () => {
     expect(next("connect", { type: "auth-ok", attempt: "old" }, f, "a")).toBe(
       "ignore"
     );
-    expect(next("connected", { type: "next" }, f, null)).toBe(
-      f.payingTier ? "connectors" : "models"
-    );
-    expect(next("models", { type: "back" }, f, null)).toBe(
-      f.signedIn ? "connected" : "welcome"
-    );
-    expect(next("models", { type: "next" }, f, null)).toBe("connectors");
+    // No providers step: every plan goes from the welcome to connectors.
+    expect(next("connected", { type: "next" }, f, null)).toBe("connectors");
     expect(next("connectors", { type: "next" }, f, null)).toBe("first-bot");
     // Only an account the platform offers it sees it, and either way it ends at the first-run screen.
     expect(
@@ -66,9 +70,7 @@ describe("R6-T4 step machine and R6-T5 resume", () => {
     expect(guardStep("offer", f, { signIn: null, createdBotId: null })).toBe(
       f.signedIn ? "first-bot" : "welcome"
     );
-    expect(next("connectors", { type: "back" }, f, null)).toBe(
-      f.payingTier ? "connected" : "models"
-    );
+    expect(next("connectors", { type: "back" }, f, null)).toBe("connected");
     expect(next("first-bot", { type: "tour" }, f, null)).toBe("complete");
     expect(next("done", { type: "next" }, f, null)).toBe("complete");
   });

@@ -64,7 +64,6 @@ export const ONBOARDING_STEPS = [
   "welcome",
   "connect",
   "connected",
-  "models",
   "connectors",
   "offer",
   "first-bot",

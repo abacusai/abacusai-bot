@@ -1,6 +1,6 @@
 /**
  * The frame (spec 06 §7.1, canvas page 11): the progress pill sits in the
- * title bar's drag strip with five marks, the active one stretched, steps
+ * title bar's drag strip with four marks, the active one stretched, steps
  * sharing marks as the canvas draws them; the column carries the glow and
  * the type scale from onboarding.css.
  */
@@ -26,31 +26,29 @@ vi.mock("./sound", () => ({
 }));
 
 describe("OnboardingProgress", () => {
-  it("maps the eight steps onto five marks; paired steps share one", () => {
+  it("maps the seven steps onto four marks; paired steps share one", () => {
     expect(ONBOARDING_STEPS.map((step) => PROGRESS_MARK[step])).toEqual([
-      1, 2, 2, 3, 4, 5, 5, 5,
+      1, 2, 2, 3, 4, 4, 4,
     ]);
   });
 
-  it("renders five marks in the drag strip with the active one stretched", async () => {
+  it("renders four marks in the drag strip with the active one stretched", async () => {
     await initI18n();
     const { container } = render(<OnboardingProgress step="connectors" />);
     const bar = container.querySelector('[role="progressbar"]')!;
     expect(bar.className).toContain("titlebar-drag");
-    expect(bar.getAttribute("aria-valuenow")).toBe("4");
-    expect(bar.getAttribute("aria-valuemax")).toBe("5");
-    expect(bar.getAttribute("aria-valuetext")).toBe("Step 4 of 5");
+    expect(bar.getAttribute("aria-valuenow")).toBe("3");
+    expect(bar.getAttribute("aria-valuemax")).toBe("4");
+    expect(bar.getAttribute("aria-valuetext")).toBe("Step 3 of 4");
     const marks = [...bar.querySelectorAll("span")];
-    expect(marks).toHaveLength(5);
+    expect(marks).toHaveLength(4);
     expect(marks.map((m) => m.getAttribute("data-current"))).toEqual([
-      "false",
       "false",
       "false",
       "true",
       "false",
     ]);
     expect(marks.map((m) => m.getAttribute("data-done"))).toEqual([
-      "true",
       "true",
       "true",
       "false",
@@ -60,15 +58,15 @@ describe("OnboardingProgress", () => {
 });
 
 it("uses one direction for the content of a step", () => {
-  expect(stepDirection("models", "connectors")).toBe("forward");
-  expect(stepDirection("connectors", "models")).toBe("back");
+  expect(stepDirection("connected", "connectors")).toBe("forward");
+  expect(stepDirection("connectors", "connected")).toBe("back");
 });
 
 it("moves the whole content in one direction while keeping the cast mounted", async () => {
   await initI18n();
   const view = render(
-    <OnboardingFrame step="models">
-      <p>Models</p>
+    <OnboardingFrame step="connected">
+      <p>Welcome</p>
     </OnboardingFrame>
   );
   const avatars = [
@@ -88,8 +86,8 @@ it("moves the whole content in one direction while keeping the cast mounted", as
     ...view.container.querySelectorAll('[data-slot="bot-avatar"]'),
   ]).toEqual(avatars);
   view.rerender(
-    <OnboardingFrame step="models">
-      <p>Models</p>
+    <OnboardingFrame step="connected">
+      <p>Welcome</p>
     </OnboardingFrame>
   );
   expect(
@@ -102,8 +100,8 @@ it("moves the whole content in one direction while keeping the cast mounted", as
 it("starts a new step at the top after scrolling a short window", async () => {
   await initI18n();
   const view = render(
-    <OnboardingFrame step="models">
-      <p>Models</p>
+    <OnboardingFrame step="connected">
+      <p>Welcome</p>
     </OnboardingFrame>
   );
   const frame = view.container.querySelector<HTMLElement>(".onboarding-frame")!;

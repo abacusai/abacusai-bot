@@ -198,7 +198,6 @@ const steps = [
   "welcome",
   "connect",
   "connected",
-  "models",
   "connectors",
   "first-bot",
   "done",

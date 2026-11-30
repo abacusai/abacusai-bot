@@ -73,15 +73,9 @@ export const bandFor = (width) =>
   width >= 1100 ? "xl" : width >= 1000 ? "lg" : width >= 900 ? "md" : "sm";
 
 export const PHASE6_ROUTES = [
-  ...[
-    "welcome",
-    "connect",
-    "connected",
-    "models",
-    "connectors",
-    "first-bot",
-    "done",
-  ].map((step) => `/__ui?fixture=onboarding-${step}`),
+  ...["welcome", "connect", "connected", "connectors", "first-bot", "done"].map(
+    (step) => `/__ui?fixture=onboarding-${step}`
+  ),
   ...[
     "welcome",
     "rail",
