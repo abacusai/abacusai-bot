@@ -5981,31 +5981,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "Mag de agent in deze chat op {{name}} werken?",
+      "detail": "Hij logt in op {{address}} en voert daar opdrachten uit. Elke opdracht verschijnt in deze chat.",
+      "allow": "Toestaan in deze chat",
+      "deny": "Niet toestaan"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
-      "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "title": "Een server toevoegen",
+      "private": "Wat je hier typt, wordt veilig op deze computer opgeslagen. De agent ziet je wachtwoord of sleutel nooit.",
+      "name": "Naam",
+      "host": "Adres",
+      "user": "Gebruiker",
+      "port": "Poort",
+      "password": "Wachtwoord",
+      "key": "Of een privésleutel",
+      "passphrase": "Wachtwoordzin van de sleutel",
+      "save": "Controleren en opslaan",
+      "checking": "Controleren…",
+      "cancel": "Annuleren"
     },
     "settings": {
       "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "empty": "Nog geen. Vraag de agent om op je server te werken, dan vraagt hij je er een toe te voegen.",
+      "withKey": "sleutel",
+      "withPassword": "wachtwoord",
+      "remove": "Verwijderen"
+    },
+    "errors": {
+      "auth": "{{name}} heeft deze gebruikersnaam en dit wachtwoord of deze sleutel niet geaccepteerd.",
+      "notFound": "Er is geen server op dit adres gevonden.",
+      "refused": "De server weigerde de verbinding. Misschien draait SSH niet op deze poort, of blokkeert een firewall die.",
+      "unreachable": "De server is via het netwerk niet bereikbaar.",
+      "timeout": "De server antwoordde niet op tijd.",
+      "passphrase": "Deze sleutel heeft een wachtwoordzin nodig, of de wachtwoordzin klopt niet.",
+      "badKey": "Dit is geen privésleutel.",
+      "hostKey": "De identiteit van deze server is veranderd sinds hij is opgeslagen, dus er is niets verstuurd. Als hij opnieuw is geïnstalleerd, verwijder hem in Instellingen en voeg hem opnieuw toe.",
+      "noKeyring": "Deze computer heeft geen wachtwoordsleutelhanger (zoals GNOME Keyring of KWallet), dus de server is niet opgeslagen. Zonder sleutelhanger zou het wachtwoord worden bewaard waar iedereen die deze computer gebruikt het kan lezen.",
+      "missing": "Voer een wachtwoord of een privésleutel in."
     }
   }
 }

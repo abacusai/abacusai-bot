@@ -5981,31 +5981,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "このチャットで {{name}} での作業をエージェントに許可しますか?",
+      "detail": "エージェントは {{address}} にサインインしてコマンドを実行します。各コマンドはこのチャットに表示されます。",
+      "allow": "このチャットで許可",
+      "deny": "許可しない"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
-      "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "title": "サーバーを追加",
+      "private": "ここに入力した内容はこのコンピューターに安全に保存されます。エージェントがパスワードや鍵を見ることはありません。",
+      "name": "名前",
+      "host": "アドレス",
+      "user": "ユーザー",
+      "port": "ポート",
+      "password": "パスワード",
+      "key": "または秘密鍵",
+      "passphrase": "鍵のパスフレーズ",
+      "save": "確認して保存",
+      "checking": "確認中…",
+      "cancel": "キャンセル"
     },
     "settings": {
-      "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "title": "サーバー",
+      "empty": "まだありません。サーバーでの作業をエージェントに頼むと、追加するよう案内されます。",
+      "withKey": "鍵",
+      "withPassword": "パスワード",
+      "remove": "削除"
+    },
+    "errors": {
+      "auth": "{{name}} はこのユーザー名とパスワードまたは鍵を受け付けませんでした。",
+      "notFound": "このアドレスにサーバーが見つかりませんでした。",
+      "refused": "サーバーが接続を拒否しました。このポートで SSH が動いていないか、ファイアウォールでブロックされている可能性があります。",
+      "unreachable": "ネットワーク経由でサーバーに接続できませんでした。",
+      "timeout": "サーバーが時間内に応答しませんでした。",
+      "passphrase": "この鍵にはパスフレーズが必要か、パスフレーズが間違っています。",
+      "badKey": "これは秘密鍵ではありません。",
+      "hostKey": "保存後にこのサーバーの識別情報が変わったため、何も送信していません。再インストールした場合は、設定で削除してからもう一度追加してください。",
+      "noKeyring": "このコンピューターにはパスワードのキーリング(GNOME Keyring や KWallet など)がないため、サーバーは保存されませんでした。キーリングがないと、このコンピューターを使う誰もがパスワードを読める場所に保存されてしまいます。",
+      "missing": "パスワードまたは秘密鍵を入力してください。"
     }
   }
 }

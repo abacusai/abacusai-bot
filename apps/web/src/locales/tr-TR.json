@@ -5981,31 +5981,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "Ajanın bu sohbette {{name}} üzerinde çalışmasına izin verilsin mi?",
+      "detail": "{{address}} adresine giriş yapıp orada komutlar çalıştıracak. Her komut bu sohbette görünür.",
+      "allow": "Bu sohbette izin ver",
+      "deny": "İzin verme"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
+      "title": "Sunucu ekle",
+      "private": "Buraya yazdıklarınız bu bilgisayarda güvenle saklanır. Ajan parolanızı veya anahtarınızı asla görmez.",
+      "name": "Ad",
+      "host": "Adres",
+      "user": "Kullanıcı",
       "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "password": "Parola",
+      "key": "Ya da özel anahtar",
+      "passphrase": "Anahtar parolası",
+      "save": "Kontrol et ve kaydet",
+      "checking": "Kontrol ediliyor…",
+      "cancel": "İptal"
     },
     "settings": {
-      "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "title": "Sunucular",
+      "empty": "Henüz yok. Ajandan sunucunuzda çalışmasını isteyin, sizden bir sunucu eklemenizi isteyecek.",
+      "withKey": "anahtar",
+      "withPassword": "parola",
+      "remove": "Kaldır"
+    },
+    "errors": {
+      "auth": "{{name}} bu kullanıcı adını ve parolayı ya da anahtarı kabul etmedi.",
+      "notFound": "Bu adreste sunucu bulunamadı.",
+      "refused": "Sunucu bağlantıyı reddetti. Bu portta SSH çalışmıyor olabilir ya da bir güvenlik duvarı engelliyor olabilir.",
+      "unreachable": "Sunucuya ağ üzerinden ulaşılamadı.",
+      "timeout": "Sunucu zamanında yanıt vermedi.",
+      "passphrase": "Bu anahtar bir parola istiyor ya da parola yanlış.",
+      "badKey": "Bu bir özel anahtar değil.",
+      "hostKey": "Bu sunucunun kimliği kaydedildiğinden beri değişti, bu yüzden hiçbir şey gönderilmedi. Yeniden kurulduysa Ayarlar’dan kaldırıp tekrar ekleyin.",
+      "noKeyring": "Bu bilgisayarda bir parola anahtarlığı (GNOME Keyring veya KWallet gibi) yok, bu yüzden sunucu kaydedilmedi. Anahtarlık olmadan parolası, bu bilgisayarı kullanan herkesin okuyabileceği bir yerde saklanırdı.",
+      "missing": "Bir parola ya da özel anahtar girin."
     }
   }
 }

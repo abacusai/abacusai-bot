@@ -6189,31 +6189,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "Pozwolić agentowi pracować na {{name}} w tym czacie?",
+      "detail": "Zaloguje się na {{address}} i będzie tam uruchamiać polecenia. Każde polecenie widać w tym czacie.",
+      "allow": "Zezwól w tym czacie",
+      "deny": "Nie zezwalaj"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
+      "title": "Dodaj serwer",
+      "private": "To, co tu wpiszesz, jest bezpiecznie zapisywane na tym komputerze. Agent nigdy nie widzi Twojego hasła ani klucza.",
+      "name": "Nazwa",
+      "host": "Adres",
+      "user": "Użytkownik",
       "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "password": "Hasło",
+      "key": "Albo klucz prywatny",
+      "passphrase": "Hasło klucza",
+      "save": "Sprawdź i zapisz",
+      "checking": "Sprawdzanie…",
+      "cancel": "Anuluj"
     },
     "settings": {
-      "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "title": "Serwery",
+      "empty": "Jeszcze żadnych. Poproś agenta o pracę na Twoim serwerze, a poprosi Cię o dodanie go.",
+      "withKey": "klucz",
+      "withPassword": "hasło",
+      "remove": "Usuń"
+    },
+    "errors": {
+      "auth": "{{name}} nie przyjął tej nazwy użytkownika i hasła lub klucza.",
+      "notFound": "Pod tym adresem nie znaleziono serwera.",
+      "refused": "Serwer odrzucił połączenie. Być może SSH nie działa na tym porcie albo blokuje go zapora.",
+      "unreachable": "Nie można połączyć się z serwerem przez sieć.",
+      "timeout": "Serwer nie odpowiedział na czas.",
+      "passphrase": "Ten klucz wymaga hasła albo hasło jest błędne.",
+      "badKey": "To nie jest klucz prywatny.",
+      "hostKey": "Tożsamość tego serwera zmieniła się od zapisania, więc nic nie zostało wysłane. Jeśli został zainstalowany od nowa, usuń go w Ustawieniach i dodaj ponownie.",
+      "noKeyring": "Ten komputer nie ma pęku kluczy na hasła (takiego jak GNOME Keyring lub KWallet), więc serwer nie został zapisany. Bez niego hasło byłoby przechowywane tam, gdzie każdy użytkownik tego komputera mógłby je odczytać.",
+      "missing": "Wpisz hasło albo klucz prywatny."
     }
   }
 }

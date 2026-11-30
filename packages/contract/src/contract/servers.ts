@@ -42,5 +42,10 @@ export const servers = {
         server: v.nullable(ServerFormSchema),
       })
     )
-    .output(type<{ problem: string | null }>()),
+    .output(
+      type<{
+        /** `kind` picks servers.errors.<kind>; `message` is the English fallback. */
+        problem: { kind: string; message: string } | null;
+      }>()
+    ),
 };

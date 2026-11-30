@@ -130,7 +130,7 @@ const ServerFormCard = ({
   ask: BrowserPermissionRequest;
   done: () => void;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const transport = useSessionsTransport();
   const preset = ask.serverForm ?? {};
   const [name, setName] = useState(preset.name ?? "");
@@ -161,7 +161,13 @@ const ServerFormCard = ({
             }
           : null,
       });
-      if (problem) setProblem(problem);
+      if (problem)
+        setProblem(
+          // A known failure in the user's language; an unforeseen one as SSH said it.
+          i18n.exists(`servers.errors.${problem.kind}`)
+            ? t(`servers.errors.${problem.kind}`, { name })
+            : problem.message
+        );
       else done();
     } catch (e) {
       setProblem(failureText(e));
@@ -218,7 +224,7 @@ const ServerFormCard = ({
           className="border-input bg-background min-h-16 rounded-md border px-2 py-1 font-mono text-xs"
           spellCheck={false}
           autoComplete="off"
-          placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+          placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" /* i18n-ignore: a key file's own first line */
           value={key}
           onChange={(e) => setKey(e.target.value)}
         />

@@ -5981,31 +5981,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "Autoriser l’agent à travailler sur {{name}} dans cette discussion ?",
+      "detail": "Il se connectera à {{address}} et y exécutera des commandes. Chaque commande s’affiche dans cette discussion.",
+      "allow": "Autoriser dans cette discussion",
+      "deny": "Ne pas autoriser"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
+      "title": "Ajouter un serveur",
+      "private": "Ce que vous saisissez ici est enregistré de façon sécurisée sur cet ordinateur. L’agent ne voit jamais votre mot de passe ni votre clé.",
+      "name": "Nom",
+      "host": "Adresse",
+      "user": "Utilisateur",
       "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "password": "Mot de passe",
+      "key": "Ou une clé privée",
+      "passphrase": "Phrase secrète de la clé",
+      "save": "Vérifier et enregistrer",
+      "checking": "Vérification…",
+      "cancel": "Annuler"
     },
     "settings": {
-      "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "title": "Serveurs",
+      "empty": "Aucun pour l’instant. Demandez à l’agent de travailler sur votre serveur, il vous proposera d’en ajouter un.",
+      "withKey": "clé",
+      "withPassword": "mot de passe",
+      "remove": "Supprimer"
+    },
+    "errors": {
+      "auth": "{{name}} n’a pas accepté ce nom d’utilisateur et ce mot de passe ou cette clé.",
+      "notFound": "Aucun serveur n’a été trouvé à cette adresse.",
+      "refused": "Le serveur a refusé la connexion. SSH ne tourne peut-être pas sur ce port, ou un pare-feu le bloque.",
+      "unreachable": "Le serveur est injoignable par le réseau.",
+      "timeout": "Le serveur n’a pas répondu à temps.",
+      "passphrase": "Cette clé demande une phrase secrète, ou la phrase secrète est incorrecte.",
+      "badKey": "Ceci n’est pas une clé privée.",
+      "hostKey": "L’identité de ce serveur a changé depuis son enregistrement, donc rien n’a été envoyé. S’il a été réinstallé, supprimez-le dans les Réglages et ajoutez-le à nouveau.",
+      "noKeyring": "Cet ordinateur n’a pas de trousseau de mots de passe (comme GNOME Keyring ou KWallet), le serveur n’a donc pas été enregistré. Sans trousseau, son mot de passe serait stocké là où toute personne utilisant cet ordinateur pourrait le lire.",
+      "missing": "Saisissez un mot de passe ou une clé privée."
     }
   }
 }

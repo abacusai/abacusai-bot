@@ -5981,31 +5981,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "¿Dejas que el agente trabaje en {{name}} en este chat?",
+      "detail": "Iniciará sesión en {{address}} y ejecutará comandos allí. Cada comando se muestra en este chat.",
+      "allow": "Permitir en este chat",
+      "deny": "No permitir"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
-      "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "title": "Añadir un servidor",
+      "private": "Lo que escribas aquí se guarda de forma segura en este ordenador. El agente nunca ve tu contraseña ni tu clave.",
+      "name": "Nombre",
+      "host": "Dirección",
+      "user": "Usuario",
+      "port": "Puerto",
+      "password": "Contraseña",
+      "key": "O una clave privada",
+      "passphrase": "Frase de contraseña de la clave",
+      "save": "Comprobar y guardar",
+      "checking": "Comprobando…",
+      "cancel": "Cancelar"
     },
     "settings": {
-      "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "title": "Servidores",
+      "empty": "Todavía ninguno. Pide al agente que trabaje en tu servidor y te pedirá que añadas uno.",
+      "withKey": "clave",
+      "withPassword": "contraseña",
+      "remove": "Quitar"
+    },
+    "errors": {
+      "auth": "{{name}} no aceptó este usuario y esta contraseña o clave.",
+      "notFound": "No se encontró ningún servidor en esta dirección.",
+      "refused": "El servidor rechazó la conexión. Puede que SSH no funcione en este puerto o que un cortafuegos lo bloquee.",
+      "unreachable": "No se pudo llegar al servidor por la red.",
+      "timeout": "El servidor no respondió a tiempo.",
+      "passphrase": "Esta clave necesita una frase de contraseña, o la frase es incorrecta.",
+      "badKey": "Esto no es una clave privada.",
+      "hostKey": "La identidad de este servidor cambió desde que se guardó, así que no se envió nada. Si se reinstaló, quítalo en Ajustes y añádelo de nuevo.",
+      "noKeyring": "Este ordenador no tiene un llavero de contraseñas (como GNOME Keyring o KWallet), así que el servidor no se guardó. Sin él, su contraseña quedaría donde cualquiera que use este ordenador podría leerla.",
+      "missing": "Escribe una contraseña o una clave privada."
     }
   }
 }

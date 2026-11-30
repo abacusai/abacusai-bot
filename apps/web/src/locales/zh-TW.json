@@ -5981,31 +5981,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "允許代理在此對話中操作 {{name}} 嗎?",
+      "detail": "它會登入 {{address}} 並在那裡執行指令。每個指令都會顯示在此對話中。",
+      "allow": "在此對話中允許",
+      "deny": "不允許"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
-      "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "title": "新增伺服器",
+      "private": "你在這裡輸入的內容會安全地儲存在這台電腦上。代理永遠看不到你的密碼或金鑰。",
+      "name": "名稱",
+      "host": "位址",
+      "user": "使用者",
+      "port": "連接埠",
+      "password": "密碼",
+      "key": "或私密金鑰",
+      "passphrase": "金鑰密語",
+      "save": "檢查並儲存",
+      "checking": "正在檢查…",
+      "cancel": "取消"
     },
     "settings": {
-      "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "title": "伺服器",
+      "empty": "還沒有。請代理在你的伺服器上工作時,它會請你新增一台。",
+      "withKey": "金鑰",
+      "withPassword": "密碼",
+      "remove": "移除"
+    },
+    "errors": {
+      "auth": "{{name}} 不接受這組使用者名稱和密碼或金鑰。",
+      "notFound": "在這個位址找不到伺服器。",
+      "refused": "伺服器拒絕了連線。可能這個連接埠沒有執行 SSH,或被防火牆封鎖。",
+      "unreachable": "無法透過網路連到伺服器。",
+      "timeout": "伺服器沒有及時回應。",
+      "passphrase": "這把金鑰需要密語,或密語不正確。",
+      "badKey": "這不是私密金鑰。",
+      "hostKey": "這台伺服器的身分在儲存後已變更,因此沒有傳送任何內容。如果它重新安裝過,請在設定中移除後再新增一次。",
+      "noKeyring": "這台電腦沒有密碼鑰匙圈(例如 GNOME Keyring 或 KWallet),所以沒有儲存這台伺服器。沒有鑰匙圈,它的密碼會存放在任何使用這台電腦的人都能讀取的地方。",
+      "missing": "請輸入密碼或私密金鑰。"
     }
   }
 }

@@ -5981,31 +5981,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "允许代理在此对话中操作 {{name}} 吗?",
+      "detail": "它会登录 {{address}} 并在那里运行命令。每条命令都会显示在此对话中。",
+      "allow": "在此对话中允许",
+      "deny": "不允许"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
-      "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "title": "添加服务器",
+      "private": "你在这里输入的内容会安全地保存在这台电脑上。代理永远看不到你的密码或密钥。",
+      "name": "名称",
+      "host": "地址",
+      "user": "用户",
+      "port": "端口",
+      "password": "密码",
+      "key": "或私钥",
+      "passphrase": "密钥口令",
+      "save": "检查并保存",
+      "checking": "正在检查…",
+      "cancel": "取消"
     },
     "settings": {
-      "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "title": "服务器",
+      "empty": "还没有。让代理在你的服务器上工作时,它会请你添加一台。",
+      "withKey": "密钥",
+      "withPassword": "密码",
+      "remove": "移除"
+    },
+    "errors": {
+      "auth": "{{name}} 不接受这个用户名和密码或密钥。",
+      "notFound": "在这个地址找不到服务器。",
+      "refused": "服务器拒绝了连接。可能这个端口上没有运行 SSH,或被防火墙拦截。",
+      "unreachable": "无法通过网络连接到服务器。",
+      "timeout": "服务器没有及时响应。",
+      "passphrase": "这个密钥需要口令,或者口令不对。",
+      "badKey": "这不是私钥。",
+      "hostKey": "这台服务器的身份在保存后发生了变化,因此没有发送任何内容。如果它重装过,请在设置中移除后重新添加。",
+      "noKeyring": "这台电脑没有密码钥匙串(例如 GNOME Keyring 或 KWallet),所以没有保存这台服务器。没有钥匙串,它的密码会被存放在任何使用这台电脑的人都能读取的地方。",
+      "missing": "请输入密码或私钥。"
     }
   }
 }

@@ -102,7 +102,7 @@ export class RemoteServers {
     requestId: string,
     conversationKey: ConversationKey,
     form: ServerForm | null
-  ): Promise<string | null> {
+  ): Promise<{ kind: string; message: string } | null> {
     const pending = this.forms.get(requestId);
     if (
       !pending ||
@@ -116,7 +116,11 @@ export class RemoteServers {
     }
     const name = form.name.trim();
     if (!this.deps.canSeal())
-      return "This computer has no secure storage for passwords, so the server was not saved.";
+      return {
+        kind: "noKeyring",
+        message:
+          "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved: without one, its password would be stored where anyone using this computer could read it.",
+      };
     const auth: ServerAuth = form.key?.trim()
       ? {
           key: form.key.trim() + "\n",
@@ -124,7 +128,7 @@ export class RemoteServers {
         }
       : { password: form.password ?? "" };
     if (!auth.key && !auth.password)
-      return "Enter a password or a private key.";
+      return { kind: "missing", message: "Enter a password or a private key." };
     let hostKey: string | undefined;
     try {
       const connection = await ServerConnection.open(
@@ -136,7 +140,9 @@ export class RemoteServers {
       );
       connection.close();
     } catch (error) {
-      return error instanceof ServerError ? error.message : String(error);
+      return error instanceof ServerError
+        ? { kind: error.kind, message: error.message }
+        : { kind: "other", message: String(error) };
     }
     this.servers = [
       ...this.servers.filter((server) => server.name !== name),

@@ -8,8 +8,29 @@ import { createHash } from "node:crypto";
 
 import { Client, type ConnectConfig, type SFTPWrapper } from "ssh2";
 
-/** A failure worded for the agent to pass on (in the user's language). */
-export class ServerError extends Error {}
+/**
+ * A failure worded for the agent to pass on (in the user's language). `kind`
+ * names it for the form card, which shows it translated (servers.errors.*).
+ */
+export type ServerErrorKind =
+  | "auth"
+  | "notFound"
+  | "refused"
+  | "unreachable"
+  | "timeout"
+  | "passphrase"
+  | "badKey"
+  | "hostKey"
+  | "other";
+
+export class ServerError extends Error {
+  constructor(
+    message: string,
+    readonly kind: ServerErrorKind = "other"
+  ) {
+    super(message);
+  }
+}
 
 export interface ServerAuth {
   password?: string;
@@ -33,29 +54,41 @@ const friendly = (
   if (error instanceof ServerError) return error;
   if (error.level === "client-authentication")
     return new ServerError(
-      `${name} did not accept this user name and password or key. If it changed, the user can remove the server in Settings and add it again.`
+      `${name} did not accept this user name and password or key. If it changed, the user can remove the server in Settings and add it again.`,
+      "auth"
     );
   switch (error.code) {
     case "ENOTFOUND":
     case "EAI_AGAIN":
-      return new ServerError(`No server named ${name}'s address was found.`);
+      return new ServerError(
+        `No server named ${name}'s address was found.`,
+        "notFound"
+      );
     case "ECONNREFUSED":
       return new ServerError(
-        `${name} refused the connection: SSH is not running on that port, or a firewall blocks it.`
+        `${name} refused the connection: SSH is not running on that port, or a firewall blocks it.`,
+        "refused"
       );
     case "ETIMEDOUT":
     case "EHOSTUNREACH":
     case "ENETUNREACH":
-      return new ServerError(`${name} could not be reached over the network.`);
+      return new ServerError(
+        `${name} could not be reached over the network.`,
+        "unreachable"
+      );
   }
   if (/timed out/i.test(error.message))
-    return new ServerError(`${name} did not answer in time.`);
+    return new ServerError(`${name} did not answer in time.`, "timeout");
   if (/passphrase|encrypted|bad decrypt/i.test(error.message))
     return new ServerError(
-      `The saved key for ${name} needs a passphrase, or the saved passphrase is wrong.`
+      `The saved key for ${name} needs a passphrase, or the saved passphrase is wrong.`,
+      "passphrase"
     );
   if (/cannot parse privatekey|unsupported key format/i.test(error.message))
-    return new ServerError(`The saved key for ${name} is not a private key.`);
+    return new ServerError(
+      `The saved key for ${name} is not a private key.`,
+      "badKey"
+    );
   return new ServerError(`SSH to ${name} failed: ${error.message}`);
 };
 
@@ -137,7 +170,8 @@ export class ServerConnection {
             ? new ServerError(
                 `${name}'s identity (host key) changed since it was saved: it is now ${seen}, saved ${trusted}. ` +
                   "Someone may be intercepting the connection, so nothing was sent. If the server was " +
-                  "reinstalled, the user can remove it in Settings and add it again."
+                  "reinstalled, the user can remove it in Settings and add it again.",
+                "hostKey"
               )
             : friendly(error, name)
         )

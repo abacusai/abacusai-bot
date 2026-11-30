@@ -5984,7 +5984,7 @@
       "title": "Let the agent work on {{name}} in this chat?",
       "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
       "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "deny": "Don’t allow"
     },
     "form": {
       "title": "Add a server",
@@ -6006,6 +6006,18 @@
       "withKey": "key",
       "withPassword": "password",
       "remove": "Remove"
+    },
+    "errors": {
+      "auth": "{{name}} did not accept this user name and password or key.",
+      "notFound": "No server was found at this address.",
+      "refused": "The server refused the connection. SSH may not be running on this port, or a firewall blocks it.",
+      "unreachable": "The server could not be reached over the network.",
+      "timeout": "The server did not answer in time.",
+      "passphrase": "This key needs a passphrase, or the passphrase is wrong.",
+      "badKey": "This is not a private key.",
+      "hostKey": "This server’s identity changed since it was saved, so nothing was sent. If it was reinstalled, remove it in Settings and add it again.",
+      "noKeyring": "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved. Without one, its password would be stored where anyone using this computer could read it.",
+      "missing": "Enter a password or a private key."
     }
   }
 }

@@ -5981,31 +5981,43 @@
   },
   "servers": {
     "ask": {
-      "title": "Let the agent work on {{name}} in this chat?",
-      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
-      "allow": "Allow in this chat",
-      "deny": "Don't allow"
+      "title": "Izinkan agen bekerja di {{name}} dalam chat ini?",
+      "detail": "Agen akan masuk ke {{address}} dan menjalankan perintah di sana. Setiap perintah tampil di chat ini.",
+      "allow": "Izinkan di chat ini",
+      "deny": "Jangan izinkan"
     },
     "form": {
-      "title": "Add a server",
-      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
-      "name": "Name",
-      "host": "Address",
-      "user": "User",
+      "title": "Tambahkan server",
+      "private": "Yang Anda ketik di sini disimpan dengan aman di komputer ini. Agen tidak pernah melihat kata sandi atau kunci Anda.",
+      "name": "Nama",
+      "host": "Alamat",
+      "user": "Pengguna",
       "port": "Port",
-      "password": "Password",
-      "key": "Or a private key",
-      "passphrase": "Key passphrase",
-      "save": "Check and save",
-      "checking": "Checking…",
-      "cancel": "Cancel"
+      "password": "Kata sandi",
+      "key": "Atau kunci privat",
+      "passphrase": "Frasa sandi kunci",
+      "save": "Periksa dan simpan",
+      "checking": "Memeriksa…",
+      "cancel": "Batal"
     },
     "settings": {
-      "title": "Servers",
-      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
-      "withKey": "key",
-      "withPassword": "password",
-      "remove": "Remove"
+      "title": "Server",
+      "empty": "Belum ada. Minta agen bekerja di server Anda, lalu agen akan meminta Anda menambahkannya.",
+      "withKey": "kunci",
+      "withPassword": "kata sandi",
+      "remove": "Hapus"
+    },
+    "errors": {
+      "auth": "{{name}} tidak menerima nama pengguna dan kata sandi atau kunci ini.",
+      "notFound": "Tidak ada server yang ditemukan di alamat ini.",
+      "refused": "Server menolak koneksi. Mungkin SSH tidak berjalan di port ini, atau firewall memblokirnya.",
+      "unreachable": "Server tidak dapat dijangkau melalui jaringan.",
+      "timeout": "Server tidak menjawab tepat waktu.",
+      "passphrase": "Kunci ini memerlukan frasa sandi, atau frasa sandinya salah.",
+      "badKey": "Ini bukan kunci privat.",
+      "hostKey": "Identitas server ini berubah sejak disimpan, jadi tidak ada yang dikirim. Jika server dipasang ulang, hapus di Setelan lalu tambahkan lagi.",
+      "noKeyring": "Komputer ini tidak memiliki keyring kata sandi (seperti GNOME Keyring atau KWallet), jadi server tidak disimpan. Tanpa itu, kata sandinya akan tersimpan di tempat yang bisa dibaca siapa pun yang memakai komputer ini.",
+      "missing": "Masukkan kata sandi atau kunci privat."
     }
   }
 }
