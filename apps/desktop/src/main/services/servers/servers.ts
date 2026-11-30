@@ -1,9 +1,7 @@
 /**
- * The user's own servers, reached over SSH by the agent's `server_*` tools.
- * Saved here with their secrets sealed by the OS keychain (safeStorage); a
- * secret is typed by the user into a form card, never into the chat, and
- * never reaches the model, a transcript, a log or a command's argv. The
- * first use of a server in a chat asks the user, on a card in that chat.
+ * The user's servers for the agent's `server_*` tools. Secrets are typed into
+ * a form card (never the chat) and sealed by the OS keychain, so they never
+ * reach the model, a transcript or a log.
  */
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -33,7 +31,7 @@ interface SavedServer {
   port: number;
   user: string;
   auth: "password" | "key";
-  /** Trusted on first use. */
+  /** As the user confirmed it on the form. */
   hostKey?: string;
   /** `ServerAuth` as JSON, sealed: a key signs in, a password is for sudo too. */
   sealed: string;
@@ -47,7 +45,6 @@ export interface RemoteServersDeps {
   unseal: (sealed: string) => string;
   emitEvent: (event: IpcEvent) => void;
   conversationKeyForSession: (sessionId: string) => ConversationKey | null;
-  /** The chat's title, for the approval card. */
   chatTitle: (sessionId: string) => string | null;
   isUnattended: (sessionId: string) => boolean;
   /** The approval card: "allow" for this chat, anything else is a no. */
@@ -60,7 +57,7 @@ export interface RemoteServersDeps {
 const OUTPUT_CAP = 30_000;
 const READ_LIMIT = 256 * 1024;
 const FORM_WAIT_MS = 14 * 60_000;
-/** Backups kept per file on the server; older ones are removed. */
+/** Backups kept per file: a busy file would otherwise fill the user's home. */
 const BACKUPS_KEPT = 10;
 
 /** A chat and a server, for the allowed and declined sets ("" is the add form). */
@@ -130,7 +127,7 @@ export class RemoteServers {
     return this.list();
   }
 
-  /** The user wrote in this chat: a server they declined may be asked again. */
+  /** A "no" holds until the user writes again, not for the whole chat. */
   userSpoke(sessionId: string) {
     const conversationKey = this.deps.conversationKeyForSession(sessionId);
     if (conversationKey == null) return;
@@ -139,20 +136,17 @@ export class RemoteServers {
       if (key.startsWith(prefix)) this.declined.delete(key);
   }
 
-  /** A removed or replaced server is approved again in every chat. */
+  /** A replaced server may be another machine: every chat asks again. */
   private forget(name: string) {
     for (const key of this.allowed)
       if (key.endsWith(`\n${name}`)) this.allowed.delete(key);
   }
 
   /**
-   * The add form's answer, in two steps. First it only asks the server for
-   * its host key, sending no password or key, and answers `confirm` with it,
-   * the server it would replace when the name is taken, and a saved server's
-   * different key at the same address: the user checks them. Then, with
-   * `trust` set to that key, it signs in holding the server to it (a wrong
-   * password is told on the form) and saves. Null closes the form unsaved.
-   * Answers the problem or the confirmation to show, or null once saved.
+   * Two steps, so no password goes to a host the user has not checked: the
+   * first only fetches the host key for the user to confirm (with the server
+   * it replaces, and a different key once saved for this address); the
+   * second, with `trust`, signs in held to that key and saves.
    */
   async answerForm(
     requestId: string,
@@ -264,7 +258,7 @@ export class RemoteServers {
     });
   }
 
-  /** Whole or not at all: a temporary file renamed over the list. */
+  /** Renamed into place: a half-written list would lose every server. */
   private write() {
     const file = this.deps.file();
     mkdirSync(dirname(file), { recursive: true });
@@ -274,7 +268,6 @@ export class RemoteServers {
     renameSync(`${file}.tmp`, file);
   }
 
-  /** One `server_*` tool call; the text is the tool's result. */
   async call(
     tool: string,
     args: Record<string, unknown>,
@@ -484,7 +477,7 @@ export class RemoteServers {
     ].join("\n");
   }
 
-  /** A file's bytes, read as root when `sudo` (for one this user cannot read). */
+  /** As root through base64: command output comes as text, in chunks that can split a character. */
   private async read(
     connection: ServerConnection,
     auth: ServerAuth,
@@ -517,9 +510,8 @@ export class RemoteServers {
   }
 
   /**
-   * The file with `oldText` replaced by `newText` and every other byte as it
-   * was: it must appear exactly once, in a file that is plain UTF-8. In a
-   * file with Windows line ends, the texts' line ends are matched to them.
+   * Found exactly once, so an edit never lands in the wrong place. The model
+   * writes \n: in a file with Windows line ends they are matched to it.
    */
   private edited(
     data: Buffer,
@@ -543,9 +535,8 @@ export class RemoteServers {
   }
 
   /**
-   * Backs the file up privately, then writes it whole (see
-   * ServerConnection.writeFile). With `sudo`, both run as root through one
-   * script, keeping the file's owner and mode.
+   * With `sudo` the backup and the write are one root script: the same
+   * temporary-file rename as over SFTP, which root can give the old owner.
    */
   private async writeFile(
     connection: ServerConnection,
@@ -570,9 +561,8 @@ export class RemoteServers {
             args.new_text
           )
         : String(args.content ?? "");
-    // Kept outside the site's folders, readable by this user only: a copy
-    // beside the page would be served to anyone (config.php.bak as text).
-    // The newest few per file are kept.
+    // Outside the site's folders: a copy beside the page would be served to
+    // anyone (config.php.bak as text).
     const stamp = new Date()
       .toISOString()
       .replace(/[-:]/g, "")

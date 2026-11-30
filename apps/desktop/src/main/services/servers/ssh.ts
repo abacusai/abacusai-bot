@@ -1,18 +1,14 @@
 /**
- * One SSH connection to a user's server: in-process ssh2 (no ssh.exe on
- * Windows), the host key trusted on first use and refused if it changes,
- * commands with a time limit and an output cap, and files over SFTP. Secrets
- * reach only ssh2's authentication and a command's stdin, never its argv.
+ * SSH to a user's server with in-process ssh2: no ssh.exe on Windows, and
+ * secrets reach only ssh2's authentication and a command's stdin, never an
+ * argv a process list would show.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { constants } from "node:os";
 
 import ssh2, { Client, type ConnectConfig, type SFTPWrapper } from "ssh2";
 
-/**
- * A failure worded for the agent to pass on (in the user's language). `kind`
- * names it for the form card, which shows it translated (servers.errors.*).
- */
+/** `kind` lets the form show the failure translated (servers.errors.*). */
 export type ServerErrorKind =
   | "auth"
   | "notFound"
@@ -102,7 +98,7 @@ export interface RunResult {
   timedOut: boolean;
 }
 
-/** Keeps the start and the end of long output, and says what was left out. */
+/** Long output keeps its start and end: errors are usually at one of them. */
 class Capped {
   private head = "";
   private tail = "";
@@ -129,9 +125,8 @@ class Capped {
 }
 
 /**
- * The key as ssh2 will use it, checked before anything connects: a PuTTY key
- * it cannot read says how to convert it, a passphrase typed for a key that
- * has none is dropped, and a wrong or missing passphrase or a non-key says so.
+ * Checked before connecting, so a bad key is told before the user is asked
+ * to trust the host. A passphrase typed for a key that has none is dropped.
  */
 export const checkedAuth = (auth: ServerAuth, name: string): ServerAuth => {
   if (!auth.key) return auth;
@@ -172,8 +167,8 @@ export class ServerConnection {
   ) {}
 
   /**
-   * The server's host key, and nothing else: no password or key is offered,
-   * so a server the user has not checked yet learns nothing from them.
+   * The server's host key only: no password or key is offered, so a server
+   * the user has not checked yet (an impostor, say) learns nothing.
    */
   static probe(name: string, address: ServerAddress): Promise<string> {
     const client = new Client();
@@ -203,10 +198,7 @@ export class ServerConnection {
     }).finally(() => client.end());
   }
 
-  /**
-   * Signs in to a server whose host key is `trusted` (saved, or confirmed by
-   * the user on the form); any other key is refused before any secret is sent.
-   */
+  /** Any key but `trusted` is refused before a secret is sent. */
   static open(
     name: string,
     address: ServerAddress,
@@ -233,7 +225,7 @@ export class ServerConnection {
     };
     return new Promise((resolve, reject) => {
       client.once("ready", () => resolve(new ServerConnection(client, name)));
-      // \`on\`: ssh2 can report a second error after the first (or after
+      // `on`: ssh2 can report a second error after the first (or after
       // ready), and an unheard one would crash the app.
       client.on("error", (error) =>
         reject(
@@ -256,11 +248,9 @@ export class ServerConnection {
   }
 
   /**
-   * Runs `command` through `sh -c` with `input` on stdin, stopped after
-   * `seconds`: by GNU `timeout` where the server has it, else by a shell
-   * watchdog that ends the command's whole tree (BusyBox's `timeout` has no
-   * -k on older versions and leaves children running; macOS has none).
-   * Output (stdout and stderr together) is capped to `cap` characters.
+   * GNU `timeout` where the server has it, else a shell watchdog that ends
+   * the command's whole tree: BusyBox's `timeout` has no -k before 1.36 and
+   * leaves children running after; macOS has none.
    */
   run(
     command: string,
@@ -334,10 +324,7 @@ export class ServerConnection {
     });
   }
 
-  /**
-   * An SFTP session for `use`, ended after it; a server that stops
-   * answering is given up on after a minute instead of holding the tool.
-   */
+  /** A server that stops answering mid-SFTP must not hold the tool forever. */
   private async withSftp<T>(
     use: (sftp: SFTPWrapper) => Promise<T>
   ): Promise<T> {
@@ -394,12 +381,11 @@ export class ServerConnection {
   }
 
   /**
-   * Writes the whole file at once: a temporary file beside it with the old
-   * one's owner, group and mode, then renamed over it, so a dropped
-   * connection or a full disk never leaves half a page. A link is written
-   * through to the file it points at. Where the folder takes no new file,
-   * the owner cannot be kept or the server has no atomic rename, the file is
-   * written in place (which keeps its owner and mode).
+   * Through a temporary file renamed over the old one, so a dropped
+   * connection or a full disk never leaves half a page. It gets the old
+   * owner first: deploy:www-data turning into deploy:deploy breaks a site.
+   * Where the folder takes no new file, the owner cannot be given or the
+   * server has no atomic rename, it is written in place (which keeps both).
    */
   writeFile(path: string, data: string): Promise<void> {
     return this.withSftp(async (sftp) => {
@@ -450,7 +436,7 @@ export class ServerConnection {
     });
   }
 
-  /** A new file only this user can read, by a path relative to their home. */
+  /** For sudo writes: the text reaches root through a file only this user reads. */
   putPrivate(path: string, data: string): Promise<void> {
     return this.withSftp(
       (sftp) =>
@@ -467,7 +453,6 @@ export class ServerConnection {
   }
 }
 
-/** One POSIX shell word. */
 export const shQuote = (value: string): string =>
   `'${value.replaceAll("'", `'\\''`)}'`;
 
