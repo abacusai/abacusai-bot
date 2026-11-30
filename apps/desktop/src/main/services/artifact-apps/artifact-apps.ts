@@ -638,7 +638,7 @@ const pageTitle = (path: string): string | null => {
   } catch {
     return null;
   }
-  const text = /<title[^>]*>([^<]{1,120})<\/title>/i
+  const text = /<title[^>]*>([^<]{1,2000})<\/title>/i
     .exec(html)?.[1]
     ?.replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -647,7 +647,11 @@ const pageTitle = (path: string): string | null => {
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
-  return text || null;
+  // A long title is shortened (whole characters), not dropped for the folder's name.
+  const chars = [...(text ?? "")];
+  return chars.length > 80
+    ? `${chars.slice(0, 79).join("").trimEnd()}…`
+    : text || null;
 };
 
 /** A name no other installed app has: launchers side by side stay apart. */
@@ -1777,12 +1781,25 @@ export const openInstalledAppWindow = (
 
   const partition = `persist:artifact-app-${id}`;
   const appSession = session.fromPartition(partition);
-  // No powers in v1 (camera, notifications, ...) but full screen.
-  appSession.setPermissionRequestHandler((_wc, permission, callback) =>
-    callback(permission === "fullscreen")
+  // No powers in v1 (camera, notifications, reading the clipboard, ...)
+  // beyond what a plain page does: full screen, pointer lock (games) and
+  // writing to the clipboard (a Copy button).
+  const allowed = new Set([
+    "fullscreen",
+    "pointerLock",
+    "clipboard-sanitized-write",
+  ]);
+  appSession.setPermissionRequestHandler(
+    (_wc, permission, callback, details) => {
+      // A mailto: or tel: link asks this: the user's mail or phone app opens,
+      // as a web link does (openOutside: right after a click, rate-limited).
+      if (permission === "openExternal" && "externalURL" in details)
+        openOutside(details.externalURL ?? "");
+      callback(allowed.has(permission));
+    }
   );
-  appSession.setPermissionCheckHandler(
-    (_wc, permission) => permission === "fullscreen"
+  appSession.setPermissionCheckHandler((_wc, permission) =>
+    allowed.has(permission)
   );
   // A download asks where to save it, starting in Downloads.
   appSession.on("will-download", (_event, item) =>
@@ -1880,7 +1897,8 @@ export const openInstalledAppWindow = (
   });
   const openOutside = (url: string): void => {
     const now = Date.now();
-    if (!/^https?:\/\//.test(url) || now - lastInput > 1500) return;
+    if (!/^(https?:\/\/|mailto:|tel:)/.test(url) || now - lastInput > 1500)
+      return;
     if (now - lastOpened < 2000) return;
     lastOpened = now;
     void shell.openExternal(url);
@@ -1898,10 +1916,25 @@ export const openInstalledAppWindow = (
   // gets none by itself); F11 toggles it as in a browser, Esc leaves it.
   contents.on("enter-html-full-screen", () => window.setFullScreen(true));
   contents.on("leave-html-full-screen", () => window.setFullScreen(false));
+  // A browser's keys (the Mac menu has them): reload, close, zoom.
   contents.on("before-input-event", (event, input) => {
-    if (input.type !== "keyDown" || input.key !== "F11") return;
+    if (input.type !== "keyDown") return;
+    const ctrl = input.control && !input.alt && !input.meta;
+    const key = input.key.toLowerCase();
+    const zoom = (by: number | null): void => {
+      contents.setZoomLevel(
+        by == null ? 0 : Math.max(-3, Math.min(5, contents.getZoomLevel() + by))
+      );
+    };
+    if (input.key === "F11") window.setFullScreen(!window.isFullScreen());
+    else if (process.platform === "darwin") return;
+    else if (input.key === "F5" || (ctrl && key === "r")) contents.reload();
+    else if (ctrl && key === "w") window.close();
+    else if (ctrl && (key === "=" || key === "+")) zoom(0.5);
+    else if (ctrl && key === "-") zoom(-0.5);
+    else if (ctrl && key === "0") zoom(null);
+    else return;
     event.preventDefault();
-    window.setFullScreen(!window.isFullScreen());
   });
   contents.on("page-title-updated", (event) => {
     event.preventDefault();

@@ -85,8 +85,8 @@ export const installArtifactAppPreload = (): void => {
     protocol === "file:" ||
     (protocol === "http:" && LOCAL_HOSTS.has(hostname));
   if (!ours) return;
-  // alert, confirm and prompt ask main (app-dialogs.ts), print too; a page
-  // in the agent's own browser keeps Chromium's alert and confirm.
+  // alert, confirm and prompt ask main (app-dialogs.ts), print too; when the
+  // agent's own browser set one off, alert and confirm stay Chromium's.
   contextBridge.executeInMainWorld({
     func: (
       ask: (

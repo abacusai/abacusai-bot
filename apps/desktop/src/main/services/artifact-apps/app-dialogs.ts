@@ -3,9 +3,9 @@
  * preload (artifact-app.ts). Electron has no prompt() (it throws), titles its
  * own boxes with the bot's name, and window.print() in a view could freeze
  * the page on Windows. Each box is parented to the page's window and titled
- * with its name. In the agent's own browser alert and confirm stay Chromium's
- * (its tools answer those), and a prompt or print the agent set off is
- * answered at once, so its test never waits on a window.
+ * with its name. A box the agent's own browser set off (in the chat preview)
+ * is not shown: alert and confirm stay Chromium's (its tools answer those),
+ * a prompt gets null and a print nothing, so its test never waits on one.
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,7 +20,7 @@ import {
 } from "electron";
 
 import { nativeT } from "../config/native-language";
-import { agentDrives, agentJustActed } from "./store";
+import { agentJustActed } from "./store";
 
 /** The window that shows `contents` (a view in it). */
 const windowOf = (contents: WebContents): BaseWindow | undefined =>
@@ -128,7 +128,12 @@ export const serveDialogs = (contents: WebContents): void => {
         });
         return;
       }
-      if (agentDrives(contents) || (kind !== "alert" && kind !== "confirm")) {
+      // The agent's own browser answers its alerts and confirms itself; a
+      // person clicking in the chat preview gets this box, as in the window.
+      if (
+        agentJustActed(contents) ||
+        (kind !== "alert" && kind !== "confirm")
+      ) {
         event.returnValue = { native: true };
         return;
       }
@@ -167,9 +172,11 @@ export const serveDialogs = (contents: WebContents): void => {
     if (event.senderFrame !== contents.mainFrame || agentJustActed(contents))
       return;
     contents.print({ silent: false }, (ok, reason) => {
-      if (ok || reason === "cancelled") return;
-      // No printer or no dialog here: the page as a PDF, opened to print.
-      console.warn("[installed-app] print failed:", reason);
+      if (ok) return;
+      console.warn("[installed-app] print did not finish:", reason);
+      // Only when there is no printer to print on ("Failed to enumerate
+      // printers"): the page as a PDF, opened to print. Never on a Cancel.
+      if (/cancel/i.test(reason) || !/printer/i.test(reason)) return;
       const name = (windowOf(contents)?.getTitle() || "page").replace(
         /[\\/:*?"<>|]+/g,
         "-"

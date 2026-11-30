@@ -40,15 +40,24 @@ const launchCommand = (): string[] => {
 };
 
 /** A name every OS takes as a file name. */
-const fileName = (title: string): string =>
-  title
-    // Control characters are no part of a file name.
-    // oxlint-disable-next-line no-control-regex
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[. ]+$/, "")
-    .slice(0, 80) || "App";
+const fileName = (title: string): string => {
+  const name = [
+    ...title
+      // Control characters are no part of a file name.
+      // oxlint-disable-next-line no-control-regex
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ]
+    // Whole characters (an emoji is two), and no dot or space at the end.
+    .slice(0, 80)
+    .join("")
+    .replace(/[. ]+$/, "");
+  // Windows keeps these names for devices ("CON.lnk" cannot be made).
+  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(name)
+    ? `${name} app`
+    : name || "App";
+};
 
 const linuxDesktopFile = (id: string): string =>
   join(
