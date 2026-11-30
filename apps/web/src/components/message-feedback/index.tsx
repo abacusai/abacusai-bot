@@ -132,18 +132,22 @@ export const useThreadHasThumb = (threadId: string): boolean => {
 /**
  * A thumb is sent once the clicks stop: the pressed thumb follows each click
  * at once, and only where it settles goes out, nothing when that is what the
- * server already holds. Ten alternating clicks once sent ten ratings.
+ * server already holds. Rapid clicks would otherwise each send a rating.
  */
-let settleMs = 1500;
-/** Tests: how long a thumb waits for the clicks to stop (0: next tick). */
-export const setFeedbackSettleMs = (ms: number): void => {
-  settleMs = ms;
-};
-const settling = new Map<string, ReturnType<typeof setTimeout>>();
+export const FEEDBACK_SETTLE_MS = 1500;
+const settling = new Map<
+  string,
+  { timer: ReturnType<typeof setTimeout>; send: () => void }
+>();
 const stopSettling = (key: string): void => {
-  clearTimeout(settling.get(key));
+  clearTimeout(settling.get(key)?.timer);
   settling.delete(key);
 };
+// Closing or reloading the window sends what is still waiting.
+if (typeof window !== "undefined")
+  window.addEventListener("pagehide", () => {
+    for (const { send } of settling.values()) send();
+  });
 
 /** Tests: forget every reply's feedback state. */
 export const clearFeedbackStates = (): void => {
@@ -221,21 +225,23 @@ export const MessageFeedback = ({
 
   const rate = (next: Rating): void => {
     if (status === "sending") return;
-    // Pressed but not held and not waiting to go: its send failed, so the
-    // thumb sends it again, now.
-    if (rating === next && held !== next && !settling.has(key)) {
+    // Its send failed: the pressed thumb sends it again, now. (A failed
+    // clear shows the held thumb; clicking it clears again, below.)
+    if (rating === next && unsent && held !== next) {
       submit(next, typed);
       return;
     }
     writeState(key, { rating: rating === next ? null : next, status: "idle" });
     stopSettling(key);
     const settle = (): void => {
-      settling.delete(key);
+      stopSettling(key);
       const settled = readState(key);
       if (settled.rating !== settled.held) submit(settled.rating ?? "clear");
     };
-    if (settleMs === 0) settle();
-    else settling.set(key, setTimeout(settle, settleMs));
+    settling.set(key, {
+      timer: setTimeout(settle, FEEDBACK_SETTLE_MS),
+      send: settle,
+    });
   };
 
   return (

@@ -10,7 +10,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { setFeedbackSettleMs } from "#renderer/components/message-feedback";
 import {
   clearFeedbackStates,
   MessageFeedback,
@@ -23,12 +22,13 @@ import {
 
 import * as b from "../fixtures/builders";
 import { FakeRelay } from "../fixtures/relay";
-import { renderRelay } from "../testing";
+import { renderRelay, settleThumbs } from "../testing";
 import { HOVER_INTENT_MS, preferTraySide } from "./message-actions";
 import { composeReply } from "./reply";
 
-// Thumbs here are sent at once; the wait for clicks to stop has its own test.
-setFeedbackSettleMs(0);
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 let current: Awaited<ReturnType<typeof renderRelay>> | null = null;
 let afterRoot: (() => void) | null = null;
@@ -675,6 +675,7 @@ it.skip("jumps to an unmounted original without exceeding the transcript row bud
 });
 
 it("right-click offers the bot's feedback, sharing its state with the hover menu", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   clearFeedbackStates();
   const send = vi.fn(async (_id: string, _rating: string) => ({
     ok: true as const,
@@ -706,6 +707,7 @@ it("right-click offers the bot's feedback, sharing its state with the hover menu
   within(context).getByRole("button", { name: "Bad response" });
   expect(good.getAttribute("aria-pressed")).toBe("false");
   fireEvent.click(good);
+  settleThumbs();
   expect(send).toHaveBeenLastCalledWith("up", undefined);
   await waitFor(() => expect(good.getAttribute("aria-pressed")).toBe("true"));
   // The comment flow opens from the same control.
@@ -723,6 +725,7 @@ it("right-click offers the bot's feedback, sharing its state with the hover menu
 });
 
 it("sessions carry one action row per assistant turn, at its end, with the turn's prose", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const relay = new FakeRelay({
     history: [
       { id: "u1", role: "user", parts: [{ type: "text", content: "first" }] },
@@ -785,6 +788,7 @@ it("sessions carry one action row per assistant turn, at its end, with the turn'
   expect(writeText).toHaveBeenCalledWith("**Hello** there\n\nSecond message");
   // Rating keys on the turn's last assistant message.
   fireEvent.click(within(first).getByRole("button", { name: "Good response" }));
+  settleThumbs();
   expect(send).toHaveBeenCalledWith("b", "up");
   // Each user message has its Copy directly under its bubble.
   const userRow = document
@@ -955,6 +959,7 @@ it("allows selection through the context-menu trigger and preserves it on action
 it.each(["bot", "session"] as const)(
   "%s: a reply that opens with thinking is rated by its text, through success, failure, retry, switch and clear",
   async (skin) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     clearFeedbackStates();
     const reply = {
       id: "r",
@@ -1020,11 +1025,13 @@ it.each(["bot", "session"] as const)(
       }) as HTMLTextAreaElement;
 
     fireEvent.click(thumb("Good response"));
+    settleThumbs();
     await status("Thanks for the feedback");
     expect(send).toHaveBeenLastCalledWith("r#1", "up", undefined);
     expect(field().placeholder).toBe("What did you like?");
 
     fireEvent.click(thumb("Bad response"));
+    settleThumbs();
     await waitFor(() =>
       expect(thumb("Bad response").getAttribute("aria-pressed")).toBe("true")
     );
@@ -1056,11 +1063,13 @@ it.each(["bot", "session"] as const)(
 
     // Switch back to up, then withdraw it.
     fireEvent.click(thumb("Good response"));
+    settleThumbs();
     await waitFor(() =>
       expect(send).toHaveBeenLastCalledWith("r#1", "up", undefined)
     );
     await status("Thanks for the feedback");
     fireEvent.click(thumb("Good response"));
+    settleThumbs();
     await waitFor(() =>
       expect(send).toHaveBeenLastCalledWith("r#1", "clear", undefined)
     );

@@ -672,18 +672,13 @@ export const makeDocument = async (opts: {
   let relief = 0;
   let prints = 0;
   const briefNumbers = briefValues(opts.brief);
-  // A how-to the bot writes from general knowledge keeps its numbers (a
-  // router guide lost 192.168.1.1 and the 2.4/5 GHz bands, 30 Nov); the
-  // check stays on once the user's words or files give a figure.
-  const request = opts.request ?? opts.brief;
-  const howTo =
-    (opts.ask.howTo === true ||
-      /\b(how[- ]to|step[- ]by[- ]step|guide|tutorial|explainer|instructions|walkthrough)\b/i.test(
-        request
-      )) &&
-    // The user's words and files: the facts before what the bot read.
-    briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0]!).length === 0;
-  const checkFacts = opts.ask.genre !== "teaching" && !howTo;
+  // A how-to the bot writes from general knowledge keeps its general numbers
+  // (a router's address, its bands). The check stays on once anything gives
+  // a figure: the user's words or files, or what the bot read.
+  const [given = "", read = ""] = (opts.facts ?? opts.brief).split(READ_MARK);
+  const general =
+    opts.ask.howTo && briefFigures(given).length === 0 && read.trim() === "";
+  const checkFacts = opts.ask.genre !== "teaching" && !general;
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);

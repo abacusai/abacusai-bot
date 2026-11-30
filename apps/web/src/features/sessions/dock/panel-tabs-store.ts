@@ -15,7 +15,7 @@ export interface PanelTab {
   sessionId?: string;
   shell?: import("@abacus-ai/contract/terminal-shells").TerminalShellId;
   url?: string;
-  /** When the agent last presented this page: a tab already showing it reloads. */
+  /** Counts the agent presenting this page: each new one reloads its open tab. */
   presented?: number;
 }
 export interface PanelTabs {

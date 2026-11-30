@@ -16,7 +16,7 @@ export type Ask = {
    */
   genre: "teaching" | "form" | "report";
   /** The bot set how_to: a guide it writes from general knowledge, in any language. */
-  howTo?: boolean;
+  howTo: boolean;
   /**
    * A paper someone fills in (a quiz, worksheet, test): printed plainly, the
    * questions and answer space first (round 4: "for a quiz there is no need
@@ -101,6 +101,7 @@ export const readAsk = (brief: string): Ask => {
 
   return {
     genre,
+    howTo: false,
     plain:
       genre === "teaching" &&
       /\b(quiz(zes)?|worksheets?|tests?|exams?|exam paper|homework|answer sheet)\b/i.test(

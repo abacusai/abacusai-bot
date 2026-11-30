@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { printFailure, visibleWords } from "./docs-system-task.js";
+import { htmlOf, printFailure, visibleWords } from "./docs-system-task.js";
 
 // Round 4 (bot u01): text printed over the cards. A last print that still
 // draws text over text hands over no file, and says why, rather than a broken
@@ -27,12 +27,33 @@ describe("a document whose last print failed", () => {
 });
 
 describe("visibleWords", () => {
-  it("counts a probe page as a few words, not a document (30 Nov)", () => {
+  it("counts a probe page as a few words, not a document", () => {
     const probe =
       '<!doctype html><html><head><title>Test</title><link rel="stylesheet" href="system.css"><style>p{color:red}</style></head>' +
       '<body class="doc"><p class="kicker">Kicker</p><h1>Title</h1><p>Hello</p></body></html>';
     expect(visibleWords(probe)).toBe(3);
     const guide = `<body class="doc"><h1>How to make Dariacore</h1><ol class="steps">${"<li>Chop the sample into short slices and pitch them up.</li>".repeat(5)}</ol></body>`;
     expect(visibleWords(guide)).toBeGreaterThan(25);
+  });
+
+  it("counts Chinese by word, not by space", () => {
+    const notice =
+      "<body><h1>停水通知</h1><p>因管道维修，本小区将于明天上午八点至下午五点停止供水。请各位居民提前做好储水准备，给您带来的不便，敬请谅解。</p></body>";
+    expect(visibleWords(notice)).toBeGreaterThan(25);
+  });
+});
+
+describe("htmlOf", () => {
+  const page = "<!doctype html><html><body><h1>Guide</h1></body></html>";
+  it("unwraps a fenced page, with or without prose around it", () => {
+    expect(htmlOf("```html\n" + page + "\n```")).toBe(page + "\n");
+    expect(htmlOf("Here it is:\n```html\n" + page + "\n```\nDone.")).toBe(
+      page + "\n"
+    );
+  });
+  it("keeps a page that shows an HTML example in a fence", () => {
+    const withExample =
+      "<html><body><p>Write this:</p><pre>```html\n<b>bold</b>\n```</pre></body></html>";
+    expect(htmlOf(withExample)).toBe(withExample);
   });
 });
