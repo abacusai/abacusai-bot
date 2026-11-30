@@ -101,7 +101,6 @@ export const installArtifactAppPreload = (): void => {
       print: (gesture: boolean) => void
     ) => {
       const own = { alert: window.alert, confirm: window.confirm };
-      // The page's own user gesture (a real click or key), as the browser sees it.
       const gesture = (): boolean =>
         navigator.userActivation?.isActive === true;
       const text = (v: unknown): string => (v === undefined ? "" : String(v));

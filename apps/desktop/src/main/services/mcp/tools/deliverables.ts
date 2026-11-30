@@ -38,11 +38,7 @@ const FILE_CHECK = [
   "workbook, unfilled blanks) is listed. A translated strings file is compared with its",
   "source: give translatedFrom. Fix what it lists before you call the work done.",
 ].join("\n");
-/**
- * A page that keeps what people enter: the app backs its localStorage with a
- * store on the user's disk, shared by the preview and the installed app
- * (artifact-apps/store.ts), and it starts empty.
- */
+/** The app backs a page's localStorage with a store on disk (artifact-apps/store.ts). */
 const KEEPS_DATA = [
   "A page that keeps what people enter (a tracker, ledger, list, planner, a game's",
   "progress) saves it with localStorage: read on load, write on every change, keep the",

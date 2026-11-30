@@ -856,7 +856,6 @@ const printedSourceOf = async (file: string): Promise<string | null> => {
     : null;
 };
 
-/** A presented page that can become an app: a local URL or an html file. */
 const isPageItem = (item: { target: string; isUrl: boolean }): boolean =>
   item.isUrl ? isLoopbackUrl(item.target) : /\.html?$/i.test(item.target);
 
@@ -2501,7 +2500,6 @@ export class McpAgentToolsServer extends McpHttpServer {
         const kept = await this.options
           .presentPage(
             page.target,
-            // Each page's own kind, else the call's.
             page.kind ??
               (typeof args.kind === "string" ? args.kind : undefined),
             callerSession ?? null,

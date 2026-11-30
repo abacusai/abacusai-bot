@@ -52,9 +52,7 @@ import {
 import { artifactStressRows } from "./gallery";
 import { ArtifactThumbnail } from "./thumbnail";
 import { useArtifactWindow } from "./use-artifact-window";
-/** A page row's key for its app status: its chat and its page. */
 const rowKey = (a: ArtifactRow): string => `${a.sessionId}\t${a.location}`;
-/** A kept app's own row (from the host's registry), by this id prefix. */
 const KEPT_ROW = "kept-app::";
 type KeptApp = {
   id: string;
@@ -408,7 +406,6 @@ export const ArtifactsPage = ({
   const failed = (error: unknown) =>
     // The host's reason (too big, ...) is written for the user.
     showError((error instanceof Error && error.message) || t("phase5.failed"));
-  /** A page's app: Open, Install or Uninstall, Delete; Send a copy for any page. */
   const appActions = (a: ArtifactRow) => {
     const own = a.id.startsWith(KEPT_ROW)
       ? kept.find((k) => k.id === a.id.slice(KEPT_ROW.length))
@@ -547,7 +544,6 @@ export const ArtifactsPage = ({
       ))}
     </div>
   );
-  /** One artifact's card or row (the "Your apps" section and the list share it). */
   const renderCard = (a: ArtifactRow) => (
     <ContextMenu key={a.id}>
       <ContextMenuTrigger

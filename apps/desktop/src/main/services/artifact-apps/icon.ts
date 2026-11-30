@@ -48,10 +48,6 @@ const firstLetter = (title: string): string | null => {
 
 const latin = (letter: string): boolean => /^\p{Script=Latin}/u.test(letter);
 
-/**
- * Two Latin initials: the first letters of the first two words, or the first
- * two letters of a one-word name; else null.
- */
 const initials = (title: string): [string, string] | null => {
   const words = title.match(/\p{L}[\p{L}\p{M}'’-]*/gu) ?? [];
   const pair =
@@ -63,9 +59,8 @@ const initials = (title: string): [string, string] | null => {
 };
 
 /**
- * The fonts the app ships (decks/fonts), as base64 by family: Inter Tight for
- * Latin, so every OS draws the same letters; Noto Sans for Devanagari and
- * Arabic. Read once; none when the folder is missing (system fonts then).
+ * The fonts the app ships (decks/fonts): Inter Tight for Latin, so every OS
+ * draws the same letters; Noto Sans for Devanagari and Arabic.
  */
 let iconFonts: Array<[string, string]> | null = null;
 const shippedFonts = (): Array<[string, string]> => {
@@ -183,7 +178,6 @@ const systemGlyph = async (letter: string): Promise<Buffer | null> => {
   }
 };
 
-/** The icon as PNG bytes. */
 export const appIconPng = async (title: string): Promise<Buffer> => {
   const letters = initials(title);
   const letter = firstLetter(title);
@@ -235,7 +229,6 @@ export const pngToIco = (png: Buffer): Buffer => {
   return Buffer.concat([header, png]);
 };
 
-/** One 256px PNG in an ICNS container ('ic08'), for a macOS launcher. */
 export const pngToIcns = (png: Buffer): Buffer => {
   const entry = Buffer.alloc(8);
   entry.write("ic08", 0, "ascii");

@@ -10,7 +10,6 @@
  *   <root>/<id>/data/store.json        the data
  *   <root>/<id>/data/backups/<day>.json the data as it was before that day's
  *                                       first change; the last 7 days kept
- *   <root>/<id>/data/imported          the page's old localStorage was read in
  */
 import {
   closeSync,
@@ -37,13 +36,9 @@ const FLUSH_MS = 250;
 
 let rootDir = "";
 let onFull: (id: string) => void = () => undefined;
-/** How a view is reloaded (artifact-apps: what the user was typing kept). */
+/** artifact-apps' reload keeps what the user was typing. */
 let reloadView = (view: WebContents): void => view.reload();
 
-/**
- * Set once by artifact-apps.ts: where installed apps keep their files, who
- * tells the user when a write is refused for size, and how a view reloads.
- */
 export const setStoreRoot = (
   root: string,
   full: (id: string) => void = () => undefined,
@@ -138,13 +133,11 @@ const load = (id: string): Store => {
   return store;
 };
 
-/** No data saved yet (or none left). */
 export const storeIsEmpty = (id: string): boolean =>
   Object.keys(load(id)).length === 0;
 
 const backupsDir = (id: string): string => join(dataDir(id), "backups");
 
-/** The backup files, oldest first (none yet: an empty list). */
 const backupDays = (id: string): string[] => {
   try {
     return readdirSync(backupsDir(id))
@@ -167,7 +160,6 @@ const backup = (id: string): void => {
     rmSync(join(dir, old), { force: true });
 };
 
-/** When the data was last backed up, or null before its first backup. */
 export const lastBackupAt = (id: string): Date | null => {
   const newest = backupDays(id).at(-1);
   try {
@@ -202,7 +194,6 @@ const validKey = (key: unknown): string => {
   return key;
 };
 
-/** Every view showing a page with a store, by app id. */
 const viewers = new Map<string, Set<WebContents>>();
 /** Views whose page read data another view has changed since. */
 const stale = new WeakSet<WebContents>();
@@ -238,11 +229,9 @@ export const agentCommand = async <T>(
   }
 };
 
-/** A view the agent's browser drives too (the chat preview). */
 export const agentDrives = (contents: WebContents): boolean =>
   agentReachable.has(contents);
 
-/** The agent's browser is sending this view an input or script right now. */
 export const agentActing = (contents: WebContents): boolean =>
   agentReachable.has(contents) && agentCommands.has(contents.id);
 
@@ -269,7 +258,6 @@ const write = (
   id: string,
   from: WebContents,
   change: (s: Store) => void,
-  /** The page's own user gesture came with it. */
   gesture: boolean
 ) => {
   // A view still showing data another view has changed since: its write
@@ -301,7 +289,6 @@ const write = (
   const byAgent =
     testRuns > 0 && agentDrives(from) && (agentActing(from) || !gesture);
   if (byAgent) {
-    // The agent's test rows: put back when its run ends.
     if (!beforeTest.has(id)) beforeTest.set(id, new Map());
     const kept = beforeTest.get(id)!;
     for (const key of changed) if (!kept.has(key)) kept.set(key, old[key]);
@@ -320,9 +307,8 @@ const write = (
 };
 
 /**
- * Serves the store on `contents`' own IPC. `idOf` names the app the view's
- * page belongs to right now (from its URL), or null: a view showing anything
- * else gets nothing, and the id is never taken from the page.
+ * `idOf` names the app from the view's URL, or null: the id is never taken
+ * from the page.
  */
 export const serveStore = (
   contents: WebContents,
@@ -361,9 +347,7 @@ export const serveStore = (
     return id;
   };
 
-  // The page's start: its localStorage as the store holds it (null: not a
-  // page with a store). The first time, what the page had kept in its own
-  // localStorage is read in.
+  // null tells the preload this page has no store.
   contents.ipc.on("artifact-app:ls-load", (event) => {
     const id = appOf(event);
     if (id == null) {
@@ -435,7 +419,7 @@ export const serveStore = (
   );
 };
 
-/** A page's old localStorage, read in at keep time; what the store has wins. */
+/** Read in at keep time; what the store has wins. */
 export const importLocalStorage = (id: string, native: unknown): void => {
   if (native == null || typeof native !== "object") return;
   const store = load(id);
@@ -456,7 +440,6 @@ export const importLocalStorage = (id: string, native: unknown): void => {
 /** Apps whose data was deleted: a closing window's last save is dropped. */
 const deleted = new Set<string>();
 
-/** Removes an app's data for good (uninstall, "Also delete its data"). */
 export const deleteStore = (id: string): void => {
   deleted.add(id);
   clearTimeout(timers.get(id));

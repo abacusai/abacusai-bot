@@ -39,11 +39,9 @@ const launchCommand = (): string[] => {
     : [process.execPath];
 };
 
-/** A name every OS takes as a file name. */
 export const safeFileName = (title: string): string => {
   const name = [
     ...title
-      // Control characters are no part of a file name.
       // oxlint-disable-next-line no-control-regex
       .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
       .replace(/\s+/g, " ")
@@ -74,9 +72,8 @@ const plistEscape = (text: string): string =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
- * The app's icon file in `dir` ("png" or "ico"), or null. Its name carries a
- * hash of the icon, so a new icon is a new path: Windows caches icons by path
- * and would keep showing the old one.
+ * Icon files carry a hash of the icon, so a new icon is a new path: Windows
+ * caches icons by path and would keep showing the old one.
  */
 export const iconFile = (dir: string, ext: "png" | "ico"): string | null => {
   try {
@@ -89,21 +86,15 @@ export const iconFile = (dir: string, ext: "png" | "ico"): string | null => {
   }
 };
 
-/** Every icon file the app had. */
 export const removeIconFiles = (dir: string): void => {
   try {
     for (const name of readdirSync(dir))
       if (/^icon(-[0-9a-f]+)?\.(png|ico)$/.test(name))
         rmSync(join(dir, name), { force: true });
-  } catch {
-    // No folder: nothing to remove.
-  }
+  } catch {}
 };
 
-/**
- * Writes the app's launcher entries and icons into `dir`; returns every path
- * it made, for removal later.
- */
+/** Returns every path it made, for removal later. */
 export const writeLaunchers = async (
   entry: LauncherApp,
   dir: string

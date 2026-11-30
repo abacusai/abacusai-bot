@@ -113,14 +113,12 @@ export const APP_SCHEME = "abacus-app";
 export interface InstalledApp {
   id: string;
   title: string;
-  /** The folder the agent made the page in, and the page in it. */
   dir: string;
   entry: string;
   /** Made by the `artifact` tool: its versions folder is not copied. */
   artifact: boolean;
   /** "page": a page with no files of its own beside it, copied alone. */
   copies?: "page" | "folder";
-  /** The chat it was made in, for "Edit in a chat". */
   sessionId: string | null;
   installedAt: string;
   versions: number[];
@@ -158,12 +156,9 @@ export interface InstalledApp {
 }
 
 export interface AppsDeps {
-  /** The folder a chat works in, or null. */
   workspaceOf(sessionId: string): string | null;
   funnel(step: string, detail?: string): void;
-  /** Opens a chat in the main window. */
   openChat(sessionId: string): void;
-  /** The last app window closed. */
   onAllClosed(): void;
   /** An app was installed or uninstalled: the main window's buttons follow. */
   changed(): void;
@@ -189,7 +184,6 @@ const versionDir = (id: string, n: number): string =>
 
 const APP_LINK = /^abacusaibot:\/\/app\/?\?id=([a-f0-9]{16})$/i;
 
-/** The app id a launcher link asks for, or null when it is not one. */
 export const artifactAppLinkId = (raw: string | null): string | null =>
   raw == null ? null : (APP_LINK.exec(raw.trim())?.[1]?.toLowerCase() ?? null);
 
@@ -205,7 +199,6 @@ const realDir = (dir: string): string => {
   }
 };
 
-/** `inner` is `outer` or inside it. */
 const within = (outer: string, inner: string): boolean => {
   // Windows paths ignore case: C: and c: name one drive.
   const fold = (p: string) =>
@@ -289,17 +282,14 @@ export const installedApps = (): InstalledApp[] =>
 
 const hasLauncher = (entry: InstalledApp): boolean => entry.installed;
 
-/** Kept and installed apps, for the main window's list. */
 export const appsList = (): Array<{
   id: string;
   title: string;
   installed: boolean;
-  /** The page it was kept from, as presented by path. */
   page: string;
   sessionId: string | null;
   installedAt: string;
   updatedAt: string;
-  /** A newer app lives at its page now: listed by id, never matched by path. */
   detached: boolean;
   kind: "app" | "site";
   openedAt: string | null;
@@ -341,7 +331,6 @@ export interface AgentApp {
   entry: string;
   installed: boolean;
   changedAt: string;
-  /** Its folder was gone: the newest kept version was put back there. */
   restored: boolean;
   /** It could not be put back, in words for the agent. */
   problem?: string;
@@ -424,13 +413,11 @@ interface Source {
   dir: string;
   entry: string;
   artifact: boolean;
-  /** The served URL it was presented as, when it was. */
   url: string | null;
 }
 
 const HTML = /\.html?$/i;
 
-/** The page a presented URL or file stands for, or null when none can be installed. */
 const sourceOf = async (target: string): Promise<Source | null> => {
   if (isLoopbackUrl(target)) {
     const dir = previewDirectory(target);
@@ -495,7 +482,6 @@ const installedAppFor = (path: string): InstalledApp | null => {
   return best?.app ?? null;
 };
 
-/** The file a served URL shows, for a folder `serve` is serving now. */
 const servedFile = (url: string): { dir: string; file: string } | null => {
   const dir = servedDirectoryNow(url);
   if (dir == null) return null;
@@ -531,18 +517,14 @@ export const storeIdForUrl = (url: string): string | null => {
       const app = served ? installedAppFor(served.file) : null;
       return app ? app.id : null;
     }
-  } catch {
-    // Not a URL we serve.
-  }
+  } catch {}
   return null;
 };
 
-/** Whether a <webview> or preview about to load `src` is a page with a store. */
 export const isPagePreviewUrl = (src: string): boolean =>
   src.startsWith("file:") && storeIdForUrl(src) != null;
 
 /**
- * Gives a view's page its saved data (store.ts), when the page has one.
  * `agentCanDrive`: the chat's browser, where the agent tests pages too.
  */
 export const servePageStore = (
@@ -581,7 +563,6 @@ const usesFilesBeside = (page: string): boolean => {
   }
 };
 
-/** The files of an app's source: its folder, or its page alone. */
 const sourceFiles = (entry: InstalledApp): SourceFile[] =>
   listFiles(
     entry.dir,
@@ -589,7 +570,6 @@ const sourceFiles = (entry: InstalledApp): SourceFile[] =>
     entry.copies === "page" ? entry.entry : null
   );
 
-/** The files a copy takes: no dot files, node_modules, or an artifact's versions. */
 const listFiles = (
   dir: string,
   artifact: boolean,
@@ -661,7 +641,6 @@ const copyVersion = (
   rmSync(old, { recursive: true, force: true });
 };
 
-/** The page's own <title>, else null. */
 const pageTitle = (path: string): string | null => {
   let html: string;
   try {
@@ -750,8 +729,6 @@ const readOriginStorage = async (
   }
 };
 
-// ---- Install, update, undo, uninstall ---------------------------------------
-
 // ---- Presented pages ---------------------------------------------------------
 
 /**
@@ -802,7 +779,6 @@ const detachOthers = (source: Source, sessionId: string | null): void => {
       detach(entry);
 };
 
-/** The app at this page this chat knows: the live one, else its own older one. */
 const knownAppAt = (
   source: Source,
   sessionId: string | null | undefined
@@ -862,9 +838,7 @@ const kindOfApp = (entry: InstalledApp): "app" | "site" =>
 
 export interface AppStatus {
   installable: boolean;
-  /** Its app's id when it is kept or installed, else null. */
   appId: string | null;
-  /** It has launchers. */
   installed: boolean;
   kind: "app" | "site";
 }
@@ -922,7 +896,6 @@ export const presentPage = async (
       : {}),
     at: presented[key]?.at ?? Date.now(),
   };
-  // The newest 1,000 pages are enough to remember.
   const keys = Object.keys(presented).sort(
     (a, b) => presented[a]!.at - presented[b]!.at
   );
@@ -981,7 +954,6 @@ export const installApp = async (
   return { id, title: entry.title };
 };
 
-/** By its id: the Artifacts page's Install on a kept app. */
 export const installKeptApp = async (id: string): Promise<boolean> => {
   const entry = readRegistry()[id];
   if (!entry) return false;
@@ -999,7 +971,6 @@ const addLaunchers = async (entry: InstalledApp): Promise<void> => {
   deps.changed();
 };
 
-/** A new app: its first copy, its data, and launchers when `launcher`. */
 const registerApp = async (
   source: Source,
   sessionId: string | null,
@@ -1099,7 +1070,6 @@ const registerApp = async (
   return id;
 };
 
-/** Copies the source folder again when the agent changed it. True when it did. */
 const updateFromSource = (id: string): boolean => {
   const entry = readRegistry()[id];
   if (!entry || entry.detached || entry.sourceGoneAt != null) return false;
@@ -1174,7 +1144,6 @@ const writeBack = (
   entry.sourceSig = signature(sourceFiles(entry));
 };
 
-/** Back to the version before the current one; the newer copy goes. */
 export const undoLastChange = (id: string): boolean => {
   const entry = readRegistry()[id];
   if (!entry) return false;
@@ -1226,7 +1195,6 @@ const askKeepData = async (
   return { yes: answer.response === 0, deleteData: answer.checkboxChecked };
 };
 
-/** The app gone from this computer: window, launchers, code; its data when asked. */
 const removeApp = (entry: InstalledApp, deleteData: boolean): void => {
   const id = entry.id;
   windows.get(id)?.close();
@@ -1240,12 +1208,9 @@ const removeApp = (entry: InstalledApp, deleteData: boolean): void => {
     deleteStore(id);
     rmSync(appDir(id), { recursive: true, force: true });
   }
-  // A folder left with nothing in it goes too.
   try {
     rmdirSync(appDir(id));
-  } catch {
-    // Its data is still there.
-  }
+  } catch {}
   saveRegistry();
   deps.changed();
 };
@@ -1283,7 +1248,6 @@ export const uninstallApp = async (
   return true;
 };
 
-/** Asks, then removes a kept or installed app; its data too when ticked. */
 export const deleteApp = async (
   id: string,
   parent?: BaseWindow
@@ -1346,7 +1310,6 @@ const saveCopy = async (
   return true;
 };
 
-/** A presented page (URL or path), or an app's current copy by its id. */
 export const sendCopy = async (
   target: { page: string } | { id: string },
   parent?: BaseWindow
@@ -1372,7 +1335,6 @@ export const sendCopy = async (
   );
 };
 
-/** Saves the app's data where the user picks, as a CSV table or JSON. */
 const exportData = async (id: string, parent: BaseWindow): Promise<void> => {
   const entry = readRegistry()[id];
   if (!entry) return;
@@ -1503,9 +1465,7 @@ const restoreLaunchers = async (): Promise<void> => {
   if (changed) saveRegistry();
   try {
     writeAtomic(marker, version);
-  } catch {
-    // Checked again next start.
-  }
+  } catch {}
 };
 
 // ---- The window --------------------------------------------------------------
@@ -1541,7 +1501,6 @@ const putTyped = (typed: unknown): string => `((t) => {
   if (text(f)) f.focus();
 })(${JSON.stringify(typed)})`;
 
-/** Reloads a view's page, putting back what the user was typing. */
 const reloadKeepingTyped = (contents: WebContents): void => {
   if (contents.isDestroyed()) return;
   void contents
@@ -1569,7 +1528,6 @@ const pageUrl = (entry: InstalledApp): string =>
     .map(encodeURIComponent)
     .join("/")}`;
 
-/** Serves the current copy of app `id` on its own partition. */
 const handleScheme = (appSession: Electron.Session, id: string): void => {
   if (appSession.protocol.isProtocolHandled(APP_SCHEME)) return;
   appSession.protocol.handle(APP_SCHEME, (request) => {
@@ -1612,7 +1570,6 @@ const noticeHtml = (text: string): string =>
     "</span></body>",
   ].join("");
 
-/** "Last backup: <when>", or that there is none yet. */
 const backupLine = (entry: InstalledApp): string => {
   const at = lastBackupAt(entry.id);
   if (at == null) return nativeT("installedAppNoBackupYet");
@@ -1693,7 +1650,6 @@ const missingPage = (title: string): string =>
       `<body style="font:15px system-ui;padding:32px">${nativeT("installedAppMissing").replace(/</g, "&lt;")}</body>`
   )}`;
 
-/** The app windows' menus, again in the language just loaded. */
 export const relabelAppWindows = (): void => {
   for (const id of windows.keys()) refreshMenu(id);
 };
@@ -1711,9 +1667,7 @@ const windowBounds = (id: string): Partial<Rectangle> => {
       saved.y >= area.y - 20 &&
       saved.y < area.y + area.height - 80;
     if (onScreen && saved.width >= 360 && saved.height >= 300) return saved;
-  } catch {
-    // Never opened, or the file is unreadable: the default spot.
-  }
+  } catch {}
   const area = screen.getPrimaryDisplay().workArea;
   const width = Math.min(1040, area.width);
   const height = Math.min(760, area.height);
@@ -1729,12 +1683,9 @@ const windowBounds = (id: string): Partial<Rectangle> => {
 const saveWindowBounds = (id: string, bounds: Rectangle): void => {
   try {
     writeFileSync(join(appDir(id), "window.json"), JSON.stringify(bounds));
-  } catch {
-    // Not kept: the next open uses the default spot.
-  }
+  } catch {}
 };
 
-/** Opens (or focuses) the window of an installed app. False when unknown. */
 export const openInstalledAppWindow = (
   id: string,
   source: "launcher" | "chat" | "list"

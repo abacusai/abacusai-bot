@@ -24,7 +24,6 @@ import { nativeT } from "../config/native-language";
 import { safeFileName } from "./launchers";
 import { agentActing, agentDrives } from "./store";
 
-/** The window that shows `contents` (a view in it). */
 const windowOf = (contents: WebContents): BaseWindow | undefined =>
   BaseWindow.getAllWindows().find(
     (w) =>
@@ -35,7 +34,6 @@ const windowOf = (contents: WebContents): BaseWindow | undefined =>
       )
   );
 
-/** A message box over `parent` when there is one. */
 export const showBox = (
   parent: BaseWindow | undefined,
   options: Electron.MessageBoxOptions
@@ -44,7 +42,6 @@ export const showBox = (
     ? dialog.showMessageBox(parent, options)
     : dialog.showMessageBox(options);
 
-/** The small page that asks for text: resolves to it, or null on Cancel. */
 const ASK = `new Promise((done) => {
   const [message, value, ok, cancel] = ARGS;
   document.title = "";
