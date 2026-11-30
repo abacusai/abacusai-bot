@@ -60,7 +60,10 @@ import {
   PlanPitchList,
   UpgradeDialogHost,
 } from "#renderer/features/upgrade-dialog";
-import { GITHUB_FIRST_TASK } from "#renderer/lib/build-starters";
+import {
+  GITHUB_FIRST_TASK,
+  TOUR_LEAD_STARTER_ID,
+} from "#renderer/lib/build-starters";
 import {
   ONBOARDING_STEPS,
   type OnboardingStepId,
@@ -282,8 +285,9 @@ const OnboardingRoute = () => {
         return;
       case "tour":
         // No pick: the tour ends where Start building does, on their own idea
-        // with the build projects under the box, never on a task they did not choose.
-        openBuildIdea(sponsored);
+        // with the build projects under the box, never on a task they did not
+        // choose. Its old sample leads the projects, one tap from the box.
+        openBuildIdea(sponsored, TOUR_LEAD_STARTER_ID);
         await finish({ to: "new-session" }, true);
         return;
       case "bot":

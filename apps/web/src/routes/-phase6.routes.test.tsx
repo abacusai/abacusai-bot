@@ -238,6 +238,13 @@ it("Start building opens an empty box for the person's own idea, the build proje
   );
   // No sample, so nothing to point Send at.
   expect(document.querySelector("[data-send-hint-card]")).toBeNull();
+  // The projects keep their own order: nothing leads them here.
+  expect(startDraftStore.state.leadStarter).toBeUndefined();
+  expect(
+    document.querySelector<HTMLElement>(
+      '[data-slot="sessions-start"] .grid button'
+    )?.textContent
+  ).toContain("Orders and bookings app");
   const funnel = () =>
     harness!.calls
       .filter(([name]) => name === "system.funnelStep")
@@ -294,6 +301,16 @@ it("Take the tour on the pick screen tours the start page, then asks for their o
     onboarded: false,
     signedIn: true,
     seed,
+    models: [
+      {
+        id: "abacus/route-llm",
+        label: "RouteLLM",
+        provider: "abacus",
+        tier: "default",
+        configured: true,
+        recommended: true,
+      },
+    ],
   });
   fireEvent.click(await screen.findByRole("button", { name: "Take the tour" }));
   await waitFor(() =>
@@ -320,7 +337,7 @@ it("Take the tour on the pick screen tours the start page, then asks for their o
   await waitFor(() =>
     expect(funnel()).toContainEqual({
       step: "start_page_shown",
-      detail: "build_blank",
+      detail: "build_lead",
     })
   );
   // Skipping at the first stop leaves their own empty box, its projects under it.
@@ -347,10 +364,14 @@ it("Take the tour on the pick screen tours the start page, then asks for their o
   expect(funnel()).not.toContainEqual(
     expect.objectContaining({ step: "send_hint_shown" })
   );
-  // The sample it used to show is one tap away, among the projects.
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Portfolio site/ })
-  );
+  // The sample it used to leave in the box leads the projects, one tap away.
+  const starters = [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-slot="sessions-start"] .grid button'
+    ),
+  ];
+  expect(starters[0]?.textContent).toContain("Portfolio site");
+  fireEvent.click(starters[0]!);
   await waitFor(() =>
     expect(box?.value).toContain("Build me a one-page portfolio website")
   );
@@ -358,6 +379,19 @@ it("Take the tour on the pick screen tours the start page, then asks for their o
     step: "start_starter_tapped",
     detail: "portfolio-site",
   });
+  // Sent as it is, it goes exactly as the old sample did.
+  const send = document.querySelector<HTMLElement>(
+    '[data-slot="composer-send"]'
+  )!;
+  await waitFor(() =>
+    expect(send.getAttribute("aria-disabled")).not.toBe("true")
+  );
+  fireEvent.click(send);
+  await waitFor(() => expect(startDraftStore.state.stage).not.toBe("draft"));
+  expect(JSON.stringify(startDraftStore.state.envelope?.parts)).toContain(
+    "Build me a one-page portfolio website"
+  );
+  expect(funnel()).toContainEqual({ step: "start_sent", detail: "starter" });
 });
 
 it("See Basic on a free account opens the upgrade dialog with the plan's whole pitch, not a page", async () => {

@@ -57,6 +57,8 @@ export interface StartDraft {
   starters?: "build" | "code";
   /** A first-run sample waits in the box: the page points at Send (openFirstTask). */
   firstTask?: true;
+  /** The starter offered first under the box (the tour's sample); one tap fills it. */
+  leadStarter?: string;
   /** The chat this one continues, with its summary; see continue-chat.ts. */
   continuation?: SessionContinuation;
 }
@@ -183,13 +185,18 @@ export const openFirstTask = (
 /**
  * Onboarding's Start building with no project picked, or the tour taken
  * instead of a pick: an empty box for the person's own idea, with the projects
- * under it. A sample they never picked was replaced by most senders.
+ * under it. A sample they never picked was replaced by most senders; the tour
+ * offers it first among the projects (`leadStarter`), one tap away.
  */
-export const openBuildIdea = (sponsored: boolean): void => {
+export const openBuildIdea = (
+  sponsored: boolean,
+  leadStarter?: string
+): void => {
   startDraftStore.setState(() => ({
     ...newStartDraft(),
     starters: "build",
     ...(sponsored ? { sponsored: true as const } : {}),
+    ...(leadStarter != null ? { leadStarter } : {}),
   }));
 };
 /** The first-run sample was sent, edited or its hint closed: never point at Send again for it. */
