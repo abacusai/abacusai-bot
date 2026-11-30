@@ -2396,7 +2396,12 @@ export class McpAgentToolsServer extends McpHttpServer {
         "At least one item is required, each with a path or an http(s) URL."
       );
 
-    let valid: Array<{ label: string; target: string; isUrl: boolean }> = [];
+    let valid: Array<{
+      label: string;
+      target: string;
+      isUrl: boolean;
+      kind?: string;
+    }> = [];
     const missing: string[] = [];
     const unanswered: string[] = [];
     const checked: string[] = [];
@@ -2451,6 +2456,9 @@ export class McpAgentToolsServer extends McpHttpServer {
           label.length > 0 ? label : isUrl ? target : path.basename(target),
         target,
         isUrl,
+        ...(["tool", "game", "site", "document"].includes(String(item.kind))
+          ? { kind: String(item.kind) }
+          : {}),
       });
     }
 
@@ -2535,12 +2543,14 @@ export class McpAgentToolsServer extends McpHttpServer {
       !forBot &&
       channel.pane &&
       unanswered.length === 0 &&
-      (args.kind === "tool" || args.kind === "game") &&
       this.options.keepApp != null
     )
       for (const page of valid.filter(isPageItem)) {
+        // Each page's own kind, else the call's.
+        const kind = page.kind ?? args.kind;
+        if (kind !== "tool" && kind !== "game") continue;
         const kept = await this.options
-          .keepApp(page.target, callerSession ?? null, args.kind)
+          .keepApp(page.target, callerSession ?? null, kind)
           .catch((error: unknown) => {
             console.warn("[present] not kept:", (error as Error)?.message);
             return false;
@@ -2553,7 +2563,8 @@ export class McpAgentToolsServer extends McpHttpServer {
         await this.options
           .notePresented(
             page.target,
-            typeof args.kind === "string" ? args.kind : undefined,
+            page.kind ??
+              (typeof args.kind === "string" ? args.kind : undefined),
             callerSession ?? null
           )
           .catch(() => undefined);
@@ -2597,13 +2608,25 @@ export class McpAgentToolsServer extends McpHttpServer {
       !forBot &&
       channel.pane &&
       unanswered.length === 0 &&
-      (args.kind === "tool" || args.kind === "game") &&
       keptNow &&
       (await this.offersInstall(valid))
     )
       lines.push(
         "",
         "End your reply with one line, in the user's language, offering to keep it on their computer as an app (its own window, opens offline, data kept), before any other question. Call install_app only if they say yes."
+      );
+    // Pages with no kind are never kept: say so, or a tool shown next to a
+    // site ("a game and a landing page") silently is not one.
+    if (
+      !forBot &&
+      channel.pane &&
+      this.options.keepApp != null &&
+      args.kind == null &&
+      valid.some((item) => isPageItem(item) && item.kind == null)
+    )
+      lines.push(
+        "",
+        "No kind was given, so no page was kept as an app. Present them again with kind (each item's own kind when they differ)."
       );
     // The files card and the artifacts ledger read these, not the arguments.
     lines.push("", ...valid.map((item) => artifactPathLine(item.target)));

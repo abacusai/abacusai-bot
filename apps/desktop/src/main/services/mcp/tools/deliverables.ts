@@ -295,6 +295,16 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
                   "For a translated file: the file it was translated from. Every string is compared with its " +
                   "source (missing, untranslated, broken placeholders or numbers, lines shifted onto another id).",
               },
+              ...(offersApp(channel)
+                ? {
+                    kind: {
+                      type: "string",
+                      enum: ["tool", "game", "site", "document"],
+                      description:
+                        "This page's own kind when the pages in one call differ (a game and a landing page); else give kind once for the call.",
+                    },
+                  }
+                : {}),
               label: {
                 type: "string",
                 description:
@@ -314,7 +324,7 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
                 type: "string",
                 enum: ["tool", "game", "site", "document"],
                 description:
-                  'For a web page. Decide from the words of the user\'s ask (any language), not from what the page can do: "app", "tracker", "calculator", "tool" is "tool"; "game" is "game"; "website", "landing page", "demo page", "page for my shop", "portfolio" is "site", even with a cart or a working chat; a report or letter is "document". Only when the ask names none of these, look at the page.',
+                  'For a web page. Decide from the words of the user\'s ask (any language), not from what the page can do: "app", "tracker", "calculator", "tool" is "tool"; "game" is "game"; "website", "landing page", "demo page", "page for my shop", "portfolio" is "site", even with a cart or a working chat; a report or letter is "document". Only when the ask names none of these, look at the page. Pages of different kinds in one call: give each item its own kind.',
               },
             }
           : {}),
