@@ -61,8 +61,8 @@ import {
   UpgradeDialogHost,
 } from "#renderer/features/upgrade-dialog";
 import {
-  BUILD_SAMPLE_ID,
   GITHUB_FIRST_TASK,
+  TOUR_LEAD_STARTER_ID,
 } from "#renderer/lib/build-starters";
 import {
   ONBOARDING_STEPS,
@@ -284,12 +284,10 @@ const OnboardingRoute = () => {
         else requestPlanDialog("onboarding");
         return;
       case "tour":
-        // The tour runs over the Build sample, waiting in the box for Send.
-        openFirstTask(
-          "build",
-          sponsored,
-          t(`sessions.start.build.${BUILD_SAMPLE_ID}.prompt`)
-        );
+        // No pick: the tour ends where Start building does, on their own idea
+        // with the build projects under the box, never on a task they did not
+        // choose. Its old sample leads the projects, one tap from the box.
+        openBuildIdea(sponsored, TOUR_LEAD_STARTER_ID);
         await finish({ to: "new-session" }, true);
         return;
       case "bot":

@@ -275,10 +275,11 @@ export const SessionStartPage = ({
     reportFunnel(
       client,
       "start_page_shown",
-      `${draft.starters ?? "none"}_${auto ? "auto" : example ? "example" : "blank"}`
+      // `lead`: an empty box with a starter offered first (the tour's sample).
+      `${draft.starters ?? "none"}_${auto ? "auto" : example ? "example" : draft.leadStarter != null ? "lead" : "blank"}`
     );
     // The map entry keeps it to once per draft.
-  }, [draft.id, draft.stage, draft.starters, id, client]);
+  }, [draft.id, draft.stage, draft.starters, draft.leadStarter, id, client]);
   const boxText = useSelector(draftStore, (s) => s[id]?.text ?? "");
   useEffect(() => {
     const seen = funnelDrafts.get(draft.id);
@@ -305,14 +306,22 @@ export const SessionStartPage = ({
     hintShown.add(draft.id);
     reportFunnel(client, "send_hint_shown", draft.starters ?? "none");
   }, [hinting, draft.id, draft.starters, client]);
-  const buildStarters = BUILD_PROJECTS.slice(0, STARTER_SLOTS).map(
-    ({ id: starterId }) => ({
+  // A lead starter (the tour's sample) takes the first slot; the rest keep their order.
+  const buildProjects =
+    draft.leadStarter != null
+      ? [
+          ...BUILD_PROJECTS.filter((p) => p.id === draft.leadStarter),
+          ...BUILD_PROJECTS.filter((p) => p.id !== draft.leadStarter),
+        ]
+      : BUILD_PROJECTS;
+  const buildStarters = buildProjects
+    .slice(0, STARTER_SLOTS)
+    .map(({ id: starterId }) => ({
       id: starterId,
       name: t(`sessions.start.build.${starterId}.name`),
       detail: t(`sessions.start.build.${starterId}.detail`),
       prompt: t(`sessions.start.build.${starterId}.prompt`),
-    })
-  );
+    }));
   const codeStarters = CODE_STARTER_IDS.map((starterId) => ({
     id: starterId,
     name: t(`sessions.start.code.${starterId}.name`),

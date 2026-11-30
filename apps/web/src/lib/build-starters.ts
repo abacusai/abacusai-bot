@@ -87,8 +87,8 @@ export const BUILD_PROJECTS = PROJECT_STARTERS.filter(
   (project) => project.kind === "build"
 );
 
-/** The sample a plain "Start building" (and the tour) leaves in the box. */
-export const BUILD_SAMPLE_ID = "portfolio-site";
+/** The project the tour offers first under the empty box: the sample it once left in it. */
+export const TOUR_LEAD_STARTER_ID = "portfolio-site";
 
 export const GITHUB_CONNECTOR_ID = "abacus-githubbot";
 

@@ -57,6 +57,8 @@ export interface StartDraft {
   starters?: "build" | "code";
   /** A first-run sample waits in the box: the page points at Send (openFirstTask). */
   firstTask?: true;
+  /** The starter offered first under the box (the tour's sample); one tap fills it. */
+  leadStarter?: string;
   /** The chat this one continues, with its summary; see continue-chat.ts. */
   continuation?: SessionContinuation;
 }
@@ -158,8 +160,8 @@ export const takeStartPrompt = (threadId: string): string | null => {
 };
 
 /**
- * A first-run pick (Build, GitHub, or the tour taken instead): a fresh draft on
- * its starters with the sample task waiting in the box, on the house. Not sent:
+ * A first-run pick of a task (a build project, or GitHub): a fresh draft on
+ * its starters with that task waiting in the box, on the house. Not sent:
  * an auto-sent sample left more people with a result they never asked for, and
  * no more starting. `firstTask` has the page point at Send until the sample is
  * sent, edited or the hint is closed.
@@ -181,14 +183,20 @@ export const openFirstTask = (
   }));
 };
 /**
- * Onboarding's Start building with no project picked: an empty box for the
- * person's own idea, with the projects under it. A waiting sample was replaced by most senders.
+ * Onboarding's Start building with no project picked, or the tour taken
+ * instead of a pick: an empty box for the person's own idea, with the projects
+ * under it. A sample they never picked was replaced by most senders; the tour
+ * offers it first among the projects (`leadStarter`), one tap away.
  */
-export const openBuildIdea = (sponsored: boolean): void => {
+export const openBuildIdea = (
+  sponsored: boolean,
+  leadStarter?: string
+): void => {
   startDraftStore.setState(() => ({
     ...newStartDraft(),
     starters: "build",
     ...(sponsored ? { sponsored: true as const } : {}),
+    ...(leadStarter != null ? { leadStarter } : {}),
   }));
 };
 /** The first-run sample was sent, edited or its hint closed: never point at Send again for it. */
