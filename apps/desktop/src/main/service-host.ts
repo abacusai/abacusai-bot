@@ -416,6 +416,7 @@ import {
   appStatus,
   installApp,
   keepApp,
+  notePresented,
   openInstalledAppWindow,
 } from "./services/artifact-apps/artifact-apps";
 import {
@@ -2057,9 +2058,20 @@ export class ServiceHost {
     routineDelivery: () => this.deliversRoutineReports(),
     githubFixOffered: () => this.githubFixOffered(),
     appStatus: (target) => appStatus(target),
-    keepApp: async (target, sessionId) =>
-      (await keepApp(target, sessionId))?.created === true,
-    listApps: () => appsForAgent(),
+    keepApp: async (target, sessionId, kind) =>
+      (await keepApp(target, sessionId, kind))?.created === true,
+    notePresented: (target, kind, sessionId) =>
+      notePresented(
+        target,
+        kind === "tool" ||
+          kind === "game" ||
+          kind === "site" ||
+          kind === "document"
+          ? kind
+          : undefined,
+        sessionId
+      ),
+    listApps: (restore, sessionId) => appsForAgent(restore, sessionId),
     installApp: async (target, sessionId) => {
       const { id, title } = await installApp(target, sessionId, "agent");
       openInstalledAppWindow(id, "chat");
@@ -10151,8 +10163,11 @@ export class ServiceHost {
       // A run may use its own folder without the containment gate asking.
       ...this.routineFolderEnvForSession(sessionId),
       ...this.sponsoredRunEnvForSession(sessionId),
-      // A person's chat may change the apps they kept, in their own folders.
+      // A person's chat in this app may change the apps they kept, in their
+      // own folders: never a chat-app lane (anyone can message those).
       ...(sessionId != null &&
+      this.platform === "electron" &&
+      !this.laneChannels.has(sessionId) &&
       !this.agentSessionManagerService.isRoutineSession(sessionId) &&
       !this.hostedRunSessions.has(sessionId) &&
       !this.isBotAskSession(sessionId)

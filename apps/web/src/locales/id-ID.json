@@ -5577,6 +5577,7 @@
     "installedAppExportFile": "Data {{name}}",
     "installedAppExportCsv": "Spreadsheet (CSV)",
     "installedAppTooBig": "Aplikasi ini lebih dari 100 MB (atau lebih dari 5.000 file), jadi tidak bisa dipasang. Minta agen untuk memperkecilnya atau menaruhnya di folder sendiri.",
+    "installedAppDataFull": "{{name}} tidak bisa menyimpan perubahan terakhir Anda: datanya lebih dari 5 MB. Hapus beberapa baris atau minta agen menyimpan lebih sedikit.",
     "installedAppCannotInstall": "Halaman ini tidak bisa dipasang sebagai aplikasi.",
     "installedAppMissing": "File aplikasi ini tidak ada. Copot lalu pasang lagi dari chat-nya.",
     "installedAppTooBroad": "Folder halaman ini tidak bisa dipasang: itu folder utamamu, atau berada di luar folder chat ini. Minta agen menaruh aplikasinya di folder sendiri di chat ini.",

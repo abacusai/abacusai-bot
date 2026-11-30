@@ -208,3 +208,22 @@ export const servedDirectoryNow = (url: string): string | null => {
  */
 export const isServedNow = (url: string): boolean =>
   servedDirectoryNow(url) != null;
+
+/**
+ * The URL a folder `serve` is serving right now shows `file` at (the deepest
+ * such folder), or null: where the chat preview may have kept its rows.
+ */
+export const servedUrlOf = (file: string): string | null => {
+  const at = path.resolve(file);
+  const served = listServed()
+    .filter((s) => at.startsWith(`${path.resolve(s.directory)}${path.sep}`))
+    .sort((a, b) => b.directory.length - a.directory.length)[0];
+  if (served == null) return null;
+  const rel = path
+    .relative(path.resolve(served.directory), at)
+    .split(path.sep)
+    .map(encodeURIComponent)
+    .join("/");
+  // The served URL's own host: the preview's storage is per origin.
+  return new URL(rel, `${new URL(served.url).origin}/`).href;
+};

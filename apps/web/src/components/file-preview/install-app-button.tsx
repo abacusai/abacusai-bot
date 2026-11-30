@@ -55,17 +55,15 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
     let live = true;
     const refresh = () =>
       void apps
-        .status({ target })
+        .status({ target, sessionId })
         .then((status) => {
           if (!live) return;
           setInstallable(status.installable);
           setAppId(status.appId);
           setInstalled(status.installed);
-          setSite(
-            kind != null
-              ? kind === "site" || kind === "document"
-              : status.kind === "site"
-          );
+          // The host's one answer: the kind stored when the page was last
+          // presented, the page's content only when none was said.
+          setSite(status.kind === "site");
         })
         .catch(() => undefined);
     refresh();
@@ -74,7 +72,7 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
       live = false;
       window.removeEventListener(CHANGED, refresh);
     };
-  }, [apps, target, kind]);
+  }, [apps, target, kind, sessionId]); // kind: a new presentation may have changed it
   const failed = (error: unknown) =>
     // The host's reason (too big, ...) is written for the user.
     showError((error instanceof Error && error.message) || t("phase5.failed"));

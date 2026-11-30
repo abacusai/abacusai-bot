@@ -1713,6 +1713,7 @@
       "installedAppExportFile",
       "installedAppExportCsv",
       "installedAppTooBig",
+      "installedAppDataFull",
       "installedAppCannotInstall",
       "installedAppMissing",
       "installedAppTooBroad",

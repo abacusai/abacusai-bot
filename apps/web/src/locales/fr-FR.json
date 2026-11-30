@@ -5577,6 +5577,7 @@
     "installedAppExportFile": "Données {{name}}",
     "installedAppExportCsv": "Tableur (CSV)",
     "installedAppTooBig": "Cette app dépasse 100 Mo (ou 5 000 fichiers), elle ne peut donc pas être installée. Demande à l'agent de la réduire ou de la mettre dans son propre dossier.",
+    "installedAppDataFull": "{{name}} n’a pas pu enregistrer votre dernière modification : ses données dépassent 5 Mo. Supprimez quelques lignes ou demandez à l’agent d’en stocker moins.",
     "installedAppCannotInstall": "Cette page ne peut pas être installée comme app.",
     "installedAppMissing": "Les fichiers de cette app sont introuvables. Désinstalle-la puis réinstalle-la depuis son chat.",
     "installedAppTooBroad": "Le dossier de cette page ne peut pas être installé : c'est ton dossier personnel, ou il est hors du dossier de ce chat. Demande à l'agent de mettre l'app dans son propre dossier dans ce chat.",

@@ -18,6 +18,7 @@ import { emitHostEvent } from "#main/rpc/emit";
 
 import { abacusBotHome } from "../../paths";
 import { isServedNow } from "../agent-tools/served-previews";
+import { markAgentInput } from "../artifact-apps/store";
 import {
   chooseOption,
   globToRegexSource,
@@ -1574,6 +1575,8 @@ export class McpBrowserServer extends McpHttpServer {
     params?: Record<string, unknown>
   ): Promise<any> {
     if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
+    // What a page saves right after this is the agent's test, not the user's.
+    markAgentInput(wc.id);
     return wc.debugger.sendCommand(method, params);
   }
 

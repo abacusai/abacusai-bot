@@ -110,6 +110,11 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
           type: "string",
           description: "The user's own words for the app, as they wrote them.",
         },
+        restore: {
+          type: "string",
+          description:
+            "The folder of the app you are about to change, when the list says its folder is gone: its newest version is put back there first.",
+        },
       },
     },
     offeredTo: offersApp,

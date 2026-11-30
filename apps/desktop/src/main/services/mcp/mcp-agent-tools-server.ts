@@ -400,9 +400,25 @@ export interface McpAgentToolsServerOptions {
    * True when this call kept it: the install offer comes then, once per app,
    * never after an edit of one already kept.
    */
-  keepApp?: (target: string, sessionId: string | null) => Promise<boolean>;
-  /** Every kept app, for a chat asked to change one (see `appsForAgent`). */
-  listApps?: () => AgentApp[];
+  keepApp?: (
+    target: string,
+    sessionId: string | null,
+    kind: "tool" | "game"
+  ) => Promise<boolean>;
+  /**
+   * A page was presented: its kind (the one answer to tool or site for its
+   * row and list_my_apps), and that it was shown (it may hold typed rows).
+   */
+  notePresented?: (
+    target: string,
+    kind: string | undefined,
+    sessionId: string | null
+  ) => Promise<void>;
+  /**
+   * Every kept app; `restore` puts back the folder of the one about to change.
+   * The asking chat may change any of them: its rows show them from now on.
+   */
+  listApps?: (restore?: string, sessionId?: string | null) => AgentApp[];
   /** Start the fix of a watcher event; `ok: false` is a refusal the model words. */
   githubFix?: (
     eventId: string | null,
@@ -2199,7 +2215,11 @@ export class McpAgentToolsServer extends McpHttpServer {
   ): ToolResult {
     if (this.options.listApps == null || !this.channelFor(callerSession).pane)
       return this.err("The user's apps are listed only in the desktop app.");
-    const apps = this.options.listApps();
+    const restore = String(args.restore ?? "").trim();
+    const apps = this.options.listApps(
+      restore.length > 0 ? restore : undefined,
+      callerSession ?? null
+    );
     if (apps.length === 0)
       return this.ok("The user keeps no apps on this computer yet.");
     const asked = String(args.asked ?? "").trim();
@@ -2513,13 +2533,23 @@ export class McpAgentToolsServer extends McpHttpServer {
     )
       for (const page of valid.filter(isPageItem)) {
         const kept = await this.options
-          .keepApp(page.target, callerSession ?? null)
+          .keepApp(page.target, callerSession ?? null, args.kind)
           .catch((error: unknown) => {
             console.warn("[present] not kept:", (error as Error)?.message);
             return false;
           });
         keptNow ||= kept;
       }
+    // After keeping: a page kept now was not "shown before" it.
+    if (!forBot && channel.pane && this.options.notePresented != null)
+      for (const page of valid.filter(isPageItem))
+        await this.options
+          .notePresented(
+            page.target,
+            typeof args.kind === "string" ? args.kind : undefined,
+            callerSession ?? null
+          )
+          .catch(() => undefined);
     const pane =
       !forBot && channel.pane
         ? await this.openInPane(first.target, callerSession)

@@ -5577,6 +5577,7 @@
     "installedAppExportFile": "Dados de {{name}}",
     "installedAppExportCsv": "Planilha (CSV)",
     "installedAppTooBig": "Este app tem mais de 100 MB (ou mais de 5.000 arquivos), então não pode ser instalado. Peça ao agente para deixá-lo menor ou colocá-lo em uma pasta própria.",
+    "installedAppDataFull": "{{name}} não conseguiu salvar sua última alteração: os dados salvos passam de 5 MB. Apague algumas linhas ou peça ao agente para guardar menos.",
     "installedAppCannotInstall": "Esta página não pode ser instalada como app.",
     "installedAppMissing": "Os arquivos deste app sumiram. Desinstale e instale de novo pelo chat dele.",
     "installedAppTooBroad": "A pasta desta página não pode ser instalada: é sua pasta pessoal ou fica fora da pasta deste chat. Peça ao agente para colocar o app em uma pasta própria neste chat.",

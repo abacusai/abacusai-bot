@@ -33,9 +33,17 @@ const BACKUP_DAYS = 7;
 const FLUSH_MS = 250;
 
 let rootDir = "";
-/** Set once by artifact-apps.ts: where installed apps keep their files. */
-export const setStoreRoot = (root: string): void => {
+let onFull: (id: string) => void = () => undefined;
+/**
+ * Set once by artifact-apps.ts: where installed apps keep their files, and
+ * who tells the user when a write is refused for size.
+ */
+export const setStoreRoot = (
+  root: string,
+  full: (id: string) => void = () => undefined
+): void => {
   rootDir = root;
+  onFull = full;
 };
 
 const dataDir = (id: string): string => join(rootDir, id, "data");
@@ -55,20 +63,61 @@ type Store = Record<string, unknown>;
 const cache = new Map<string, Store>();
 const timers = new Map<string, NodeJS.Timeout>();
 
+const parseStore = (file: string): Store | null => {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Store)
+      : null;
+  } catch {
+    return null;
+  }
+};
+
 const load = (id: string): Store => {
   const hit = cache.get(id);
   if (hit) return hit;
   let store: Store = {};
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(storeFile(id), "utf8"));
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
-      store = parsed as Store;
-  } catch {
-    // No data yet, or unreadable: the day's backup still holds the last good copy.
+  if (existsSync(storeFile(id))) {
+    const read = parseStore(storeFile(id));
+    if (read) store = read;
+    else {
+      // Damaged: set aside (never backed up as a good day), and the newest
+      // backup that reads is the data, never an empty store.
+      const dir = join(dataDir(id), "backups");
+      renameSync(storeFile(id), `${storeFile(id)}.damaged-${Date.now()}`);
+      let days: string[] = [];
+      try {
+        days = readdirSync(dir)
+          .filter((name) => /^\d{4}-\d{2}-\d{2}\.json$/.test(name))
+          .sort()
+          .reverse();
+      } catch {
+        // No backups yet.
+      }
+      for (const day of days) {
+        const backupStore = parseStore(join(dir, day));
+        if (backupStore == null) continue;
+        store = backupStore;
+        writeAtomic(storeFile(id), JSON.stringify(store, null, 1));
+        console.warn(
+          "[installed-app] damaged data restored from backup",
+          id,
+          day
+        );
+        break;
+      }
+      if (days.length === 0 || !existsSync(storeFile(id)))
+        console.error("[installed-app] damaged data and no backup", id);
+    }
   }
   cache.set(id, store);
   return store;
 };
+
+/** No data saved yet (or none left). */
+export const storeIsEmpty = (id: string): boolean =>
+  Object.keys(load(id)).length === 0;
 
 const backup = (id: string): void => {
   if (!existsSync(storeFile(id))) return;
@@ -140,6 +189,17 @@ const agentReachable = new WeakSet<WebContents>();
 let testRuns = 0;
 const beforeTest = new Map<string, Map<string, unknown>>();
 
+/**
+ * When the agent's browser last sent a page input or script (mcp-browser-server
+ * cdp), by webContents id: a write right after it is the agent's, anything
+ * else in the same view is the user's.
+ */
+const agentInputAt = new Map<number, number>();
+const AGENT_WRITE_MS = 3000;
+export const markAgentInput = (contentsId: number): void => {
+  agentInputAt.set(contentsId, Date.now());
+};
+
 export const agentBrowserRunStarted = (): void => {
   testRuns += 1;
 };
@@ -169,18 +229,24 @@ const write = (id: string, from: WebContents, change: (s: Store) => void) => {
   if (after === before) return;
   if (Buffer.byteLength(after) > MAX_STORE_BYTES) {
     cache.set(id, old);
+    onFull(id);
     throw new Error("This app's saved data is over 5 MB.");
   }
-  if (testRuns > 0 && agentReachable.has(from)) {
+  const changed = [
+    ...new Set([...Object.keys(old), ...Object.keys(store)]),
+  ].filter((key) => JSON.stringify(old[key]) !== JSON.stringify(store[key]));
+  const byAgent =
+    testRuns > 0 &&
+    agentReachable.has(from) &&
+    Date.now() - (agentInputAt.get(from.id) ?? 0) < AGENT_WRITE_MS;
+  if (byAgent) {
+    // The agent's test rows: put back when its run ends.
     if (!beforeTest.has(id)) beforeTest.set(id, new Map());
     const kept = beforeTest.get(id)!;
-    for (const key of new Set([...Object.keys(old), ...Object.keys(store)]))
-      if (
-        !kept.has(key) &&
-        JSON.stringify(old[key]) !== JSON.stringify(store[key])
-      )
-        kept.set(key, old[key]);
-  }
+    for (const key of changed) if (!kept.has(key)) kept.set(key, old[key]);
+  } else
+    // The user's own change: never undone by a test run's end.
+    for (const key of changed) beforeTest.get(id)?.delete(key);
   clearTimeout(timers.get(id));
   timers.set(
     id,

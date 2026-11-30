@@ -52,16 +52,67 @@ import {
 import { artifactStressRows } from "./gallery";
 import { ArtifactThumbnail } from "./thumbnail";
 import { useArtifactWindow } from "./use-artifact-window";
+/** A page row's key for its app status: its chat and its page. */
+const rowKey = (a: ArtifactRow): string => `${a.sessionId}\t${a.location}`;
+/** A kept app's own row (from the host's registry), by this id prefix. */
+const KEPT_ROW = "kept-app::";
+type KeptApp = {
+  id: string;
+  title: string;
+  installed: boolean;
+  page: string;
+  sessionId: string | null;
+  installedAt: string;
+  updatedAt: string;
+  detached: boolean;
+};
 const useArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const c = useCollections();
+  const { transport } = useAppContext();
   const liveRows = useLiveQuery(c.artifacts).data ?? [];
-  const rows = fixtureRows ?? liveRows;
+  const chatRows = fixtureRows ?? liveRows;
+  // Every kept app is listed, its chat deleted or its page no longer served
+  // included: keeping it is the promise (artifact-apps registry).
+  const [kept, setKept] = useState<KeptApp[]>([]);
+  useEffect(() => {
+    if (!IS_ELECTRON || fixtureRows) return;
+    const load = () =>
+      void transport.client.system.artifactApps
+        .list({})
+        .then(setKept)
+        .catch(() => undefined);
+    load();
+    globalThis.addEventListener(INSTALLED_APPS_CHANGED, load);
+    return () => globalThis.removeEventListener(INSTALLED_APPS_CHANGED, load);
+  }, [transport, fixtureRows]);
+  const rows: ArtifactRow[] = [
+    ...chatRows,
+    ...kept
+      // A chat's row of the same page stands for it, unless a newer app
+      // lives at that page now (this one was moved aside).
+      .filter(
+        (app) =>
+          app.detached || !chatRows.some((row) => row.location === app.page)
+      )
+      .map((app) => ({
+        id: `${KEPT_ROW}${app.id}`,
+        workspaceId: "",
+        sessionId: app.sessionId ?? "",
+        kind: "file" as const,
+        title: app.title,
+        location: app.page,
+        toolName: "present_deliverable",
+        createdAt: app.installedAt,
+        updatedAt: app.updatedAt,
+      })),
+  ];
   const sessions = useLiveQuery(c.sessions).data ?? [];
   const bots = useLiveQuery(c.bots).data ?? [];
   const routines = useLiveQuery(c.routines).data ?? [];
   const workspaces = useLiveQuery(c.workspaces).data ?? [];
   return {
     rows,
+    kept,
     bots,
     workspaces,
     sources: new Map(
@@ -156,9 +207,27 @@ export const ArtifactsPage = ({
 }: { fixtureRows?: readonly ArtifactRow[] } = {}) => {
   const { t, i18n } = useTranslation();
   const { transport } = useAppContext();
-  const { rows, sources } = useArtifacts(fixtureRows);
+  const { rows: allRows, kept, sources } = useArtifacts(fixtureRows);
   const search = useSearch({ strict: false }) as Search;
   const navigate = useAppNavigate();
+  // Pages the agent made, and which of them are apps (desktop only), by page
+  // path: the app's id, and whether it is installed or only kept (a tool or
+  // game is kept when presented). The host decides what is installable.
+  const [apps, setApps] = useState<
+    Map<string, { id: string; installed: boolean }>
+  >(new Map());
+  // A kept app's own row stays out while a chat's row already stands for it
+  // (its URL or its path).
+  const shownByChat = new Set(
+    allRows
+      .filter((row) => !row.id.startsWith(KEPT_ROW))
+      .flatMap((row) => apps.get(rowKey(row))?.id ?? [])
+  );
+  const rows = allRows.filter(
+    (row) =>
+      !row.id.startsWith(KEPT_ROW) ||
+      !shownByChat.has(row.id.slice(KEPT_ROW.length))
+  );
   const filtered = filterArtifacts(rows, sources, search);
   const selected = rows.find((a) => a.id === search.item);
   const viewport = useRef<HTMLDivElement>(null);
@@ -168,27 +237,30 @@ export const ArtifactsPage = ({
   const [size, setSize] = useState({ width: 800, height: 800 });
   const [notice, setNotice] = useState<Record<string, string>>({});
   const saver = useSaveFiles();
-  // Pages the agent made, and which of them are apps (desktop only), by page
-  // path: the app's id, and whether it is installed or only kept (a tool or
-  // game is kept when presented). The host decides what is installable.
-  const [apps, setApps] = useState<
-    Map<string, { id: string; installed: boolean }>
-  >(new Map());
   const [installable, setInstallable] = useState<Set<string>>(new Set());
-  const pagePaths = rows
-    .filter((a) =>
-      a.kind === "file"
+  // Each page row with its chat: a row from a chat that never knew the app
+  // now at its path (a reused folder) shows none.
+  const pageRows = allRows.filter(
+    (a) =>
+      !a.id.startsWith(KEPT_ROW) &&
+      (a.kind === "file"
         ? /\.html?$/i.test(a.location)
-        : /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(a.location)
-    )
-    .map((a) => a.location)
+        : /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(a.location))
+  );
+  const pagePaths = pageRows
+    .map((a) => `${a.sessionId}\t${a.location}`)
     .join("\n");
   const refreshInstalled = () => {
     if (!IS_ELECTRON || pagePaths === "") return;
+    const keyed = pagePaths.split("\n").map((line) => line.split("\t"));
+    // By chat and page: two chats' rows of one path can differ.
     const paths = pagePaths.split("\n");
     void Promise.all(
-      paths.map((target) =>
-        transport.client.system.artifactApps.status({ target })
+      keyed.map(([sessionId, target]) =>
+        transport.client.system.artifactApps.status({
+          target: target!,
+          sessionId: sessionId || null,
+        })
       )
     )
       .then((statuses) => {
@@ -249,6 +321,13 @@ export const ArtifactsPage = ({
   const set = (patch: Partial<Search>) =>
     void navigate({ search: (p) => ({ ...p, ...patch }), transition: "none" });
   const open = async (a: (typeof rows)[number]) => {
+    // A kept app's own row opens the app, its chat's files or not.
+    if (a.id.startsWith(KEPT_ROW)) {
+      void transport.client.system.artifactApps
+        .open({ id: a.id.slice(KEPT_ROW.length) })
+        .catch(() => showError(t("phase5.failed")));
+      return;
+    }
     if (!IS_ELECTRON && a.kind !== "link") {
       set({ item: a.id });
       return;
@@ -268,9 +347,15 @@ export const ArtifactsPage = ({
     showError((error instanceof Error && error.message) || t("phase5.failed"));
   /** A page's app: Open, Install or Uninstall, Delete; Send a copy for any page. */
   const appActions = (a: ArtifactRow) => {
-    const app = apps.get(a.location);
+    const own = a.id.startsWith(KEPT_ROW)
+      ? kept.find((k) => k.id === a.id.slice(KEPT_ROW.length))
+      : undefined;
+    const app =
+      own != null
+        ? { id: own.id, installed: own.installed }
+        : apps.get(rowKey(a));
     const copy =
-      app != null || installable.has(a.location)
+      app != null || installable.has(rowKey(a))
         ? [
             {
               label: t("phase5.sendCopy"),
@@ -286,7 +371,7 @@ export const ArtifactsPage = ({
         : [];
     if (app == null)
       return [
-        ...(installable.has(a.location)
+        ...(installable.has(rowKey(a))
           ? [
               {
                 label: t("phase5.installApp"),

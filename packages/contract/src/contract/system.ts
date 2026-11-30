@@ -208,12 +208,29 @@ export const system = {
    * launcher entry. Each opens in a window of its own. Desktop only.
    */
   artifactApps: {
-    list: query
-      .input(NoInput)
-      .output(type<Array<{ id: string; title: string; installed: boolean }>>()),
+    list: query.input(NoInput).output(
+      type<
+        Array<{
+          id: string;
+          title: string;
+          installed: boolean;
+          page: string;
+          sessionId: string | null;
+          installedAt: string;
+          updatedAt: string;
+          detached: boolean;
+        }>
+      >()
+    ),
     /** Whether a presented page (URL or path) can be installed, and its app's id when it is kept or installed. */
     status: query
-      .input(v.object({ target: v.pipe(v.string(), v.nonEmpty()) }))
+      .input(
+        v.object({
+          target: v.pipe(v.string(), v.nonEmpty()),
+          /** The row's chat: a row from a chat that never knew the app here shows none. */
+          sessionId: v.optional(v.nullable(v.string())),
+        })
+      )
       .output(
         type<{
           installable: boolean;

@@ -51,6 +51,7 @@ import {
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { isLoopbackUrl } from "@abacus-ai/agent/deliverable-url";
+import type { DeliverableKind } from "@abacus-ai/contract/deliverables";
 import { InvalidInputError } from "@abacus-ai/contract/service-errors";
 import { isArtifactPage } from "@abacus-ai/contract/share";
 import {
@@ -75,12 +76,14 @@ import {
   previewDirectory,
   revivePreview,
   servedDirectoryNow,
+  servedUrlOf,
 } from "../agent-tools/served-previews";
 import { htmlPagesIn } from "../agent-tools/static-server";
 import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
 import { scrubForShare } from "../providers/abacus-share-service";
 import { bundlePage } from "../providers/share-bundle";
+import { lastEditingSession } from "./agent-runs";
 import {
   appUserModelId,
   iconFile,
@@ -98,6 +101,7 @@ import {
   markImported,
   serveStore,
   setStoreRoot,
+  storeIsEmpty,
   wasImported,
   writeAtomic,
 } from "./store";
@@ -140,6 +144,18 @@ export interface InstalledApp {
   installed?: boolean;
   /** The first open's line that its data is kept here was shown. */
   noticeShown?: boolean;
+  /** What the agent said it is when it was last presented (the one source of kind). */
+  kind?: DeliverableKind;
+  /**
+   * The chats that kept, presented or listed it: only their rows show it. A
+   * page another chat builds at its path later is a new app (see liveAppAt).
+   */
+  sessions?: string[];
+  /** A newer app took its page's path: kept, listed and opened by id only. */
+  detached?: boolean;
+  /** The change being made now: which chat started it, and when (ONE_CHANGE_MS). */
+  changeBy?: string | null;
+  changeStartedAt?: number;
 }
 
 export interface AppsDeps {
@@ -199,20 +215,6 @@ const within = (outer: string, inner: string): boolean =>
 const hash16 = (text: string): string =>
   createHash("sha256").update(text).digest("hex").slice(0, 16);
 
-/**
- * A folder's saved data: the chat preview (served or as a file) and the
- * installed window reach a page by different routes and share one store, as
- * the folder's pages share one localStorage when served.
- */
-const dataIdFor = (dir: string): string => hash16(realDir(dir));
-
-/**
- * An app is one page: chats share a workspace, and two of them can put
- * their pages in one folder ("game/index.html", "game/puppies.html").
- */
-const appIdFor = (dir: string, entry: string): string =>
-  entry === "index.html" ? dataIdFor(dir) : hash16(`${realDir(dir)}\0${entry}`);
-
 const dataOf = (app: InstalledApp): string => app.dataId ?? app.id;
 
 // ---- Registry ----------------------------------------------------------------
@@ -259,11 +261,23 @@ export const appsList = (): Array<{
   id: string;
   title: string;
   installed: boolean;
+  /** The page it was kept from, as presented by path. */
+  page: string;
+  sessionId: string | null;
+  installedAt: string;
+  updatedAt: string;
+  /** A newer app lives at its page now: listed by id, never matched by path. */
+  detached: boolean;
 }> =>
   installedApps().map((a) => ({
     id: a.id,
     title: a.title,
     installed: hasLauncher(a),
+    page: join(a.dir, a.entry),
+    sessionId: a.sessionId,
+    installedAt: a.installedAt,
+    updatedAt: new Date(a.updatedAt ?? Date.parse(a.installedAt)).toISOString(),
+    detached: a.detached === true,
   }));
 
 /**
@@ -273,10 +287,12 @@ export const appsList = (): Array<{
  */
 export const appFolders = (): string[] => [
   ...new Set(
-    installedApps().flatMap((a) => {
-      const at = a.copies === "page" ? join(a.dir, a.entry) : a.dir;
-      return [resolve(at), realDir(at)];
-    })
+    installedApps()
+      .filter((a) => !a.detached)
+      .flatMap((a) => {
+        const at = a.copies === "page" ? join(a.dir, a.entry) : a.dir;
+        return [resolve(at), realDir(at)];
+      })
   ),
 ];
 
@@ -324,34 +340,53 @@ const restoreSource = (entry: InstalledApp): void => {
   watchSource(entry);
 };
 
-/** Every kept app, for an agent in any chat that is asked to change one. */
-export const appsForAgent = (): AgentApp[] =>
-  installedApps().map((entry) => {
-    let restored = false;
-    let problem: string | undefined;
-    if (!existsSync(join(entry.dir, entry.entry)))
-      try {
-        restoreSource(entry);
-        restored = true;
-      } catch (error) {
-        problem = `its folder is gone and its kept copy could not be put back (${(error as Error).message})`;
-      }
-    return {
-      title: entry.title,
-      kind: existsSync(join(entry.dir, entry.entry))
-        ? pageKind(entry.dir, entry.entry)
-        : "app",
-      folder: entry.dir,
-      entry: entry.entry,
-      installed: hasLauncher(entry),
-      changedAt: new Date(
-        entry.updatedAt ?? Date.parse(entry.installedAt)
-      ).toISOString(),
-      restored,
-      ...(problem != null && { problem }),
-    };
-  });
-
+/**
+ * Every kept app, for an agent in any chat that is asked to change one. A
+ * missing folder is put back only for the app named by `restore` (its folder
+ * or page), the one the agent is about to change.
+ */
+export const appsForAgent = (
+  restore?: string,
+  sessionId?: string | null
+): AgentApp[] => {
+  const list = installedApps()
+    .filter((entry) => !entry.detached)
+    .map((entry) => {
+      // The chat asked to change "my app": its rows show the app from now on.
+      addSession(entry, sessionId);
+      let restored = false;
+      let problem: string | undefined;
+      const page = join(entry.dir, entry.entry);
+      const named =
+        restore != null &&
+        [entry.dir, page].some((p) => resolve(p) === resolve(restore));
+      if (!existsSync(page))
+        if (named)
+          try {
+            restoreSource(entry);
+            restored = true;
+          } catch (error) {
+            problem = `its folder is gone and its kept copy could not be put back (${(error as Error).message})`;
+          }
+        else
+          problem =
+            "its folder is gone; call list_my_apps with restore set to its folder to put its newest version back there first";
+      return {
+        title: entry.title,
+        kind: kindOfApp(entry),
+        folder: entry.dir,
+        entry: entry.entry,
+        installed: hasLauncher(entry),
+        changedAt: new Date(
+          entry.updatedAt ?? Date.parse(entry.installedAt)
+        ).toISOString(),
+        restored,
+        ...(problem != null && { problem }),
+      };
+    });
+  saveRegistry();
+  return list;
+};
 // ---- What a page is ----------------------------------------------------------
 
 interface Source {
@@ -384,9 +419,12 @@ const sourceOf = async (target: string): Promise<Source | null> => {
       entry = relative(dir, join(full, page));
     }
     if (!HTML.test(entry) || !existsSync(join(dir, entry))) return null;
+    // One identity per page: the file it serves, as if presented by path, so
+    // its folder (never the served root above it) is what an app copies.
+    const page = join(dir, entry);
     return {
-      dir,
-      entry: entry.split(sep).join("/"),
+      dir: dirname(page),
+      entry: basename(page),
       artifact: false,
       url: target,
     };
@@ -411,8 +449,14 @@ const sourceOf = async (target: string): Promise<Source | null> => {
 const installedAppFor = (path: string): InstalledApp | null => {
   if (/[\\/]node_modules[\\/]/.test(path)) return null;
   const real = join(realDir(dirname(path)), basename(path));
+  // A kept page is its own app, with its own store.
+  const live = installedApps().filter((app) => !app.detached);
+  const own = live.find((app) => pageOf(app) === real);
+  if (own) return own;
+  // Any other page only belongs to an app copied as a folder (its pages).
   let best: { app: InstalledApp; base: string } | null = null;
-  for (const app of installedApps()) {
+  for (const app of live) {
+    if (app.copies !== "folder") continue;
     const base = realDir(join(app.dir, dirname(app.entry)));
     if (!real.startsWith(`${base}${sep}`)) continue;
     if (best == null || base.length > best.base.length) best = { app, base };
@@ -613,10 +657,31 @@ const uniqueTitle = (wanted: string, id: string): string => {
  * per origin), read at its first install; the preview's preload does the same
  * whenever the page is shown there first.
  */
-const readServedLocalStorage = async (
-  url: string
+/**
+ * Where the chat preview may have kept this page's rows: its served origin
+ * (only when that port only ever served this folder) and the file origin.
+ */
+const previewOrigins = async (source: Source): Promise<string[]> => {
+  const origins: string[] = [];
+  const page = join(source.dir, source.entry);
+  for (const url of [source.url, servedUrlOf(page)])
+    if (
+      url != null &&
+      portOnlyServed(
+        url,
+        servedDirectoryNow(url) ?? previewDirectory(url) ?? ""
+      )
+    )
+      origins.push(new URL(await revivePreview(url)).origin);
+  // A page never served was previewed as a file: the file origin, which
+  // every file preview shares.
+  if (origins.length === 0) origins.push("file://");
+  return [...new Set(origins)];
+};
+
+const readOriginStorage = async (
+  origin: string
 ): Promise<Record<string, string> | null> => {
-  const origin = new URL(await revivePreview(url)).origin;
   const view = new WebContentsView({
     webPreferences: {
       partition: BROWSER_PARTITION,
@@ -626,10 +691,15 @@ const readServedLocalStorage = async (
   });
   const contents = view.webContents;
   try {
-    // A path nothing answers: the origin's storage without the page's scripts.
-    await contents
-      .loadURL(`${origin}/.abacus-read-storage`)
-      .catch(() => undefined);
+    // A path nothing answers (for files, an empty page of our own): the
+    // origin's storage without the page's scripts.
+    let blank = `${origin}/.abacus-read-storage`;
+    if (origin === "file://") {
+      const file = join(root(), "read-storage.html");
+      writeAtomic(file, "<!doctype html><title></title>");
+      blank = pathToFileURL(file).href;
+    }
+    await contents.loadURL(blank).catch(() => undefined);
     const text = (await contents.executeJavaScript(
       "JSON.stringify(Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])))"
     )) as string;
@@ -683,6 +753,112 @@ const pageKind = (dir: string, entry: string): "app" | "site" => {
   return scripts(dir, 2) ? "app" : "site";
 };
 
+// ---- Presented pages ---------------------------------------------------------
+
+/**
+ * Every page the agent presented, by its real path: the kind it said (when it
+ * said one) and that it was shown before being kept. The kind is the one
+ * answer to "tool or site" for the row and list_my_apps; a page shown before
+ * it was kept may hold rows the user typed in the preview.
+ */
+type Presented = Record<string, { kind?: DeliverableKind; at: number }>;
+const presentedFile = (): string => join(root(), "presented.json");
+let presentedCache: Presented | null = null;
+const readPresented = (): Presented => {
+  if (presentedCache) return presentedCache;
+  try {
+    presentedCache = JSON.parse(
+      readFileSync(presentedFile(), "utf8")
+    ) as Presented;
+  } catch {
+    presentedCache = {};
+  }
+  return presentedCache;
+};
+const pageKey = (source: Source): string =>
+  join(realDir(source.dir), source.entry);
+
+const pageOf = (app: InstalledApp): string =>
+  join(realDir(join(app.dir, dirname(app.entry))), basename(app.entry));
+
+/** The kept app living at this page now (never one a newer app replaced). */
+const liveAppAt = (source: Source): InstalledApp | null =>
+  installedApps().find((a) => !a.detached && pageOf(a) === pageKey(source)) ??
+  null;
+
+/** This chat knows this app: it kept, presented or listed it (or no chat is named). */
+const knows = (entry: InstalledApp, sessionId: string | null | undefined) =>
+  sessionId == null ||
+  entry.sessions == null ||
+  entry.sessions.includes(sessionId) ||
+  entry.sessionId === sessionId;
+
+const addSession = (
+  entry: InstalledApp,
+  sessionId: string | null | undefined
+) => {
+  if (sessionId == null || entry.sessions?.includes(sessionId)) return;
+  entry.sessions = [...(entry.sessions ?? []), sessionId];
+};
+
+/**
+ * Another chat built a new page where this app's page was (its folder moved
+ * aside, or the name reused): the old app keeps its copy, data and row, by
+ * id only, and stops watching or claiming the path.
+ */
+const detach = (entry: InstalledApp): void => {
+  entry.detached = true;
+  watchers.get(entry.id)?.close();
+  watchers.delete(entry.id);
+  saveRegistry();
+  // The new page starts with no history: nothing of the old one's is read in.
+  const presented = readPresented();
+  if (presented[pageOf(entry)] != null) {
+    delete presented[pageOf(entry)];
+    writeAtomic(presentedFile(), JSON.stringify(presented));
+  }
+};
+
+/** A page was presented (with the agent's kind, if any): noted, and a kept app's kind follows. */
+export const notePresented = async (
+  target: string,
+  kind: DeliverableKind | undefined,
+  sessionId?: string | null
+): Promise<void> => {
+  const source = await sourceOf(target).catch(() => null);
+  if (source == null) return;
+  const presented = readPresented();
+  const key = pageKey(source);
+  presented[key] = {
+    ...((kind ?? presented[key]?.kind)
+      ? { kind: kind ?? presented[key]?.kind }
+      : {}),
+    at: presented[key]?.at ?? Date.now(),
+  };
+  // The newest 1,000 pages are enough to remember.
+  const keys = Object.keys(presented).sort(
+    (a, b) => presented[a]!.at - presented[b]!.at
+  );
+  for (const old of keys.slice(0, Math.max(0, keys.length - 1000)))
+    delete presented[old];
+  writeAtomic(presentedFile(), JSON.stringify(presented));
+  const entry = liveAppAt(source);
+  if (entry && knows(entry, sessionId)) {
+    if (kind != null) entry.kind = kind;
+    saveRegistry();
+  }
+};
+
+const asAppKind = (kind: DeliverableKind | undefined): "app" | "site" | null =>
+  kind == null ? null : kind === "tool" || kind === "game" ? "app" : "site";
+
+/** The kept app's kind as presented; the page's content only when none was said. */
+const kindOfApp = (entry: InstalledApp): "app" | "site" =>
+  asAppKind(entry.kind) ??
+  (existsSync(join(entry.dir, entry.entry))
+    ? pageKind(entry.dir, entry.entry)
+    : "app");
+
 export interface AppStatus {
   installable: boolean;
   /** Its app's id when it is kept or installed, else null. */
@@ -692,17 +868,26 @@ export interface AppStatus {
   kind: "app" | "site";
 }
 
-export const appStatus = async (target: string): Promise<AppStatus> => {
+export const appStatus = async (
+  target: string,
+  /** The row's chat: a row from a chat that never knew the app here shows nothing. */
+  sessionId?: string | null
+): Promise<AppStatus> => {
   const source = await sourceOf(target).catch(() => null);
   if (source == null)
     return { installable: false, appId: null, installed: false, kind: "site" };
-  const id = appIdFor(source.dir, source.entry);
-  const entry = readRegistry()[id];
+  const entry = liveAppAt(source);
+  // An older page of this path, from a chat that never knew the app here now.
+  if (entry && !knows(entry, sessionId))
+    return { installable: false, appId: null, installed: false, kind: "site" };
   return {
     installable: true,
-    appId: entry ? id : null,
+    appId: entry ? entry.id : null,
     installed: entry != null && hasLauncher(entry),
-    kind: pageKind(source.dir, source.entry),
+    kind: entry
+      ? kindOfApp(entry)
+      : (asAppKind(readPresented()[pageKey(source)]?.kind) ??
+        pageKind(source.dir, source.entry)),
   };
 };
 
@@ -741,13 +926,21 @@ const madeSince = (file: string, since: number): boolean => {
  */
 export const keepApp = async (
   target: string,
-  sessionId: string | null
+  sessionId: string | null,
+  kind?: DeliverableKind
 ): Promise<{ id: string; created: boolean } | null> => {
   const source = await sourceOf(target);
   if (source == null) return null;
-  const id = appIdFor(source.dir, source.entry);
-  if (readRegistry()[id]) return { id, created: false };
-  await registerApp(source, sessionId, false);
+  const live = liveAppAt(source);
+  if (live && knows(live, sessionId)) {
+    addSession(live, sessionId);
+    saveRegistry();
+    return { id: live.id, created: false };
+  }
+  if (live) detach(live);
+  // Shown before as something else: the user may have typed rows into it.
+  const shownBefore = readPresented()[pageKey(source)] != null;
+  const id = await registerApp(source, sessionId, false, shownBefore, kind);
   deps.funnel("installed_app_kept");
   return { id, created: true };
 };
@@ -765,11 +958,20 @@ export const installApp = async (
   const source = await sourceOf(target);
   if (source == null)
     throw new AppInstallError(nativeT("installedAppCannotInstall"));
-  const id = appIdFor(source.dir, source.entry);
-  const existing = readRegistry()[id];
-  if (existing && hasLauncher(existing)) return { id, title: existing.title };
-  if (existing) await addLaunchers(existing);
-  else await registerApp(source, sessionId, true);
+  let existing = liveAppAt(source);
+  if (existing && !knows(existing, sessionId)) {
+    detach(existing);
+    existing = null;
+  }
+  if (existing && hasLauncher(existing))
+    return { id: existing.id, title: existing.title };
+  let id: string;
+  if (existing) {
+    id = existing.id;
+    await addLaunchers(existing);
+  }
+  // Not kept before: whatever its preview holds is the user's.
+  else id = await registerApp(source, sessionId, true, true);
   const entry = readRegistry()[id]!;
   deps.funnel(
     "installed_app_install",
@@ -801,10 +1003,15 @@ const addLaunchers = async (entry: InstalledApp): Promise<void> => {
 const registerApp = async (
   source: Source,
   sessionId: string | null,
-  launcher: boolean
-): Promise<void> => {
-  const id = appIdFor(source.dir, source.entry);
-  const dataId = dataIdFor(source.dir);
+  launcher: boolean,
+  /** The preview may hold rows the user typed: read them in. */
+  userRows: boolean,
+  kind?: DeliverableKind
+): Promise<string> => {
+  // A fresh id for every app kept: a new page at a reused path never meets
+  // an older app's rows or data. One store per kept page.
+  const id = hash16(`${pageKey(source)}\0${Date.now()}\0${Math.random()}`);
+  const dataId = id;
   const registry = readRegistry();
 
   const copies = usesFilesBeside(join(source.dir, source.entry))
@@ -839,27 +1046,26 @@ const registerApp = async (
   }
   copyVersion(id, 1, source.dir, files);
 
-  // A page made since auto-keep has only the agent's tests in its own
-  // localStorage: nothing to read in, ever.
-  if (
-    !wasImported(dataId) &&
-    madeSince(join(source.dir, source.entry), keptSince())
-  )
-    markImported(dataId);
-  else if (source.url != null && !wasImported(dataId))
-    try {
-      // The port's origin is every server that ever had it: only its data
-      // when it only ever served this folder.
-      if (portOnlyServed(source.url, source.dir))
-        importLocalStorage(
-          dataId,
-          await readServedLocalStorage(source.url),
-          null
+  // Kept the moment it was first presented, its preview holds only the
+  // agent's tests: nothing to read in. Otherwise (installed or kept after
+  // being shown as something else, or made before auto-keep) what its
+  // preview kept is the user's, read in while the store is still empty.
+  const page = join(source.dir, source.entry);
+  if (!wasImported(dataId)) {
+    if (!userRows && madeSince(page, keptSince())) markImported(dataId);
+    else if (storeIsEmpty(dataId))
+      try {
+        for (const origin of await previewOrigins(source))
+          importLocalStorage(dataId, await readOriginStorage(origin), null);
+        // Nothing found: the preview's next load may still bring rows in.
+        if (!storeIsEmpty(dataId)) markImported(dataId);
+      } catch (error) {
+        console.warn(
+          "[installed-app] could not read the page's old data",
+          error
         );
-      markImported(dataId);
-    } catch (error) {
-      console.warn("[installed-app] could not read the page's old data", error);
-    }
+      }
+  }
 
   const entry: InstalledApp = {
     id,
@@ -880,6 +1086,10 @@ const registerApp = async (
     seen: 0,
     launchers: [],
     installed: launcher,
+    sessions: sessionId == null ? [] : [sessionId],
+    ...((kind ?? readPresented()[pageKey(source)]?.kind)
+      ? { kind: kind ?? readPresented()[pageKey(source)]?.kind }
+      : {}),
   };
   if (launcher)
     try {
@@ -891,16 +1101,21 @@ const registerApp = async (
   registry[id] = entry;
   saveRegistry();
   watchSource(entry);
-  // Previews of it open now were loaded without a store: they use it from now on.
-  for (const contents of webContents.getAllWebContents())
-    if (storeIdForUrl(contents.getURL()) === dataId) contents.reload();
+  // Previews of it open now were loaded without a store: they use it from
+  // now on, but never reloaded onto an empty one (their rows would vanish
+  // from view); the next load reads them in then.
+  if (!storeIsEmpty(dataId))
+    for (const contents of webContents.getAllWebContents())
+      if (storeIdForUrl(contents.getURL()) === dataId) contents.reload();
   deps.changed();
+  return id;
 };
 
 /** Copies the source folder again when the agent changed it. True when it did. */
 const updateFromSource = (id: string): boolean => {
   const entry = readRegistry()[id];
-  if (!entry || !existsSync(join(entry.dir, entry.entry))) return false;
+  if (!entry || entry.detached || !existsSync(join(entry.dir, entry.entry)))
+    return false;
   let files: SourceFile[];
   try {
     files = listFiles(
@@ -916,14 +1131,23 @@ const updateFromSource = (id: string): boolean => {
   if (sig === entry.sourceSig) return false;
   // The agent's steps on one request make one version, so "Undo last change"
   // goes back to before the request, not before its last step.
+  // One change: the same chat, within ONE_CHANGE_MS of its first edit (not
+  // of its last), and never into a version the user went back to (undo).
   const newest = Math.max(...entry.versions);
+  const by = lastEditingSession();
   const sameChange =
     entry.versions.length > 1 &&
     entry.current === newest &&
-    Date.now() - (entry.updatedAt ?? 0) < ONE_CHANGE_MS;
+    by != null &&
+    entry.changeBy === by &&
+    Date.now() - (entry.changeStartedAt ?? 0) < ONE_CHANGE_MS;
   const n = sameChange ? newest : newest + 1;
   copyVersion(id, n, entry.dir, files);
-  if (!sameChange) entry.versions.push(n);
+  if (!sameChange) {
+    entry.versions.push(n);
+    entry.changeBy = by;
+    entry.changeStartedAt = Date.now();
+  }
   entry.current = n;
   entry.sourceSig = sig;
   entry.updatedAt = Date.now();
@@ -977,6 +1201,10 @@ export const undoLastChange = (id: string): boolean => {
   entry.versions.splice(at, 1);
   entry.current = entry.versions[at - 1]!;
   entry.seen = entry.current;
+  // The agent's next edit starts a new change: it never lands in the version
+  // the user went back to.
+  entry.changeBy = null;
+  entry.changeStartedAt = 0;
   try {
     writeBack(entry, entry.current, dropped);
   } catch (error) {
@@ -1221,15 +1449,27 @@ const watchSource = (entry: InstalledApp): void => {
 };
 
 /** At start: catch up on edits made while the app was closed, then watch. */
+const warnedFull = new Set<string>();
+
 export const startInstalledApps = (appDeps: AppsDeps): void => {
   deps = appDeps;
-  setStoreRoot(root());
+  setStoreRoot(root(), (dataId) => {
+    const entry = installedApps().find((a) => dataOf(a) === dataId);
+    console.warn("[installed-app] data over 5 MB not saved", dataId);
+    if (warnedFull.has(dataId)) return;
+    warnedFull.add(dataId);
+    void dialog.showMessageBox({
+      type: "warning",
+      message: nativeT("installedAppDataFull", { name: entry?.title ?? "" }),
+    });
+  });
   // Written at this build's first start, before any page is kept.
   keptSince();
   // An earlier build wrote the uninstaller's list as UTF-8: written again now.
   if (process.platform === "win32" && installedApps().length > 0)
     saveRegistry();
   for (const entry of installedApps()) {
+    if (entry.detached) continue;
     try {
       updateFromSource(entry.id);
     } catch (error) {

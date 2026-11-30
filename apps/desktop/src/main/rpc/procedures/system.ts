@@ -112,7 +112,10 @@ export const systemRouter = impl.system.router({
     ),
     status: impl.system.artifactApps.status.handler(
       async ({ input, context }) =>
-        (await context.deps.app.artifactApps?.status(input.target)) ?? {
+        (await context.deps.app.artifactApps?.status(
+          input.target,
+          input.sessionId ?? null
+        )) ?? {
           installable: false,
           appId: null,
           installed: false,

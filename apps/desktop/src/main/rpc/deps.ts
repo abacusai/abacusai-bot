@@ -160,8 +160,20 @@ export interface AppOperations {
   takeOpenLink?(): OpenLink | null;
   /** Pages installed as apps (artifact-apps.ts); desktop only. */
   artifactApps?: {
-    list(): Array<{ id: string; title: string; installed: boolean }>;
-    status(target: string): Promise<{
+    list(): Array<{
+      id: string;
+      title: string;
+      installed: boolean;
+      page: string;
+      sessionId: string | null;
+      installedAt: string;
+      updatedAt: string;
+      detached: boolean;
+    }>;
+    status(
+      target: string,
+      sessionId?: string | null
+    ): Promise<{
       installable: boolean;
       appId: string | null;
       installed: boolean;

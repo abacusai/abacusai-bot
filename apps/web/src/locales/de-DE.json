@@ -5577,6 +5577,7 @@
     "installedAppExportFile": "{{name}} Daten",
     "installedAppExportCsv": "Tabelle (CSV)",
     "installedAppTooBig": "Diese App ist größer als 100 MB (oder hat über 5.000 Dateien) und kann nicht installiert werden. Bitte den Agenten, sie kleiner zu machen oder in einen eigenen Ordner zu legen.",
+    "installedAppDataFull": "{{name}} konnte deine letzte Änderung nicht speichern: die gespeicherten Daten sind größer als 5 MB. Lösche einige Einträge oder bitte den Agenten, weniger zu speichern.",
     "installedAppCannotInstall": "Diese Seite kann nicht als App installiert werden.",
     "installedAppMissing": "Die Dateien dieser App fehlen. Deinstalliere sie und installiere sie erneut aus ihrem Chat.",
     "installedAppTooBroad": "Der Ordner dieser Seite kann nicht installiert werden: Es ist dein Benutzerordner oder er liegt außerhalb des Ordners dieses Chats. Bitte den Agenten, die App in einen eigenen Ordner in diesem Chat zu legen.",

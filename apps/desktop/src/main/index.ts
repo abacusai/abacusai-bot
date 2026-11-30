@@ -1790,7 +1790,7 @@ const appOperations: AppOperations = {
   takeOpenLink: () => openLinks.take(),
   artifactApps: {
     list: () => appsList(),
-    status: (target) => appStatus(target),
+    status: (target, sessionId) => appStatus(target, sessionId),
     install: (target, sessionId) => installApp(target, sessionId),
     installKept: (id) => installKeptApp(id),
     uninstall: (id) => uninstallApp(id),
