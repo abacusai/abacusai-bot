@@ -113,10 +113,6 @@ const OnboardingRoute = () => {
       });
     }
     return () => {
-      if (step === "models") {
-        void transport.client.auth.openRouter.cancel({}).catch(() => undefined);
-        void cancelSignIn(transport).catch(() => undefined);
-      }
       if (step === "connectors") releaseOnboardingConnect();
     };
   }, [db, transport, step]);
@@ -124,10 +120,6 @@ const OnboardingRoute = () => {
     if (
       startSignIn(transport, intent, async (outcome) => {
         const attemptId = onboardingStore.state.signIn?.id;
-        if (step === "models") {
-          void queryClient.invalidateQueries();
-          return;
-        }
         if (outcome.ok) {
           await transport.client.account.abacus({ refresh: true });
           if (onboardingStore.state.signIn?.id !== attemptId) return;
@@ -140,8 +132,7 @@ const OnboardingRoute = () => {
           await queryClient.invalidateQueries({
             queryKey: transport.orpc.account.payment.key(),
           });
-      }) &&
-      step !== "models"
+      })
     )
       void go("connect");
   };
@@ -490,21 +481,6 @@ export const Route = createFileRoute("/_bare/onboarding/$step")({
         { refresh: true },
         { signal }
       );
-    if (params.step === "models")
-      await Promise.all([
-        warm(
-          context.queryClient.ensureQueryData(
-            context.transport.orpc.settings.keys.listProviders.queryOptions({
-              input: {},
-            })
-          )
-        ),
-        warm(
-          context.queryClient.ensureQueryData(
-            context.transport.orpc.models.list.queryOptions({ input: {} })
-          )
-        ),
-      ]);
     // A network read: the step shows at once, its tiles waiting on it.
     if (params.step === "connectors")
       void warm(

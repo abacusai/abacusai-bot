@@ -76,12 +76,6 @@ export const CHOREOGRAPHY: Record<OnboardingStepId, readonly Keyframe[]> = {
     frame(123, -12, 0.8, "happy"),
     frame(62, -68, 0.32, "wink"),
   ],
-  models: [
-    frame(0, 0, 0.68, "idle"),
-    frame(0, 0, 0.32, "thinking"),
-    frame(0, 0, 0.5, "idle"),
-    frame(0, 0, 0.32, "focused"),
-  ],
   connectors: [
     frame(0, 0, 0.68, "idle"),
     frame(0, 0, 0.32, "happy"),
@@ -112,7 +106,6 @@ const CAST: Record<OnboardingStepId, readonly StageAvatarId[]> = {
   welcome: IDS,
   connect: ["parade-blob"],
   connected: ["parade-blob", "parade-bunny", "parade-cat"],
-  models: ["parade-blob", "parade-cat"],
   connectors: ["parade-blob", "parade-cat"],
   offer: ["parade-blob", "parade-cat"],
   "first-bot": ["parade-blob", "first-bot"],
@@ -120,7 +113,7 @@ const CAST: Record<OnboardingStepId, readonly StageAvatarId[]> = {
 };
 // Dense steps: the pair flanks the content instead of standing above the heading.
 const flanks = (step: OnboardingStepId): boolean =>
-  step === "models" || step === "connectors" || step === "offer";
+  step === "connectors" || step === "offer";
 export const botLook = (bot: BotRow): Look =>
   resolveLook({
     name: bot.name,

@@ -1,7 +1,7 @@
 /**
  * Keyboard navigation: Enter continues with the step's primary action,
  * Escape goes back where the flow allows (connect → welcome, cancelling
- * the attempt; connectors → models), and neither fires from inside a
+ * the attempt; connectors → the welcome), and neither fires from inside a
  * control or while a dialog is open.
  */
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -39,8 +39,7 @@ describe("primaryAction", () => {
     primaryAction("welcome", actions)!();
     expect(actions.signIn).toHaveBeenCalledWith("signup");
     primaryAction("connected", actions)!();
-    primaryAction("models", actions)!();
-    expect(actions.advance).toHaveBeenCalledTimes(2);
+    expect(actions.advance).toHaveBeenCalledTimes(1);
     primaryAction("connectors", actions)!();
     expect(actions.continueConnectors).toHaveBeenCalled();
     primaryAction("first-bot", actions)!();
@@ -78,18 +77,18 @@ describe("onboarding keys", () => {
     settle();
   });
 
-  it("Enter on models continues, Escape on connectors goes back; a focused control keeps its own Enter", async () => {
-    app = await renderApp("/onboarding/models", {
+  it("Enter on the welcome continues, Escape on connectors goes back; a focused control keeps its own Enter", async () => {
+    app = await renderApp("/onboarding/connected", {
       onboarded: false,
       signedIn: true,
     });
-    const next = await screen.findByRole("button", { name: "Continue" });
+    const next = await screen.findByRole("button", { name: "Get started" });
     await waitFor(() =>
       expect((next as HTMLButtonElement).disabled).toBe(false)
     );
     // Enter inside a control is the control's: the page does nothing extra.
-    await press("Enter", screen.getByRole("button", { name: "Paste a key" }));
-    expect(app.router.state.location.pathname).toBe("/onboarding/models");
+    await press("Enter", next);
+    expect(app.router.state.location.pathname).toBe("/onboarding/connected");
     await press("Enter");
     await waitFor(() =>
       expect(app!.router.state.location.pathname).toBe("/onboarding/connectors")
@@ -99,9 +98,9 @@ describe("onboarding keys", () => {
     });
     await press("Escape");
     await waitFor(() =>
-      expect(app!.router.state.location.pathname).toBe("/onboarding/models")
+      expect(app!.router.state.location.pathname).toBe("/onboarding/connected")
     );
-    await screen.findByRole("heading", { name: "Hook up your AI" });
+    await screen.findByRole("heading", { name: /Welcome to/ });
     await press("ArrowRight");
     await waitFor(() =>
       expect(app!.router.state.location.pathname).toBe("/onboarding/connectors")
@@ -109,9 +108,9 @@ describe("onboarding keys", () => {
     await screen.findByRole("heading", { name: /Chat where you work/ });
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     await waitFor(() =>
-      expect(app!.router.state.location.pathname).toBe("/onboarding/models")
+      expect(app!.router.state.location.pathname).toBe("/onboarding/connected")
     );
-    await screen.findByRole("heading", { name: "Hook up your AI" });
+    await screen.findByRole("heading", { name: /Welcome to/ });
     await press("ArrowRight");
     await waitFor(() =>
       expect(app!.router.state.location.pathname).toBe("/onboarding/connectors")
@@ -119,7 +118,7 @@ describe("onboarding keys", () => {
     await screen.findByRole("heading", { name: /Chat where you work/ });
     await press("ArrowLeft");
     await waitFor(() =>
-      expect(app!.router.state.location.pathname).toBe("/onboarding/models")
+      expect(app!.router.state.location.pathname).toBe("/onboarding/connected")
     );
   });
 
@@ -139,13 +138,13 @@ describe("onboarding keys", () => {
     await screen.findByRole("heading", { name: /Chat where you work/ });
     const outgoingNavigate = navigateStep;
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    await screen.findByRole("heading", { name: "Hook up your AI" });
+    await screen.findByRole("heading", { name: /Welcome to/ });
     stepSpy.mockRestore();
     // Invoke the callback retained by the outgoing connectors step.
     await act(async () => {
       await outgoingNavigate("done");
     });
-    expect(app.router.state.location.pathname).toBe("/onboarding/models");
+    expect(app.router.state.location.pathname).toBe("/onboarding/connected");
     await press("ArrowRight");
     await screen.findByRole("heading", { name: /Chat where you work/ });
     expect(app.router.state.location.pathname).toBe("/onboarding/connectors");
