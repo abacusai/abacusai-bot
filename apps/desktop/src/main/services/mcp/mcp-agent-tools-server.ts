@@ -860,43 +860,6 @@ const printedSourceOf = async (file: string): Promise<string | null> => {
 const isPageItem = (item: { target: string; isUrl: boolean }): boolean =>
   item.isUrl ? isLoopbackUrl(item.target) : /\.html?$/i.test(item.target);
 
-/** Words too common to tell apps apart ("my app"). */
-const APP_WORDS = new Set([
-  "app",
-  "apps",
-  "the",
-  "and",
-  "for",
-  "with",
-  "mijn",
-  "мой",
-  "мое",
-  "моё",
-]);
-
-/**
- * The apps whose title or folder share the most words with the user's own
- * words for one ("my quiz app"); several when they tie, none when no word
- * fits.
- */
-const appsFitting = (apps: AgentApp[], asked: string): AgentApp[] => {
-  const words = (text: string): string[] =>
-    text
-      .toLocaleLowerCase()
-      .split(/[^\p{L}\p{M}\p{N}]+/u)
-      .filter((word) => word.length >= 3 && !APP_WORDS.has(word));
-  const wanted = [...new Set(words(asked))];
-  if (wanted.length === 0) return [];
-  const scored = apps.map((app) => {
-    const own = `${app.title} ${path.basename(app.folder)}`.toLocaleLowerCase();
-    return { app, score: wanted.filter((word) => own.includes(word)).length };
-  });
-  const best = Math.max(...scored.map((entry) => entry.score));
-  return best === 0
-    ? []
-    : scored.filter((entry) => entry.score === best).map((entry) => entry.app);
-};
-
 export class McpAgentToolsServer extends McpHttpServer {
   constructor(private readonly options: McpAgentToolsServerOptions) {
     // listChanged: a platform's tools appear the moment it connects, and
@@ -2219,17 +2182,8 @@ export class McpAgentToolsServer extends McpHttpServer {
     );
     if (apps.length === 0)
       return this.ok("The user keeps no apps on this computer yet.");
-    const asked = String(args.asked ?? "").trim();
-    const fits = appsFitting(apps, asked);
-    const lead =
-      fits.length > 1
-        ? `More than one app fits "${asked}": ${fits.map((app) => app.title).join("; ")}. Ask the user which one, in their language, and change nothing until they answer.`
-        : fits.length === 1
-          ? `"${asked}" fits ${fits[0]!.title}.`
-          : null;
     return this.ok(
       [
-        ...(lead == null ? [] : [lead, ""]),
         ...apps.map((app) =>
           [
             `- ${app.title} (${app.kind === "app" ? "tool or game" : "site or document"}${app.installed ? ", installed" : ", kept, not installed"}; last changed ${app.changedAt})`,

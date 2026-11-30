@@ -97,9 +97,8 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
     description: [
       "The apps the user keeps on this computer (tools and games from any chat, installed or",
       "not): title, kind, folder and page, installed, last changed. Call it first when the",
-      'user asks to change an app, game or tracker they already have ("my ... app"), with',
-      "their words for it, before looking in folders. If more than one fits, ask which and",
-      "change nothing yet.",
+      'user asks to change an app, game or tracker they already have ("my ... app"),',
+      "before looking in folders. If more than one fits, ask which and change nothing yet.",
       "To change one, edit the files in its folder (never a copy in this chat's folder), then",
       "present it as usual: the app updates, its saved data stays, and Undo in its menu goes",
       "back. The bot keeps every version itself, so make no backup copies of its files.",
@@ -107,10 +106,6 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
-        asked: {
-          type: "string",
-          description: "The user's own words for the app, as they wrote them.",
-        },
         restore: {
           type: "string",
           description:
