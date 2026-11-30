@@ -141,8 +141,10 @@ export const factsForChecks = (o: {
   // The user's own .pptx or .docx, read by the app into the brief: its figures
   // are the user's ("make it look better, keep my content" dropped them all).
   const at = o.brief.indexOf(SOURCE_FILE_HEAD);
+  // A change's kept facts: their read part stays read.
+  const [kept = "", keptRead = ""] = (o.original ?? "").split(READ_MARK);
   const given = [
-    o.original ?? "",
+    kept,
     ...own,
     ...o.files,
     at >= 0 ? o.brief.slice(at) : "",
@@ -150,7 +152,7 @@ export const factsForChecks = (o: {
   ]
     .filter((t) => t.trim().length > 0)
     .join("\n\n");
-  const read = (o.sources?.read ?? [])
+  const read = [keptRead, ...(o.sources?.read ?? [])]
     .filter((t) => t.trim().length > 0)
     .join("\n\n");
   return read.length > 0 ? `${given}${READ_MARK}${read}` : given;

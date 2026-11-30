@@ -56,6 +56,8 @@ export interface DocsSystemContext {
   model?: unknown;
   /** The user's recent messages and what the bot read: what numbers are checked against. */
   requestSources?: () => RequestSources;
+  /** The chat calling: a file another chat made is not changed from here. */
+  sessionId?: () => string | undefined;
 }
 
 /** What the desktop's make step reports (docs-system/make.ts). */
@@ -234,6 +236,44 @@ export const pageAsk = (
 const factsFileFor = (sourcePath: string): string =>
   sourcePath.replace(/\.html$/, ".facts.txt");
 
+/** The chat that last printed the document. */
+const chatFileFor = (sourcePath: string): string =>
+  sourcePath.replace(/\.html$/, ".chat.txt");
+
+const taken = (p: string): Promise<boolean> =>
+  fs
+    .stat(p)
+    .then(() => true)
+    .catch(() => false);
+
+/**
+ * Where this chat's file goes: a name another chat (or the user) already has
+ * gets the next free one, unless the user named that file. A new chat picked
+ * an earlier chat's file name and printed over its guide (Mac, 30 Nov).
+ */
+export const pathForChat = async (
+  outputPath: string,
+  chat: string | undefined,
+  userWords: string
+): Promise<string> => {
+  if (chat == null) return outputPath;
+  const ext = path.extname(outputPath);
+  const base = outputPath.slice(0, outputPath.length - ext.length);
+  const named = userWords
+    .toLowerCase()
+    .includes(path.basename(outputPath).toLowerCase());
+  for (let n = 1; ; n++) {
+    const p = n === 1 ? outputPath : `${base}-${n}${ext}`;
+    const source = sourceFor(p);
+    const owner = await fs
+      .readFile(chatFileFor(source), "utf8")
+      .catch(() => null);
+    if (owner === chat) return p;
+    if (!(await taken(p)) && !(await taken(path.dirname(source)))) return p;
+    if (n === 1 && named && (await taken(source))) return p;
+  }
+};
+
 /**
  * The slides a change request names ("slide 4", "slides 2 and 5") whose markup
  * is the same in the new HTML as in the previous one.
@@ -307,6 +347,7 @@ export type DocsSystemOptions = {
   word?: boolean;
   /** The bot wrote it from general knowledge: its general numbers stay. */
   howTo?: boolean;
+  chat?: string;
 };
 
 export async function runDocsSystemTask(
@@ -317,7 +358,7 @@ export async function runDocsSystemTask(
   emit: (event: AgentEvent) => void,
   options: DocsSystemOptions = {}
 ): Promise<DocsSystemResult> {
-  const { signal, slides, word, howTo } = options;
+  const { signal, slides, word, howTo, chat } = options;
   const sourcePath = sourceFor(outputPath);
   const outBase = outputPath.replace(/\.(pdf|pptx|docx)$/i, "");
   // A change starts from the source as it was last printed: after a refused
@@ -392,6 +433,7 @@ export async function runDocsSystemTask(
       await fs.writeFile(briefFileFor(sourcePath), brief);
       await fs.writeFile(factsFileFor(sourcePath), facts);
     }
+    if (chat != null) await fs.writeFile(chatFileFor(sourcePath), chat);
     const made = (await context.hostServices.request(
       "render_docs",
       {
@@ -739,13 +781,19 @@ export async function runDocsSystemTool(
       details: { stoppedBy: "passed" },
       isError: true,
     };
+  const chat = context.sessionId?.();
+  const outputPath = await pathForChat(
+    o.outputPath,
+    chat,
+    (context.requestSources?.().user ?? []).join("\n")
+  );
   let made: DocsSystemResult | undefined;
   let ok: "completed" | "failed" = "failed";
   try {
     made = await runDocsSystemTask(
       context,
       o.brief,
-      o.outputPath,
+      outputPath,
       o.kind,
       ev.childEmit,
       {
@@ -753,6 +801,7 @@ export async function runDocsSystemTool(
         ...(o.slides != null ? { slides: o.slides } : {}),
         ...(o.word != null ? { word: o.word } : {}),
         ...(o.howTo != null ? { howTo: o.howTo } : {}),
+        ...(chat != null ? { chat } : {}),
       }
     );
     ok =
@@ -780,8 +829,14 @@ export async function runDocsSystemTool(
     (made.made.sendBack.length === 0 || o.kind === "doc")
   )
     markPassed(turn, o.kind);
+  const renamed =
+    outputPath === o.outputPath
+      ? ""
+      : `${path.basename(o.outputPath)} already belongs to another chat and was not changed: this is a new file, ${path.basename(outputPath)}.\n`;
   return {
-    content: [{ type: "text", text: docsSystemResultText(made, o.kind) }],
+    content: [
+      { type: "text", text: renamed + docsSystemResultText(made, o.kind) },
+    ],
     details: {
       turns: made.turns,
       stoppedBy: made.stoppedBy,

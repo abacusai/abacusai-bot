@@ -1,6 +1,15 @@
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { htmlOf, printFailure, visibleWords } from "./docs-system-task.js";
+import {
+  htmlOf,
+  pathForChat,
+  printFailure,
+  visibleWords,
+} from "./docs-system-task.js";
 
 // Round 4 (bot u01): text printed over the cards. A last print that still
 // draws text over text hands over no file, and says why, rather than a broken
@@ -55,5 +64,20 @@ describe("htmlOf", () => {
     const withExample =
       "<html><body><p>Write this:</p><pre>```html\n<b>bold</b>\n```</pre></body></html>";
     expect(htmlOf(withExample)).toBe(withExample);
+  });
+});
+
+describe("pathForChat", () => {
+  it("never prints over another chat's file unless the user names it", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "chat-"));
+    const pdf = path.join(dir, "guide.pdf");
+    await mkdir(path.join(dir, "guide-source"));
+    await writeFile(path.join(dir, "guide-source", "guide.html"), "<p>a</p>");
+    await writeFile(path.join(dir, "guide-source", "guide.chat.txt"), "A");
+    await writeFile(pdf, "%PDF");
+
+    expect(await pathForChat(pdf, "A", "")).toBe(pdf);
+    expect(await pathForChat(pdf, "B", "")).toBe(path.join(dir, "guide-2.pdf"));
+    expect(await pathForChat(pdf, "B", "change guide.pdf")).toBe(pdf);
   });
 });
