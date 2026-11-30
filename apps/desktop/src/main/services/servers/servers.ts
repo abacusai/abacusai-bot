@@ -155,12 +155,6 @@ export class RemoteServers {
       return null;
     }
     const name = form.name.trim();
-    if (!this.deps.canSeal())
-      return {
-        kind: "noKeyring",
-        message:
-          "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved: without one, its password would be stored where anyone using this computer could read it.",
-      };
     const auth: ServerAuth = form.key?.trim()
       ? {
           key: form.key.trim() + "\n",
@@ -170,8 +164,11 @@ export class RemoteServers {
     if (!auth.key && !auth.password)
       return { kind: "missing", message: "Enter a password or a private key." };
     let hostKey: string | undefined = trust;
+    // "Checking…" never waits longer than this, whatever is slow.
+    let cap: ReturnType<typeof setTimeout> | undefined;
+    let opening: Promise<ServerConnection> | undefined;
     try {
-      const connection = await ServerConnection.open(
+      opening = ServerConnection.open(
         name,
         { host: form.host.trim(), port: form.port, user: form.user.trim() },
         auth,
@@ -180,12 +177,39 @@ export class RemoteServers {
         trust ?? null,
         (fingerprint) => (hostKey = fingerprint)
       );
+      const connection = await Promise.race([
+        opening,
+        new Promise<never>((_, reject) => {
+          cap = setTimeout(
+            () =>
+              reject(
+                new ServerError(`${name} did not answer in time.`, "timeout")
+              ),
+            15_000
+          );
+        }),
+      ]);
       connection.close();
     } catch (error) {
       return error instanceof ServerError
         ? { kind: error.kind, message: error.message }
         : { kind: "other", message: String(error) };
+    } finally {
+      clearTimeout(cap);
+      // One that answers after the cap is closed too.
+      void opening?.then(
+        (connection) => connection.close(),
+        () => {}
+      );
     }
+    // The keyring only once the server answered: its first use can be slow
+    // (or ask the user, on a Mac), and that is no part of "Checking…".
+    if (!this.deps.canSeal())
+      return {
+        kind: "noKeyring",
+        message:
+          "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved: without one, its password would be stored where anyone using this computer could read it.",
+      };
     if (trust == null) {
       const old = this.servers.find((server) => server.name === name);
       return {
@@ -243,12 +267,17 @@ export class RemoteServers {
     if (tool === "server_list") {
       if (this.servers.length === 0)
         return "No servers are saved. Call server_add to ask the user for one.";
-      return this.servers
-        .map(
+      return [
+        ...this.servers.map(
           (s) =>
             `${s.name}: ${s.user}@${s.host}:${s.port} (signs in with a ${s.auth})`
-        )
-        .join("\n");
+        ),
+        ...(this.servers.length > 1
+          ? [
+              'If the user did not say which server ("my server"), ask which one, in their language, before running anything; do not run on all of them.',
+            ]
+          : []),
+      ].join("\n");
     }
     if (sessionId == null || this.deps.isUnattended(sessionId))
       throw new ServerError(
@@ -415,7 +444,12 @@ export class RemoteServers {
       );
     if (result.timedOut)
       notes.push(
-        `It was stopped after ${seconds} s (timeout). It did not finish: say so, do not claim a result.`
+        `It was stopped after ${seconds} s (timeout). It did not finish: say so, do not claim a result. ` +
+          "Do not start it again on your own (it may not be safe to run twice): tell the user, and offer to run it in the background (nohup … > a log file 2>&1 &) and then check its log."
+      );
+    else if (result.code == null)
+      notes.push(
+        `The connection to ${server.name} was lost before it finished (no time limit was reached). It did not finish, and it may or may not still be running there: say so, do not claim a result.`
       );
     if (
       sudo &&
