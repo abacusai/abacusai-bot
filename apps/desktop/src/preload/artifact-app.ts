@@ -122,21 +122,10 @@ export const installArtifactAppPreload = (): void => {
     ],
   });
 
-  // What the page kept in this browser's own storage: main reads it in the
-  // first time (a page made before its data moved to the store).
-  const native: Record<string, string> = {};
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (key != null) native[key] = window.localStorage.getItem(key) ?? "";
-    }
-  } catch {
-    // Storage refused (an opaque origin): nothing to read in.
-  }
-  const initial = ipcRenderer.sendSync(
-    "artifact-app:ls-load",
-    native
-  ) as Record<string, string> | null;
+  const initial = ipcRenderer.sendSync("artifact-app:ls-load") as Record<
+    string,
+    string
+  > | null;
   if (initial == null) return;
 
   contextBridge.exposeInMainWorld("abacus", {

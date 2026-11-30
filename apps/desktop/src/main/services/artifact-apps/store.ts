@@ -56,7 +56,6 @@ export const setStoreRoot = (
 
 const dataDir = (id: string): string => join(rootDir, id, "data");
 const storeFile = (id: string): string => join(dataDir(id), "store.json");
-const importedFlag = (id: string): string => join(dataDir(id), "imported");
 
 /**
  * A rename that waits out a moment's lock: on Windows an antivirus scan holds
@@ -312,7 +311,6 @@ const write = (id: string, from: WebContents, change: (s: Store) => void) => {
 export const serveStore = (
   contents: WebContents,
   idOf: (url: string) => string | null,
-  mayImport: (url: string) => boolean,
   agentCanDrive: boolean
 ): void => {
   if (agentCanDrive) agentReachable.add(contents);
@@ -350,22 +348,13 @@ export const serveStore = (
   // The page's start: its localStorage as the store holds it (null: not a
   // page with a store). The first time, what the page had kept in its own
   // localStorage is read in.
-  contents.ipc.on("artifact-app:ls-load", (event, native: unknown) => {
+  contents.ipc.on("artifact-app:ls-load", (event) => {
     const id = appOf(event);
     if (id == null) {
       event.returnValue = null;
       return;
     }
     stale.delete(contents);
-    try {
-      if (!existsSync(importedFlag(id))) {
-        if (mayImport(event.senderFrame!.url))
-          importLocalStorage(id, native, contents);
-        writeAtomic(importedFlag(id), "");
-      }
-    } catch (error) {
-      console.warn("[installed-app] import failed", id, error);
-    }
     const strings: Record<string, string> = {};
     for (const [key, value] of Object.entries(load(id)))
       if (typeof value === "string") strings[key] = value;
@@ -411,34 +400,23 @@ export const serveStore = (
   );
 };
 
-/** A page's old localStorage, read in once; what the store already has wins. */
-export const importLocalStorage = (
-  id: string,
-  native: unknown,
-  from: WebContents | null
-): void => {
+/** A page's old localStorage, read in at keep time; what the store has wins. */
+export const importLocalStorage = (id: string, native: unknown): void => {
   if (native == null || typeof native !== "object") return;
-  const entries = Object.entries(native as Record<string, unknown>).filter(
-    ([key, value]) =>
-      typeof value === "string" && key.length > 0 && key.length <= MAX_KEY
-  );
-  if (entries.length === 0) return;
   const store = load(id);
-  if (entries.every(([key]) => key in store)) return;
-  const apply = (s: Store) => {
-    for (const [key, value] of entries) if (!(key in s)) s[key] = value;
-  };
-  if (from) write(id, from, apply);
-  else {
-    apply(store);
-    flush(id);
-  }
+  let added = false;
+  for (const [key, value] of Object.entries(native as Record<string, unknown>))
+    if (
+      typeof value === "string" &&
+      key.length > 0 &&
+      key.length <= MAX_KEY &&
+      !(key in store)
+    ) {
+      store[key] = value;
+      added = true;
+    }
+  if (added) flush(id);
 };
-
-export const markImported = (id: string): void =>
-  writeAtomic(importedFlag(id), "");
-export const wasImported = (id: string): boolean =>
-  existsSync(importedFlag(id));
 
 /** Apps whose data was deleted: a closing window's last save is dropped. */
 const deleted = new Set<string>();

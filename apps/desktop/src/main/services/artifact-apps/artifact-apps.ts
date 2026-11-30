@@ -72,7 +72,6 @@ import {
 
 import { profileBaseDir } from "../../profile-home";
 import {
-  portOnlyServed,
   previewDirectory,
   revivePreview,
   servedDirectoryNow,
@@ -100,11 +99,9 @@ import {
   flushAllStores,
   importLocalStorage,
   lastBackupAt,
-  markImported,
   serveStore,
   setStoreRoot,
   storeIsEmpty,
-  wasImported,
   renameRetrying,
   writeAtomic,
 } from "./store";
@@ -543,17 +540,6 @@ export const storeIdForUrl = (url: string): string | null => {
   return null;
 };
 
-/**
- * Whether what this origin's own localStorage holds may be read into the
- * store: a loopback origin is every server that ever had its port, so only
- * when `serve` has only ever given that port to this page's folder.
- */
-const mayImport = (url: string): boolean => {
-  if (!isLoopbackUrl(url)) return true;
-  const served = servedFile(url);
-  return served != null && portOnlyServed(url, served.dir);
-};
-
 /** Whether a <webview> or preview about to load `src` is a page with a store. */
 export const isPagePreviewUrl = (src: string): boolean =>
   src.startsWith("file:") && storeIdForUrl(src) != null;
@@ -566,7 +552,7 @@ export const servePageStore = (
   contents: WebContents,
   agentCanDrive = false
 ): void => {
-  serveStore(contents, storeIdForUrl, mayImport, agentCanDrive);
+  serveStore(contents, storeIdForUrl, agentCanDrive);
   serveDialogs(contents);
 };
 
@@ -716,30 +702,15 @@ const uniqueTitle = (wanted: string, id: string): string => {
 };
 
 /**
- * What a served page had kept in its own localStorage (the in-app browser's,
- * per origin), read at its first install; the preview's preload does the same
- * whenever the page is shown there first.
- */
-/**
- * Where the chat preview may have kept this page's rows: its served origin
- * (only when that port only ever served this folder) and the file origin.
+ * Where the chat preview may have kept this page's rows: its served origins,
+ * else the file origin every file preview shares.
  */
 const previewOrigins = async (source: Source): Promise<string[]> => {
-  const origins: string[] = [];
   const page = join(source.dir, source.entry);
+  const origins: string[] = [];
   for (const url of [source.url, servedUrlOf(page)])
-    if (
-      url != null &&
-      portOnlyServed(
-        url,
-        servedDirectoryNow(url) ?? previewDirectory(url) ?? ""
-      )
-    )
-      origins.push(new URL(await revivePreview(url)).origin);
-  // A page never served was previewed as a file: the file origin, which
-  // every file preview shares.
-  if (origins.length === 0) origins.push("file://");
-  return [...new Set(origins)];
+    if (url != null) origins.push(new URL(await revivePreview(url)).origin);
+  return origins.length > 0 ? [...new Set(origins)] : ["file://"];
 };
 
 const readOriginStorage = async (
@@ -988,33 +959,6 @@ export const appStatus = async (
 };
 
 /**
- * When this build first ran: a page made since is kept from its first
- * presentation, so whatever its own localStorage holds is the agent's testing,
- * never read in. A page from before may hold the user's rows there.
- */
-const keptSince = (): number => {
-  const marker = join(root(), "kept-since");
-  try {
-    return Number(readFileSync(marker, "utf8").trim()) || 0;
-  } catch {
-    const now = Date.now();
-    try {
-      writeAtomic(marker, String(now));
-    } catch {
-      // Asked again next time.
-    }
-    return now;
-  }
-};
-
-const madeSince = (file: string, since: number): boolean => {
-  const stat = statSync(file, { throwIfNoEntry: false });
-  if (stat == null) return false;
-  const born = stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.mtimeMs;
-  return born >= since;
-};
-
-/**
  * Keeps a presented tool or game: its copy and its store, no launcher. The
  * same rules as an install (one app per page, the chat's own folder, the size
  * caps); a page that is already kept or installed is left as it is.
@@ -1143,26 +1087,16 @@ const registerApp = async (
   }
   copyVersion(id, 1, source.dir, files);
 
-  // Kept the moment it was first presented, its preview holds only the
-  // agent's tests: nothing to read in. Otherwise (installed or kept after
-  // being shown as something else, or made before auto-keep) what its
-  // preview kept is the user's, read in while the store is still empty.
-  const page = join(source.dir, source.entry);
-  if (!wasImported(id)) {
-    if (!userRows && madeSince(page, keptSince())) markImported(id);
-    else if (storeIsEmpty(id))
-      try {
-        for (const origin of await previewOrigins(source))
-          importLocalStorage(id, await readOriginStorage(origin), null);
-        // Nothing found: the preview's next load may still bring rows in.
-        if (!storeIsEmpty(id)) markImported(id);
-      } catch (error) {
-        console.warn(
-          "[installed-app] could not read the page's old data",
-          error
-        );
-      }
-  }
+  // Shown before as something else (or installed from a page): what its
+  // preview kept is the user's, read in now, once. Kept at its first
+  // presentation, the preview held only the agent's tests.
+  if (userRows && storeIsEmpty(id))
+    try {
+      for (const origin of await previewOrigins(source))
+        importLocalStorage(id, await readOriginStorage(origin));
+    } catch (error) {
+      console.warn("[installed-app] could not read the page's old data", error);
+    }
 
   const entry: InstalledApp = {
     id,
@@ -1557,8 +1491,6 @@ export const startInstalledApps = (appDeps: AppsDeps): void => {
     },
     reloadKeepingTyped
   );
-  // Written at this build's first start, before any page is kept.
-  keptSince();
   for (const entry of installedApps()) {
     if (entry.detached) continue;
     try {
