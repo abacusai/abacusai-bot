@@ -321,7 +321,7 @@ export const ArtifactsPage = ({
                 .catch(() => showError(t("phase5.failed"))),
           }
         : {
-            label: t("phase5.installApp"),
+            label: t("phase5.install"),
             run: () =>
               void artifactApps
                 .installKept({ id: app.id })

@@ -687,7 +687,8 @@
       "x_search": "Cari postingan dan topik publik di X.",
       "xai_video_edit": "Edit video yang sudah dibuat.",
       "xai_video_extend": "Perluas video yang dihasilkan lebih jauh.",
-      "install_app": "Simpan halaman yang dibuat di chat sebagai aplikasi di komputer ini, jika kamu setuju."
+      "install_app": "Simpan halaman yang dibuat di chat sebagai aplikasi di komputer ini, jika kamu setuju.",
+      "list_my_apps": "Melihat aplikasi yang kamu simpan di komputer ini, agar chat mana pun bisa mengubahnya."
     },
     "toolsets": {
       "a2a": {

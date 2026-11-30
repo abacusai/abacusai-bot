@@ -697,7 +697,8 @@
       "x_search": "Przeszukuj publiczne posty i wątki na X.",
       "xai_video_edit": "Edytuj już wygenerowane wideo.",
       "xai_video_extend": "Wydłuż wygenerowane wideo.",
-      "install_app": "Zachowaj stronę zrobioną w czacie jako aplikację na tym komputerze, jeśli się zgodzisz."
+      "install_app": "Zachowaj stronę zrobioną w czacie jako aplikację na tym komputerze, jeśli się zgodzisz.",
+      "list_my_apps": "Zobacz aplikacje zachowane na tym komputerze, aby każdy czat mógł którąś zmienić."
     },
     "toolsets": {
       "a2a": {

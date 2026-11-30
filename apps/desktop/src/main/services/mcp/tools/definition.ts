@@ -28,6 +28,7 @@ export type ToolHost = Pick<
   | "presentDeliverable"
   | "artifact"
   | "installApp"
+  | "listMyApps"
   | "pollVideoJob"
   | "submitVideoJob"
   | "xSearch"

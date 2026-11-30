@@ -322,6 +322,7 @@ export const TOOLSETS: Toolset[] = [
       tool("serve"),
       tool("artifact"),
       tool("install_app"),
+      tool("list_my_apps"),
     ],
     defaultEnabled: true,
     // Always on: a turn that produced files has something to hand over.

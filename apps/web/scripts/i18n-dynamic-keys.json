@@ -378,6 +378,7 @@
       "install_app",
       "kill_process",
       "list_discord_chats",
+      "list_my_apps",
       "list_telegram_chats",
       "list_whatsapp_chats",
       "ls",

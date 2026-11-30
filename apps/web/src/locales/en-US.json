@@ -687,7 +687,8 @@
       "x_search": "Search public posts and threads on X.",
       "xai_video_edit": "Edit an already generated video.",
       "xai_video_extend": "Extend a generated video further.",
-      "install_app": "Keep a page made in a chat on this computer as an app, when you say yes."
+      "install_app": "Keep a page made in a chat on this computer as an app, when you say yes.",
+      "list_my_apps": "See the apps you keep on this computer, so any chat can change one."
     },
     "toolsets": {
       "a2a": {

@@ -411,6 +411,8 @@ import { WebhookService } from "./services/agent-tools/webhook-service";
 import { AguiRelayService } from "./services/agui/relay-service";
 import { agentBrowserRunListener } from "./services/artifact-apps/agent-runs";
 import {
+  appFolders,
+  appsForAgent,
   appStatus,
   installApp,
   keepApp,
@@ -2058,6 +2060,7 @@ export class ServiceHost {
     keepApp: async (target, sessionId) => {
       await keepApp(target, sessionId);
     },
+    listApps: () => appsForAgent(),
     installApp: async (target, sessionId) => {
       const { id, title } = await installApp(target, sessionId, "agent");
       openInstalledAppWindow(id, "chat");
@@ -10149,6 +10152,13 @@ export class ServiceHost {
       // A run may use its own folder without the containment gate asking.
       ...this.routineFolderEnvForSession(sessionId),
       ...this.sponsoredRunEnvForSession(sessionId),
+      // A person's chat may change the apps they kept, in their own folders.
+      ...(sessionId != null &&
+      !this.agentSessionManagerService.isRoutineSession(sessionId) &&
+      !this.hostedRunSessions.has(sessionId) &&
+      !this.isBotAskSession(sessionId)
+        ? { ABACUSAI_BOT_APP_FOLDERS: appFolders().join(path.delimiter) }
+        : {}),
     };
   }
 

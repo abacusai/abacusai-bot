@@ -70,12 +70,12 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
     description: [
       "Keep a page you made in this chat on the user's computer as an app: its own window",
       "and launcher, opening without the bot and offline, with its data kept. The same as",
-      "Install as app on the page's row.",
+      "Install on the page's row.",
       "",
-      "Call it only after the user said yes, in this chat, to keeping it as an app; never on",
-      "your own, and never for a site or pitch page. Give the page's html path or the URL",
-      "serve gave it. The result says it is installed, or why not in plain words: tell the",
-      "user that in their language.",
+      "Call it only when the user, in this chat, asked to install a page or said yes to",
+      "keeping it as an app; never on your own. When they ask, any page installs, a site or",
+      "document too. Give the page's html path or the URL serve gave it. The result says it",
+      "is installed, or why not in plain words: tell the user that in their language.",
     ].join("\n"),
     inputSchema: {
       type: "object",
@@ -89,6 +89,31 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
     },
     offeredTo: offersApp,
     run: (host, args, callerSession) => host.installApp(args, callerSession),
+  },
+  {
+    name: "list_my_apps",
+    toolsets: "always",
+    description: [
+      "The apps the user keeps on this computer (tools and games from any chat, installed or",
+      "not): title, kind, folder and page, installed, last changed. Call it first when the",
+      'user asks to change an app, game or tracker they already have ("my ... app"), with',
+      "their words for it, before looking in folders. If more than one fits, ask which and",
+      "change nothing yet.",
+      "To change one, edit the files in its folder (never a copy in this chat's folder), then",
+      "present it as usual: the app updates, its saved data stays, and Undo in its menu goes",
+      "back.",
+    ].join("\n"),
+    inputSchema: {
+      type: "object",
+      properties: {
+        asked: {
+          type: "string",
+          description: "The user's own words for the app, as they wrote them.",
+        },
+      },
+    },
+    offeredTo: offersApp,
+    run: (host, args, callerSession) => host.listMyApps(args, callerSession),
   },
   {
     name: "artifact",
@@ -283,7 +308,7 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
                 type: "string",
                 enum: ["tool", "game", "site", "document"],
                 description:
-                  'For a web page: "tool" keeps the user\'s own data (tracker, ledger, planner, a quiz keeping scores), "game", "site", a page for others to see (shop, portfolio, pitch, landing), or "document", a page to read (report, dashboard, one-pager, diagram).',
+                  'For a web page. Decide from the words of the user\'s ask (any language), not from what the page can do: "app", "tracker", "calculator", "tool" is "tool"; "game" is "game"; "website", "landing page", "demo page", "page for my shop", "portfolio" is "site", even with a cart or a working chat; a report or letter is "document". Only when the ask names none of these, look at the page.',
               },
             }
           : {}),

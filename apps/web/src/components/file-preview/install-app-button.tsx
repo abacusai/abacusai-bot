@@ -120,7 +120,7 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
           onClick={run}
         >
           <AppWindow aria-hidden />
-          {t(installed ? "phase5.openApp" : "phase5.installApp")}
+          {t(installed ? "phase5.openApp" : "phase5.install")}
         </Button>
       )}
       <DropdownMenu>

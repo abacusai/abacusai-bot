@@ -687,7 +687,8 @@
       "x_search": "X'teki herkese açık gönderilerde ve dizilerde ara.",
       "xai_video_edit": "Önceden üretilmiş bir videoyu düzenle.",
       "xai_video_extend": "Üretilmiş bir videoyu daha da uzat.",
-      "install_app": "Sohbette yapılan bir sayfayı, sen onaylarsan bu bilgisayarda uygulama olarak tutar."
+      "install_app": "Sohbette yapılan bir sayfayı, sen onaylarsan bu bilgisayarda uygulama olarak tutar.",
+      "list_my_apps": "Bu bilgisayarda tuttuğun uygulamaları gör; böylece her sohbet birini değiştirebilir."
     },
     "toolsets": {
       "a2a": {

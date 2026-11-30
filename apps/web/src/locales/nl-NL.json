@@ -687,7 +687,8 @@
       "x_search": "Zoeken in openbare posts en threads op X.",
       "xai_video_edit": "Een al gegenereerde video bewerken.",
       "xai_video_extend": "Een gegenereerde video verder verlengen.",
-      "install_app": "Een pagina uit een chat als app op deze computer bewaren, als je ja zegt."
+      "install_app": "Een pagina uit een chat als app op deze computer bewaren, als je ja zegt.",
+      "list_my_apps": "De apps zien die je op deze computer bewaart, zodat elke chat er een kan aanpassen."
     },
     "toolsets": {
       "a2a": {

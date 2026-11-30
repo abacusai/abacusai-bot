@@ -132,6 +132,7 @@ import {
 } from "../agent-tools/served-previews";
 import { listServed, htmlPagesIn } from "../agent-tools/static-server";
 import { renderTodos, readTodos, setTodos } from "../agent-tools/todo-store";
+import type { AgentApp } from "../artifact-apps/artifact-apps";
 import {
   askLogLine,
   askStartedText,
@@ -398,6 +399,8 @@ export interface McpAgentToolsServerOptions {
    * no launcher); throws when it cannot be kept (too big, outside the chat).
    */
   keepApp?: (target: string, sessionId: string | null) => Promise<void>;
+  /** Every kept app, for a chat asked to change one (see `appsForAgent`). */
+  listApps?: () => AgentApp[];
   /** Start the fix of a watcher event; `ok: false` is a refusal the model words. */
   githubFix?: (
     eventId: string | null,
@@ -840,6 +843,43 @@ const isPageItem = (item: { target: string; isUrl: boolean }): boolean =>
   item.isUrl
     ? /^http:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(item.target)
     : /\.html?$/i.test(item.target);
+
+/** Words too common to tell apps apart ("my app"). */
+const APP_WORDS = new Set([
+  "app",
+  "apps",
+  "the",
+  "and",
+  "for",
+  "with",
+  "mijn",
+  "мой",
+  "мое",
+  "моё",
+]);
+
+/**
+ * The apps whose title or folder share the most words with the user's own
+ * words for one ("my quiz app"); several when they tie, none when no word
+ * fits.
+ */
+const appsFitting = (apps: AgentApp[], asked: string): AgentApp[] => {
+  const words = (text: string): string[] =>
+    text
+      .toLocaleLowerCase()
+      .split(/[^\p{L}\p{M}\p{N}]+/u)
+      .filter((word) => word.length >= 3 && !APP_WORDS.has(word));
+  const wanted = [...new Set(words(asked))];
+  if (wanted.length === 0) return [];
+  const scored = apps.map((app) => {
+    const own = `${app.title} ${path.basename(app.folder)}`.toLocaleLowerCase();
+    return { app, score: wanted.filter((word) => own.includes(word)).length };
+  });
+  const best = Math.max(...scored.map((entry) => entry.score));
+  return best === 0
+    ? []
+    : scored.filter((entry) => entry.score === best).map((entry) => entry.app);
+};
 
 export class McpAgentToolsServer extends McpHttpServer {
   constructor(private readonly options: McpAgentToolsServerOptions) {
@@ -2132,7 +2172,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       !this.channelFor(callerSession).pane
     )
       return this.err(
-        "Installing works only in a chat in the desktop app, where the page's row has Install as app."
+        "Installing works only in a chat in the desktop app, where the page's row has Install."
       );
     try {
       const { title } = await this.options.installApp(
@@ -2149,6 +2189,46 @@ export class McpAgentToolsServer extends McpHttpServer {
         `Not installed: ${(error as Error)?.message || "it could not be installed."} Tell the user this in their language.`
       );
     }
+  }
+
+  listMyApps(
+    args: Record<string, unknown>,
+    callerSession?: string
+  ): ToolResult {
+    if (this.options.listApps == null || !this.channelFor(callerSession).pane)
+      return this.err("The user's apps are listed only in the desktop app.");
+    const apps = this.options.listApps();
+    if (apps.length === 0)
+      return this.ok("The user keeps no apps on this computer yet.");
+    const asked = String(args.asked ?? "").trim();
+    const fits = appsFitting(apps, asked);
+    const lead =
+      fits.length > 1
+        ? `More than one app fits "${asked}": ${fits.map((app) => app.title).join("; ")}. Ask the user which one, in their language, and change nothing until they answer.`
+        : fits.length === 1
+          ? `"${asked}" fits ${fits[0]!.title}.`
+          : null;
+    return this.ok(
+      [
+        ...(lead == null ? [] : [lead, ""]),
+        ...apps.map((app) =>
+          [
+            `- ${app.title} (${app.kind === "app" ? "tool or game" : "site or document"}${app.installed ? ", installed" : ", kept, not installed"}; last changed ${app.changedAt})`,
+            `  folder: ${app.folder}`,
+            `  page: ${app.entry}`,
+            ...(app.restored
+              ? [
+                  "  Its folder was gone: the app's newest version was put back there.",
+                ]
+              : []),
+            ...(app.problem != null
+              ? [`  Cannot be changed: ${app.problem}.`]
+              : []),
+          ].join("\n")
+        ),
+        "If the user's words fit more than one of these, ask which one, in their language, and change nothing until they answer.",
+      ].join("\n")
+    );
   }
 
   async serve(

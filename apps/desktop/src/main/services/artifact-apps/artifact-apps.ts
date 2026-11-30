@@ -266,6 +266,92 @@ export const appsList = (): Array<{
     installed: hasLauncher(a),
   }));
 
+/**
+ * Where the agent may change each app: its folder, or its page alone when the
+ * app is one page in a shared folder. Both spellings, as the gate compares
+ * resolved paths.
+ */
+export const appFolders = (): string[] => [
+  ...new Set(
+    installedApps().flatMap((a) => {
+      const at = a.copies === "page" ? join(a.dir, a.entry) : a.dir;
+      return [resolve(at), realDir(at)];
+    })
+  ),
+];
+
+export interface AgentApp {
+  title: string;
+  /** "app": a tool or game; "site": a page to read (a site or document). */
+  kind: "app" | "site";
+  folder: string;
+  entry: string;
+  installed: boolean;
+  changedAt: string;
+  /** Its folder was gone: the newest kept version was put back there. */
+  restored: boolean;
+  /** It could not be put back, in words for the agent. */
+  problem?: string;
+}
+
+/**
+ * The newest kept version back in an app's folder, when the folder (or its
+ * page) is gone, e.g. the chat's files were deleted: the agent edits it there
+ * and the app updates as before, its data and undo untouched.
+ */
+const restoreSource = (entry: InstalledApp): void => {
+  const from = versionDir(entry.id, entry.current);
+  const files = listFiles(
+    from,
+    false,
+    entry.copies === "page" ? entry.entry : null
+  );
+  for (const file of files) {
+    const to = join(entry.dir, file.rel);
+    mkdirSync(dirname(to), { recursive: true });
+    copyFileSync(join(from, file.rel), to);
+  }
+  entry.sourceSig = signature(
+    listFiles(
+      entry.dir,
+      entry.artifact,
+      entry.copies === "page" ? entry.entry : null
+    )
+  );
+  saveRegistry();
+  watchers.get(entry.id)?.close();
+  watchers.delete(entry.id);
+  watchSource(entry);
+};
+
+/** Every kept app, for an agent in any chat that is asked to change one. */
+export const appsForAgent = (): AgentApp[] =>
+  installedApps().map((entry) => {
+    let restored = false;
+    let problem: string | undefined;
+    if (!existsSync(join(entry.dir, entry.entry)))
+      try {
+        restoreSource(entry);
+        restored = true;
+      } catch (error) {
+        problem = `its folder is gone and its kept copy could not be put back (${(error as Error).message})`;
+      }
+    return {
+      title: entry.title,
+      kind: existsSync(join(entry.dir, entry.entry))
+        ? pageKind(entry.dir, entry.entry)
+        : "app",
+      folder: entry.dir,
+      entry: entry.entry,
+      installed: hasLauncher(entry),
+      changedAt: new Date(
+        entry.updatedAt ?? Date.parse(entry.installedAt)
+      ).toISOString(),
+      restored,
+      ...(problem != null && { problem }),
+    };
+  });
+
 // ---- What a page is ----------------------------------------------------------
 
 interface Source {

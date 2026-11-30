@@ -687,7 +687,8 @@
       "x_search": "Durchsuchen Sie öffentliche Beiträge und Threads auf X.",
       "xai_video_edit": "Bearbeiten Sie ein bereits generiertes Video.",
       "xai_video_extend": "Erweitern Sie ein generiertes Video weiter.",
-      "install_app": "Eine im Chat erstellte Seite als App auf diesem Computer behalten, wenn du zustimmst."
+      "install_app": "Eine im Chat erstellte Seite als App auf diesem Computer behalten, wenn du zustimmst.",
+      "list_my_apps": "Die Apps sehen, die du auf diesem Computer behältst, damit jeder Chat eine ändern kann."
     },
     "toolsets": {
       "a2a": {
