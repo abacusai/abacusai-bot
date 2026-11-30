@@ -21,7 +21,7 @@ import {
 
 import { isNotchWindow } from "../../notch/registry";
 import { nativeT } from "../config/native-language";
-import { agentJustActed } from "./store";
+import { agentDrives, agentJustActed } from "./store";
 
 /** The window that shows `contents` (a view in it). */
 const windowOf = (contents: WebContents): BaseWindow | undefined =>
@@ -94,8 +94,8 @@ const askText = (
       )
       .then(() =>
         ask.webContents.executeJavaScript(
-          ASK.replace(
-            "ARGS",
+          // A function, so "$&" or "$'" in the page's text stays as written.
+          ASK.replace("ARGS", () =>
             JSON.stringify([
               message,
               value,
@@ -110,67 +110,92 @@ const askText = (
 };
 
 export const serveDialogs = (contents: WebContents): void => {
+  // In the chat preview the agent's browser drives the page too: a box shows
+  // only right after the user's own click or key, never at the agent (its
+  // CDP session would hang on a window it cannot see).
+  let userInputAt = 0;
+  contents.on("input-event", (_event, input) => {
+    if (/^(mouseDown|keyDown|rawKeyDown|gestureTap)$/.test(input.type))
+      userInputAt = Date.now();
+  });
+  const forUser = (): boolean =>
+    !agentJustActed(contents) &&
+    (!agentDrives(contents) || Date.now() - userInputAt < 3000);
   contents.ipc.on(
     "artifact-app:dialog",
     (event, kind: unknown, message: unknown, value: unknown) => {
-      const text = String(message ?? "");
-      if (event.senderFrame !== contents.mainFrame) {
-        event.returnValue = { native: true };
-        return;
+      // A sync call: the page waits until returnValue is set, so it always is.
+      try {
+        answerDialog(event, kind, String(message ?? ""), value);
+      } catch (error) {
+        console.warn("[installed-app] dialog failed:", error);
+        event.returnValue =
+          kind === "prompt" ? { value: null } : { native: true };
       }
-      if (kind === "prompt") {
-        if (agentJustActed(contents)) {
-          event.returnValue = { value: null };
-          return;
-        }
-        void askText(contents, text, String(value ?? "")).then((answer) => {
-          event.returnValue = { value: answer };
-        });
-        return;
-      }
-      // The agent's own browser answers its alerts and confirms itself; a
-      // person clicking in the chat preview gets this box, as in the window.
-      if (
-        agentJustActed(contents) ||
-        (kind !== "alert" && kind !== "confirm")
-      ) {
-        event.returnValue = { native: true };
-        return;
-      }
-      const parent = windowOf(contents);
-      const options: Electron.MessageBoxOptions = {
-        type: "none",
-        title: parent?.getTitle() ?? "",
-        message: text,
-        buttons:
-          kind === "confirm"
-            ? [nativeT("installedAppOk"), nativeT("installedAppCancel")]
-            : [nativeT("installedAppOk")],
-        defaultId: 0,
-        cancelId: kind === "confirm" ? 1 : 0,
-        noLink: true,
-      };
-      void (
-        parent
-          ? dialog.showMessageBox(parent, options)
-          : dialog.showMessageBox(options)
-      ).then(
-        ({ response }) => {
-          event.returnValue = {
-            value: kind === "confirm" ? response === 0 : true,
-          };
-        },
-        () => {
-          event.returnValue = { value: kind === "confirm" ? false : true };
-        }
-      );
     }
   );
+  const answerDialog = (
+    event: Electron.IpcMainEvent,
+    kind: unknown,
+    text: string,
+    value: unknown
+  ): void => {
+    if (event.senderFrame !== contents.mainFrame) {
+      event.returnValue = { native: true };
+      return;
+    }
+    if (kind === "prompt") {
+      if (!forUser()) {
+        event.returnValue = { value: null };
+        return;
+      }
+      void askText(contents, text, String(value ?? "")).then(
+        (answer) => {
+          event.returnValue = { value: answer };
+        },
+        () => {
+          event.returnValue = { value: null };
+        }
+      );
+      return;
+    }
+    // Not the user's: Chromium's own box (the agent's tools answer it).
+    if (!forUser() || (kind !== "alert" && kind !== "confirm")) {
+      event.returnValue = { native: true };
+      return;
+    }
+    const parent = windowOf(contents);
+    const options: Electron.MessageBoxOptions = {
+      type: "none",
+      title: parent?.getTitle() ?? "",
+      message: text,
+      buttons:
+        kind === "confirm"
+          ? [nativeT("installedAppOk"), nativeT("installedAppCancel")]
+          : [nativeT("installedAppOk")],
+      defaultId: 0,
+      cancelId: kind === "confirm" ? 1 : 0,
+      noLink: true,
+    };
+    void (
+      parent
+        ? dialog.showMessageBox(parent, options)
+        : dialog.showMessageBox(options)
+    ).then(
+      ({ response }) => {
+        event.returnValue = {
+          value: kind === "confirm" ? response === 0 : true,
+        };
+      },
+      () => {
+        event.returnValue = { value: kind === "confirm" ? false : true };
+      }
+    );
+  };
   // The system's print dialog, never Chromium's print preview (which opened
   // hidden on Windows and froze the page). The page does not wait on it.
   contents.ipc.on("artifact-app:print", (event) => {
-    if (event.senderFrame !== contents.mainFrame || agentJustActed(contents))
-      return;
+    if (event.senderFrame !== contents.mainFrame || !forUser()) return;
     contents.print({ silent: false }, (ok, reason) => {
       if (ok) return;
       console.warn("[installed-app] print did not finish:", reason);

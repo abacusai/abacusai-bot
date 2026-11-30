@@ -201,6 +201,10 @@ export const markAgentInput = (contentsId: number): void => {
 };
 
 /** The agent's browser just sent this view an input or script. */
+/** A view the agent's browser drives too (the chat preview). */
+export const agentDrives = (contents: WebContents): boolean =>
+  agentReachable.has(contents);
+
 export const agentJustActed = (contents: WebContents): boolean =>
   agentReachable.has(contents) &&
   Date.now() - (agentInputAt.get(contents.id) ?? 0) < AGENT_WRITE_MS;
