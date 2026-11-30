@@ -20,6 +20,7 @@ import { modelsRouter } from "./procedures/models";
 import { notchRouter } from "./procedures/notch";
 import { referralsRouter } from "./procedures/referrals";
 import { routinesRouter } from "./procedures/routines";
+import { serversRouter } from "./procedures/servers";
 import { sessionsRouter } from "./procedures/sessions";
 import { settingsRouter } from "./procedures/settings";
 import { sharesRouter } from "./procedures/shares";
@@ -44,6 +45,7 @@ const routes: {
   github: typeof githubRouter;
   files: typeof filesRouter;
   sessions: typeof sessionsRouter;
+  servers: typeof serversRouter;
   agent: typeof agentRouter;
   ai: typeof aiRouter;
   bots: typeof botsRouter;
@@ -78,6 +80,7 @@ const routes: {
   github: githubRouter,
   files: filesRouter,
   sessions: sessionsRouter,
+  servers: serversRouter,
   agent: agentRouter,
   ai: aiRouter,
   bots: botsRouter,

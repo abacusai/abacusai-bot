@@ -48,6 +48,12 @@ const NOT_IN_REGISTRY = new Set([
   // Its switch is the GitHub watcher's own "fixes from my phone".
   "github_fix",
   "hand_off_session",
+  // The user's servers: their switch is Settings > Servers (none saved, none reached).
+  "server_list",
+  "server_add",
+  "server_run",
+  "server_read_file",
+  "server_write_file",
 ]);
 
 const registryTools = new Map<string, { toolset: string; agent: boolean }>();

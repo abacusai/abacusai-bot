@@ -1171,6 +1171,10 @@ export interface BrowserPermissionRequest {
    * site whose rule is "ask first"): "always" then allows the site for good.
    */
   site?: string;
+  /** "Let the agent work on <remoteServer> in this chat?" (server_* tools). */
+  remoteServer?: string;
+  /** server_add's form: the user types the server and its secret here. */
+  serverForm?: { name?: string; host?: string; user?: string; port?: number };
 }
 
 // Structurally a `ConversationSegment`, kept opaque so the IPC layer has no

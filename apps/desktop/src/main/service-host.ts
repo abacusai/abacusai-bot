@@ -263,7 +263,7 @@ import {
 } from "@abacus-ai/contract/toolsets";
 import type { DictationLanguage } from "@abacus-ai/contract/voice";
 import { ORPCError } from "@orpc/server";
-import { app, net, session as electronSession } from "electron";
+import { app, net, safeStorage, session as electronSession } from "electron";
 
 import {
   abacusBotHome,
@@ -669,6 +669,7 @@ import {
   type WorkWaitingPlace,
 } from "./services/providers/work-waiting";
 import { SandboxProbeService } from "./services/sandbox/sandbox-probe-service";
+import { RemoteServers } from "./services/servers/servers";
 import {
   agentBusySessionIds,
   agentTurnBusy,
@@ -1076,6 +1077,34 @@ export class ServiceHost {
       platform === "web-host"
         ? new Vault({ client: new VaultClient(), steps: this.stepEvents })
         : null;
+    this.remoteServers =
+      platform === "web-host"
+        ? null
+        : new RemoteServers({
+            file: () => path.join(app.getPath("userData"), "servers.json"),
+            canSeal: () => {
+              // Linux with no keyring: refused, unless a test run opts into
+              // Electron's plain-text fallback (never for real users).
+              if (
+                process.platform === "linux" &&
+                process.env.ABACUSAI_BOT_SERVERS_BASIC_SECRETS === "1"
+              )
+                safeStorage.setUsePlainTextEncryption(true);
+              return safeStorage.isEncryptionAvailable();
+            },
+            seal: (text) => safeStorage.encryptString(text).toString("base64"),
+            unseal: (sealed) => {
+              if (process.env.ABACUSAI_BOT_SERVERS_BASIC_SECRETS === "1")
+                safeStorage.setUsePlainTextEncryption(true);
+              return safeStorage.decryptString(Buffer.from(sealed, "base64"));
+            },
+            emitEvent: (event) => this.emitEvent(event),
+            conversationKeyForSession: (sessionId) =>
+              this.conversationKeyForSession(sessionId),
+            isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
+            ask: (fields, sessionId) =>
+              this.builtinToolPermissions.askOnCard(fields, sessionId),
+          });
     const base = platform === "web-host" ? hostPublicBase() : null;
     this.hostedMcp =
       base == null
@@ -1387,6 +1416,8 @@ export class ServiceHost {
    * hosted bot has one (set in the constructor); null everywhere else.
    */
   private readonly vault: Vault | null;
+  /** The user's own servers for the server_* tools; desktop only. */
+  readonly remoteServers: RemoteServers | null;
 
   /** The agent runtime's capability for `browser_checkout`, handed over at spawn. */
   private readonly checkoutToken = randomBytes(32).toString("hex");
@@ -2075,6 +2106,9 @@ export class ServiceHost {
     routineSends: this.routineSends,
     routineDelivery: () => this.deliversRoutineReports(),
     githubFixOffered: () => this.githubFixOffered(),
+    servers: (tool, args, callerSession) =>
+      this.remoteServers?.call(tool, args, callerSession) ??
+      Promise.reject(new Error("Servers are not available here.")),
     githubFix: (eventId, callerSession) =>
       this.githubFix(eventId, callerSession),
     routineDeliversToSelf: (sessionId, platform) =>

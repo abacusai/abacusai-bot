@@ -177,8 +177,54 @@ export const EnvironmentPage = () => {
           </StatePill>
         </SettingRow>
       </GroupCard>
+      {IS_ELECTRON && <ServersSettings />}
       <GithubSettings />
     </AreaPage>
+  );
+};
+/** The servers the agent may work on over SSH; added from a chat's form. */
+const ServersSettings = () => {
+  const { t } = useTranslation();
+  const { transport } = useAppContext();
+  const cache = useQueryClient();
+  const { servers } = transport.orpc;
+  const list = useQuery(servers.list.queryOptions({ input: {} }));
+  const remove = useMutation(
+    servers.remove.mutationOptions({
+      onSuccess: (value) =>
+        cache.setQueryData(servers.list.queryKey({ input: {} }), value),
+      meta: { errorToast: true },
+    })
+  );
+  return (
+    <GroupCard>
+      <SettingRow
+        id="servers"
+        title={t("servers.settings.title")}
+        detail={list.data?.length ? undefined : t("servers.settings.empty")}
+      />
+      {list.data?.map((server) => (
+        <SettingRow
+          id={`server-${server.name}`}
+          key={server.name}
+          title={server.name}
+          detail={`${server.user}@${server.host}:${server.port} · ${t(
+            server.auth === "key"
+              ? "servers.settings.withKey"
+              : "servers.settings.withPassword"
+          )}`}
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate({ name: server.name })}
+          >
+            {t("servers.settings.remove")}
+          </Button>
+        </SettingRow>
+      ))}
+    </GroupCard>
   );
 };
 export const normalizeHomepage = (value: string): string | null => {

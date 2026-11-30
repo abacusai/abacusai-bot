@@ -384,6 +384,12 @@ export interface McpAgentToolsServerOptions {
   /** Phone fixes of what the GitHub watcher found are on (`github_fix` is listed). */
   githubFixOffered?: () => boolean;
   /** Start the fix of a watcher event; `ok: false` is a refusal the model words. */
+  /** The server_* tools (services/servers): the result text, or a refusal. */
+  servers?: (
+    tool: string,
+    args: Record<string, unknown>,
+    callerSession: string | undefined
+  ) => Promise<string>;
   githubFix?: (
     eventId: string | null,
     callerSession: string | undefined
@@ -4268,6 +4274,20 @@ export class McpAgentToolsServer extends McpHttpServer {
   }
 
   // ── Result helpers ───────────────────────────────────────────────────────
+
+  async servers(
+    tool: string,
+    args: Record<string, unknown>,
+    callerSession?: string
+  ): Promise<ToolResult> {
+    if (this.options.servers == null)
+      return this.err("Servers are not available here.");
+    try {
+      return this.ok(await this.options.servers(tool, args, callerSession));
+    } catch (error) {
+      return this.err((error as Error).message);
+    }
+  }
 
   async githubFix(
     args: Record<string, unknown>,

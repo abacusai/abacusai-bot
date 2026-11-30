@@ -5978,5 +5978,34 @@
     "noteBonusIn_one": "距离 +{{credits}} 周奖励还有 {{count}} 天。",
     "noteBonusIn_other": "距离 +{{credits}} 周奖励还有 {{count}} 天。",
     "noteCta": "知道了"
+  },
+  "servers": {
+    "ask": {
+      "title": "Let the agent work on {{name}} in this chat?",
+      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
+      "allow": "Allow in this chat",
+      "deny": "Don't allow"
+    },
+    "form": {
+      "title": "Add a server",
+      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
+      "name": "Name",
+      "host": "Address",
+      "user": "User",
+      "port": "Port",
+      "password": "Password",
+      "key": "Or a private key",
+      "passphrase": "Key passphrase",
+      "save": "Check and save",
+      "checking": "Checking…",
+      "cancel": "Cancel"
+    },
+    "settings": {
+      "title": "Servers",
+      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
+      "withKey": "key",
+      "withPassword": "password",
+      "remove": "Remove"
+    }
   }
 }

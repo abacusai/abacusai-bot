@@ -1,0 +1,114 @@
+import type { ToolDefinition } from "./definition";
+
+const SERVER = {
+  type: "string",
+  description: "The saved server's name, from server_list",
+};
+
+/** Shared by every server_* tool: what the model must and must not claim. */
+const HONESTY = [
+  "Never say something on a server is done, installed, fixed or running unless a result here shows it. Check after each change (e.g. curl the page, systemctl status) and report what the output says.",
+  "Reach a saved server only through these server_* tools: never ssh, scp, sftp or rsync from this computer's shell, and never guess why a tool failed. If the user did not allow it or it failed, stop and tell them exactly what the result said.",
+].join("\n");
+
+/**
+ * The user's own servers over SSH (services/servers): the user saves them on
+ * a card, the first use in a chat asks them, and every command shows in the
+ * chat. Plain app chats only: a card has to be clickable.
+ */
+export const SERVER_TOOLS: ToolDefinition[] = [
+  {
+    name: "server_list",
+    toolsets: "always",
+    appChatOnly: true,
+    description:
+      "The user's saved servers (their own websites and machines reached over SSH): names, user and address only. Check here before asking the user for a server.",
+    inputSchema: { type: "object", properties: {} },
+    run: (host, args, callerSession) =>
+      host.servers("server_list", args, callerSession),
+  },
+  {
+    name: "server_add",
+    toolsets: "always",
+    appChatOnly: true,
+    description: [
+      "Ask the user to add a server: opens a secure form in the chat where they type its address, user and password or",
+      "private key. Waits until they save or close it. Never ask for a password or key in the chat, and never use one",
+      "typed there: point them to this form instead. Fill in what you already know (name, host, user, port).",
+    ].join("\n"),
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: 'A short name, e.g. "shop"' },
+        host: { type: "string" },
+        user: { type: "string" },
+        port: { type: "number" },
+        reason: {
+          type: "string",
+          description: "One line for the form: what you will do on it",
+        },
+      },
+    },
+    run: (host, args, callerSession) =>
+      host.servers("server_add", args, callerSession),
+  },
+  {
+    name: "server_run",
+    toolsets: "always",
+    appChatOnly: true,
+    description: [
+      "Run one shell command on a saved server over SSH and get its exit code and output (capped; long output keeps",
+      "its start and end). No interactive programs (editors, top, prompts): use flags like -y, --no-pager. It is stopped",
+      "after timeout_seconds (default 60, max 600). For administrator rights set sudo: true and do not write sudo in the",
+      "command; the saved password is used if there is one. The first use of a server in a chat asks the user.",
+      HONESTY,
+    ].join("\n"),
+    inputSchema: {
+      type: "object",
+      properties: {
+        server: SERVER,
+        command: { type: "string" },
+        sudo: { type: "boolean" },
+        timeout_seconds: { type: "number" },
+      },
+      required: ["server", "command"],
+    },
+    run: (host, args, callerSession) =>
+      host.servers("server_run", args, callerSession),
+  },
+  {
+    name: "server_read_file",
+    toolsets: "always",
+    appChatOnly: true,
+    description:
+      "Read a text file (up to 256 KB) on a saved server, by absolute path.",
+    inputSchema: {
+      type: "object",
+      properties: { server: SERVER, path: { type: "string" } },
+      required: ["server", "path"],
+    },
+    run: (host, args, callerSession) =>
+      host.servers("server_read_file", args, callerSession),
+  },
+  {
+    name: "server_write_file",
+    toolsets: "always",
+    appChatOnly: true,
+    description: [
+      "Write a whole text file on a saved server, by absolute path (read it first and change only what was asked).",
+      "The previous version is kept beside it as <file>.bak-<date-time>; tell the user where.",
+      HONESTY,
+    ].join("\n"),
+    inputSchema: {
+      type: "object",
+      properties: {
+        server: SERVER,
+        path: { type: "string" },
+        content: { type: "string" },
+      },
+      required: ["server", "path", "content"],
+    },
+    run: (host, args, callerSession) =>
+      host.servers("server_write_file", args, callerSession),
+  },
+];

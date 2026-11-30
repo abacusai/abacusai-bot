@@ -298,6 +298,110 @@
           "prompt"
         ]
       }
+    },
+    {
+      "name": "server_list",
+      "description": "The user's saved servers (their own websites and machines reached over SSH): names, user and address only. Check here before asking the user for a server.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "server_add",
+      "description": "Ask the user to add a server: opens a secure form in the chat where they type its address, user and password or\nprivate key. Waits until they save or close it. Never ask for a password or key in the chat, and never use one\ntyped there: point them to this form instead. Fill in what you already know (name, host, user, port).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "A short name, e.g. \"shop\""
+          },
+          "host": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "port": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "description": "One line for the form: what you will do on it"
+          }
+        }
+      }
+    },
+    {
+      "name": "server_run",
+      "description": "Run one shell command on a saved server over SSH and get its exit code and output (capped; long output keeps\nits start and end). No interactive programs (editors, top, prompts): use flags like -y, --no-pager. It is stopped\nafter timeout_seconds (default 60, max 600). For administrator rights set sudo: true and do not write sudo in the\ncommand; the saved password is used if there is one. The first use of a server in a chat asks the user.\nNever say something on a server is done, installed, fixed or running unless a result here shows it. Check after each change (e.g. curl the page, systemctl status) and report what the output says.\nReach a saved server only through these server_* tools: never ssh, scp, sftp or rsync from this computer's shell, and never guess why a tool failed. If the user did not allow it or it failed, stop and tell them exactly what the result said.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "server": {
+            "type": "string",
+            "description": "The saved server's name, from server_list"
+          },
+          "command": {
+            "type": "string"
+          },
+          "sudo": {
+            "type": "boolean"
+          },
+          "timeout_seconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "server",
+          "command"
+        ]
+      }
+    },
+    {
+      "name": "server_read_file",
+      "description": "Read a text file (up to 256 KB) on a saved server, by absolute path.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "server": {
+            "type": "string",
+            "description": "The saved server's name, from server_list"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "server",
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "server_write_file",
+      "description": "Write a whole text file on a saved server, by absolute path (read it first and change only what was asked).\nThe previous version is kept beside it as <file>.bak-<date-time>; tell the user where.\nNever say something on a server is done, installed, fixed or running unless a result here shows it. Check after each change (e.g. curl the page, systemctl status) and report what the output says.\nReach a saved server only through these server_* tools: never ssh, scp, sftp or rsync from this computer's shell, and never guess why a tool failed. If the user did not allow it or it failed, stop and tell them exactly what the result said.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "server": {
+            "type": "string",
+            "description": "The saved server's name, from server_list"
+          },
+          "path": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "server",
+          "path",
+          "content"
+        ]
+      }
     }
   ],
   "bot": [

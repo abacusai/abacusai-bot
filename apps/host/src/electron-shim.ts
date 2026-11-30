@@ -94,6 +94,7 @@ export const ipcRenderer = unavailable("ipcRenderer");
 export const nativeImage = unavailable("nativeImage");
 export const powerMonitor = unavailable("powerMonitor");
 export const powerSaveBlocker = unavailable("powerSaveBlocker");
+export const safeStorage = unavailable("safeStorage");
 export const protocol = unavailable("protocol");
 export const screen = unavailable("screen");
 export const session = unavailable("session");

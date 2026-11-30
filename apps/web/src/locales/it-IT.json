@@ -5978,5 +5978,34 @@
     "noteBonusIn_one": "Manca {{count}} giorno al bonus settimanale di +{{credits}}.",
     "noteBonusIn_other": "Mancano {{count}} giorni al bonus settimanale di +{{credits}}.",
     "noteCta": "Ok"
+  },
+  "servers": {
+    "ask": {
+      "title": "Let the agent work on {{name}} in this chat?",
+      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
+      "allow": "Allow in this chat",
+      "deny": "Don't allow"
+    },
+    "form": {
+      "title": "Add a server",
+      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
+      "name": "Name",
+      "host": "Address",
+      "user": "User",
+      "port": "Port",
+      "password": "Password",
+      "key": "Or a private key",
+      "passphrase": "Key passphrase",
+      "save": "Check and save",
+      "checking": "Checking…",
+      "cancel": "Cancel"
+    },
+    "settings": {
+      "title": "Servers",
+      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
+      "withKey": "key",
+      "withPassword": "password",
+      "remove": "Remove"
+    }
   }
 }
