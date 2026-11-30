@@ -653,7 +653,12 @@ export async function runDocsSystemTask(
   }
   // Handed over without a final print (a short page the bot stopped on): the
   // next change starts from it.
-  if (final == null && made != null && printFailure(made) == null)
+  if (
+    final == null &&
+    made != null &&
+    printFailure(made) == null &&
+    run.stoppedBy !== "aborted"
+  )
     await fs.copyFile(sourcePath, `${sourcePath}.printed`).catch(() => {});
   const failure = printFailure(made);
   if (failure != null)
