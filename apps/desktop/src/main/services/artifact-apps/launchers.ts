@@ -109,7 +109,7 @@ export const writeLaunchers = async (
   entry: LauncherApp,
   dir: string
 ): Promise<string[]> => {
-  const png = await appIconPng(entry.title, entry.id);
+  const png = await appIconPng(entry.title);
   const tag = createHash("sha256").update(png).digest("hex").slice(0, 12);
   removeIconFiles(dir);
   const pngFile = join(dir, `icon-${tag}.png`);

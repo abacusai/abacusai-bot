@@ -1,9 +1,9 @@
 /**
- * An installed app's icon: the first letter of its name on a colour taken
- * from its id, as a PNG (Linux, macOS) and a PNG-in-ICO (Windows). A Latin
- * letter is drawn by hand from a 5x7 font; a letter in another script (म,
- * ب, Ж) with the system's own fonts in a hidden page, and when no font has
- * it, a plain circle instead.
+ * An installed app's icon: its initials ("Exam Timer": ET; "Dice": DI) on a
+ * colour taken from its name, as a PNG (Linux, macOS) and a PNG-in-ICO
+ * (Windows). Latin letters are drawn by hand from a 5x7 font; a name in
+ * another script (म, ب, Ж) shows its first letter with the system's own
+ * fonts in a hidden page, and when no font has it, a plain circle instead.
  */
 import { BrowserWindow, nativeImage } from "electron";
 
@@ -37,6 +37,7 @@ const GLYPHS: Record<string, number[]> = {
   Z: [31, 1, 2, 4, 8, 16, 31],
 };
 
+// Dark enough for white letters, and told apart at a glance.
 const COLOURS: Array<[number, number, number]> = [
   [74, 63, 209],
   [31, 107, 58],
@@ -44,7 +45,20 @@ const COLOURS: Array<[number, number, number]> = [
   [138, 90, 0],
   [0, 110, 140],
   [120, 40, 160],
+  [194, 65, 12],
+  [15, 118, 110],
+  [190, 24, 93],
+  [71, 85, 105],
+  [77, 124, 15],
+  [29, 78, 216],
 ];
+
+/** The name's colour (FNV-1a): two apps with one initial still look apart. */
+const colourOf = (title: string): [number, number, number] => {
+  let hash = 2166136261;
+  for (const ch of title) hash = Math.imul(hash ^ ch.codePointAt(0)!, 16777619);
+  return COLOURS[(hash >>> 0) % COLOURS.length]!;
+};
 
 const SIZE = 256;
 
@@ -60,6 +74,22 @@ const firstLetter = (title: string): string | null => {
 /** A Latin letter (accents dropped) the 5x7 font has, else null. */
 const latinGlyph = (letter: string): number[] | null =>
   GLYPHS[letter.normalize("NFKD").charAt(0).toUpperCase()] ?? null;
+
+/**
+ * Two Latin initials the 5x7 font has: the first letters of the first two
+ * words, or the first two letters of a one-word name; else null.
+ */
+const initials = (title: string): [number[], number[]] | null => {
+  const words = title.match(/\p{L}[\p{L}\p{M}'’-]*/gu) ?? [];
+  const pair =
+    words.length >= 2
+      ? [words[0]![0]!, words[1]![0]!]
+      : [...(words[0] ?? "")].slice(0, 2);
+  if (pair.length < 2) return null;
+  const first = latinGlyph(pair[0]!);
+  const second = latinGlyph(pair[1]!);
+  return first && second ? [first, second] : null;
+};
 
 /**
  * The letter's coverage (one alpha byte per pixel, SIZE x SIZE) as the
@@ -134,21 +164,35 @@ const systemGlyph = async (letter: string): Promise<Buffer | null> => {
 };
 
 /** The icon as PNG bytes. */
-export const appIconPng = async (
-  title: string,
-  id: string
-): Promise<Buffer> => {
+export const appIconPng = async (title: string): Promise<Buffer> => {
+  const pair = initials(title);
   const letter = firstLetter(title);
-  const glyph = letter == null ? null : latinGlyph(letter);
+  const glyph = pair == null && letter != null ? latinGlyph(letter) : null;
   const drawn =
-    glyph == null && letter != null ? await systemGlyph(letter) : null;
-  const [r, g, b] = COLOURS[parseInt(id.slice(0, 2), 16) % COLOURS.length]!;
+    pair == null && glyph == null && letter != null
+      ? await systemGlyph(letter)
+      : null;
+  const [r, g, b] = colourOf(title);
   // BGRA, as nativeImage.createFromBitmap expects.
   const bitmap = Buffer.alloc(SIZE * SIZE * 4);
   const radius = 48;
-  const cell = 24;
-  const left = (SIZE - 5 * cell) / 2;
+  // One letter 5 cells wide, or two with a cell between them: 11.
+  const cols = pair == null ? 5 : 11;
+  const cell = pair == null ? 24 : 18;
+  const left = (SIZE - cols * cell) / 2;
   const top = (SIZE - 7 * cell) / 2;
+  const lit = (col: number, row: number): boolean => {
+    if (row < 0 || row >= 7) return false;
+    const [rows, at] =
+      pair == null
+        ? [glyph, col]
+        : col < 5
+          ? [pair[0], col]
+          : [pair[1], col - 6];
+    return (
+      rows != null && at >= 0 && at < 5 && ((rows[row]! >> (4 - at)) & 1) === 1
+    );
+  };
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       // Rounded square: outside the corner circles stays transparent.
@@ -161,12 +205,8 @@ export const appIconPng = async (
       const row = Math.floor((y - top) / cell);
       // How much white over the colour, 0..1: the letter, or a circle.
       const ink =
-        glyph != null
-          ? col >= 0 &&
-            col < 5 &&
-            row >= 0 &&
-            row < 7 &&
-            (glyph[row]! >> (4 - col)) & 1
+        pair != null || glyph != null
+          ? lit(col, row)
             ? 1
             : 0
           : drawn != null
