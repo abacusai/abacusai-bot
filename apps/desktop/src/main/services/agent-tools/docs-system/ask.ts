@@ -15,6 +15,8 @@ export type Ask = {
    * flyers; report: reports and decks built on the user's figures.
    */
   genre: "teaching" | "form" | "report";
+  /** The bot set how_to: a guide it writes from general knowledge, in any language. */
+  howTo?: boolean;
   /**
    * A paper someone fills in (a quiz, worksheet, test): printed plainly, the
    * questions and answer space first (round 4: "for a quiz there is no need

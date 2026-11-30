@@ -106,6 +106,12 @@ export function buildDocumentTool(
                   "True when the user wants a Word file (.docx) as well as, or instead of, the PDF.",
               })
             ),
+            how_to: Type.Optional(
+              Type.Boolean({
+                description:
+                  "True when the user asked for a guide, how-to or explainer you write from general knowledge, in any language: its general numbers (an address, a setting) stay. Leave it out for a document built on the user's own figures.",
+              })
+            ),
           }
         : {}),
       template: Type.Optional(
@@ -230,6 +236,7 @@ export function buildDocumentTool(
             outputPath,
             kind: "doc",
             word: params.word === true || /\.docx$/i.test(outputPath),
+            howTo: params.how_to === true,
           },
           { emit, childEmit, subtaskId, signal }
         );

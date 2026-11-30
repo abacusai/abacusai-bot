@@ -300,7 +300,8 @@ export async function runDocsSystemTask(
   emit: (event: AgentEvent) => void,
   signal?: AbortSignal,
   slides?: number,
-  word?: boolean
+  word?: boolean,
+  howTo?: boolean
 ): Promise<DocsSystemResult> {
   const sourcePath = sourceFor(outputPath);
   const outBase = outputPath.replace(/\.(pdf|pptx|docx)$/i, "");
@@ -382,6 +383,7 @@ export async function runDocsSystemTask(
         last,
         ...(slides != null ? { slides } : {}),
         ...(word === true ? { word: true } : {}),
+        ...(howTo === true ? { howTo: true } : {}),
       },
       RENDER_DOCS_TIMEOUT_MS
     )) as MadeFile;
@@ -674,6 +676,7 @@ export async function runDocsSystemTool(
     kind: "doc" | "deck";
     slides?: number;
     word?: boolean;
+    howTo?: boolean;
   },
   ev: {
     emit: (event: AgentEvent) => void;
@@ -712,7 +715,8 @@ export async function runDocsSystemTool(
       ev.childEmit,
       ev.signal,
       o.slides,
-      o.word
+      o.word,
+      o.howTo
     );
     ok =
       made.made != null && made.stoppedBy !== "aborted"

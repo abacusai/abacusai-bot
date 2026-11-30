@@ -677,9 +677,10 @@ export const makeDocument = async (opts: {
   // check stays on once the user's words or files give a figure.
   const request = opts.request ?? opts.brief;
   const howTo =
-    /\b(how[- ]to|step[- ]by[- ]step|guide|tutorial|explainer|instructions|walkthrough)\b/i.test(
-      request
-    ) &&
+    (opts.ask.howTo === true ||
+      /\b(how[- ]to|step[- ]by[- ]step|guide|tutorial|explainer|instructions|walkthrough)\b/i.test(
+        request
+      )) &&
     // The user's words and files: the facts before what the bot read.
     briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0]!).length === 0;
   const checkFacts = opts.ask.genre !== "teaching" && !howTo;
