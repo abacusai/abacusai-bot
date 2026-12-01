@@ -270,6 +270,7 @@ export const SessionWorkspace = ({
                     row={row}
                     id={tab.ref.slice(8)}
                     url={tab.url}
+                    presented={tab.presented}
                     onState={({ url }) => updateTab(key, tab.ref, { url })}
                     onDraw={(draw) => reportTabDraw(key, tab.ref, draw)}
                     visible={visible}

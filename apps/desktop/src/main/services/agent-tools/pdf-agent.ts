@@ -600,43 +600,14 @@ export const reprintPdf = async (request: {
     }
   }
 
-  // A design-system page goes back through its make step, so the sums,
-  // charts, fitting and checks run again (live F: a raw reprint printed the
-  // quiz's marks empty).
-  const kept = await docsSystemBrief(htmlPath);
-  if (kept != null) {
-    const { makeDocument } = await import("./docs-system/make");
-    const { readAsk } = await import("./docs-system/ask");
-    const deck = /<section[^>]*class="[^"]*\bslide\b/.test(
-      await fs.readFile(htmlPath, "utf8")
+  // A design-system page changes only through the document tool, where the
+  // sums, charts and checks run: a new chat edited an earlier chat's guide by
+  // hand and reprinted it, unchecked (Windows, 30 Nov).
+  if ((await docsSystemBrief(htmlPath)) != null)
+    throw new Error(
+      "This document was made by the document tool, which checks it: change it with the document tool, not by editing its HTML. " +
+        "Same output_path for a document made in this chat; for an earlier chat's document, make a new one unless the user asked to change that file."
     );
-    const ask = readAsk(kept);
-    if (deck) ask.formats = ["pptx"];
-    const made = await makeDocument({
-      htmlPath,
-      outBase: pdfPath.replace(/\.pdf$/i, ""),
-      kind: deck ? "deck" : "doc",
-      ask,
-      brief: kept,
-      today: new Date().toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }),
-    });
-    const bytes = await fs
-      .stat(pdfPath)
-      .then((s) => s.size)
-      .catch(() => 0);
-    return {
-      pdfPath,
-      htmlPath,
-      previewPath: null,
-      pages: made.pages,
-      bytes,
-      seconds: Math.round((Date.now() - startedAt) / 1000),
-    };
-  }
 
   const exported = await exportDocumentPdf({
     htmlPath,

@@ -106,6 +106,11 @@ export function buildDocumentTool(
                   "True when the user wants a Word file (.docx) as well as, or instead of, the PDF.",
               })
             ),
+            // Required: a model leaves an optional flag out.
+            how_to: Type.Boolean({
+              description:
+                "True when the user asked for a guide, how-to or explainer you write from general knowledge, in any language: its general numbers (an address, a setting) stay. False for anything else, such as a document built on the user's own figures, a flyer, a letter or a report.",
+            }),
           }
         : {}),
       template: Type.Optional(
@@ -230,6 +235,7 @@ export function buildDocumentTool(
             outputPath,
             kind: "doc",
             word: params.word === true || /\.docx$/i.test(outputPath),
+            howTo: params.how_to === true,
           },
           { emit, childEmit, subtaskId, signal }
         );
@@ -336,4 +342,6 @@ const DOCS_SYSTEM_DESCRIPTION = [
   "",
   "Use this instead of writing HTML, a docx script or a PDF yourself. To change something it",
   "made, call it again with the same output_path and the change; it edits the kept source.",
+  "A document from an earlier chat stays as it is, and is not handed over in place of a new one: each",
+  "request makes its own with this tool, unless the user asks to change or send that earlier file.",
 ].join("\n");

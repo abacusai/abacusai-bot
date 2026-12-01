@@ -135,6 +135,7 @@ export interface DeckTaskContext {
   model?: unknown;
   /** The user's recent messages and what the bot read (request-facts.ts). */
   requestSources?: () => RequestSources;
+  sessionId?: () => string | undefined;
 }
 
 export interface DeckTaskResult {

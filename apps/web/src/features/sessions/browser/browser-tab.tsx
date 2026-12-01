@@ -14,6 +14,7 @@ import {
 import {
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   type ComponentProps,
 } from "react";
@@ -57,6 +58,7 @@ export const BrowserTab = ({
   row,
   id,
   url,
+  presented,
   file,
   visible,
   presenter,
@@ -69,6 +71,8 @@ export const BrowserTab = ({
   scope?: ConversationKey;
   id: string;
   url?: string;
+  /** Bumped when the agent presents this page again: the tab reloads it. */
+  presented?: number;
   file?: string;
   /** The web host's in-page viewer reads under it; a native view takes main's root. */
   root: string;
@@ -169,6 +173,16 @@ export const BrowserTab = ({
       setError(failureText(e));
     }
   };
+  // The agent edited the page and presented it again: show the change.
+  const shownPresent = useRef(presented);
+  const reloadPresented = useEffectEvent(() => {
+    if (state) void action({ action: "reload" });
+  });
+  useEffect(() => {
+    if (presented == null || presented === shownPresent.current) return;
+    shownPresent.current = presented;
+    reloadPresented();
+  }, [presented]);
   return (
     <div className="flex size-full min-h-0 min-w-0 flex-col gap-2 p-2">
       <div className="flex min-w-0 shrink-0 items-center gap-1">

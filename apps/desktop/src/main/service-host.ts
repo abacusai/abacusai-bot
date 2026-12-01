@@ -4472,9 +4472,11 @@ export class ServiceHost {
           last: boolean;
           slides?: number;
           word?: boolean;
+          howTo?: boolean;
         };
         const ask = readAsk(p.brief);
         if (p.slides != null) ask.slides = p.slides;
+        ask.howTo = p.howTo === true;
         if (p.word === true && !ask.formats.includes("docx"))
           ask.formats = ["docx", ...ask.formats];
         if (p.kind === "deck" && !ask.formats.includes("pptx"))

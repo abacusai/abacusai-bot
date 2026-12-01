@@ -467,14 +467,22 @@ const SessionRoute = () => {
       }),
       transition: "none",
     });
-  const openUrl = (url?: string) => {
+  const openUrl = (url?: string, presented = false) => {
+    // The tab keeps the URL it loaded ("http://host:port/" for "http://host:port").
+    const href = (value?: string) =>
+      URL.canParse(value ?? "") ? new URL(value!).href : value;
     const existing = url
       ? panelTabsStore.state[key]?.tabs.find(
-          (tab) => tab.ref.startsWith("browser:") && tab.url === url
+          (tab) => tab.ref.startsWith("browser:") && href(tab.url) === href(url)
         )
       : undefined;
     const ref = existing?.ref ?? `browser:${crypto.randomUUID()}`;
-    openTab(key, { ref, title: url ?? t("sessions.dock.browser"), url });
+    openTab(key, {
+      ref,
+      title: url ?? t("sessions.dock.browser"),
+      url: existing?.url ?? url,
+      ...(presented ? { presented: (existing?.presented ?? 0) + 1 } : {}),
+    });
     select(ref);
     return ref;
   };
@@ -523,7 +531,9 @@ const SessionRoute = () => {
           // panel can show: a URL, or a workspace file with an in-app viewer.
           // Anything else never launches another app on its own.
           let ref: string | undefined;
-          if (path && isUrl(path)) ref = openUrl(path);
+          // Presented again after an edit: the open tab reloads, or it keeps
+          // showing the page from before the change.
+          if (path && isUrl(path)) ref = openUrl(path, true);
           else if (path) {
             if (previewTargetPath(path, root) !== null && hasInAppViewer(path))
               ref = openFile(path);
@@ -532,7 +542,7 @@ const SessionRoute = () => {
             // of the URL would not.
             select(AGENT_BROWSER_TAB);
             ref = AGENT_BROWSER_TAB;
-          } else if (url) ref = openUrl(url);
+          } else if (url) ref = openUrl(url, true);
           // "Shown" only once the tab's page actually drew.
           return ref == null ? false : awaitTabDraw(key, ref);
         }}

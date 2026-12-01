@@ -56,6 +56,8 @@ export interface DocsSystemContext {
   model?: unknown;
   /** The user's recent messages and what the bot read: what numbers are checked against. */
   requestSources?: () => RequestSources;
+  /** The chat calling: a file another chat made is not changed from here. */
+  sessionId?: () => string | undefined;
 }
 
 /** What the desktop's make step reports (docs-system/make.ts). */
@@ -234,6 +236,52 @@ export const pageAsk = (
 const factsFileFor = (sourcePath: string): string =>
   sourcePath.replace(/\.html$/, ".facts.txt");
 
+/** The chat that last printed the document. */
+const chatFileFor = (sourcePath: string): string =>
+  sourcePath.replace(/\.html$/, ".chat.txt");
+
+/**
+ * The chat that last printed this file, if the document tool made it: "" when
+ * no chat is recorded (made before 1 Dec), which is never this chat's.
+ */
+export const chatOf = async (outputPath: string): Promise<string | null> => {
+  const source = sourceFor(outputPath);
+  const chat = await fs.readFile(chatFileFor(source), "utf8").catch(() => null);
+  if (chat != null) return chat;
+  return (await isFile(source)) ? "" : null;
+};
+
+const taken = (p: string): Promise<boolean> =>
+  fs
+    .stat(p)
+    .then(() => true)
+    .catch(() => false);
+
+/**
+ * Where this chat's file goes: a name another chat (or the user) already has
+ * gets the next free one, unless the user named that file. A new chat picked
+ * an earlier chat's file name and printed over its guide (Mac, 30 Nov).
+ */
+export const pathForChat = async (
+  outputPath: string,
+  chat: string | undefined,
+  userWords: string
+): Promise<string> => {
+  if (chat == null) return outputPath;
+  const ext = path.extname(outputPath);
+  const base = outputPath.slice(0, outputPath.length - ext.length);
+  const named = userWords
+    .toLowerCase()
+    .includes(path.basename(outputPath).toLowerCase());
+  for (let n = 1; ; n++) {
+    const p = n === 1 ? outputPath : `${base}-${n}${ext}`;
+    const source = sourceFor(p);
+    if ((await chatOf(p)) === chat) return p;
+    if (!(await taken(p)) && !(await taken(path.dirname(source)))) return p;
+    if (n === 1 && named && (await taken(source))) return p;
+  }
+};
+
 /**
  * The slides a change request names ("slide 4", "slides 2 and 5") whose markup
  * is the same in the new HTML as in the previous one.
@@ -265,9 +313,49 @@ export const namedSlidesUnchanged = (
   );
 };
 
-const htmlOf = (text: string): string => {
+/**
+ * The HTML passed to print. A fence is unwrapped when it holds the page and
+ * the text around it does not: a guide that shows an HTML example in a fence
+ * must not print as that example.
+ */
+export const htmlOf = (text: string): string => {
   const fenced = text.match(/```html\s*\n([\s\S]*?)```/);
-  return fenced ? fenced[1]! : text;
+  if (fenced == null || !/<html|<body/i.test(fenced[1]!)) return text;
+  const around = text.replace(fenced[0], "");
+  return /<html|<body/i.test(around) ? text : fenced[1]!;
+};
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
+
+/**
+ * The words a reader sees on the page, without tags, styles or scripts.
+ * Counted by word, not by space, so Chinese and Thai count like English.
+ */
+export const visibleWords = (html: string): number => {
+  const text = html
+    .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ");
+  let words = 0;
+  for (const segment of segmenter.segment(text))
+    if (segment.isWordLike) words++;
+  return words;
+};
+
+/**
+ * Fewer words than this may be a test page. It still prints (a certificate
+ * or a sign is short) but does not end the run, so a full print after it is
+ * the one kept; a second short print is final.
+ */
+const MIN_WORDS = { doc: 25, deck: 12 } as const;
+
+export type DocsSystemOptions = {
+  signal?: AbortSignal;
+  slides?: number;
+  word?: boolean;
+  /** The bot wrote it from general knowledge: its general numbers stay. */
+  howTo?: boolean;
+  chat?: string;
 };
 
 export async function runDocsSystemTask(
@@ -276,10 +364,9 @@ export async function runDocsSystemTask(
   outputPath: string,
   kind: "doc" | "deck",
   emit: (event: AgentEvent) => void,
-  signal?: AbortSignal,
-  slides?: number,
-  word?: boolean
+  options: DocsSystemOptions = {}
 ): Promise<DocsSystemResult> {
+  const { signal, slides, word, howTo, chat } = options;
   const sourcePath = sourceFor(outputPath);
   const outBase = outputPath.replace(/\.(pdf|pptx|docx)$/i, "");
   // A change starts from the source as it was last printed: after a refused
@@ -332,8 +419,15 @@ export async function runDocsSystemTask(
     };
   }
 
-  const attempts: Array<{ html: string; made: MadeFile }> = [];
+  const attempts: Array<{
+    html: string;
+    made: MadeFile;
+    words: number;
+    short: boolean;
+  }> = [];
   let final: MadeFile | null = null;
+  // Set once the run ends: a print still waiting must not rewrite the file.
+  let closed = false;
 
   const make = async (html: string, last: boolean): Promise<MadeFile> => {
     await fs.mkdir(path.dirname(sourcePath), { recursive: true });
@@ -347,6 +441,7 @@ export async function runDocsSystemTask(
       await fs.writeFile(briefFileFor(sourcePath), brief);
       await fs.writeFile(factsFileFor(sourcePath), facts);
     }
+    if (chat != null) await fs.writeFile(chatFileFor(sourcePath), chat);
     const made = (await context.hostServices.request(
       "render_docs",
       {
@@ -360,6 +455,7 @@ export async function runDocsSystemTask(
         last,
         ...(slides != null ? { slides } : {}),
         ...(word === true ? { word: true } : {}),
+        howTo: howTo === true,
       },
       RENDER_DOCS_TIMEOUT_MS
     )) as MadeFile;
@@ -408,7 +504,15 @@ export async function runDocsSystemTask(
     parameters: Type.Object({
       html: Type.String({ description: "The complete HTML file." }),
     }),
+    // One print at a time: two at once write the same files.
+    executionMode: "sequential" as const,
     execute: async (_id: string, params: Record<string, unknown>) => {
+      if (closed || signal?.aborted === true)
+        return {
+          content: [{ type: "text" as const, text: "Stopped." }],
+          details: {},
+          isError: true,
+        };
       const html = htmlOf(typeof params.html === "string" ? params.html : "");
       if (!/<html|<body|<section/i.test(html))
         return {
@@ -421,6 +525,8 @@ export async function runDocsSystemTask(
           details: {},
           isError: true,
         };
+      const words = visibleWords(html);
+      const short = words < MIN_WORDS[kind];
       // A change that names a slide must change that slide: "make slide 4 a
       // chart" charted slide 3, and the deck was handed over as changed.
       if (previous != null && attempts.length === 0 && !unchangedChecked) {
@@ -439,9 +545,11 @@ export async function runDocsSystemTask(
           };
         }
       }
-      const last = attempts.length >= 1;
+      const last =
+        attempts.some((attempt) => !attempt.short) ||
+        (short && attempts.length > 0);
       let made = await make(html, last);
-      attempts.push({ html, made });
+      attempts.push({ html, made, words, short });
       if (!last && made.sendBack.length > 0)
         return {
           content: [
@@ -452,9 +560,26 @@ export async function runDocsSystemTask(
           ],
           details: {},
         };
-      // Keep the better attempt: a retry can come back worse.
-      const first = attempts[0]!;
-      if (last && first.made.sendBack.length < made.sendBack.length) {
+      if (short && !last && printFailure(made) == null)
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}). This print has only ${words} words; if this is a test page, print the full document now. If the request is for a page this short (a certificate, a sign, a title card), it is done: stop and say in one line what you made.`,
+            },
+          ],
+          details: {},
+        };
+      // Keep the better attempt: a retry can come back worse. Never one with
+      // far fewer words: that is a draft, not the better document.
+      const first = attempts.find((attempt) => !attempt.short);
+      if (
+        last &&
+        first != null &&
+        first.made.sendBack.length < made.sendBack.length &&
+        first.words * 2 >= words &&
+        !closed
+      ) {
         made = await make(first.html, true);
       }
       final = made;
@@ -516,6 +641,7 @@ export async function runDocsSystemTask(
       systemPromptOverride: () => subAgentBasePrompt(true),
       appendSystemPrompt: [
         "You make finished documents and slide decks for people who will send or print them as they are.",
+        "Every print is the deliverable: never print a test page. system.css is the app's own stylesheet and is not in this folder; do not look for it or read other files to learn the classes: the guide below is the whole reference.",
         guide,
       ],
       extensionFactories: [
@@ -551,6 +677,7 @@ export async function runDocsSystemTask(
         isDone: () => final != null,
       });
     } finally {
+      closed = true;
       forwardTools.settle();
       session.abort();
     }
@@ -574,6 +701,15 @@ export async function runDocsSystemTask(
       if (f != null) await fs.rm(f, { force: true });
     made = { ...made, failed: broken };
   }
+  // Handed over without a final print (a short page the bot stopped on): the
+  // next change starts from it.
+  if (
+    final == null &&
+    made != null &&
+    printFailure(made) == null &&
+    run.stoppedBy !== "aborted"
+  )
+    await fs.copyFile(sourcePath, `${sourcePath}.printed`).catch(() => {});
   const failure = printFailure(made);
   if (failure != null)
     return {
@@ -625,6 +761,7 @@ export async function runDocsSystemTool(
     kind: "doc" | "deck";
     slides?: number;
     word?: boolean;
+    howTo?: boolean;
   },
   ev: {
     emit: (event: AgentEvent) => void;
@@ -652,18 +789,28 @@ export async function runDocsSystemTool(
       details: { stoppedBy: "passed" },
       isError: true,
     };
+  const chat = context.sessionId?.();
+  const outputPath = await pathForChat(
+    o.outputPath,
+    chat,
+    (context.requestSources?.().user ?? []).join("\n")
+  );
   let made: DocsSystemResult | undefined;
   let ok: "completed" | "failed" = "failed";
   try {
     made = await runDocsSystemTask(
       context,
       o.brief,
-      o.outputPath,
+      outputPath,
       o.kind,
       ev.childEmit,
-      ev.signal,
-      o.slides,
-      o.word
+      {
+        ...(ev.signal != null ? { signal: ev.signal } : {}),
+        ...(o.slides != null ? { slides: o.slides } : {}),
+        ...(o.word != null ? { word: o.word } : {}),
+        ...(o.howTo != null ? { howTo: o.howTo } : {}),
+        ...(chat != null ? { chat } : {}),
+      }
     );
     ok =
       made.made != null && made.stoppedBy !== "aborted"
@@ -690,8 +837,14 @@ export async function runDocsSystemTool(
     (made.made.sendBack.length === 0 || o.kind === "doc")
   )
     markPassed(turn, o.kind);
+  const renamed =
+    outputPath === o.outputPath
+      ? ""
+      : `${path.basename(o.outputPath)} already belongs to another chat and was not changed: this is a new file, ${path.basename(outputPath)}.\n`;
   return {
-    content: [{ type: "text", text: docsSystemResultText(made, o.kind) }],
+    content: [
+      { type: "text", text: renamed + docsSystemResultText(made, o.kind) },
+    ],
     details: {
       turns: made.turns,
       stoppedBy: made.stoppedBy,

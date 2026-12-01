@@ -11,7 +11,9 @@ import { RouterContextProvider } from "@tanstack/react-router";
  */
 import { act, render, type RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { vi } from "vitest";
 
+import { FEEDBACK_SETTLE_MS } from "#renderer/components/message-feedback";
 import { DbProvider, type Db } from "#renderer/data/db";
 import { clearDraft } from "#renderer/lib/continuity/composer-drafts";
 import { i18n, initI18n } from "#renderer/lib/i18n";
@@ -206,4 +208,14 @@ export const renderRelay = async (
       runtime.forget(relay.threadId);
     },
   };
+};
+
+/**
+ * A thumb goes out once the clicks stop. Tests that click thumbs run with
+ * `vi.useFakeTimers({ shouldAdvanceTime: true })` and move past the wait.
+ */
+export const settleThumbs = (): void => {
+  act(() => {
+    vi.advanceTimersByTime(FEEDBACK_SETTLE_MS);
+  });
 };
