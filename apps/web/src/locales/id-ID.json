@@ -6010,6 +6010,7 @@
       "replaceTitle": "Ganti server {{name}}?",
       "replaceFrom": "Saat ini tersimpan sebagai {{old}}. Menyimpan akan menggantinya dengan alamat di atas.",
       "replaceSave": "Ganti dan simpan",
+      "reinstalledSave": "Server sudah diinstal ulang: simpan kunci baru",
       "back": "Kembali",
       "keyChanged": "Identitasnya (kunci host) bukan yang tersimpan untuk alamat ini ({{old}}). Jika server tidak dipasang ulang, mungkin ada yang menyadap koneksi: jangan simpan.",
       "sudoPassword": "Kata sandi (untuk sudo)"

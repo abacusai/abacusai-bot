@@ -334,25 +334,44 @@ const ServerFormCard = ({
               {problem}
             </p>
           ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={busy}
-              onClick={() => void answer(true, confirm.fingerprint)}
-            >
-              {busy
-                ? t("servers.form.checking")
-                : confirm.replaces
-                  ? t("servers.form.replaceSave")
-                  : t("servers.form.trustSave")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setConfirm(null)}
-            >
-              {t("servers.form.back")}
-            </Button>
-          </div>
+          {confirm.changedFrom ? (
+            // A changed key: going back is the default; saving is the exception.
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busy} onClick={() => setConfirm(null)}>
+                {t("servers.form.back")}
+              </Button>
+              <Button
+                variant="destructive"
+                className="h-auto whitespace-normal"
+                disabled={busy}
+                onClick={() => void answer(true, confirm.fingerprint)}
+              >
+                {busy
+                  ? t("servers.form.checking")
+                  : t("servers.form.reinstalledSave")}
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={busy}
+                onClick={() => void answer(true, confirm.fingerprint)}
+              >
+                {busy
+                  ? t("servers.form.checking")
+                  : confirm.replaces
+                    ? t("servers.form.replaceSave")
+                    : t("servers.form.trustSave")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => setConfirm(null)}
+              >
+                {t("servers.form.back")}
+              </Button>
+            </div>
+          )}
         </>
       ) : null}
       <div hidden={confirm != null} className="flex flex-col gap-3">

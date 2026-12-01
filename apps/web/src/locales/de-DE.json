@@ -6010,6 +6010,7 @@
       "replaceTitle": "Den Server {{name}} ersetzen?",
       "replaceFrom": "Jetzt gespeichert als {{old}}. Beim Speichern wird er durch die Adresse oben ersetzt.",
       "replaceSave": "Ersetzen und speichern",
+      "reinstalledSave": "Der Server wurde neu installiert: neuen Schlüssel speichern",
       "back": "Zurück",
       "keyChanged": "Seine Identität (Hostschlüssel) ist nicht die für diese Adresse gespeicherte ({{old}}). Wenn der Server nicht neu installiert wurde, fängt womöglich jemand die Verbindung ab: Speichere ihn nicht.",
       "sudoPassword": "Passwort (für sudo)"

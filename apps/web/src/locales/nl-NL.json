@@ -6010,6 +6010,7 @@
       "replaceTitle": "De server {{name}} vervangen?",
       "replaceFrom": "Nu opgeslagen als {{old}}. Bij opslaan wordt hij vervangen door het adres hierboven.",
       "replaceSave": "Vervangen en opslaan",
+      "reinstalledSave": "De server is opnieuw geïnstalleerd: nieuwe sleutel opslaan",
       "back": "Terug",
       "keyChanged": "De identiteit (hostsleutel) is niet die voor dit adres is opgeslagen ({{old}}). Als de server niet opnieuw is geïnstalleerd, onderschept iemand misschien de verbinding: sla hem niet op.",
       "sudoPassword": "Wachtwoord (voor sudo)"

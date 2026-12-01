@@ -6010,6 +6010,7 @@
       "replaceTitle": "¿Reemplazar el servidor {{name}}?",
       "replaceFrom": "Ahora está guardado como {{old}}. Al guardar se reemplaza por la dirección de arriba.",
       "replaceSave": "Reemplazar y guardar",
+      "reinstalledSave": "El servidor se reinstaló: guardar la clave nueva",
       "back": "Atrás",
       "keyChanged": "Su identidad (clave de host) no es la guardada para esta dirección ({{old}}). Si el servidor no se reinstaló, alguien podría estar interceptando la conexión: no lo guardes.",
       "sudoPassword": "Contraseña (para sudo)"

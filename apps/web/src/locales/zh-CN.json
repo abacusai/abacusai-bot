@@ -6010,6 +6010,7 @@
       "replaceTitle": "替换服务器 {{name}}?",
       "replaceFrom": "当前保存为 {{old}}。保存后将替换为上面的地址。",
       "replaceSave": "替换并保存",
+      "reinstalledSave": "服务器已重装：保存新密钥",
       "back": "返回",
       "keyChanged": "它的身份（主机密钥）与此地址已保存的（{{old}}）不同。如果服务器没有重装，可能有人在拦截连接：请不要保存。",
       "sudoPassword": "密码（用于 sudo）"

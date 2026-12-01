@@ -6010,6 +6010,7 @@
       "replaceTitle": "要取代伺服器 {{name}} 嗎?",
       "replaceFrom": "目前儲存為 {{old}}。儲存後會改成上方的位址。",
       "replaceSave": "取代並儲存",
+      "reinstalledSave": "伺服器已重新安裝：儲存新金鑰",
       "back": "返回",
       "keyChanged": "它的身分（主機金鑰）與此位址已儲存的（{{old}}）不同。如果伺服器沒有重新安裝，可能有人在攔截連線：請不要儲存。",
       "sudoPassword": "密碼（用於 sudo）"

@@ -6010,6 +6010,7 @@
       "replaceTitle": "Remplacer le serveur {{name}} ?",
       "replaceFrom": "Enregistré actuellement comme {{old}}. L’enregistrement le remplace par l’adresse ci-dessus.",
       "replaceSave": "Remplacer et enregistrer",
+      "reinstalledSave": "Le serveur a été réinstallé : enregistrer la nouvelle clé",
       "back": "Retour",
       "keyChanged": "Son identité (clé d’hôte) n’est pas celle enregistrée pour cette adresse ({{old}}). Si le serveur n’a pas été réinstallé, quelqu’un intercepte peut-être la connexion : ne l’enregistrez pas.",
       "sudoPassword": "Mot de passe (pour sudo)"

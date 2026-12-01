@@ -6010,6 +6010,7 @@
       "replaceTitle": "{{name}} 서버를 바꿀까요?",
       "replaceFrom": "지금은 {{old}}(으)로 저장되어 있습니다. 저장하면 위 주소로 바뀝니다.",
       "replaceSave": "바꾸고 저장",
+      "reinstalledSave": "서버를 다시 설치했습니다: 새 키 저장",
       "back": "뒤로",
       "keyChanged": "이 서버의 신원(호스트 키)이 이 주소에 저장된 것({{old}})과 다릅니다. 서버를 다시 설치하지 않았다면 누군가 연결을 가로채고 있을 수 있으니 저장하지 마세요.",
       "sudoPassword": "비밀번호(sudo용)"

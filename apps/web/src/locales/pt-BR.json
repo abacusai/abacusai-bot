@@ -6010,6 +6010,7 @@
       "replaceTitle": "Substituir o servidor {{name}}?",
       "replaceFrom": "Salvo agora como {{old}}. Ao salvar, ele é substituído pelo endereço acima.",
       "replaceSave": "Substituir e salvar",
+      "reinstalledSave": "O servidor foi reinstalado: salvar a nova chave",
       "back": "Voltar",
       "keyChanged": "A identidade dele (chave de host) não é a salva para este endereço ({{old}}). Se o servidor não foi reinstalado, alguém pode estar interceptando a conexão: não salve.",
       "sudoPassword": "Senha (para sudo)"

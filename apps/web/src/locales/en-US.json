@@ -6010,6 +6010,7 @@
       "replaceTitle": "Replace the server {{name}}?",
       "replaceFrom": "Saved now as {{old}}. Saving replaces it with the address above.",
       "replaceSave": "Replace and save",
+      "reinstalledSave": "The server was reinstalled: save the new key",
       "back": "Back",
       "keyChanged": "Its identity (host key) is not the one saved for this address ({{old}}). If the server was not reinstalled, someone may be intercepting the connection: don’t save it.",
       "sudoPassword": "Password (for sudo)"

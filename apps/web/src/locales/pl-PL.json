@@ -6218,6 +6218,7 @@
       "replaceTitle": "Zastąpić serwer {{name}}?",
       "replaceFrom": "Teraz zapisany jako {{old}}. Zapisanie zastąpi go adresem powyżej.",
       "replaceSave": "Zastąp i zapisz",
+      "reinstalledSave": "Serwer został zainstalowany ponownie: zapisz nowy klucz",
       "back": "Wstecz",
       "keyChanged": "Jego tożsamość (klucz hosta) nie jest tą zapisaną dla tego adresu ({{old}}). Jeśli serwer nie był instalowany od nowa, ktoś może przechwytywać połączenie: nie zapisuj go.",
       "sudoPassword": "Hasło (do sudo)"
