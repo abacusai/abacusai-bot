@@ -24,6 +24,8 @@ export interface OpenLink {
   draft: string | null;
   /** The campaign code, `[a-z0-9_]{0,40}`. */
   src: string;
+  /** The folder a new chat starts in: set only by the app itself, never read from a link. */
+  workspaceId?: string;
 }
 
 // The thread store's id rule (contract ids.ts SessionId), with a length cap.

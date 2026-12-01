@@ -28,11 +28,16 @@ export class OpenLinkInbox {
   receive(raw: unknown): boolean {
     const link = parseOpenLink(raw);
     if (link == null) return false;
+    this.open(link);
+    return true;
+  }
+
+  /** A link the app makes itself (an installed app's "Change this app…"), not read from a URL. */
+  open(link: OpenLink): void {
     this.pending = link;
     this.deps.funnel(link.src);
     this.deps.reveal();
     this.deps.announce();
-    return true;
   }
 
   take(): OpenLink | null {

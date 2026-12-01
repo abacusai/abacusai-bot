@@ -1292,7 +1292,10 @@ const PICKED_FILE_MIME: Record<string, string> = {
  * Electron's default menu does; the Window menu keeps its role too, which is
  * how macOS lists the open windows in it. Quit asks first when work runs.
  */
-function updateApplicationMenu(): void {
+function updateApplicationMenu(
+  /** macOS: the focused installed app's menu, shown as "App". */
+  appItems: Electron.MenuItemConstructorOptions[] | null = null
+): void {
   app.setAboutPanelOptions({
     applicationName: APP_DISPLAY_NAME,
     applicationVersion: app.getVersion(),
@@ -1380,6 +1383,9 @@ function updateApplicationMenu(): void {
           },
         ],
       },
+      ...(appItems
+        ? [{ label: nativeT("installedAppMenu"), submenu: appItems }]
+        : []),
       {
         label: nativeT("file"),
         submenu: [{ role: "close", label: nativeT("close") }],
@@ -2024,6 +2030,16 @@ function startApps(): void {
       receiveOpenLink(
         `abacusaibot://open?session=${encodeURIComponent(sessionId)}&src=app_edit`
       ),
+    newChat: (dir, draft) =>
+      void workspaceServiceHost.addWorkspace(dir).then((added) =>
+        openLinks.open({
+          sessionId: null,
+          draft,
+          src: "app_edit",
+          ...(added.workspaceId != null && { workspaceId: added.workspaceId }),
+        })
+      ),
+    appMenu: (items) => updateApplicationMenu(items),
     // The last app window closed with the main window hidden: quit, as
     // closing the main window does on Windows and Linux.
     onAllClosed: () => {

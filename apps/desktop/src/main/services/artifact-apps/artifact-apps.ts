@@ -123,6 +123,8 @@ export interface InstalledApp {
   installedAt: string;
   versions: number[];
   current: number;
+  /** When each version was made or last changed (ms); an older entry's fall back to its folder's time. */
+  times?: Record<number, number>;
   /** The source folder as the newest version copied it. */
   sourceSig: string;
   /** The newest version a window showed (for installed_app_edit_seen). */
@@ -159,6 +161,10 @@ export interface AppsDeps {
   workspaceOf(sessionId: string): string | null;
   funnel(step: string, detail?: string): void;
   openChat(sessionId: string): void;
+  /** A new chat in the main window, in `dir`, with `draft` in its box (not sent). */
+  newChat(dir: string, draft: string): void;
+  /** macOS: the menu bar's "App" menu for the focused app window, or null for the bot's own. */
+  appMenu(items: MenuItemConstructorOptions[] | null): void;
   onAllClosed(): void;
   /** An app was installed or uninstalled: the main window's buttons follow. */
   changed(): void;
@@ -168,6 +174,8 @@ let deps: AppsDeps = {
   workspaceOf: () => null,
   funnel: () => undefined,
   openChat: () => undefined,
+  newChat: () => undefined,
+  appMenu: () => undefined,
   onAllClosed: () => undefined,
   changed: () => undefined,
 };
@@ -1046,6 +1054,7 @@ const registerApp = async (
     installedAt: new Date().toISOString(),
     versions: [1],
     current: 1,
+    times: { 1: Date.now() },
     sourceSig: signature(files),
     seen: 0,
     launchers: [],
@@ -1095,10 +1104,9 @@ const updateFromSource = (id: string): boolean => {
   }
   const sig = signature(files);
   if (sig === entry.sourceSig) return false;
-  // The agent's steps on one request make one version, so "Undo last change"
-  // goes back to before the request, not before its last step.
-  // One change: the same chat turn, and never into a version the user went
-  // back to (undo).
+  // The agent's steps on one request make one version (one line under
+  // Versions). One change: the same chat turn, and only while the newest is
+  // current: after switching to another version an edit makes a new newest.
   const newest = Math.max(...entry.versions);
   const turn = editingTurn();
   const sameChange =
@@ -1113,13 +1121,17 @@ const updateFromSource = (id: string): boolean => {
     entry.changeTurn = turn;
   }
   entry.current = n;
+  entry.times = { ...entry.times, [n]: Date.now() };
   entry.sourceSig = sig;
   entry.updatedAt = Date.now();
+  // The oldest go; the current one is n here, the newest.
   for (const old of entry.versions.splice(
     0,
     Math.max(0, entry.versions.length - KEEP_VERSIONS)
-  ))
+  )) {
     rmSync(versionDir(id, old), { recursive: true, force: true });
+    delete entry.times[old];
+  }
   saveRegistry();
   reloadWindow(id);
   return true;
@@ -1149,36 +1161,64 @@ const writeBack = (
   entry.sourceSig = signature(sourceFiles(entry));
 };
 
-export const undoLastChange = (id: string): boolean => {
+/** The app switched to one of its kept versions; nothing is deleted. */
+export const switchVersion = (id: string, to: number): boolean => {
   const entry = readRegistry()[id];
-  if (!entry) return false;
-  const at = entry.versions.indexOf(entry.current);
-  if (at <= 0) return false;
-  const dropped = entry.current;
-  const back = entry.versions[at - 1]!;
-  // The page's own folder first: if that fails, it gets the dropped version
-  // again and nothing changes, so Undo is never half done.
+  if (!entry || to === entry.current || !entry.versions.includes(to))
+    return false;
+  const from = entry.current;
+  // The page's own folder first: if that fails, it gets the current version
+  // again and nothing changes, so a switch is never half done.
   try {
-    writeBack(entry, back, dropped);
+    writeBack(entry, to, from);
   } catch (error) {
-    console.warn("[installed-app] undo not written back", id, error);
+    console.warn("[installed-app] switch not written back", id, error);
     try {
-      writeBack(entry, dropped, back);
+      writeBack(entry, from, to);
     } catch {
       // As it was: the next update reads the folder again.
     }
     return false;
   }
-  entry.versions.splice(at, 1);
-  entry.current = back;
-  entry.seen = entry.current;
-  // The agent's next edit starts a new change: it never lands in the version
-  // the user went back to.
+  entry.current = to;
+  entry.seen = Math.max(entry.seen, to);
+  // The agent's next edit starts a new change.
   entry.changeTurn = null;
   saveRegistry();
-  rmSync(versionDir(id, dropped), { recursive: true, force: true });
   reloadWindow(id);
   return true;
+};
+
+/**
+ * "Change this app…": a new chat in the app's folder. A folder that is gone
+ * gets the current version back first (a fresh one when it cannot), so the
+ * chat edits the live app as any edit of its folder does.
+ */
+const changeInChat = (id: string): void => {
+  const entry = readRegistry()[id];
+  if (!entry) return;
+  const page = join(entry.dir, entry.entry);
+  // Its path holds another app's page now: never written over.
+  const taken =
+    entry.detached === true || (entry.sourceGoneAt != null && existsSync(page));
+  if (taken || !existsSync(page)) {
+    try {
+      if (taken) throw new Error("its path is another app's now");
+      restoreSource(entry);
+    } catch {
+      entry.dir = join(
+        app.getPath("documents"),
+        "AbacusAI Bot apps",
+        `${safeFileName(entry.title)}-${id.slice(0, 6)}`
+      );
+      delete entry.detached;
+      restoreSource(entry);
+    }
+  }
+  deps.newChat(
+    entry.dir,
+    nativeT("installedAppChangeDraft", { name: entry.title })
+  );
 };
 
 const askKeepData = async (
@@ -1575,19 +1615,34 @@ const noticeHtml = (text: string): string =>
     "</span></body>",
   ].join("");
 
+const formatTime = (
+  at: Date,
+  timeStyle: "short" | "medium" = "short"
+): string => {
+  try {
+    return new Intl.DateTimeFormat(nativeLocaleTag(), {
+      dateStyle: "medium",
+      timeStyle,
+    }).format(at);
+  } catch {
+    return at.toLocaleString();
+  }
+};
+
 const backupLine = (entry: InstalledApp): string => {
   const at = lastBackupAt(entry.id);
   if (at == null) return nativeT("installedAppNoBackupYet");
-  let when: string;
+  return nativeT("installedAppLastBackup", { time: formatTime(at) });
+};
+
+const versionTime = (entry: InstalledApp, n: number): Date => {
+  const at = entry.times?.[n];
+  if (at != null) return new Date(at);
   try {
-    when = new Intl.DateTimeFormat(nativeLocaleTag(), {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(at);
+    return statSync(versionDir(entry.id, n)).mtime;
   } catch {
-    when = at.toLocaleString();
+    return new Date(Date.parse(entry.installedAt));
   }
-  return nativeT("installedAppLastBackup", { time: when });
 };
 
 const menuItems = (id: string): MenuItemConstructorOptions[] => {
@@ -1596,18 +1651,22 @@ const menuItems = (id: string): MenuItemConstructorOptions[] => {
   if (!entry || !window) return [];
   return [
     {
-      label: nativeT("installedAppEditInChat"),
-      enabled: entry.sessionId != null,
-      click: () => {
-        if (entry.sessionId) deps.openChat(entry.sessionId);
-      },
+      label: nativeT("installedAppChange"),
+      click: () => changeInChat(id),
     },
     {
-      label: nativeT("installedAppUndo"),
-      enabled: entry.versions.indexOf(entry.current) > 0,
-      click: () => {
-        if (undoLastChange(id)) deps.funnel("installed_app_undo");
-      },
+      label: nativeT("installedAppVersions"),
+      // Newest first, the current one ticked.
+      submenu: [...entry.versions].reverse().map((n) => ({
+        // With seconds: two changes a minute apart still read apart.
+        label: formatTime(versionTime(entry, n), "medium"),
+        type: "checkbox" as const,
+        checked: n === entry.current,
+        click: () => {
+          if (switchVersion(id, n)) deps.funnel("installed_app_undo");
+          else refreshMenu(id);
+        },
+      })),
     },
     { type: "separator" },
     {
@@ -1641,7 +1700,12 @@ const menuItems = (id: string): MenuItemConstructorOptions[] => {
 
 const refreshMenu = (id: string): void => {
   const window = windows.get(id);
-  if (!window || window.isDestroyed() || process.platform === "darwin") return;
+  if (!window || window.isDestroyed()) return;
+  // macOS has one menu bar: its "App" menu follows the focused app window.
+  if (process.platform === "darwin") {
+    if (window.isFocused()) deps.appMenu(menuItems(id));
+    return;
+  }
   window.setMenu(
     Menu.buildFromTemplate([
       { label: nativeT("installedAppMenu"), submenu: menuItems(id) },
@@ -1764,6 +1828,10 @@ export const openInstalledAppWindow = (
     });
   windows.set(id, window);
   refreshMenu(id);
+  if (process.platform === "darwin") {
+    window.on("focus", () => refreshMenu(id));
+    window.on("blur", () => deps.appMenu(null));
+  }
   const view = new WebContentsView({
     webPreferences: {
       partition,
