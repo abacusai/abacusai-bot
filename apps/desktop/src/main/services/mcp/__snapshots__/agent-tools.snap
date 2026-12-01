@@ -301,7 +301,7 @@
     },
     {
       "name": "my_chats",
-      "description": "List the user's chats in this app, newest first: each one's id, name, folder, state (working, idle, waiting for approval, failed) and how its latest reply starts.\nUse it when the user asks where things stand, or to find a chat to read or message. Not their WhatsApp or other messaging chats.",
+      "description": "List the user's chats in this app, newest first: each one's id, name, folder, state (working, idle, waiting for approval, failed) and how its latest reply starts.\nCall it whenever the user asks where things stand, even if you heard from the chats already: they change on their own (the user works in them too), so what you remember may be out of date. Also to find a chat to read or message. Not their WhatsApp or other messaging chats.",
       "inputSchema": {
         "type": "object",
         "properties": {}
