@@ -18,6 +18,12 @@ export const MY_CHATS_TOOL: Record<MyChatsAction, string> = {
   stop: "stop_my_chat",
 };
 
+/**
+ * How old the account read (its `session_tools` switch) may be before a
+ * user's message refreshes it in the background.
+ */
+export const ACCOUNT_STALE_MS = 5 * 60_000;
+
 /** How many chats `my_chats` lists. */
 export const MY_CHATS_LISTED = 15;
 /** How many messages a chat may send other chats after one message of the user's. */

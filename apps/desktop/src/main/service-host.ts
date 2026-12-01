@@ -594,6 +594,7 @@ import { MessagingGatewayService } from "./services/messaging/messaging-gateway-
 import {
   accountMovedPlan,
   accountPlan,
+  abacusAccountAgeMs,
   cachedAbacusAccount,
   creditSnapshot,
   fetchAbacusAccount,
@@ -695,6 +696,7 @@ import { IdleAgentReaper } from "./services/session/idle-agent-reaper";
 import { deliverMessage } from "./services/session/message-delivery";
 import { ModelSwitchWaiters } from "./services/session/model-switch";
 import {
+  ACCOUNT_STALE_MS,
   ANSWERING_A_CHAT,
   CHAT_MESSAGES_MAX,
   chatMessageNote,
@@ -2683,6 +2685,11 @@ export class ServiceHost {
       );
       return phase === "streaming" || phase === "waiting_permission";
     },
+    // Only the user's own chats have the chat tools to gain or lose.
+    toolsKey: (sessionId) =>
+      this.mayHandOff(sessionId) && this.chatsToolsEnabled(sessionId)
+        ? "session_tools"
+        : "",
     refresh: (session, requestId) => {
       this.healConnectorGateway();
       return this.mcpAdminService.refreshSessionMcp(session, requestId);
@@ -5578,22 +5585,28 @@ export class ServiceHost {
   /**
    * The one switch for the user's chats running one another: the four tools
    * (listed and callable) and hand-offs' replies coming back. The account's
-   * `session_tools` (an older server or no account read: off). A chat gets
-   * them only if it had them at its first ask, so they never appear
-   * mid-chat; the server turning them off (its kill switch) takes them away
-   * at once. ABACUSAI_BOT_SESSION_TOOLS=1 turns it on for local tests.
+   * `session_tools` as last read (an older server or no read: off), decided
+   * once per turn and kept for it, so the server's switch reaches open chats
+   * at their next turn and never mid-turn (connectorSync rebuilds their
+   * tools then, see toolsKey). ABACUSAI_BOT_SESSION_TOOLS=1 turns it on for
+   * local tests.
    */
   private chatsToolsEnabled(sessionId: string): boolean {
-    const now =
+    const turn = this.turnLedger.openTurnId(sessionId);
+    const kept = this.chatsToolsByTurn.get(sessionId);
+    if (turn != null && kept?.turn === turn) return kept.on;
+    const on =
       process.env.ABACUSAI_BOT_SESSION_TOOLS === "1" ||
       cachedAbacusAccount()?.session_tools === true;
-    const first = this.chatsToolsBySession.get(sessionId) ?? now;
-    this.chatsToolsBySession.set(sessionId, first);
-    return first && now;
+    if (turn != null) this.chatsToolsByTurn.set(sessionId, { turn, on });
+    return on;
   }
 
-  /** Per chat: whether it runs other chats, as decided at its first ask. */
-  private readonly chatsToolsBySession = new Map<string, boolean>();
+  /** Per chat: the switch as its open turn decided it. */
+  private readonly chatsToolsByTurn = new Map<
+    string,
+    { turn: string; on: boolean }
+  >();
 
   private chatNameOf(sessionId: string): string {
     return chatName({
@@ -9241,8 +9254,14 @@ export class ServiceHost {
     tags: UserTextTags | undefined
   ): void {
     const opener = turnOpenerOf(message, tags);
-    // The user spoke: the chat may message other chats again.
-    if (opener === "user") this.chatMessagesSent.delete(sessionId);
+    if (opener === "user") {
+      // The user spoke: the chat may message other chats again.
+      this.chatMessagesSent.delete(sessionId);
+      // A stale account read (the server's switches) is refreshed for the
+      // turns after this one; never waited on, at most every few minutes.
+      if ((abacusAccountAgeMs() ?? Infinity) > ACCOUNT_STALE_MS)
+        void fetchAbacusAccount(true).catch(() => null);
+    }
     this.turnLedger.noteOpener(
       sessionId,
       opener === "user" && this.isBotAskSession(sessionId) ? "app" : opener
