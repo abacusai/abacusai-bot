@@ -8,6 +8,8 @@
   height: 100%;
   overflow: auto;
   padding: calc(var(--toolbar-h) + 24px) 0 var(--ob-end-space);
+  /* Keyboard focus scrolls clear of the pinned buttons and their fade. */
+  scroll-padding-bottom: calc(var(--ob-end-space) + 64px);
   background: radial-gradient(
     900px 500px at 50% -10%,
     color-mix(in oklch, var(--primary) 18%, transparent),
@@ -191,13 +193,18 @@
 
 /* A step's main buttons never leave the window: while the step is taller than
    the window they ride its bottom edge over a fade of the page, in place once
-   it fits. The fade is drawn only while pinned, so nothing moves or reflows. */
+   it fits. The fade is drawn only while pinned, so nothing moves or reflows;
+   where pinned state cannot be read, the buttons simply scroll with the step. */
 .onboarding-actions-dock {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
   align-self: stretch;
-  container-type: scroll-state;
+}
+@supports (container-type: scroll-state) {
+  .onboarding-actions-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    container-type: scroll-state;
+  }
 }
 .onboarding-actions {
   position: relative;
@@ -214,6 +221,7 @@
     /* Down to the window's edge: the frame's end padding sits below the pin. */
     inset: -24px 0 calc(-1 * var(--ob-end-space));
     z-index: -1;
+    pointer-events: none;
     background: linear-gradient(to bottom, transparent, var(--background) 24px);
   }
 }
