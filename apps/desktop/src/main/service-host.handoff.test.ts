@@ -138,6 +138,7 @@ const makeHost = (
     agentSessionManagerService: manager,
     handOffsReserved: new Map(),
     handOffTurns: new Map(),
+    chatReplies: new Map(),
     hostedRunSessions: new Set<string>(),
     gitService: new GitService(),
     workspaceService: {

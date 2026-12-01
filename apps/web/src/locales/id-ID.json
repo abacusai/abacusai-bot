@@ -2304,7 +2304,8 @@
       "into": "Dilanjutkan di",
       "startsFrom": "Dimulai dari ringkasan “{{label}}”",
       "drop": "Mulai tanpa ringkasan",
-      "handedOffFrom": "Dialihkan dari"
+      "handedOffFrom": "Dialihkan dari",
+      "messageFrom": "Pesan dari"
     },
     "websitePrompt": {
       "label": "Tugas Anda dari situs web",

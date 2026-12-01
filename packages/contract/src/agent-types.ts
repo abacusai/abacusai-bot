@@ -43,6 +43,8 @@ export interface UserTextTags {
 export interface HandOffTag {
   fromSessionId: string;
   brief: string;
+  /** A message that chat sent this one (`message_my_chat`), not a new task's brief. */
+  message?: true;
 }
 
 /**

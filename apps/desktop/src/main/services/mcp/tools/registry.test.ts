@@ -28,6 +28,8 @@ import { AGENT_TOOL_NAMES, AGENT_TOOLS, agentTool } from "./index";
  * message; nothing runs until the user taps one.
  * `hand_off_session` moves a task into a new chat on the same folder, model
  * and mode, which the user sees and can stop: no reach the chat lacks.
+ * `my_chats`, `read_my_chat`, `message_my_chat` and `stop_my_chat` reach only
+ * the user's own chats, which run with their own approvals.
  * `ask_bot`, `give_task_to_bot`, `check_bot_answers` and `cancel_bot_ask`
  * reach
  * only the user's own bots, the way
@@ -48,6 +50,10 @@ const NOT_IN_REGISTRY = new Set([
   // Its switch is the GitHub watcher's own "fixes from my phone".
   "github_fix",
   "hand_off_session",
+  "my_chats",
+  "read_my_chat",
+  "message_my_chat",
+  "stop_my_chat",
 ]);
 
 const registryTools = new Map<string, { toolset: string; agent: boolean }>();

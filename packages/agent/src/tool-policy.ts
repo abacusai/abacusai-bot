@@ -109,6 +109,10 @@ export const PHONE_EXCLUDED_MCP_TOOLS: Readonly<Record<string, string>> = {
   github_fix:
     "starts work in a project on the user's computer, which the phone's chat has none of",
   hand_off_session: "a new chat in the app: the phone's chat is WhatsApp",
+  my_chats: "the user's chats in the app: the phone's chat is WhatsApp",
+  read_my_chat: "the user's chats in the app: the phone's chat is WhatsApp",
+  message_my_chat: "the user's chats in the app: the phone's chat is WhatsApp",
+  stop_my_chat: "the user's chats in the app: the phone's chat is WhatsApp",
   suggest_tasks: "buttons in the app's bot chat: the phone's chat is WhatsApp",
   image_generate: MEDIA_OFF,
   text_to_speech: MEDIA_OFF,
@@ -269,6 +273,10 @@ export const UNATTENDED_EXCLUDED_TOOLS: Readonly<Record<string, string>> = {
   github_fix: "only the user, in their own chat, starts a fix with full access",
   hand_off_session:
     "starts a chat in the app, and fetched text must not start one",
+  my_chats: "the user's chats in the app, run from their own chat",
+  read_my_chat: "the user's chats in the app, run from their own chat",
+  message_my_chat: "sets a chat to work, and fetched text must not",
+  stop_my_chat: "the user's chats in the app, run from their own chat",
   suggest_tasks: "buttons the user taps in the bot's chat",
   exit_plan_mode: "never in plan mode",
   delegate_task: NO_SUBAGENT,

@@ -171,6 +171,8 @@ export const APP_NOTE_TAGS = {
     "memory maintenance",
     "memory check",
     "handed off",
+    "chat message",
+    "chat reply",
   ],
   part: [
     "auto-reply",

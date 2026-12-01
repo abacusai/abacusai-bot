@@ -161,6 +161,7 @@ import {
   fetchBillingPlan,
   WHATSAPP_UPGRADE_SRC,
 } from "../providers/abacus-upgrade";
+import type { MyChatsAction } from "../session/my-chats";
 import type {
   PreviewOutcome,
   PreviewTargets,
@@ -466,6 +467,12 @@ export interface McpAgentToolsServerOptions {
   ) => Promise<
     { sessionId: string; sharedFolder: boolean } | { error: string }
   >;
+  /** ServiceHost.myChats: the user's other chats, run from this one (`my_chats` and the rest). */
+  myChats?: (
+    callerSession: string,
+    action: MyChatsAction,
+    args: { chat: string; message: string }
+  ) => { text: string } | { error: string };
   /** ServiceHost.mayHandOff: the user's own app chat, not one handed off itself. For `appChatOnly` tools. */
   mayHandOff?: (sessionId: string) => boolean;
   /** A run nobody is watching: it gets only the unattended allowlist. */
@@ -4123,6 +4130,23 @@ export class McpAgentToolsServer extends McpHttpServer {
           ? " It works in this same folder at the same time: do not edit files it is working on."
           : " It works in a checkout of its own, made from this chat's last commit.")
     );
+  }
+
+  /** `my_chats`, `read_my_chat`, `message_my_chat`, `stop_my_chat`. */
+  myChats(
+    action: MyChatsAction,
+    args: Record<string, unknown>,
+    callerSession?: string
+  ): ToolResult {
+    if (callerSession == null || this.options.myChats == null)
+      return this.err("This works only in the user's own chat in the app.");
+    const text = (value: unknown): string =>
+      typeof value === "string" ? value.trim() : "";
+    const result = this.options.myChats(callerSession, action, {
+      chat: text(args.chat),
+      message: text(args.message),
+    });
+    return "error" in result ? this.err(result.error) : this.ok(result.text);
   }
 
   /**

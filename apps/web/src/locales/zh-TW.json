@@ -2304,7 +2304,8 @@
       "into": "接續於",
       "startsFrom": "從「{{label}}」的摘要開始",
       "drop": "不帶摘要開始",
-      "handedOffFrom": "交接自"
+      "handedOffFrom": "交接自",
+      "messageFrom": "訊息來自"
     },
     "websitePrompt": {
       "label": "你在網站上提交的任務",

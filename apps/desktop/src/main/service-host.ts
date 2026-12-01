@@ -691,6 +691,18 @@ import {
 import { IdleAgentReaper } from "./services/session/idle-agent-reaper";
 import { deliverMessage } from "./services/session/message-delivery";
 import { ModelSwitchWaiters } from "./services/session/model-switch";
+import {
+  ANSWERING_A_CHAT,
+  CHAT_MESSAGES_MAX,
+  chatMessageNote,
+  chatName,
+  chatReplyNote,
+  type ChatState,
+  chatStateOf,
+  clipReply,
+  MY_CHATS_LISTED,
+  type MyChatsAction,
+} from "./services/session/my-chats";
 import { PreviewTargets } from "./services/session/preview-targets";
 import { SessionArtifactsService } from "./services/session/session-artifacts-service";
 import {
@@ -1126,6 +1138,9 @@ export class ServiceHost {
       this.messagingGatewayService.noteTurnClosed(record);
       this.settleRoutineRun(record);
       this.settleHandOff(record);
+      void this.settleChatReply(record).catch((error: unknown) =>
+        console.warn(`[my-chats] ${record.sessionId}: ${String(error)}`)
+      );
       this.settleTurnWaiter(record);
       void this.successPitch.turnClosed(record).catch((error: unknown) => {
         console.warn(`[success-pitch] deciding failed: ${String(error)}`);
@@ -1164,6 +1179,23 @@ export class ServiceHost {
         Date.now()
       );
       if (reopen != null) prefs.update(reopen);
+    });
+    // A chat working on another chat's message stops for the user's
+    // approval: the sender hears it once, as it cannot approve.
+    this.onAgentEvent((sessionId, payload) => {
+      if (
+        payload.type !== "event" ||
+        payload.event.type !== "permission_needed"
+      )
+        return;
+      const turnId = this.turnLedger.openTurnId(sessionId);
+      const link = turnId != null ? this.chatReplies.get(turnId) : undefined;
+      if (link == null || link.toldApproval === true) return;
+      link.toldApproval = true;
+      this.deliverSessionNote(
+        link.from,
+        chatReplyNote(this.chatNameOf(sessionId), "approval", {})
+      );
     });
     // A billed turn that settles checks the plan's credit milestones.
     this.onAgentEvent(
@@ -2131,6 +2163,8 @@ export class ServiceHost {
     handOffSession: (fromSessionId, task) =>
       this.handOffSession(fromSessionId, task),
     mayHandOff: (sessionId) => this.mayHandOff(sessionId),
+    myChats: (callerSession, action, args) =>
+      this.myChats(callerSession, action, args),
     isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
     sessionRole: (sessionId) =>
       this.agentSessionManagerService.get(sessionId)?.owner?.role ?? null,
@@ -2462,7 +2496,12 @@ export class ServiceHost {
   /** Notes for sessions whose turn is running, sent at its end; a tagged one goes on its own. */
   private readonly heldNotes = new Map<
     string,
-    Array<{ note: string; tags?: UserTextTags }>
+    Array<{
+      note: string;
+      tags?: UserTextTags;
+      /** Told the id of the turn the note opened, as it goes in. */
+      opened?: (turnId: string | null) => void;
+    }>
   >();
 
   /**
@@ -2488,7 +2527,9 @@ export class ServiceHost {
     sessionId: string | null,
     note: string,
     /** Display tags for the chat (a bot exchange); absent, the note is hidden. */
-    tags?: UserTextTags
+    tags?: UserTextTags,
+    /** Told the id of the turn the note opens, as it goes in (not on a lane). */
+    opened?: (turnId: string | null) => void
   ): void {
     if (sessionId == null) return;
     const lane = this.agentSessionManagerService.laneOf(sessionId);
@@ -2501,7 +2542,11 @@ export class ServiceHost {
     if (session == null) return;
     this.heldNotes.set(sessionId, [
       ...(this.heldNotes.get(sessionId) ?? []),
-      { note, ...(tags != null ? { tags } : {}) },
+      {
+        note,
+        ...(tags != null ? { tags } : {}),
+        ...(opened != null ? { opened } : {}),
+      },
     ]);
     this.releaseConnectedNotes(sessionId);
   }
@@ -2533,6 +2578,9 @@ export class ServiceHost {
         operator: { kind: "environment-notice" },
       },
     });
+    // The send opened its turn before its first await.
+    const turnId = this.turnLedger.openTurnId(sessionId);
+    for (const entry of batch) entry.opened?.(turnId);
   }
 
   /**
@@ -5293,6 +5341,7 @@ export class ServiceHost {
         error:
           "Hand work off only while answering the user's message. Do the work here.",
       };
+    if (this.chatReplies.has(turnId)) return { error: ANSWERING_A_CHAT };
     const handOffs = this.agentSessionManagerService
       .list(source.workspaceId)
       .filter(
@@ -5393,7 +5442,7 @@ export class ServiceHost {
       }
       this.updateAgentSessionLabel(session.workspaceId, session.id, task.title);
       const note = handOffNote(source.label, base != null, task.prompt);
-      const sent = await this.sendAgentMessage({
+      const sending = this.sendAgentMessage({
         workspaceId: session.workspaceId,
         sessionId: session.id,
         message: note,
@@ -5404,6 +5453,11 @@ export class ServiceHost {
           },
         },
       });
+      // The send opened its turn before its first await: its end is told back.
+      const briefTurn = this.turnLedger.openTurnId(session.id);
+      if (briefTurn != null)
+        this.chatReplies.set(briefTurn, { from: source.id, handOff: true });
+      const sent = await sending;
       if (!sent)
         return await fail("The new chat could not start. Do this here.");
       started = true;
@@ -5506,6 +5560,161 @@ export class ServiceHost {
         label: session.label,
         emittedAt: new Date().toISOString(),
       });
+  }
+
+  /**
+   * Turns working on another chat's message or a hand-off's brief, by turn
+   * id: the chat that sent it hears how each ends. In memory: a restart
+   * loses a reply still owed, and reading the chat still finds it.
+   */
+  private readonly chatReplies = new Map<
+    string,
+    { from: string; handOff?: true; toldApproval?: boolean }
+  >();
+  /** Per chat: messages it sent other chats since the user's last message there. */
+  private readonly chatMessagesSent = new Map<string, number>();
+
+  private chatNameOf(sessionId: string): string {
+    return chatName({
+      id: sessionId,
+      label: this.agentSessionManagerService.get(sessionId)?.label ?? "",
+    });
+  }
+
+  private chatStateNow(chat: AgentSessionListItem): ChatState {
+    const state = this.sessionTurnStateService.get(chat.workspaceId, chat.id);
+    return chatStateOf(state.isBusy, state.phase);
+  }
+
+  /**
+   * `my_chats` and the rest: the user's own chats in the app, listed, read,
+   * sent a message or stopped from one of theirs. A message waits for the
+   * chat to be free and goes in as its own turn, whose end is told back.
+   */
+  private myChats(
+    callerSession: string,
+    action: MyChatsAction,
+    args: { chat: string; message: string }
+  ): { text: string } | { error: string } {
+    if (!this.mayHandOff(callerSession))
+      return { error: "This works only in the user's own chat in the app." };
+    if (action === "list") {
+      const chats = this.agentSessionManagerService
+        .listAll()
+        .filter((chat) => this.isPlainAppChat(chat.id))
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+        .slice(0, MY_CHATS_LISTED);
+      return {
+        text: [
+          "The user's chats, newest first:",
+          ...chats.map((chat) => {
+            const reply = this.closingText(chat.id)
+              ?.split("\n")
+              .find((line) => line.trim().length > 0)
+              ?.trim()
+              .slice(0, 160);
+            return [
+              `- ${chatName(chat)}${chat.id === callerSession ? " (this chat)" : ""}`,
+              this.sessionDirectory(chat.id) ?? "no folder",
+              this.chatStateNow(chat),
+              ...(reply != null ? [`latest reply: ${reply}`] : []),
+            ].join(" · ");
+          }),
+        ].join("\n"),
+      };
+    }
+    const chat = this.agentSessionManagerService.get(args.chat);
+    if (chat == null || !this.isPlainAppChat(chat.id))
+      return {
+        error: "No chat of the user's has that id. Call my_chats for the ids.",
+      };
+    if (action === "read")
+      return {
+        text: [
+          `${chatName(chat)} · ${this.chatStateNow(chat)}`,
+          "Its latest reply:",
+          clipReply(this.closingText(chat.id) ?? "(none yet)"),
+        ].join("\n"),
+      };
+    if (chat.id === callerSession) return { error: "That is this chat." };
+    const busy = this.sessionTurnStateService.get(
+      chat.workspaceId,
+      chat.id
+    ).isBusy;
+    if (action === "stop") {
+      if (!busy)
+        return { text: `${chatName(chat)} is not working on anything.` };
+      this.stopAgentTurn({ workspaceId: chat.workspaceId, sessionId: chat.id });
+      return { text: `Stopped ${chatName(chat)}.` };
+    }
+    if (args.message === "")
+      return { error: "Pass message: a complete brief for that chat." };
+    const turnId = this.turnLedger.openTurnId(callerSession);
+    if (turnId != null && this.chatReplies.has(turnId))
+      return { error: ANSWERING_A_CHAT };
+    const sent = this.chatMessagesSent.get(callerSession) ?? 0;
+    if (sent >= CHAT_MESSAGES_MAX)
+      return {
+        error: `This chat sent ${sent} messages to other chats since the user's last message, the most it may. Tell the user where things stand and let them decide.`,
+      };
+    this.chatMessagesSent.set(callerSession, sent + 1);
+    this.deliverSessionNote(
+      chat.id,
+      chatMessageNote(
+        this.agentSessionManagerService.get(callerSession)?.label ?? "",
+        args.message
+      ),
+      {
+        operator: {
+          kind: "handoff",
+          handoff: {
+            fromSessionId: callerSession,
+            brief: args.message,
+            message: true,
+          },
+        },
+      },
+      (opened) => {
+        if (opened != null)
+          this.chatReplies.set(opened, { from: callerSession });
+      }
+    );
+    return {
+      text: `Sent to ${chatName(chat)}${busy ? "; it is busy, so it gets the message when its current work ends" : ""}. Its reply comes back here as a note by itself: do not check on it or wait for it.`,
+    };
+  }
+
+  /** A turn working on another chat's message ended: that chat hears how. */
+  private async settleChatReply(record: TurnRecord): Promise<void> {
+    const link = this.chatReplies.get(record.turnId);
+    if (link == null) return;
+    this.chatReplies.delete(record.turnId);
+    // A hand-off no agent took: its tool call said so already.
+    if (record.kind === "not_started" && link.handOff === true) return;
+    let reply: string | null = null;
+    if (record.kind === "reply") {
+      // Its thread is written a moment after the turn ends.
+      const until = Date.now() + this.closingWaitMs;
+      while (!this.turnWritten(record) && Date.now() < until)
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      reply = this.closingText(record.sessionId);
+    }
+    this.deliverSessionNote(
+      link.from,
+      chatReplyNote(this.chatNameOf(record.sessionId), record.kind, {
+        reply,
+        outOfCredits:
+          record.error != null && ranOutOfAbacusCredits(record.error),
+        ...(record.cause != null ? { cause: record.cause } : {}),
+      })
+    );
+  }
+
+  /** The turn's run is in the session's thread file (it starts after the turn opened). */
+  private turnWritten(record: TurnRecord): boolean {
+    const runs = (this.threadStore.readCurrentFile(record.sessionId)?.runs ??
+      []) as Array<{ startedAt?: number }>;
+    return runs.some((run) => (run.startedAt ?? 0) >= record.startedAt);
   }
 
   listAgentSessions(workspaceId: string): AgentSessionListItem[] {
@@ -8995,6 +9204,8 @@ export class ServiceHost {
     tags: UserTextTags | undefined
   ): void {
     const opener = turnOpenerOf(message, tags);
+    // The user spoke: the chat may message other chats again.
+    if (opener === "user") this.chatMessagesSent.delete(sessionId);
     this.turnLedger.noteOpener(
       sessionId,
       opener === "user" && this.isBotAskSession(sessionId) ? "app" : opener

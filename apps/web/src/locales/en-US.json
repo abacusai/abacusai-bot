@@ -2304,7 +2304,8 @@
       "into": "Continued in",
       "startsFrom": "Starts from a summary of “{{label}}”",
       "drop": "Start without it",
-      "handedOffFrom": "Handed off from"
+      "handedOffFrom": "Handed off from",
+      "messageFrom": "Message from"
     },
     "websitePrompt": {
       "label": "Your task from the website",

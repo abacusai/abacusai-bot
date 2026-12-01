@@ -2304,7 +2304,8 @@
       "into": "続きの先:",
       "startsFrom": "「{{label}}」の要約から始まります",
       "drop": "要約なしで始める",
-      "handedOffFrom": "引き継ぎ元:"
+      "handedOffFrom": "引き継ぎ元:",
+      "messageFrom": "メッセージ元"
     },
     "websitePrompt": {
       "label": "ウェブサイトからのあなたのタスク",

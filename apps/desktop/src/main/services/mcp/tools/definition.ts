@@ -50,6 +50,7 @@ export type ToolHost = Pick<
   | "planCardFor"
   | "githubFix"
   | "handOffSession"
+  | "myChats"
   | "ok"
   | "err"
 >;

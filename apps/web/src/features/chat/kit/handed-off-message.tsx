@@ -1,7 +1,8 @@
 /**
- * A handed-off chat's first message (`hand_off_session`): the app's note,
- * never the user's words. Drawn as "Handed off from" its source, linked while
- * that chat is there, with the brief the source's agent wrote underneath.
+ * A handed-off chat's first message (`hand_off_session`), or a message another
+ * chat sent (`message_my_chat`): the app's note, never the user's words. Drawn
+ * as "Handed off from" (or "Message from") its source, linked while that chat
+ * is there, with what the source's agent wrote underneath.
  */
 import type { HandOffTag, UserTextTags } from "@abacus-ai/contract/agent-types";
 import type { UIMessage } from "@tanstack/ai-client";
@@ -47,7 +48,11 @@ export const HandedOffMessage = ({ handoff }: { handoff: HandOffTag }) => {
       <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
         <CornerDownRight aria-hidden className="size-3.5 shrink-0" />
         <span className="shrink-0">
-          {t("sessions.continuation.handedOffFrom")}
+          {t(
+            handoff.message === true
+              ? "sessions.continuation.messageFrom"
+              : "sessions.continuation.handedOffFrom"
+          )}
         </span>
         {source != null && label != null ? (
           <AppLink

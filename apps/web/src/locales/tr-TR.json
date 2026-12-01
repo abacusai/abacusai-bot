@@ -2304,7 +2304,8 @@
       "into": "Şurada devam ediyor:",
       "startsFrom": "“{{label}}” sohbetinin özetiyle başlar",
       "drop": "Özetsiz başla",
-      "handedOffFrom": "Şuradan devredildi:"
+      "handedOffFrom": "Şuradan devredildi:",
+      "messageFrom": "Mesajı gönderen"
     },
     "websitePrompt": {
       "label": "Web sitesinden gelen göreviniz",

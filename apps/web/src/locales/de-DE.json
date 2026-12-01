@@ -2304,7 +2304,8 @@
       "into": "Fortgesetzt in",
       "startsFrom": "Beginnt mit einer Zusammenfassung von „{{label}}“",
       "drop": "Ohne sie beginnen",
-      "handedOffFrom": "Übergeben aus"
+      "handedOffFrom": "Übergeben aus",
+      "messageFrom": "Nachricht von"
     },
     "websitePrompt": {
       "label": "Deine Aufgabe von der Website",

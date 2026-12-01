@@ -2304,7 +2304,8 @@
       "into": "Suite dans",
       "startsFrom": "Commence par un résumé de « {{label}} »",
       "drop": "Commencer sans",
-      "handedOffFrom": "Confié depuis"
+      "handedOffFrom": "Confié depuis",
+      "messageFrom": "Message de"
     },
     "websitePrompt": {
       "label": "Votre tâche depuis le site web",

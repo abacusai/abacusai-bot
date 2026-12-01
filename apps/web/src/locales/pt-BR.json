@@ -2304,7 +2304,8 @@
       "into": "Continua em",
       "startsFrom": "Começa com um resumo de “{{label}}”",
       "drop": "Começar sem ele",
-      "handedOffFrom": "Repassado de"
+      "handedOffFrom": "Repassado de",
+      "messageFrom": "Mensagem de"
     },
     "websitePrompt": {
       "label": "Sua tarefa do site",

@@ -1,0 +1,82 @@
+/**
+ * The user's chats run from one of theirs (`my_chats`, `read_my_chat`,
+ * `message_my_chat`, `stop_my_chat`): the caps, the states and the notes the
+ * chats hear, apart from ServiceHost.
+ */
+import { appNoteTag } from "@abacus-ai/agent/user-text";
+import type { SessionTurnPhase } from "@abacus-ai/contract/contracts";
+
+import type { TurnEnd } from "./turn-ledger";
+
+export type MyChatsAction = "list" | "read" | "message" | "stop";
+
+/** How many chats `my_chats` lists. */
+export const MY_CHATS_LISTED = 15;
+/** How many messages a chat may send other chats after one message of the user's. */
+export const CHAT_MESSAGES_MAX = 5;
+/** How much of a chat's reply a read or a note carries. */
+const CHAT_REPLY_MAX = 4000;
+
+export type ChatState = "working" | "idle" | "waiting for approval" | "failed";
+
+export const chatStateOf = (
+  busy: boolean,
+  phase: SessionTurnPhase
+): ChatState =>
+  phase === "waiting_permission"
+    ? "waiting for approval"
+    : busy
+      ? "working"
+      : phase === "error"
+        ? "failed"
+        : "idle";
+
+export const clipReply = (text: string): string =>
+  text.length > CHAT_REPLY_MAX ? `${text.slice(0, CHAT_REPLY_MAX)}…` : text;
+
+/** A chat as the tools and notes name it. */
+export const chatName = (chat: { id: string; label: string }): string =>
+  `"${chat.label.trim() || "Untitled"}" (chat: ${chat.id})`;
+
+/** The message another chat sent, as the chat it went to reads it. */
+export const chatMessageNote = (from: string, message: string): string =>
+  [
+    `${appNoteTag("chat message")} The user's chat "${from}" sent you this message. Its agent wrote it, not the user.`,
+    "Do what it asks here. Your reply at the end of this turn goes back to that chat by itself, so do not message any chat about it.",
+    "",
+    message,
+  ].join("\n");
+
+/**
+ * How a turn that answered a chat's message (or a hand-off's brief) ended,
+ * as the chat that sent it hears it. `approval`: it stopped to ask the user.
+ */
+export const chatReplyNote = (
+  chat: string,
+  end: TurnEnd | "approval",
+  detail: { reply?: string | null; outOfCredits?: boolean; cause?: string }
+): string => {
+  const head = `${appNoteTag("chat reply")} The chat ${chat}, working on what this chat sent it,`;
+  if (end === "approval")
+    return `${head} stopped to ask the user's approval for a step. You cannot approve for it: tell the user briefly to open that chat and approve there. Its reply comes back here when it is done.`;
+  if (end === "reply")
+    return [
+      `${head} replied. Its agent wrote the reply below, not the user.`,
+      "Act on it as the user asked: pass the work on to the next chat, ask it again, or tell the user briefly what it said and where things stand.",
+      "",
+      clipReply(
+        detail.reply ?? "(it wrote no text; read it with read_my_chat)"
+      ),
+    ].join("\n");
+  if (detail.outOfCredits === true)
+    return `${head} ran out of credits. Tell the user briefly, and send no chat more work until they have credits.`;
+  if (end === "stopped" || end === "app_closed")
+    return `${head} was stopped before it finished. Tell the user briefly if it matters; do not send it again unless the user asks.`;
+  if (end === "not_started")
+    return `${head} could not start on it. Tell the user briefly.`;
+  return `${head} failed${detail.cause != null ? ` (${detail.cause})` : ""}. Read it with read_my_chat, then ask it again once or tell the user briefly.`;
+};
+
+/** Why a turn working on another chat's message starts no further work. */
+export const ANSWERING_A_CHAT =
+  "This turn works on a message another chat sent, and your reply goes back to it by itself when the turn ends. Do the work here and answer; do not message or start other chats from it.";

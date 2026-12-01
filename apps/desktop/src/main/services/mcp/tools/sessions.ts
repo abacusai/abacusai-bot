@@ -23,6 +23,7 @@ const HAND_OFF_SESSION: ToolDefinition = {
     "Unless the chat runs with approvals off, the user approves each one first. At most three from one message; a chat that was itself handed off cannot hand off.",
     "The new chat knows nothing of this one: write prompt as a complete brief.",
     "Afterwards tell the user in one short line, in their language, what you started there, and carry on with the rest here.",
+    "When its turn ends, its reply comes back to you here as a note by itself: do not check on it or wait for it.",
   ].join("\n"),
   inputSchema: {
     type: "object",
@@ -43,6 +44,74 @@ const HAND_OFF_SESSION: ToolDefinition = {
   run: (host, args, callerSession) => host.handOffSession(args, callerSession),
 };
 
+/** The chat another tool acts on: an id from `my_chats`. */
+const CHAT_ARG = {
+  chat: { type: "string", description: "The chat's id, from my_chats." },
+};
+
+/**
+ * The user's other chats, run from this one: list them, read one, send one
+ * a message (its reply comes back here as a note), stop one.
+ */
+const MY_CHATS_TOOLS: ToolDefinition[] = [
+  {
+    name: "my_chats",
+    toolsets: "always",
+    appChatOnly: true,
+    description: [
+      "List the user's chats in this app, newest first: each one's id, name, folder, state (working, idle, waiting for approval, failed) and the first line of its latest reply.",
+      "Use it when the user asks where things stand, or to find a chat to read or message. Not their WhatsApp or other messaging chats.",
+    ].join("\n"),
+    inputSchema: { type: "object", properties: {} },
+    run: (host, _args, callerSession) =>
+      host.myChats("list", {}, callerSession),
+  },
+  {
+    name: "read_my_chat",
+    toolsets: "always",
+    appChatOnly: true,
+    description:
+      "Read one of the user's chats in this app: its state and its latest reply.",
+    inputSchema: { type: "object", properties: CHAT_ARG, required: ["chat"] },
+    run: (host, args, callerSession) =>
+      host.myChats("read", args, callerSession),
+  },
+  {
+    name: "message_my_chat",
+    toolsets: "always",
+    appChatOnly: true,
+    description: [
+      "Send a message to another of the user's chats in this app, to give it work or pass it another chat's result. It goes in as a new message from this chat once that chat is free.",
+      "The other chat has its own context and knows nothing of this one: write the message as a complete brief, with everything it needs (the text or result to work on, what to do, what done looks like).",
+      "Its reply comes back to you here as a note by itself when it is done, or a short note if it stops for an approval or fails: do not check on it or wait for it.",
+      "Use hand_off_session to start a new chat instead. Notes every chat in a folder shares go in memory (the project's status and journal).",
+    ].join("\n"),
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...CHAT_ARG,
+        message: {
+          type: "string",
+          description: "The message, in the user's language: a complete brief.",
+        },
+      },
+      required: ["chat", "message"],
+    },
+    run: (host, args, callerSession) =>
+      host.myChats("message", args, callerSession),
+  },
+  {
+    name: "stop_my_chat",
+    toolsets: "always",
+    appChatOnly: true,
+    description:
+      "Stop what one of the user's chats in this app is doing now. Only when the user asks, or the work it does is no longer wanted.",
+    inputSchema: { type: "object", properties: CHAT_ARG, required: ["chat"] },
+    run: (host, args, callerSession) =>
+      host.myChats("stop", args, callerSession),
+  },
+];
+
 /**
  * `offer_session`: a bot asked to build hands the work to a session. The
  * call draws a card in the bot's chat (the renderer reads its arguments);
@@ -50,6 +119,7 @@ const HAND_OFF_SESSION: ToolDefinition = {
  */
 export const SESSIONS_TOOLS: ToolDefinition[] = [
   HAND_OFF_SESSION,
+  ...MY_CHATS_TOOLS,
   {
     name: "offer_session",
     toolsets: "always",

@@ -2328,7 +2328,8 @@
       "into": "Kontynuowane w",
       "startsFrom": "Zaczyna od podsumowania „{{label}}”",
       "drop": "Zacznij bez niego",
-      "handedOffFrom": "Przekazano z"
+      "handedOffFrom": "Przekazano z",
+      "messageFrom": "Wiadomość z"
     },
     "websitePrompt": {
       "label": "Twoje zadanie ze strony",
