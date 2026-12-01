@@ -59,7 +59,7 @@ const MY_CHATS_TOOLS: ToolDefinition[] = [
     toolsets: "always",
     appChatOnly: true,
     description: [
-      "List the user's chats in this app, newest first: each one's id, name, folder, state (working, idle, waiting for approval, failed) and the first line of its latest reply.",
+      "List the user's chats in this app, newest first: each one's id, name, folder, state (working, idle, waiting for approval, failed) and how its latest reply starts.",
       "Use it when the user asks where things stand, or to find a chat to read or message. Not their WhatsApp or other messaging chats.",
     ].join("\n"),
     inputSchema: { type: "object", properties: {} },

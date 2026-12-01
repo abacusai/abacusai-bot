@@ -5608,16 +5608,15 @@ export class ServiceHost {
         text: [
           "The user's chats, newest first:",
           ...chats.map((chat) => {
+            // Its start, not its first line: that is often only a heading.
             const reply = this.closingText(chat.id)
-              ?.split("\n")
-              .find((line) => line.trim().length > 0)
-              ?.trim()
-              .slice(0, 160);
+              ?.replace(/\s+/g, " ")
+              .slice(0, 200);
             return [
               `- ${chatName(chat)}${chat.id === callerSession ? " (this chat)" : ""}`,
               this.sessionDirectory(chat.id) ?? "no folder",
               this.chatStateNow(chat),
-              ...(reply != null ? [`latest reply: ${reply}`] : []),
+              ...(reply != null ? [`latest reply starts: ${reply}`] : []),
             ].join(" · ");
           }),
         ].join("\n"),
