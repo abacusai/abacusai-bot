@@ -1819,6 +1819,9 @@ export const openInstalledAppWindow = (
   fit();
   window.on("resize", fit);
   window.on("show", fit);
+  // Also when only the content area changes: the menu bar coming back
+  // after a page's full screen does not resize the window.
+  window.contentView.on("bounds-changed", fit);
 
   const contents = view.webContents;
   views.set(id, contents);
