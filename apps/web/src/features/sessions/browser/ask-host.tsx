@@ -267,9 +267,8 @@ const ServerFormCard = ({
       } else done();
     } catch (e) {
       setProblem(failureText(e, "servers.errors.invalid"));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const field = (
     id: string,
