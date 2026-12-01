@@ -2163,7 +2163,7 @@ export class ServiceHost {
     handOffSession: (fromSessionId, task) =>
       this.handOffSession(fromSessionId, task),
     mayHandOff: (sessionId) => this.mayHandOff(sessionId),
-    chatsToolsEnabled: () => this.chatsToolsEnabled(),
+    chatsToolsEnabled: (sessionId) => this.chatsToolsEnabled(sessionId),
     myChats: (callerSession, action, args) =>
       this.myChats(callerSession, action, args),
     isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
@@ -5456,7 +5456,7 @@ export class ServiceHost {
       });
       // The send opened its turn before its first await: its end is told back.
       const briefTurn = this.turnLedger.openTurnId(session.id);
-      if (briefTurn != null && this.chatsToolsEnabled())
+      if (briefTurn != null && this.chatsToolsEnabled(source.id))
         this.chatReplies.set(briefTurn, { from: source.id, handOff: true });
       const sent = await sending;
       if (!sent)
@@ -5577,12 +5577,24 @@ export class ServiceHost {
 
   /**
    * The one switch for the user's chats running one another: the four tools
-   * (listed and callable) and hand-offs' replies coming back. The server's
-   * flag goes here.
+   * (listed and callable) and hand-offs' replies coming back. The account's
+   * `session_tools` (an older server or no account read: off), decided once
+   * per chat so its tools never change mid-chat. ABACUSAI_BOT_SESSION_TOOLS=1
+   * turns it on for local tests.
    */
-  private chatsToolsEnabled(): boolean {
-    return true;
+  private chatsToolsEnabled(sessionId: string): boolean {
+    let on = this.chatsToolsBySession.get(sessionId);
+    if (on == null) {
+      on =
+        process.env.ABACUSAI_BOT_SESSION_TOOLS === "1" ||
+        cachedAbacusAccount()?.session_tools === true;
+      this.chatsToolsBySession.set(sessionId, on);
+    }
+    return on;
   }
+
+  /** Per chat: whether it runs other chats, as decided at its first ask. */
+  private readonly chatsToolsBySession = new Map<string, boolean>();
 
   private chatNameOf(sessionId: string): string {
     return chatName({
@@ -5606,7 +5618,10 @@ export class ServiceHost {
     action: MyChatsAction,
     args: { chat: string; message: string }
   ): { text: string } | { error: string } {
-    if (!this.chatsToolsEnabled() || !this.mayHandOff(callerSession))
+    if (
+      !this.chatsToolsEnabled(callerSession) ||
+      !this.mayHandOff(callerSession)
+    )
       return { error: "This works only in the user's own chat in the app." };
     if (action === "list") {
       const chats = this.agentSessionManagerService

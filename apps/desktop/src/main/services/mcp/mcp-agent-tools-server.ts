@@ -468,7 +468,7 @@ export interface McpAgentToolsServerOptions {
     { sessionId: string; sharedFolder: boolean } | { error: string }
   >;
   /** ServiceHost.chatsToolsEnabled: the one switch for `my_chats` and the rest. */
-  chatsToolsEnabled?: () => boolean;
+  chatsToolsEnabled?: (sessionId: string) => boolean;
   /** ServiceHost.myChats: the user's other chats, run from this one (`my_chats` and the rest). */
   myChats?: (
     callerSession: string,
@@ -910,7 +910,9 @@ export class McpAgentToolsServer extends McpHttpServer {
       routineDelivery: this.options.routineDelivery?.() === true,
       githubFix: this.options.githubFixOffered?.() === true,
       freePlan: this.planTier() === "free",
-      myChats: this.options.chatsToolsEnabled?.() === true,
+      myChats:
+        callerSession != null &&
+        this.options.chatsToolsEnabled?.(callerSession) === true,
     };
   }
 

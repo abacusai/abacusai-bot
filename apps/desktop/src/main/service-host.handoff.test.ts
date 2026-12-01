@@ -139,6 +139,7 @@ const makeHost = (
     handOffsReserved: new Map(),
     handOffTurns: new Map(),
     chatReplies: new Map(),
+    chatsToolsBySession: new Map(),
     hostedRunSessions: new Set<string>(),
     gitService: new GitService(),
     workspaceService: {

@@ -1732,6 +1732,13 @@ export interface AbacusAccountInfo {
   onboarding_offer?: boolean;
   /** Share on the files card: the platform takes public links. Absent from older servers: never. */
   share_artifact?: boolean;
+  /**
+   * The user's chats run one another (`my_chats` and the rest, hand-offs'
+   * replies coming back). Absent from older servers: never.
+   */
+  session_tools?: boolean;
+  /** The experiment arm the account is in for session_tools; null or absent outside it. */
+  session_tools_arm?: "treatment" | "control" | null;
   /** The daily streak of a new free account; absent or null when the platform offers none today. */
   streak?: AbacusStreak | null;
   /**

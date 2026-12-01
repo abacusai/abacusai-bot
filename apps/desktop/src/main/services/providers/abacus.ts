@@ -735,6 +735,12 @@ export const requestAbacusAccount = async (
           ABACUS_ACCOUNT_FOCI.find((focus) => focus === body.focus) ?? null,
         onboarding_offer: body.onboarding_offer === true,
         share_artifact: body.share_artifact === true,
+        session_tools: body.session_tools === true,
+        // Only a server that says so: an older one sends nothing.
+        ...(body.session_tools_arm === "treatment" ||
+        body.session_tools_arm === "control"
+          ? { session_tools_arm: body.session_tools_arm }
+          : {}),
         streak: parseStreak(body.streak),
         // Only a server that has one: an older one sends nothing.
         ...(websitePrompt != null ? { website_prompt: websitePrompt } : {}),
