@@ -1684,6 +1684,7 @@
       "installedAppUninstallMenu",
       "installedAppUninstall",
       "installedAppCancel",
+      "installedAppOk",
       "installedAppUninstallQuestion",
       "installedAppUninstallDetail",
       "installedAppDeleteData",
