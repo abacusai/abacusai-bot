@@ -240,9 +240,16 @@ const factsFileFor = (sourcePath: string): string =>
 const chatFileFor = (sourcePath: string): string =>
   sourcePath.replace(/\.html$/, ".chat.txt");
 
-/** The chat that last printed this file, if the document tool made it. */
-export const chatOf = (outputPath: string): Promise<string | null> =>
-  fs.readFile(chatFileFor(sourceFor(outputPath)), "utf8").catch(() => null);
+/**
+ * The chat that last printed this file, if the document tool made it: "" when
+ * no chat is recorded (made before 1 Dec), which is never this chat's.
+ */
+export const chatOf = async (outputPath: string): Promise<string | null> => {
+  const source = sourceFor(outputPath);
+  const chat = await fs.readFile(chatFileFor(source), "utf8").catch(() => null);
+  if (chat != null) return chat;
+  return (await isFile(source)) ? "" : null;
+};
 
 const taken = (p: string): Promise<boolean> =>
   fs
@@ -269,10 +276,7 @@ export const pathForChat = async (
   for (let n = 1; ; n++) {
     const p = n === 1 ? outputPath : `${base}-${n}${ext}`;
     const source = sourceFor(p);
-    const owner = await fs
-      .readFile(chatFileFor(source), "utf8")
-      .catch(() => null);
-    if (owner === chat) return p;
+    if ((await chatOf(p)) === chat) return p;
     if (!(await taken(p)) && !(await taken(path.dirname(source)))) return p;
     if (n === 1 && named && (await taken(source))) return p;
   }

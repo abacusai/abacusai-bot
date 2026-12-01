@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import {
+  chatOf,
   htmlOf,
   pathForChat,
   printFailure,
@@ -79,5 +80,10 @@ describe("pathForChat", () => {
     expect(await pathForChat(pdf, "A", "")).toBe(pdf);
     expect(await pathForChat(pdf, "B", "")).toBe(path.join(dir, "guide-2.pdf"));
     expect(await pathForChat(pdf, "B", "change guide.pdf")).toBe(pdf);
+
+    // Made before chats were recorded: no chat's, so not this one's either.
+    await rm(path.join(dir, "guide-source", "guide.chat.txt"));
+    expect(await chatOf(pdf)).toBe("");
+    expect(await pathForChat(pdf, "A", "")).toBe(path.join(dir, "guide-2.pdf"));
   });
 });
