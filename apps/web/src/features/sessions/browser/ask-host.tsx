@@ -342,7 +342,8 @@ const ServerFormCard = ({
               </Button>
               <Button
                 variant="destructive"
-                className="h-auto whitespace-normal"
+                // Its fill at rest too: app.css keeps a .text-destructive button clear.
+                className="bg-destructive/10! hover:bg-destructive/20! h-auto whitespace-normal"
                 disabled={busy}
                 onClick={() => void answer(true, confirm.fingerprint)}
               >

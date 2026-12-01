@@ -406,7 +406,7 @@ export class RemoteServers {
             saved
               ? `The user saved the server "${saved.name}" (${saved.user}@${saved.host}:${saved.port}) and allowed it in this chat. ` +
                   "Its password or key is stored securely; you never see it."
-              : "The user closed the form without saving a server."
+              : "The user closed the form without saving a server. Say only that: you do not know what they typed in it or why they closed it."
           );
         },
       });
