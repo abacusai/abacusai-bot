@@ -2163,6 +2163,7 @@ export class ServiceHost {
     handOffSession: (fromSessionId, task) =>
       this.handOffSession(fromSessionId, task),
     mayHandOff: (sessionId) => this.mayHandOff(sessionId),
+    chatsToolsEnabled: () => this.chatsToolsEnabled(),
     myChats: (callerSession, action, args) =>
       this.myChats(callerSession, action, args),
     isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
@@ -5455,7 +5456,7 @@ export class ServiceHost {
       });
       // The send opened its turn before its first await: its end is told back.
       const briefTurn = this.turnLedger.openTurnId(session.id);
-      if (briefTurn != null)
+      if (briefTurn != null && this.chatsToolsEnabled())
         this.chatReplies.set(briefTurn, { from: source.id, handOff: true });
       const sent = await sending;
       if (!sent)
@@ -5574,6 +5575,15 @@ export class ServiceHost {
   /** Per chat: messages it sent other chats since the user's last message there. */
   private readonly chatMessagesSent = new Map<string, number>();
 
+  /**
+   * The one switch for the user's chats running one another: the four tools
+   * (listed and callable) and hand-offs' replies coming back. The server's
+   * flag goes here.
+   */
+  private chatsToolsEnabled(): boolean {
+    return true;
+  }
+
   private chatNameOf(sessionId: string): string {
     return chatName({
       id: sessionId,
@@ -5596,7 +5606,7 @@ export class ServiceHost {
     action: MyChatsAction,
     args: { chat: string; message: string }
   ): { text: string } | { error: string } {
-    if (!this.mayHandOff(callerSession))
+    if (!this.chatsToolsEnabled() || !this.mayHandOff(callerSession))
       return { error: "This works only in the user's own chat in the app." };
     if (action === "list") {
       const chats = this.agentSessionManagerService

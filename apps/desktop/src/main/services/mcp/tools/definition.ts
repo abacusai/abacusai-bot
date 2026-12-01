@@ -78,6 +78,8 @@ export interface HostCapabilities {
   githubFix?: boolean;
   /** The account is on the free plan: billing_plan takes its free-or-cheaper `ask`. */
   freePlan?: boolean;
+  /** The user's chats run one another (`my_chats` and the rest; hand-off replies come back). */
+  myChats?: boolean;
 }
 
 export interface ToolDefinition {

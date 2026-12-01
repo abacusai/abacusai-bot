@@ -9,22 +9,27 @@ const HAND_OFF_SESSION: ToolDefinition = {
   name: "hand_off_session",
   toolsets: "always",
   appChatOnly: true,
-  description: [
-    "Start a separate task in a new chat that runs beside this one, in the same project with the same model and mode (in a git project, on a checkout of its own).",
-    "The task starts at once and the user follows it from a card here and from the sidebar, where it sits under this chat.",
-    "Call it only when it is needed:",
-    "- the user asks for it: to split something off, do it separately, in parallel or in its own chat or session;",
-    "- or a task of its own comes up that does not need this conversation's result and would take long enough to be",
-    "  worth running at the same time (another bug, another feature, another document), and the user agreed or asked",
-    "  for everything to be done.",
-    "Never call it for a step of the current task, for something a few tool calls finish, for a question, or to split",
-    "one task into pieces: do those here (delegate_task is for a helper whose result you need back). Never call it",
-    "twice for the same task. When in doubt, do the work here.",
-    "Unless the chat runs with approvals off, the user approves each one first. At most three from one message; a chat that was itself handed off cannot hand off.",
-    "The new chat knows nothing of this one: write prompt as a complete brief.",
-    "Afterwards tell the user in one short line, in their language, what you started there, and carry on with the rest here.",
-    "When its turn ends, its reply comes back to you here as a note by itself: do not check on it or wait for it.",
-  ].join("\n"),
+  description: (_channel, host) =>
+    [
+      "Start a separate task in a new chat that runs beside this one, in the same project with the same model and mode (in a git project, on a checkout of its own).",
+      "The task starts at once and the user follows it from a card here and from the sidebar, where it sits under this chat.",
+      "Call it only when it is needed:",
+      "- the user asks for it: to split something off, do it separately, in parallel or in its own chat or session;",
+      "- or a task of its own comes up that does not need this conversation's result and would take long enough to be",
+      "  worth running at the same time (another bug, another feature, another document), and the user agreed or asked",
+      "  for everything to be done.",
+      "Never call it for a step of the current task, for something a few tool calls finish, for a question, or to split",
+      "one task into pieces: do those here (delegate_task is for a helper whose result you need back). Never call it",
+      "twice for the same task. When in doubt, do the work here.",
+      "Unless the chat runs with approvals off, the user approves each one first. At most three from one message; a chat that was itself handed off cannot hand off.",
+      "The new chat knows nothing of this one: write prompt as a complete brief.",
+      "Afterwards tell the user in one short line, in their language, what you started there, and carry on with the rest here.",
+      ...(host.myChats === true
+        ? [
+            "When its turn ends, its reply comes back to you here as a note by itself: do not check on it or wait for it.",
+          ]
+        : []),
+    ].join("\n"),
   inputSchema: {
     type: "object",
     properties: {
@@ -58,6 +63,7 @@ const MY_CHATS_TOOLS: ToolDefinition[] = [
     name: "my_chats",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.myChats === true,
     description: [
       "List the user's chats in this app, newest first: each one's id, name, folder, state (working, idle, waiting for approval, failed) and how its latest reply starts.",
       "Use it when the user asks where things stand, or to find a chat to read or message. Not their WhatsApp or other messaging chats.",
@@ -70,6 +76,7 @@ const MY_CHATS_TOOLS: ToolDefinition[] = [
     name: "read_my_chat",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.myChats === true,
     description:
       "Read one of the user's chats in this app: its state and its latest reply.",
     inputSchema: { type: "object", properties: CHAT_ARG, required: ["chat"] },
@@ -80,6 +87,7 @@ const MY_CHATS_TOOLS: ToolDefinition[] = [
     name: "message_my_chat",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.myChats === true,
     description: [
       "Send a message to another of the user's chats in this app, to give it work or pass it another chat's result. It goes in as a new message from this chat once that chat is free.",
       "The other chat has its own context and knows nothing of this one: write the message as a complete brief, with everything it needs (the text or result to work on, what to do, what done looks like).",
@@ -104,6 +112,7 @@ const MY_CHATS_TOOLS: ToolDefinition[] = [
     name: "stop_my_chat",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.myChats === true,
     description:
       "Stop what one of the user's chats in this app is doing now. Only when the user asks, or the work it does is no longer wanted.",
     inputSchema: { type: "object", properties: CHAT_ARG, required: ["chat"] },

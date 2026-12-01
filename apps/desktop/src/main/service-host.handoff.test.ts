@@ -212,6 +212,7 @@ const makeHost = (
     "isUnattendedSession",
     "heldPolicy",
     "handOffSession",
+    "chatsToolsEnabled",
     "createAgentSession",
     "setSessionWorktree",
     "createWorktree",

@@ -94,6 +94,7 @@ beforeAll(async () => {
       botIdForSession: (session: string) =>
         session === "bot-session" ? "bot-1" : null,
       mayHandOff: (session: string) => session === "ui-session",
+      chatsToolsEnabled: () => true,
     } as never),
     "agent-tools"
   );
