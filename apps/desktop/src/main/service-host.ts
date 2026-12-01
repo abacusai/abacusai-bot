@@ -5721,7 +5721,7 @@ export class ServiceHost {
       const until = Date.now() + this.closingWaitMs;
       while (!this.turnWritten(record) && Date.now() < until)
         await new Promise((resolve) => setTimeout(resolve, 200));
-      reply = this.closingText(record.sessionId);
+      reply = this.closingText(record.sessionId, record.endedAt);
     }
     this.deliverSessionNote(
       link.from,
@@ -8105,11 +8105,24 @@ export class ServiceHost {
    * What a session's latest turn wrote after its last tool call, as its
    * thread kept it (several messages joined); null when there is none.
    */
-  private closingText(sessionId: string): string | null {
-    const messages =
-      this.threadStore.readCurrentFile(sessionId)?.messages ?? [];
+  private closingText(
+    sessionId: string,
+    /** The turn ended then: nothing after it (the next turn) counts. */
+    endedAt?: number
+  ): string | null {
+    const messages = (
+      this.threadStore.readCurrentFile(sessionId)?.messages ?? []
+    ).filter((message) => {
+      const at = Date.parse(
+        String((message as { createdAt?: unknown }).createdAt ?? "")
+      );
+      return endedAt == null || Number.isNaN(at) || at <= endedAt;
+    });
+    // A message still waiting for its answer opens the next turn, not this one.
     const turnStart = messages.findLastIndex(
-      (message) => message.role === "user"
+      (message, index) =>
+        message.role === "user" &&
+        messages.slice(index + 1).some((each) => each.role === "assistant")
     );
     const parts = messages
       .slice(turnStart + 1)
