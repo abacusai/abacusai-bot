@@ -17,7 +17,10 @@
  * Not reported: a turn the app opened with no words of the user's (a bot's
  * first run, a note, a task one bot passed to another), a turn that never
  * started or was cut off by the app closing, and the phone lane's turns,
- * which the server counts itself. No content. Never awaited, never retried,
+ * which the server counts itself. With them, `session_tool_uses`: how often
+ * the chat tools (`my_chats` and the rest) were called since the last report,
+ * so calls in a turn not reported (one a chat's reply opened) count with the
+ * next one. No content. Never awaited, never retried,
  * and nothing here can throw into the caller. The answer carries the daily
  * streak once the turn made today a streak day; it goes to `onStreak`.
  */
@@ -40,6 +43,16 @@ export interface UsageSessionFacts {
   /** The host lane keeping this session (the phone loop), if any. */
   laneOf(sessionId: string): string | null;
   isRoutineSession(sessionId: string): boolean;
+}
+
+/** Chat-tool calls not reported yet, by tool; see noteSessionToolUse. */
+const sessionToolUses = new Map<string, number>();
+/** The most one report carries per tool (the server's bound). */
+const TOOL_USES_MAX = 200;
+
+/** A chat tool was called; the next turn report carries it. */
+export function noteSessionToolUse(tool: string): void {
+  sessionToolUses.set(tool, (sessionToolUses.get(tool) ?? 0) + 1);
 }
 
 /** The kind of a closed turn, or null for one not reported here. */
@@ -73,6 +86,13 @@ export function createUsageReporter(
       if (kind == null) return;
       const key = readSettings().apiKeys?.[PROVIDER_ENV_VARS.abacus]?.trim();
       if (!key) return;
+      const uses = Object.fromEntries(
+        [...sessionToolUses].map(([tool, n]) => [
+          tool,
+          Math.min(n, TOOL_USES_MAX),
+        ])
+      );
+      sessionToolUses.clear();
       void fetchImpl(`${abacusRoutellmV1()}/abacusaibot_usage`, {
         method: "POST",
         headers: {
@@ -85,6 +105,7 @@ export function createUsageReporter(
           surface,
           kind,
           utc_offset_minutes: utcOffsetMinutes(),
+          ...(Object.keys(uses).length > 0 ? { session_tool_uses: uses } : {}),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       })

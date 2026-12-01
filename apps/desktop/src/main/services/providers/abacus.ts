@@ -660,12 +660,21 @@ type AccountRead =
   | { kind: "payment-required"; payment: AbacusPaymentRequired }
   | { kind: "unavailable" };
 
+/**
+ * The server's tests this build can show, sent with every account read
+ * (`experiments`): only a build that lists one gets an arm and is counted.
+ */
+const APP_EXPERIMENTS = ["session_tools"];
+
 /** Who `key` belongs to, read now. Never a throw: a failure is `unavailable`. */
 export const requestAbacusAccount = async (
   key: string
 ): Promise<AccountRead> => {
   try {
-    const response = await fetch(`${abacusRoutellmV1()}/account`, {
+    const query = new URLSearchParams({
+      experiments: APP_EXPERIMENTS.join(","),
+    });
+    const response = await fetch(`${abacusRoutellmV1()}/account?${query}`, {
       headers: abacusHeaders(key),
       signal: AbortSignal.timeout(8000),
     });

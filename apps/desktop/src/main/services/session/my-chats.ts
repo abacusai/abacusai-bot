@@ -10,6 +10,14 @@ import type { TurnEnd } from "./turn-ledger";
 
 export type MyChatsAction = "list" | "read" | "message" | "stop";
 
+/** Each action's tool, as the turn report counts it. */
+export const MY_CHATS_TOOL: Record<MyChatsAction, string> = {
+  list: "my_chats",
+  read: "read_my_chat",
+  message: "message_my_chat",
+  stop: "stop_my_chat",
+};
+
 /** How many chats `my_chats` lists. */
 export const MY_CHATS_LISTED = 15;
 /** How many messages a chat may send other chats after one message of the user's. */

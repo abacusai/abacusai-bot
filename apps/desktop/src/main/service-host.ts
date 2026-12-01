@@ -523,7 +523,10 @@ import {
 } from "./services/debug-sync/funnel-beacon";
 import { LogSyncService } from "./services/debug-sync/log-sync-service";
 import { syncLogFor } from "./services/debug-sync/sync-log";
-import { createUsageReporter } from "./services/debug-sync/usage-report";
+import {
+  createUsageReporter,
+  noteSessionToolUse,
+} from "./services/debug-sync/usage-report";
 import { DeviceMirrorService } from "./services/device/device-mirror-service";
 import { DeviceService } from "./services/device/device-service";
 import {
@@ -701,6 +704,7 @@ import {
   chatStateOf,
   clipReply,
   MY_CHATS_LISTED,
+  MY_CHATS_TOOL,
   type MyChatsAction,
 } from "./services/session/my-chats";
 import { PreviewTargets } from "./services/session/preview-targets";
@@ -1183,11 +1187,7 @@ export class ServiceHost {
     // A chat working on another chat's message stops for the user's
     // approval: the sender hears it once, as it cannot approve.
     this.onAgentEvent((sessionId, payload) => {
-      if (
-        payload.type !== "event" ||
-        payload.event.type !== "permission_needed"
-      )
-        return;
+      if (payload.type !== "permission_needed") return;
       const turnId = this.turnLedger.openTurnId(sessionId);
       const link = turnId != null ? this.chatReplies.get(turnId) : undefined;
       if (link == null || link.toldApproval === true) return;
@@ -5578,19 +5578,18 @@ export class ServiceHost {
   /**
    * The one switch for the user's chats running one another: the four tools
    * (listed and callable) and hand-offs' replies coming back. The account's
-   * `session_tools` (an older server or no account read: off), decided once
-   * per chat so its tools never change mid-chat. ABACUSAI_BOT_SESSION_TOOLS=1
-   * turns it on for local tests.
+   * `session_tools` (an older server or no account read: off). A chat gets
+   * them only if it had them at its first ask, so they never appear
+   * mid-chat; the server turning them off (its kill switch) takes them away
+   * at once. ABACUSAI_BOT_SESSION_TOOLS=1 turns it on for local tests.
    */
   private chatsToolsEnabled(sessionId: string): boolean {
-    let on = this.chatsToolsBySession.get(sessionId);
-    if (on == null) {
-      on =
-        process.env.ABACUSAI_BOT_SESSION_TOOLS === "1" ||
-        cachedAbacusAccount()?.session_tools === true;
-      this.chatsToolsBySession.set(sessionId, on);
-    }
-    return on;
+    const now =
+      process.env.ABACUSAI_BOT_SESSION_TOOLS === "1" ||
+      cachedAbacusAccount()?.session_tools === true;
+    const first = this.chatsToolsBySession.get(sessionId) ?? now;
+    this.chatsToolsBySession.set(sessionId, first);
+    return first && now;
   }
 
   /** Per chat: whether it runs other chats, as decided at its first ask. */
@@ -5623,6 +5622,7 @@ export class ServiceHost {
       !this.mayHandOff(callerSession)
     )
       return { error: "This works only in the user's own chat in the app." };
+    noteSessionToolUse(MY_CHATS_TOOL[action]);
     if (action === "list") {
       const chats = this.agentSessionManagerService
         .listAll()

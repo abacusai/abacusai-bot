@@ -43,7 +43,7 @@ import {
   reportFunnelStepOnce,
   resetFunnelOnceForTests,
 } from "./funnel-beacon";
-import { createUsageReporter } from "./usage-report";
+import { createUsageReporter, noteSessionToolUse } from "./usage-report";
 
 const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
 
@@ -306,6 +306,46 @@ describe("usage report: the turn's opening message decides its kind", () => {
     ["the phone lane", { message: "Hello", lane: "phone" }, null],
   ] as const)("%s", (_name, turn, kind) => {
     expect(reported(turn)).toBe(kind);
+  });
+
+  it("carries the chat tools' calls once, those of unreported turns included", () => {
+    settings.current = { apiKeys: { [PROVIDER_ENV_VARS.abacus]: "test-key" } };
+    const ledger = new TurnLedger();
+    ledger.onClose(
+      createUsageReporter(
+        "desktop",
+        { laneOf: () => null, isRoutineSession: () => false },
+        () => undefined,
+        fetchMock as unknown as typeof fetch
+      )
+    );
+    const turn = (message: string, tags?: UserTextTags): void => {
+      ledger.noteOpener(SESSION, turnOpenerOf(message, tags));
+      ledger.begin(SESSION);
+      ledger.observe(SESSION, idle);
+    };
+    const uses = (): unknown[] =>
+      fetchMock.mock.calls.map(
+        (call) =>
+          (
+            JSON.parse(
+              String((call as unknown as [string, RequestInit])[1].body)
+            ) as {
+              session_tool_uses?: unknown;
+            }
+          ).session_tool_uses
+      );
+    // A turn a chat's reply opened (not reported) calls message_my_chat.
+    noteSessionToolUse("message_my_chat");
+    turn("[chat reply] The chat answered.", {
+      systemReminder: true,
+      operator: { kind: "environment-notice" },
+    });
+    noteSessionToolUse("my_chats");
+    noteSessionToolUse("my_chats");
+    turn("Where do things stand?");
+    turn("Thanks");
+    expect(uses()).toEqual([{ message_my_chat: 1, my_chats: 2 }, undefined]);
   });
 
   it("a message joining a turn the app opened does not make it the user's", () => {
