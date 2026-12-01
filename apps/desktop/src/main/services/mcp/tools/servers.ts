@@ -3,7 +3,7 @@ import type { ToolDefinition } from "./definition";
 const SERVER = {
   type: "string",
   description:
-    'The saved server\'s name, from server_list. With several saved and the user not saying which ("my server"), ask them which one first, in their language; never run on all of them.',
+    'Only the saved server\'s name, exactly as server_list shows it (e.g. "web1"): never a command or a path, which go in their own fields. With several saved and the user not saying which ("my server"), ask them which one first, in their language; never run on all of them.',
 };
 
 /** Shared by every server_* tool: what the model must and must not claim. */

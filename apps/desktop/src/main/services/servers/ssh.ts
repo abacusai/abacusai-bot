@@ -462,7 +462,7 @@ const sftpError = (error: unknown, path: string): Error => {
   if (code === 2) return new ServerError(`${path} does not exist.`);
   if (code === 3)
     return new ServerError(
-      `No permission for ${path} as this user. To read it, use server_run with sudo: true; to change it, server_write_file with sudo: true (it keeps a backup and the file's owner and mode).`
+      `No permission for ${path} as this user. To read it, call server_run with the same server, command "cat ${path}" and sudo: true; to change it, call server_write_file with the same server and path and sudo: true (it keeps a backup and the file's owner and mode).`
     );
   return new ServerError(`${path}: ${(error as Error).message}`);
 };
