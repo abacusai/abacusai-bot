@@ -314,7 +314,7 @@ const ServerFormCard = ({
           {confirm.changedFrom ? (
             <p
               role="alert"
-              className="border-destructive text-destructive rounded-md border p-2 text-sm font-semibold"
+              className="border-destructive text-destructive rounded-md border p-2 text-sm font-semibold [overflow-wrap:anywhere]"
             >
               {t("servers.form.keyChanged", { old: confirm.changedFrom })}
             </p>
