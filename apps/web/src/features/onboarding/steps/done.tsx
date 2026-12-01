@@ -7,7 +7,7 @@ import type { BotRow } from "@abacus-ai/contract/contract";
 import type { Ref } from "react";
 
 import type { StepContext } from "./context";
-import { StepBody, StepButton, StepTitle } from "./kit";
+import { StepActions, StepBody, StepButton, StepTitle } from "./kit";
 
 export const DoneStep = ({
   ctx,
@@ -29,7 +29,7 @@ export const DoneStep = ({
           ? t("onboarding.pages.done.checkIn", { name: bot.name })
           : t("onboarding.pages.done.body")}
       </StepBody>
-      <div className="onboarding-actions mt-7">
+      <StepActions className="mt-7">
         <StepButton
           disabled={busy}
           className={bot ? "onboarding-button-success" : undefined}
@@ -54,7 +54,7 @@ export const DoneStep = ({
         >
           {t("onboarding.pages.newSession")}
         </StepButton>
-      </div>
+      </StepActions>
     </>
   );
 };

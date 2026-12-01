@@ -6,7 +6,7 @@ import { IS_ELECTRON } from "#renderer/lib/platform";
 
 import { websiteSignInStarted } from "../first-run";
 import type { StepContext } from "./context";
-import { StepBody, StepButton, StepTitle } from "./kit";
+import { StepActions, StepBody, StepButton, StepTitle } from "./kit";
 
 export const WelcomeStep = ({
   ctx,
@@ -24,11 +24,11 @@ export const WelcomeStep = ({
         </StepTitle>
         <StepBody className="mt-2">{t("onboarding.webSignIn.body")}</StepBody>
         {websiteSignInStarted() ? (
-          <div className="mt-7">
+          <StepActions className="mt-7">
             <StepButton disabled={busy} onClick={() => props.signIn("signin")}>
               {t("onboarding.pages.retry")}
             </StepButton>
-          </div>
+          </StepActions>
         ) : (
           <div
             role="status"
@@ -66,7 +66,7 @@ export const WelcomeStep = ({
           </li>
         ))}
       </ul>
-      <div className="onboarding-actions mt-9">
+      <StepActions className="mt-9">
         <StepButton disabled={busy} onClick={() => props.signIn("signup")}>
           {t("onboarding.connectCta")}
         </StepButton>
@@ -77,7 +77,7 @@ export const WelcomeStep = ({
         >
           {t("onboarding.haveAccountCta")}
         </StepButton>
-      </div>
+      </StepActions>
     </>
   );
 };

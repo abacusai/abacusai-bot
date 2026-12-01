@@ -13,7 +13,14 @@ import { signInFailureCopy } from "#renderer/lib/sign-in-failure";
 
 import type { SignInAttempt } from "../store";
 import type { StepContext } from "./context";
-import { StepBody, StepButton, StepLink, StepLinks, StepTitle } from "./kit";
+import {
+  StepActions,
+  StepBody,
+  StepButton,
+  StepLink,
+  StepLinks,
+  StepTitle,
+} from "./kit";
 
 export const failureCopy = (
   attempt: SignInAttempt
@@ -81,11 +88,11 @@ export const ConnectStep = ({
           <p role="alert" className="onboarding-body mt-7 max-w-[520px]">
             {t(failureCopy(attempt).key, failureCopy(attempt).values)}
           </p>
-          <div className="mt-4">
+          <StepActions className="mt-4">
             <StepButton onClick={() => props.signIn(attempt.intent)}>
               {t("onboarding.pages.retry")}
             </StepButton>
-          </div>
+          </StepActions>
         </>
       )}
       <StepLinks className="mt-4">
