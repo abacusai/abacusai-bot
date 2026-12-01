@@ -41,7 +41,14 @@ import {
   type InboxPass,
 } from "../first-bot";
 import type { StepContext } from "./context";
-import { StepBody, StepButton, StepLink, StepLinks, StepTitle } from "./kit";
+import {
+  StepActions,
+  StepBody,
+  StepButton,
+  StepLink,
+  StepLinks,
+  StepTitle,
+} from "./kit";
 
 /** Long enough for a real ask, short enough to stay a whole mission. */
 const GOAL_MAX = 1500;
@@ -287,7 +294,7 @@ export const FirstBotStep = ({
     return (
       <>
         <StepTitle ref={heading}>{t("onboarding.pages.removed")}</StepTitle>
-        <div className="mt-4">
+        <StepActions className="mt-4">
           <StepButton
             disabled={busy}
             onClick={() =>
@@ -296,7 +303,7 @@ export const FirstBotStep = ({
           >
             {t("onboarding.connectorsContinue")}
           </StepButton>
-        </div>
+        </StepActions>
       </>
     );
   const submitGoal = () => {

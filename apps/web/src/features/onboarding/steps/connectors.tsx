@@ -11,7 +11,7 @@ import { Button } from "#renderer/ui/button";
 
 import { ConnectFailed } from "../connect";
 import type { StepContext } from "./context";
-import { StepBody, StepButton, StepTitle } from "./kit";
+import { StepActions, StepBody, StepButton, StepTitle } from "./kit";
 
 export type ConnectorStatuses = Record<
   string,
@@ -207,7 +207,7 @@ export const ConnectorsStep = ({
           );
         })}
       </ul>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
+      <StepActions className="mt-6">
         <StepButton disabled={busy} onClick={finish}>
           {t("onboarding.connectorsContinue")}
         </StepButton>
@@ -216,7 +216,7 @@ export const ConnectorsStep = ({
             {t("onboarding.connectorsSkipCta")}
           </StepButton>
         )}
-      </div>
+      </StepActions>
     </>
   );
 };

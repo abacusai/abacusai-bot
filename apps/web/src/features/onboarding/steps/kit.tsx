@@ -35,6 +35,16 @@ export const StepLink = ({
   />
 );
 
+/**
+ * The step's main buttons. When the window is too short for the whole step,
+ * they stay pinned to its bottom edge instead of scrolling out of sight.
+ */
+export const StepActions = ({ className, ...props }: ComponentProps<"div">) => (
+  <div className={cn("onboarding-actions-dock", className)}>
+    <div className="onboarding-actions" {...props} />
+  </div>
+);
+
 /** A row of quiet links with the canvas's middle dots between them. */
 export const StepLinks = ({
   className,

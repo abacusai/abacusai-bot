@@ -10,7 +10,7 @@ import { Skeleton } from "#renderer/ui/skeleton";
 
 import { onboardingStore } from "../store";
 import type { StepContext } from "./context";
-import { StepBody, StepTitle } from "./kit";
+import { StepActions, StepBody, StepTitle } from "./kit";
 
 /**
  * The plan offer at the end of onboarding, for the new free accounts the
@@ -92,25 +92,27 @@ export const OfferStep = ({
         )}
         {props.planPitch?.(offer != null ? (billing.data ?? null) : null)}
       </div>
-      <div className="mt-5 grid w-full max-w-[440px] grid-cols-2 gap-3">
-        <Button
-          className="h-10 text-sm font-semibold"
-          disabled={busy || offer == null}
-          onClick={() => answer(true)}
-        >
-          {offer != null
-            ? t("outcome.wall.upgradeCta", { plan: offer.planName })
-            : t("creditsCard.cta")}
-        </Button>
-        <Button
-          variant="outline"
-          className="h-10 text-sm font-semibold"
-          disabled={busy}
-          onClick={() => answer(false)}
-        >
-          {t("onboarding.offer.startFree")}
-        </Button>
-      </div>
+      <StepActions className="mt-5">
+        <div className="grid w-full max-w-[440px] grid-cols-2 gap-3">
+          <Button
+            className="h-10 text-sm font-semibold"
+            disabled={busy || offer == null}
+            onClick={() => answer(true)}
+          >
+            {offer != null
+              ? t("outcome.wall.upgradeCta", { plan: offer.planName })
+              : t("creditsCard.cta")}
+          </Button>
+          <Button
+            variant="outline"
+            className="h-10 text-sm font-semibold"
+            disabled={busy}
+            onClick={() => answer(false)}
+          >
+            {t("onboarding.offer.startFree")}
+          </Button>
+        </div>
+      </StepActions>
     </>
   );
 };
