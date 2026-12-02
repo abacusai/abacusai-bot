@@ -60,6 +60,7 @@ describe("the router over a WebSocket (A-T5)", () => {
           botHome: () => "/h/.abacusai-bot",
           legacyInstall: () => false,
           updatedFrom: () => null,
+          introDueSince: () => null,
         },
         host: { sessionHomePath: () => "/h/AbacusAI" },
         serviceHost: { getMetadata: () => ({ materialIconsBasePath: null }) },

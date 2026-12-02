@@ -68,6 +68,7 @@ export const systemRouter = impl.system.router({
       legacyComposerDrafts,
       legacyInstall: app.legacyInstall(),
       updatedFrom: app.updatedFrom(),
+      introDueSince: app.introDueSince(),
       platform: process.platform,
       systemLanguages: app.systemLanguages(),
       arch: process.arch,

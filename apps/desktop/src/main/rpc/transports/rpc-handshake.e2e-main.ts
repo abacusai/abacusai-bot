@@ -76,6 +76,7 @@ const run = async (): Promise<Record<string, unknown>> => {
       botHome: () => "/home/.abacusai-bot",
       legacyInstall: () => false,
       updatedFrom: () => null,
+      introDueSince: () => null,
       systemLanguages: () => [],
     },
     host: { sessionHomePath: () => "/home/AbacusAI" },

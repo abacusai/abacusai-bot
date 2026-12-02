@@ -90,6 +90,8 @@ export interface AppOperations {
   legacyInstall(): boolean;
   /** The version this launch updated from; null unless it is the first after an update. */
   updatedFrom(): string | null;
+  /** Since when an update's feature intro is due here (14 days); null when it is not. */
+  introDueSince(): number | null;
   restartApp(): void;
   /** Desktop only: the quit asked about running work (quit-guard.ts). */
   quitGuard?: {

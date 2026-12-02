@@ -4,7 +4,11 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { readUpdatedFrom } from "./launch-version";
+import {
+  INTRO_DUE_MS,
+  readIntroDueSince,
+  readUpdatedFrom,
+} from "./launch-version";
 
 const home = () => mkdtempSync(join(tmpdir(), "launch-version-"));
 const migrated = (dir: string, ...versions: string[]) =>
@@ -41,5 +45,28 @@ describe("readUpdatedFrom", () => {
     const dir = home();
     migrated(dir, "1.2.0");
     expect(readUpdatedFrom(dir, "1.2.0")).toBeNull();
+  });
+});
+
+describe("readIntroDueSince", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it("is due from an update for 14 days, across launches", () => {
+    const dir = home();
+    expect(readIntroDueSince(dir, "1.1.9", 1_000)).toBe(1_000);
+    expect(readIntroDueSince(dir, null, 1_000 + DAY)).toBe(1_000);
+    expect(readIntroDueSince(dir, null, 1_000 + 13 * DAY)).toBe(1_000);
+    expect(readIntroDueSince(dir, null, 1_000 + INTRO_DUE_MS)).toBeNull();
+    expect(readIntroDueSince(dir, null, 1_000 + 15 * DAY)).toBeNull();
+  });
+
+  it("is never due on a fresh install", () => {
+    expect(readIntroDueSince(home(), null, 5_000)).toBeNull();
+  });
+
+  it("starts again from the next update", () => {
+    const dir = home();
+    readIntroDueSince(dir, "1.1.9", 1_000);
+    expect(readIntroDueSince(dir, "1.2.0", 20 * DAY)).toBe(20 * DAY);
   });
 });

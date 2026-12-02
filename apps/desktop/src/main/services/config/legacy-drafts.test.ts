@@ -66,6 +66,7 @@ it("answers system.info when the v1.0.85 state cannot be read", async () => {
         botHome: () => home,
         legacyInstall: () => true,
         updatedFrom: () => null,
+        introDueSince: () => null,
         systemLanguages: () => [],
       },
       host: { sessionHomePath: () => home },

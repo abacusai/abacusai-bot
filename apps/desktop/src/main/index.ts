@@ -203,7 +203,10 @@ import {
   registerAppScheme,
 } from "./services/updates/experience/runtime";
 import type { ExperienceRuntime } from "./services/updates/experience/runtime";
-import { readUpdatedFrom } from "./services/updates/launch-version";
+import {
+  readIntroDueSince,
+  readUpdatedFrom,
+} from "./services/updates/launch-version";
 import { consumeRelaunchHidden } from "./services/updates/relaunch-hidden";
 import { UpdateService } from "./services/updates/update-service";
 import { saveCopies } from "./services/workspace/save-copy";
@@ -259,6 +262,7 @@ const legacyInstall = detectLegacyInstall(
 );
 /** Before the migrations too: they stamp this version on a fresh install. */
 const updatedFrom = readUpdatedFrom(abacusBotHome(), app.getVersion());
+const introDueSince = readIntroDueSince(abacusBotHome(), updatedFrom);
 
 /** What CI greps for to know the app started; packaged-startup.test.ts pins it. */
 const SMOKE_TEST_READY = "[smoke] main process ready";
@@ -1621,6 +1625,7 @@ const appOperations: AppOperations = {
   botHome: () => abacusBotHome(),
   legacyInstall: () => legacyInstall,
   updatedFrom: () => updatedFrom,
+  introDueSince: () => introDueSince,
 
   // Relaunch after adding skills so new agent processes load them at startup.
   // Asks first like any quit the user starts; relaunches once it goes.

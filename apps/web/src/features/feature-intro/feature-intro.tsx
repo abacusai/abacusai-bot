@@ -124,7 +124,7 @@ const funnel = (client: AppClient, step: FunnelStep, feature: string) =>
     .catch(() => {});
 
 /**
- * A release's one new feature, introduced once: on the first launch after the
+ * A release's one new feature, introduced once: in the 14 days after the
  * update that brought it (never a fresh install), when the account names it
  * (the platform shows it once per user) and has the feature, and this install
  * has not shown it. It comes up when the window is free on a chat or the
@@ -152,7 +152,7 @@ export const FeatureIntroHost = () => {
   const due =
     !up &&
     !shownReported &&
-    system.updatedFrom != null &&
+    system.introDueSince != null &&
     account != null &&
     feature != null &&
     intro != null &&

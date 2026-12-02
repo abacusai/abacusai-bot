@@ -18,6 +18,12 @@ export interface SystemInfo {
    * an update, never on a fresh install. Absent from an older main.
    */
   updatedFrom?: string | null;
+  /**
+   * Since when an update's feature intro is due on this install (epoch ms):
+   * set for 14 days after an update, never on a fresh install. Absent from
+   * an older main.
+   */
+  introDueSince?: number | null;
   platform: string;
   /**
    * The OS's preferred languages, in order (absent from an older main): what

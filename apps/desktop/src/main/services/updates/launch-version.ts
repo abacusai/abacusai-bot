@@ -63,3 +63,37 @@ export const readUpdatedFrom = (
   }
   return before != null && before !== version ? before : null;
 };
+
+/** How long an update's intro stays due on this install when it was not shown. */
+export const INTRO_DUE_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Since when a feature's intro is due on this install, or null: an update
+ * makes it due (`intro-due-since` beside `last-version`, the time), and it
+ * stays due across launches for 14 days, so an account read late or a page
+ * made later still gets it. Shown or closed, the renderer's once-flag stops
+ * it first. Never on a fresh install: only an update writes the time.
+ */
+export const readIntroDueSince = (
+  home: string,
+  updatedFrom: string | null,
+  now: number = Date.now()
+): number | null => {
+  const file = join(home, "intro-due-since");
+  if (updatedFrom != null) {
+    try {
+      writeFileAtomicSync(file, String(now));
+    } catch {
+      // Unwritable: due for this launch only.
+    }
+    return now;
+  }
+  try {
+    const since = Number(readFileSync(file, "utf8").trim());
+    return Number.isFinite(since) && since <= now && now - since < INTRO_DUE_MS
+      ? since
+      : null;
+  } catch {
+    return null;
+  }
+};
