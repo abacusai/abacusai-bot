@@ -190,6 +190,16 @@ export const FUNNEL_STEPS = [
   "installed_app_kept",
   "installed_app_delete",
   "installed_app_copy",
+  // The user's servers (servers.ts): one saved after its check (detail: key
+  // or password), a save that failed (the error kind: auth, notFound,
+  // refused, ...), the card for a server in a chat answered (allow or deny),
+  // the agent's first use of one in a chat by kind (run, read, write or
+  // sudo), and one removed in Settings. No names, hosts, users or commands.
+  "server_add",
+  "server_add_failed",
+  "server_allow",
+  "server_work",
+  "server_removed",
   // Google cut a reply off on a model the user picked (the cut-off card);
   // the card's detail is its state: credits, out, held or paid.
   "cutoff_card_shown",

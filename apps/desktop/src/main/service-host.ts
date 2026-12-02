@@ -1121,6 +1121,7 @@ export class ServiceHost {
             isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
             ask: (fields, sessionId) =>
               this.builtinToolPermissions.askOnCard(fields, sessionId),
+            funnel: (step, detail) => reportFunnelStep(step, detail),
           });
     const base = platform === "web-host" ? hostPublicBase() : null;
     this.hostedMcp =

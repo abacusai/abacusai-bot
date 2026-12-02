@@ -16,6 +16,7 @@ import type {
   IpcEvent,
 } from "@abacus-ai/contract/contracts";
 import type { ConversationKey } from "@abacus-ai/contract/conversation-scope";
+import type { FunnelStep } from "@abacus-ai/contract/funnel";
 
 import {
   checkedAuth,
@@ -52,6 +53,8 @@ export interface RemoteServersDeps {
     request: Omit<BrowserPermissionRequest, "requestId" | "conversationKey">,
     sessionId: string
   ) => Promise<string>;
+  /** Usage counts (funnel-beacon.ts): a short code only, never a name or command. */
+  funnel: (step: FunnelStep, detail?: string) => void;
 }
 
 const OUTPUT_CAP = 30_000;
@@ -89,6 +92,8 @@ export class RemoteServers {
    * message, so the model cannot ask again through another tool.
    */
   private readonly declined = new Set<string>();
+  /** `<conversation>\n<kind>` already counted as server_work, for this run. */
+  private readonly worked = new Set<string>();
   private readonly forms = new Map<
     string,
     {
@@ -127,7 +132,9 @@ export class RemoteServers {
   }
 
   remove(name: string): ServerSummary[] {
+    const before = this.servers.length;
     this.servers = this.servers.filter((server) => server.name !== name);
+    if (this.servers.length < before) this.deps.funnel("server_removed");
     this.forget(name);
     this.write();
     return this.list();
@@ -223,16 +230,21 @@ export class RemoteServers {
       ).close();
       // The keyring only at the final save: on a Mac it may ask the user,
       // and safeStorage waits for that answer with the app's main process.
-      if (!this.deps.canSeal())
+      if (!this.deps.canSeal()) {
+        this.deps.funnel("server_add_failed", "noKeyring");
         return {
           kind: "noKeyring",
           message:
             "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved: without one, its password would be stored where anyone using this computer could read it.",
         };
+      }
     } catch (error) {
-      return error instanceof ServerError
-        ? { kind: error.kind, message: error.message }
-        : { kind: "other", message: String(error) };
+      const problem =
+        error instanceof ServerError
+          ? { kind: error.kind, message: error.message }
+          : { kind: "other", message: String(error) };
+      this.deps.funnel("server_add_failed", problem.kind);
+      return problem;
     }
     const hostKey = trust;
     this.servers = [
@@ -248,6 +260,7 @@ export class RemoteServers {
       },
     ];
     this.write();
+    this.deps.funnel("server_add", auth.key ? "key" : "password");
     this.forget(name);
     // Typed into this chat's own form: this chat may use it.
     this.allowed.add(keyOf(conversationKey, name));
@@ -337,6 +350,7 @@ export class RemoteServers {
         },
         sessionId
       );
+      this.deps.funnel("server_allow", decision === "allow" ? "allow" : "deny");
       if (decision === "deny") this.declined.add(key);
       if (decision !== "allow")
         this.declined.add(keyOf(conversationKey, ANY_SERVER));
@@ -364,6 +378,21 @@ export class RemoteServers {
       auth,
       server.hostKey
     );
+    // Once per chat and kind: a long session is not hundreds of beacons.
+    const kind =
+      args.sudo === true
+        ? "sudo"
+        : (
+            {
+              server_run: "run",
+              server_read_file: "read",
+              server_write_file: "write",
+            } as const
+          )[tool];
+    if (kind && !this.worked.has(keyOf(conversationKey, kind))) {
+      this.worked.add(keyOf(conversationKey, kind));
+      this.deps.funnel("server_work", kind);
+    }
     try {
       if (tool === "server_run")
         return await this.run(connection, server, auth, args);
