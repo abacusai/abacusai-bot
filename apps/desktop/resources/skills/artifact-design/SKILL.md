@@ -22,22 +22,44 @@ on. A short answer stays in the chat.
 
 ## What the shell gives you
 
-`artifact` wraps your markup in a shell. It sets the title, a light and dark
-palette, the type and phone width, and keeps the page off the network. Write
-only what goes inside `<body>`. The look is a serif headline, plain body text,
-and monospace for labels and numbers. Colors come from these tokens, so the
-page works in both themes: `--bg`, `--paper`, `--ink`, `--soft`, `--line`,
-`--tint`, `--accent`, `--good`, `--warn`, `--bad`, and `--good-tint`,
-`--warn-tint`, `--bad-tint`.
+`artifact` wraps your markup in a shell. It sets the title, the palette in light
+and dark, the fonts (in the page's own script too), the language and the phone
+width, and keeps the page off the network. Write only what goes inside
+`<body>`, and pick the look with `theme`:
 
-Ready-made classes: `.page` (the column), `section`, `.eyebrow`, `.lede`,
-`.note`, `.stats` with `.stat` (number in `b`, label in `span`), `.bar` (a
-progress bar, `<i style="width:60%">` inside), `.card`, `.table` around a
-`table.grid` (`.n` on number columns), `.pill` with `.good`, `.warn` or `.bad`,
-`.chart` (an inline SVG).
+| theme | For |
+| --- | --- |
+| ink | Business, data, plans (the default) |
+| warm | A shop, food, family, invitations |
+| calm | Health, learning, travel |
+| bold | Launches, events, sport |
 
-Open a report or dashboard the same way: eyebrow, `h1`, a short paragraph, then
-the stats. Put the number first in each `.stat`.
+Give `lang` for a page that is not in English.
+
+Colours come only from these tokens, so the page works in both themes:
+`--bg`, `--paper`, `--ink`, `--soft`, `--line`, `--tint`, `--accent`,
+`--good`, `--warn`, `--bad`, and `--good-tint`, `--warn-tint`, `--bad-tint`.
+Never write a colour (`#c0652b`, `rgb(…)`) of your own, in CSS or SVG.
+
+Ready-made parts. Use them instead of styles of your own:
+
+| Part | Markup |
+| --- | --- |
+| Column | `.page` around `section`s |
+| Opening | `.eyebrow`, `h1`, `.lede` |
+| Key numbers | `.stats` > `.stat` with the number in `b`, the label in `span`, a change in `em.up` or `em.down` |
+| Bar chart | `.bars` > `<p><span>Jan</span><i style="--v:69%"></i><b>€4,200</b></p>`, `--v` to scale |
+| Options side by side | `.compare` > one `.card` each (`.card.pick` for the one to choose), facts in a `dl` |
+| Good / to watch | `.cols` > `.card.good` and `.card.warn` |
+| Cards in a row | `.cols` > `.card` |
+| Table | `.table` around `table.grid` (`.n` on number columns), few columns |
+| Status | `.pill` with `.good`, `.warn` or `.bad`; `.bar` for progress |
+| Nothing yet | `.empty`: one line saying how to start |
+| Sources | `.source` at the end |
+| Other charts | `.chart`: an inline SVG, coloured with `style="fill:var(--accent)"` |
+
+Open a report or dashboard the same way: eyebrow, `h1`, a short `.lede`, then
+the stats. Put the number first in each `.stat`, and show each figure once.
 
 ## Rules
 
@@ -57,8 +79,10 @@ the stats. Put the number first in each `.stat`.
   empty state says how to add the first; only a form's date may start as today.
 - Give the page a real name: a short noun phrase, not a sentence.
 - Never add a password field. Never ask for a card number or a login.
-- Lay out with flex or grid and `gap`. Nothing may scroll sideways at phone
-  width; put wide tables in `overflow-x: auto`.
+- Lay out with the parts above. Nothing may scroll sideways at phone width:
+  options people compare are `.compare` cards, not a wide table.
+- Each save looks at the page as a phone shows it and names what a person
+  would hit. Fix that with `edit` before you present it.
 
 ## Working with it
 

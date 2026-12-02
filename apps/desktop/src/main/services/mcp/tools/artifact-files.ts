@@ -21,12 +21,112 @@ const ARTIFACT_CSP = [
   "base-uri 'none'",
 ].join("; ");
 
-const ARTIFACT_FONTS =
-  "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap";
+/** The looks the model picks from the ask; each sets the palette and the headline face. */
+export const ARTIFACT_THEMES = ["ink", "warm", "calm", "bold"] as const;
+export type ArtifactTheme = (typeof ARTIFACT_THEMES)[number];
+
+const THEME_FACE: Record<ArtifactTheme, { family: string; css: string }> = {
+  ink: {
+    family: "Fraunces:opsz,wght@9..144,600",
+    css: '"Fraunces",Georgia,serif',
+  },
+  warm: { family: "Lora:wght@600", css: '"Lora",Georgia,serif' },
+  calm: { family: "Manrope:wght@700", css: '"Manrope",system-ui,sans-serif' },
+  bold: {
+    family: "Space+Grotesk:wght@700",
+    css: '"Space Grotesk",system-ui,sans-serif',
+  },
+};
+
+/**
+ * Scripts the Latin faces do not cover: their own Noto face for headline and
+ * text, `lang` for the browser, and right to left where it reads so. The page
+ * says which by its letters; the model may name the language too.
+ */
+const SCRIPTS: ReadonlyArray<{
+  test: RegExp;
+  lang: string;
+  font: string;
+  rtl?: boolean;
+}> = [
+  { test: /\p{Script=Devanagari}/gu, lang: "hi", font: "Noto Sans Devanagari" },
+  { test: /\p{Script=Bengali}/gu, lang: "bn", font: "Noto Sans Bengali" },
+  { test: /\p{Script=Tamil}/gu, lang: "ta", font: "Noto Sans Tamil" },
+  { test: /\p{Script=Telugu}/gu, lang: "te", font: "Noto Sans Telugu" },
+  { test: /\p{Script=Gujarati}/gu, lang: "gu", font: "Noto Sans Gujarati" },
+  { test: /\p{Script=Gurmukhi}/gu, lang: "pa", font: "Noto Sans Gurmukhi" },
+  { test: /\p{Script=Kannada}/gu, lang: "kn", font: "Noto Sans Kannada" },
+  { test: /\p{Script=Malayalam}/gu, lang: "ml", font: "Noto Sans Malayalam" },
+  { test: /\p{Script=Thai}/gu, lang: "th", font: "Noto Sans Thai" },
+  {
+    test: /\p{Script=Arabic}/gu,
+    lang: "ar",
+    font: "Noto Sans Arabic",
+    rtl: true,
+  },
+  {
+    test: /\p{Script=Hebrew}/gu,
+    lang: "he",
+    font: "Noto Sans Hebrew",
+    rtl: true,
+  },
+  {
+    test: /[\p{Script=Hiragana}\p{Script=Katakana}]/gu,
+    lang: "ja",
+    font: "Noto Sans JP",
+  },
+  { test: /\p{Script=Hangul}/gu, lang: "ko", font: "Noto Sans KR" },
+  { test: /\p{Script=Han}/gu, lang: "zh", font: "Noto Sans SC" },
+  {
+    test: /[\p{Script=Cyrillic}\p{Script=Greek}]/gu,
+    lang: "ru",
+    font: "Noto Sans",
+  },
+];
+
+const RTL_LANGS = new Set(["ar", "fa", "he", "ur", "ps", "sd", "yi"]);
+
+/** The script most of the page's letters are in, when it is not Latin. */
+const scriptOf = (text: string) => {
+  const plain = text.replace(/<[^>]*>/g, " ");
+  const letters = (plain.match(/\p{L}/gu) ?? []).length;
+  let best: (typeof SCRIPTS)[number] | null = null;
+  let most = 0;
+  for (const script of SCRIPTS) {
+    const n = (plain.match(script.test) ?? []).length;
+    if (n > most) [best, most] = [script, n];
+  }
+  // Han under Japanese kana is Japanese.
+  if (
+    best?.lang === "zh" &&
+    /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(plain)
+  )
+    best = SCRIPTS.find((s) => s.lang === "ja") ?? best;
+  return best != null && most >= Math.max(3, letters * 0.2) ? best : null;
+};
+
+const fontsUrl = (theme: ArtifactTheme, script: string | null): string =>
+  "https://fonts.googleapis.com/css2?" +
+  [
+    "family=IBM+Plex+Sans:wght@400;500;600",
+    "family=IBM+Plex+Mono:wght@400;500",
+    `family=${THEME_FACE[theme].family}`,
+    ...(script != null
+      ? [`family=${script.replaceAll(" ", "+")}:wght@400;600;700`]
+      : []),
+  ].join("&") +
+  "&display=swap";
 
 const ARTIFACT_STYLE = `
 :root{color-scheme:light;--bg:#f6f7fb;--paper:#fff;--ink:#191b2e;--soft:#5d6079;--line:#dfe1ec;--tint:#ecebfc;--accent:#4a3fd1;--good:#1f6b3a;--good-tint:#e3f3e8;--warn:#8a5a00;--warn-tint:#fdf1d8;--bad:#b3261e;--bad-tint:#fbe9e7;--display:"Fraunces",Georgia,serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12131f;--paper:#1a1c2c;--ink:#e8e9f4;--soft:#a0a3bd;--line:#2d3047;--tint:#2a2856;--accent:#a39cff;--good:#7fd49b;--good-tint:#17301f;--warn:#f2c063;--warn-tint:#36290f;--bad:#ff8a80;--bad-tint:#3a1d1d}}
+[data-theme=warm]{--bg:#f6f1ea;--paper:#fffdf9;--ink:#2b211a;--soft:#76675b;--line:#e5dacd;--tint:#f4e4d4;--accent:#b0502a}
+[data-theme=calm]{--bg:#f2f7f6;--paper:#fff;--ink:#14302c;--soft:#557470;--line:#d6e5e2;--tint:#dff0ec;--accent:#0f766e}
+[data-theme=bold]{--bg:#f4f4f2;--paper:#fff;--ink:#121212;--soft:#5e5e5a;--line:#dcdcd6;--tint:#fde5d9;--accent:#d2491f}
+@media (prefers-color-scheme:dark){
+:root{color-scheme:dark;--bg:#12131f;--paper:#1a1c2c;--ink:#e8e9f4;--soft:#a0a3bd;--line:#2d3047;--tint:#2a2856;--accent:#a39cff;--good:#7fd49b;--good-tint:#17301f;--warn:#f2c063;--warn-tint:#36290f;--bad:#ff8a80;--bad-tint:#3a1d1d}
+[data-theme=warm]{--bg:#1b1612;--paper:#251f19;--ink:#f2e9df;--soft:#b5a698;--line:#3b3129;--tint:#3e2b1f;--accent:#f0a274}
+[data-theme=calm]{--bg:#0f1918;--paper:#162321;--ink:#e2f1ee;--soft:#93b3ae;--line:#26403c;--tint:#173a35;--accent:#5fd0c2}
+[data-theme=bold]{--bg:#121212;--paper:#1b1b1a;--ink:#f2f2ef;--soft:#a9a9a3;--line:#33332f;--tint:#3d2016;--accent:#ff8a5c}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--body)}
@@ -38,22 +138,41 @@ h3{font:600 15px/1.35 var(--body);margin:0}
 p{margin:0;max-width:70ch}
 a{color:var(--accent)}
 img{max-width:100%;height:auto}
-.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
-.lede{color:var(--ink)}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lede{color:var(--ink);font-size:16.5px}
 .note{font-size:13.5px;color:var(--soft)}
-.card{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
-.stats{display:flex;flex-wrap:wrap;gap:10px}
-.stat{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;min-width:150px;flex:1 1 150px}
-.stat b{font:600 22px/1.2 var(--mono);font-variant-numeric:tabular-nums}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.card.good{border-top:3px solid var(--good)}
+.card.warn{border-top:3px solid var(--warn)}
+.card.bad{border-top:3px solid var(--bad)}
+.card.pick{border:2px solid var(--accent)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat b{font:600 24px/1.2 var(--mono);font-variant-numeric:tabular-nums}
 .stat span{font-size:13px;color:var(--soft)}
+.stat em{font:500 12.5px var(--body);font-style:normal;color:var(--soft)}
+.stat em.up{color:var(--good)}
+.stat em.down{color:var(--bad)}
 .bar{height:6px;background:var(--tint);border-radius:3px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
-.table{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bars p{display:grid;grid-template-columns:minmax(56px,max-content) 1fr minmax(64px,max-content);align-items:center;gap:10px;max-width:none;font-size:13.5px}
+.bars p>span{color:var(--soft)}
+.bars i{display:block;height:14px;width:var(--v,0%);min-width:2px;border-radius:3px;background:var(--accent)}
+.bars b{font:500 13px var(--mono);font-variant-numeric:tabular-nums;text-align:end}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+.compare dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:14px}
+.compare dt{color:var(--soft)}
+.compare dd{margin:0}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:28px 16px;text-align:center;color:var(--soft)}
+.source{max-width:none;font-size:12.5px;color:var(--soft);border-top:1px solid var(--line);padding-top:12px}
+.table{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
 .grid{width:100%;border-collapse:collapse;font-size:14px}
-.grid th,.grid td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.grid th,.grid td{text-align:start;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 .grid th{font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
 .grid tr:last-child td{border-bottom:0}
-.grid .n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.grid .n{text-align:end;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .pill{display:inline-block;font:500 11.5px/1 var(--mono);padding:4px 7px;border-radius:999px;white-space:nowrap;background:var(--tint);color:var(--accent)}
 .pill.good{background:var(--good-tint);color:var(--good)}
 .pill.warn{background:var(--warn-tint);color:var(--warn)}
@@ -67,28 +186,51 @@ input[type=range]{accent-color:var(--accent);width:100%;padding:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 `;
 
+/** Labels set in spaced capitals split the words of a script without capitals. */
+const scriptStyle = (font: string): string =>
+  `:root{--display:"${font}",sans-serif;--body:"${font}","IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono","${font}",ui-monospace,monospace}
+.eyebrow,.grid th,.pill,.chart text{letter-spacing:0;text-transform:none;font-family:var(--body)}
+h1,h2{font-weight:700}`;
+
 const escapeHtml = (text: string): string =>
   text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll('"', "&quot;");
 
-export const artifactDocument = (title: string, body: string): string =>
-  `<!doctype html>
-<html lang="en">
+export const artifactDocument = (
+  title: string,
+  body: string,
+  options: { theme?: string; lang?: string } = {}
+): string => {
+  const theme =
+    ARTIFACT_THEMES.find((t) => t === options.theme) ?? ARTIFACT_THEMES[0];
+  const script = scriptOf(`${title} ${body}`);
+  const named = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(options.lang ?? "")
+    ? options.lang!
+    : null;
+  const lang = named ?? script?.lang ?? "en";
+  const rtl =
+    RTL_LANGS.has(lang.split("-")[0]!) ||
+    (named == null && script?.rtl === true);
+  const faceCss =
+    theme === "ink" ? "" : `:root{--display:${THEME_FACE[theme].css}}\n`;
+  return `<!doctype html>
+<html lang="${lang}"${rtl ? ' dir="rtl"' : ""} data-theme="${theme}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}">
 <title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="${ARTIFACT_FONTS}">
-<style>${ARTIFACT_STYLE}</style>
+<link rel="stylesheet" href="${fontsUrl(theme, script?.font ?? null)}">
+<style>${ARTIFACT_STYLE}${faceCss}${script != null ? scriptStyle(script.font) : ""}</style>
 </head>
 <body>
 ${body}
 </body>
 </html>
 `;
+};
 
 export const artifactSlug = (title: string): string =>
   Array.from(
@@ -157,13 +299,14 @@ export class ArtifactError extends Error {}
 export const createArtifact = async (
   root: string,
   title: string,
-  body: string
+  body: string,
+  options: { theme?: string; lang?: string } = {}
 ): Promise<ArtifactSaved> => {
   const base = artifactSlug(title);
   let slug = base;
   for (let n = 2; await exists(pagePath(root, slug)); n += 1)
     slug = `${base}-${n}`;
-  return save(root, slug, artifactDocument(title, body));
+  return save(root, slug, artifactDocument(title, body, options));
 };
 
 export const editArtifact = async (

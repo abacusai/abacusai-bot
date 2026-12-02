@@ -495,6 +495,8 @@ export interface McpAgentToolsServerOptions {
     sessionId: string,
     signal: AbortSignal
   ) => Promise<ServedPageCheck | null>;
+  /** Looks at a page the `artifact` tool saved as a phone shows it: what a person would hit, in words. */
+  checkArtifact?: (htmlPath: string, html: string) => Promise<string[]>;
   /** Set for the turn behind a routine page's composer; it sees only cron. */
   routineEditorFor?: (sessionId: string) => string | null;
   /** ServiceHost.handOffSession: a new chat, beside this one, on the task. */
@@ -2329,7 +2331,10 @@ export class McpAgentToolsServer extends McpHttpServer {
       if (args.action === "create") {
         if (text("title") === "" || text("body") === "")
           return this.err("create needs a title and a body.");
-        saved = await createArtifact(root, text("title"), String(args.body));
+        saved = await createArtifact(root, text("title"), String(args.body), {
+          theme: text("theme"),
+          lang: text("lang"),
+        });
       } else if (args.action === "edit") {
         if (!Array.isArray(args.edits) || args.edits.length === 0)
           return this.err("edit needs edits.");
@@ -2341,8 +2346,21 @@ export class McpAgentToolsServer extends McpHttpServer {
       } else if (args.action === "restore")
         saved = await restoreArtifact(root, text("slug"), Number(args.version));
       else return this.err('action must be "create", "edit" or "restore".');
+      const problems =
+        (await this.options
+          .checkArtifact?.(
+            saved.path,
+            await fs.promises.readFile(saved.path, "utf8")
+          )
+          .catch(() => [])) ?? [];
       return this.ok(
-        `Saved ${saved.slug} as version ${saved.version} at ${saved.path}. Hand this path to present_deliverable to show it.`
+        problems.length > 0
+          ? [
+              `Saved ${saved.slug} as version ${saved.version} at ${saved.path}. Looked at as a phone shows it, it has problems a person would hit:`,
+              ...problems.map((line) => `- ${line}`),
+              'Fix them with action "edit", then hand the path to present_deliverable.',
+            ].join("\n")
+          : `Saved ${saved.slug} as version ${saved.version} at ${saved.path}. Hand this path to present_deliverable to show it.`
       );
     } catch (error) {
       if (error instanceof ArtifactError) return this.err(error.message);

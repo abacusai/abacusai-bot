@@ -571,6 +571,7 @@ import {
   signInToMcpServer,
 } from "./services/mcp/mcp-oauth-service";
 import { retirePlaywrightEntries } from "./services/mcp/playwright-migration";
+import { checkArtifactPage } from "./services/mcp/tools/artifact-check";
 import { readTranscriptTail } from "./services/mcp/transcript-tail";
 import { watchPort } from "./services/mcp/unattended-browser";
 import { handOverMemory } from "./services/memory/handover-memory";
@@ -2232,6 +2233,9 @@ export class ServiceHost {
       this.platform === "web-host"
         ? await this.mcpBrowserServer.checkServedPage(url, sessionId, signal)
         : ((await this.browserRuntime?.checkServedPage(url, signal)) ?? null),
+    // A hosted computer has no window to look at a page in.
+    checkArtifact: async (htmlPath, html) =>
+      this.platform === "web-host" ? [] : checkArtifactPage(htmlPath, html),
     routineEditorFor: (sessionId) =>
       this.agentSessionManagerService.get(sessionId)?.editorFor ?? null,
     handOffSession: (fromSessionId, task) =>

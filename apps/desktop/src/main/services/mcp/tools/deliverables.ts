@@ -1,6 +1,7 @@
 import type { ChannelCapabilities } from "@abacus-ai/agent/channel";
 import { DOCUMENT_EXTENSIONS } from "@abacus-ai/agent/send-media";
 
+import { ARTIFACT_THEMES } from "./artifact-files";
 import type { ToolDefinition } from "./definition";
 
 /**
@@ -123,12 +124,13 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
         "in the chat. Read the artifact-design skill first.",
         "",
         "Actions:",
-        '  "create":  a new page (title, body). `body` is what goes inside <body>; the page\'s',
-        "             head, palette and rules are added for you.",
+        '  "create":  a new page (title, body, theme, lang). `body` is what goes inside <body>;',
+        "             the page's head, palette, fonts and rules are added for you.",
         '  "edit":    small changes (slug, edits). Each `old` must appear exactly once.',
         '  "restore": go back to a saved version (slug, version).',
         "",
-        "Every action saves a new version and returns the page's path. Hand that path to",
+        "Every action saves a new version, looks at the page as a phone shows it, and returns",
+        "its path with anything a person would hit. Fix that with edit, then hand the path to",
         "present_deliverable to show it.",
         "",
         KEEPS_DATA,
@@ -142,6 +144,17 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
         body: {
           type: "string",
           description: "create: the markup inside <body>.",
+        },
+        theme: {
+          type: "string",
+          enum: [...ARTIFACT_THEMES],
+          description:
+            "create: the look, from the ask. ink: business, data, plans (the default). warm: a shop, food, family, invitations. calm: health, learning, travel. bold: launches, events, sport.",
+        },
+        lang: {
+          type: "string",
+          description:
+            'create: the page\'s language code ("es", "hi", "pt-BR"), when it is not English.',
         },
         slug: {
           type: "string",
