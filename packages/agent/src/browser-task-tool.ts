@@ -129,6 +129,13 @@ export class DispatchBudget {
   }
 }
 
+/**
+ * Whether this process's current turn answers another chat's message or a
+ * hand-off's brief (set at each turn's start): nobody can say yes in it, and
+ * nothing runs it again later on its own.
+ */
+export const chatTurn = { answering: false };
+
 /** A wait as the caller repeats it to the user, rounded up. */
 const inMinutes = (ms: number): string => {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
@@ -227,6 +234,13 @@ export function buildBrowserTaskTool(
     const used =
       `Browser budget used: ${DISPATCH_LIMIT} runs in the last ${DISPATCH_WINDOW_MS / 60_000} minutes. ` +
       `The next run can start in ${inMinutes(budget.waitMs())}. Answer from what those runs reported`;
+    if (chatTurn.answering) {
+      const at = new Date(Date.now() + budget.waitMs()).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      return `${used}. This turn answers another chat, and nothing runs it again later on its own. Reply now: say plainly that this check is NOT done, that it can run after ${at}, and that it runs only when asked again then. Never say it will run by itself.`;
+    }
     return context.userWords != null
       ? `${used}. To go on sooner, ask the user: after they say yes, call browser_task again and it will run.`
       : `${used}, and tell the user when the next run can start.`;

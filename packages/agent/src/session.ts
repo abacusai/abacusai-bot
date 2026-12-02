@@ -39,6 +39,7 @@ import { basePrompt } from "./base-prompt.js";
  * the user decides; edit diffs are computed from the on-disk "before".
  */
 import { timezonePrompt } from "./bot/bot-time-tool.js";
+import { chatTurn } from "./browser-task-tool.js";
 import { anchorCompactions } from "./compaction-anchor.js";
 import {
   agentDir,
@@ -1576,6 +1577,8 @@ export class AbacusBotSession {
     await this.refreshCustomInstructions();
     this.userWords.beginTurn(words);
     userSaid.note(text, turn?.userText);
+    // Another chat's message or a hand-off's brief: nobody here can say yes.
+    chatTurn.answering = turn?.userText?.operator?.kind === "handoff";
     if (this.mode !== AgentMode.Unattended && !isSenderChat())
       void learnUserLanguage(words, (process.env.ABACUS_API_KEY ?? "").trim());
     // The sponsored window closing (or opening) changes the headers the

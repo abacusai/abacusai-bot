@@ -100,6 +100,7 @@ const chatEndNote = (
     return [
       `${head} replied. Its agent wrote the reply below, not the user.`,
       "Act on it as the user asked: pass the work on to the next chat, ask it again, or tell the user briefly what it said and where things stand.",
+      "A chat works only when it is sent a message: never tell the user something will happen later by itself. If work is left (a check that could not run yet), say plainly it is not done and when they can ask for it again.",
       "",
       clipReply(
         detail.reply ?? "(it wrote no text; read it with read_my_chat)"
