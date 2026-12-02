@@ -123,6 +123,7 @@ const makeHost = (
     running?: Set<string>;
     creditWall?: boolean;
     sendFails?: boolean;
+    busyOnSend?: boolean;
     /** Each chat's open turn; a chat not named has one of its own. */
     turns?: Map<string, string | null>;
   } = {}
@@ -137,6 +138,7 @@ const makeHost = (
     platform: options.platform ?? "desktop",
     agentSessionManagerService: manager,
     handOffsReserved: new Map(),
+    handOffsStarting: new Set(),
     handOffTurns: new Map(),
     chatReplies: new Map(),
     chatsToolsByTurn: new Map(),
@@ -204,6 +206,11 @@ const makeHost = (
     emitEvent: () => undefined,
     sendAgentMessage: async (request: Sent) => {
       sent.push(request);
+      // As in the app: the chat is busy from its brief's send, before the send resolves.
+      if (options.busyOnSend === true) {
+        options.busy?.add(request.sessionId);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
       return options.sendFails !== true;
     },
   };
@@ -1232,6 +1239,21 @@ describe("the per-message count and the working slots", () => {
     );
     expect(results.filter((result) => "sessionId" in result)).toHaveLength(1);
     expect((host.self.handOffsReserved as Map<string, number>).size).toBe(0);
+  });
+
+  it("three parallel calls all start when each chat is busy before its send resolves", async () => {
+    const busy = new Set<string>();
+    const host = makeHost({ folder: project("plain"), busy, busyOnSend: true });
+    const source = host.manager.create(WORKSPACE);
+    // The calls arrive a moment apart, as the app runs them: each after the last chat is busy.
+    const calls = [];
+    for (const n of [1, 2, 3]) {
+      calls.push(host.handOff(source.id, `Role ${n}`));
+      while (busy.size < n)
+        await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    const results = await Promise.all(calls);
+    expect(results.filter((result) => "sessionId" in result)).toHaveLength(3);
   });
 
   it("refuses with no message open, never counting it under a shared key", async () => {
