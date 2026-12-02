@@ -232,6 +232,11 @@ export class TurnLedger {
     return this.open.get(sessionId)?.turnId ?? null;
   }
 
+  /** What opened the session's open turn, or null (none open, or not known). */
+  openTurnOpener(sessionId: string): TurnOpener | null {
+    return this.open.get(sessionId)?.opener ?? null;
+  }
+
   /** Whether a turn runs in any session. */
   anyOpen(): boolean {
     return this.open.size > 0;

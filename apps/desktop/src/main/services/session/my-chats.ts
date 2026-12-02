@@ -10,6 +10,14 @@ import type { TurnEnd } from "./turn-ledger";
 
 export type MyChatsAction = "list" | "read" | "message" | "stop";
 
+/** A turn owing a chat its reply: `from` sent `to` a message or a hand-off's brief. */
+export interface ChatLink {
+  from: string;
+  to: string;
+  handOff?: true;
+  toldApproval?: boolean;
+}
+
 /** Each action's tool, as the turn report counts it. */
 export const MY_CHATS_TOOL: Record<MyChatsAction, string> = {
   list: "my_chats",
@@ -26,8 +34,6 @@ export const ACCOUNT_STALE_MS = 5 * 60_000;
 
 /** How many chats `my_chats` lists. */
 export const MY_CHATS_LISTED = 15;
-/** How many messages a chat may send other chats after one message of the user's. */
-export const CHAT_MESSAGES_MAX = 5;
 /** How much of a chat's reply a read or a note carries. */
 const CHAT_REPLY_MAX = 4000;
 
@@ -84,12 +90,22 @@ export const chatReplyNote = (
     ].join("\n");
   if (detail.outOfCredits === true)
     return `${head} ran out of credits. Tell the user briefly, and send no chat more work until they have credits.`;
-  if (end === "stopped" || end === "app_closed")
+  if (end === "app_closed")
+    return `${head} was cut off when the app closed, before it finished. Read it with read_my_chat, then send it what is left to do if the work is still wanted.`;
+  if (end === "stopped")
     return `${head} was stopped before it finished. Tell the user briefly if it matters; do not send it again unless the user asks.`;
   if (end === "not_started")
     return `${head} could not start on it. Tell the user briefly.`;
   return `${head} failed${detail.cause != null ? ` (${detail.cause})` : ""}. Read it with read_my_chat, then ask it again once or tell the user briefly.`;
 };
+
+/** A message to a chat whose reply to the last one has not come back. */
+export const REPLY_OWED =
+  "That chat has not answered your last message yet; its reply comes back here by itself. Send it more only after that, unless the user asks you to now.";
+
+/** The same message to the same chat twice in a row. */
+export const SAME_MESSAGE =
+  "You sent that chat this same message last time. Do not repeat it: change what you ask, or tell the user where things stand.";
 
 /** Why a turn working on another chat's message starts no further work. */
 export const ANSWERING_A_CHAT =

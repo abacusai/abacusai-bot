@@ -11,7 +11,9 @@ const HAND_OFF_SESSION: ToolDefinition = {
   appChatOnly: true,
   description: (_channel, host) =>
     [
-      "Start a separate task in a new chat that runs beside this one, in the same project with the same model and mode (in a git project, on a checkout of its own).",
+      host.myChats === true
+        ? "Start a separate task in a new chat that runs beside this one, in the same project folder with the same model and mode. Both chats edit that folder: say in the brief which files or part the new chat owns, and never let two chats edit the same files at the same time."
+        : "Start a separate task in a new chat that runs beside this one, in the same project with the same model and mode (in a git project, on a checkout of its own).",
       "The task starts at once and the user follows it from a card here and from the sidebar, where it sits under this chat.",
       "Call it only when it is needed:",
       "- the user asks for it: to split something off, do it separately, in parallel or in its own chat or session;",
@@ -91,7 +93,8 @@ const MY_CHATS_TOOLS: ToolDefinition[] = [
     description: [
       "Send a message to another of the user's chats in this app, to give it work or pass it another chat's result. It goes in as a new message from this chat once that chat is free.",
       "The other chat has its own context and knows nothing of this one: write the message as a complete brief, with everything it needs (the text or result to work on, what to do, what done looks like).",
-      "Its reply comes back to you here as a note by itself when it is done, or a short note if it stops for an approval or fails: do not check on it or wait for it.",
+      "Its reply comes back to you here as a note by itself when it is done, or a short note if it stops for an approval or fails: do not check on it or wait for it. Send a chat its next message only once its reply to the last one came back, unless the user asks you to.",
+      "Chats in one project share its folder: say in the brief which files or part that chat owns, and never let two chats edit the same files at the same time.",
       "Use hand_off_session to start a new chat instead. Notes every chat in a folder shares go in memory (the project's status and journal).",
     ].join("\n"),
     inputSchema: {

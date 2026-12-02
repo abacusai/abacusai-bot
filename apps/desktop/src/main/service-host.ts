@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "path";
 
+import { writeFileAtomicSync } from "@abacus-ai/agent/atomic-file";
 import type { ChannelCapabilities } from "@abacus-ai/agent/channel";
 import { fetchGithubConnectorToken } from "@abacus-ai/agent/github-connector-token";
 import { HOSTED_LOCAL_TOOLS_ENV } from "@abacus-ai/agent/hosted-local-tools";
@@ -698,7 +699,7 @@ import { ModelSwitchWaiters } from "./services/session/model-switch";
 import {
   ACCOUNT_STALE_MS,
   ANSWERING_A_CHAT,
-  CHAT_MESSAGES_MAX,
+  type ChatLink,
   chatMessageNote,
   chatName,
   chatReplyNote,
@@ -708,6 +709,8 @@ import {
   MY_CHATS_LISTED,
   MY_CHATS_TOOL,
   type MyChatsAction,
+  REPLY_OWED,
+  SAME_MESSAGE,
 } from "./services/session/my-chats";
 import { PreviewTargets } from "./services/session/preview-targets";
 import { SessionArtifactsService } from "./services/session/session-artifacts-service";
@@ -1196,7 +1199,9 @@ export class ServiceHost {
       link.toldApproval = true;
       this.deliverSessionNote(
         link.from,
-        chatReplyNote(this.chatNameOf(sessionId), "approval", {})
+        chatReplyNote(this.chatNameOf(sessionId), "approval", {}),
+        undefined,
+        {}
       );
     });
     // A billed turn that settles checks the plan's credit milestones.
@@ -2502,8 +2507,10 @@ export class ServiceHost {
     Array<{
       note: string;
       tags?: UserTextTags;
-      /** Told the id of the turn the note opened, as it goes in. */
-      opened?: (turnId: string | null) => void;
+      /** A chat's note, kept across a restart (chat-replies.json). */
+      kept?: true;
+      /** A chat's message: the turn it opens owes that chat its reply. */
+      link?: ChatLink;
     }>
   >();
 
@@ -2531,8 +2538,8 @@ export class ServiceHost {
     note: string,
     /** Display tags for the chat (a bot exchange); absent, the note is hidden. */
     tags?: UserTextTags,
-    /** Told the id of the turn the note opens, as it goes in (not on a lane). */
-    opened?: (turnId: string | null) => void
+    /** A chat's note (kept across a restart), and the reply its turn owes. */
+    chat?: { link?: ChatLink }
   ): void {
     if (sessionId == null) return;
     const lane = this.agentSessionManagerService.laneOf(sessionId);
@@ -2548,9 +2555,11 @@ export class ServiceHost {
       {
         note,
         ...(tags != null ? { tags } : {}),
-        ...(opened != null ? { opened } : {}),
+        ...(chat != null ? { kept: true as const } : {}),
+        ...(chat?.link != null ? { link: chat.link } : {}),
       },
     ]);
+    if (chat != null) this.saveChatLinks();
     this.releaseConnectedNotes(sessionId);
   }
 
@@ -2558,7 +2567,7 @@ export class ServiceHost {
   private releaseConnectedNotes(sessionId: string): void {
     const notes = this.heldNotes.get(sessionId);
     const session = this.agentSessionManagerService.get(sessionId);
-    if (notes == null || session == null) return;
+    if (notes == null || session == null || this.holdingNotes) return;
     // Another send got in first: the notes wait for its turn to end.
     if (this.sessionTurnStateService.get(session.workspaceId, sessionId).isBusy)
       return;
@@ -2583,7 +2592,65 @@ export class ServiceHost {
     });
     // The send opened its turn before its first await.
     const turnId = this.turnLedger.openTurnId(sessionId);
-    for (const entry of batch) entry.opened?.(turnId);
+    for (const entry of batch)
+      if (entry.link != null && turnId != null)
+        this.chatReplies.set(turnId, { ...entry.link });
+    if (batch.some((entry) => entry.kept === true)) this.saveChatLinks();
+  }
+
+  /** While the last run's turns close at start: notes go in once it is over. */
+  private holdingNotes = false;
+
+  /**
+   * Who is owed a reply and the chats' notes not yet sent, kept next to the
+   * chats so a restart neither loses nor repeats them: an owed turn the app
+   * closed under is told as cut off once, and queued notes go in after start.
+   */
+  private saveChatLinks(): void {
+    const held = [...this.heldNotes].flatMap(([to, notes]) =>
+      notes
+        .filter((entry) => entry.kept === true)
+        .map(({ note, tags, link }) => ({ to, note, tags, link }))
+    );
+    try {
+      writeFileAtomicSync(
+        path.join(abacusBotHome(), "chat-replies.json"),
+        `${JSON.stringify({ links: [...this.chatReplies], held })}\n`
+      );
+    } catch (error) {
+      console.warn(`[my-chats] saving owed replies: ${String(error)}`);
+    }
+  }
+
+  private restoreChatLinks(): void {
+    let kept: {
+      links?: Array<[string, ChatLink]>;
+      held?: Array<{
+        to: string;
+        note: string;
+        tags?: UserTextTags;
+        link?: ChatLink;
+      }>;
+    } = {};
+    try {
+      kept = JSON.parse(
+        fs.readFileSync(path.join(abacusBotHome(), "chat-replies.json"), "utf8")
+      ) as typeof kept;
+    } catch {
+      return; // None kept.
+    }
+    for (const [turnId, link] of kept.links ?? [])
+      this.chatReplies.set(turnId, link);
+    for (const { to, note, tags, link } of kept.held ?? [])
+      this.heldNotes.set(to, [
+        ...(this.heldNotes.get(to) ?? []),
+        {
+          note,
+          kept: true,
+          ...(tags != null ? { tags } : {}),
+          ...(link != null ? { link } : {}),
+        },
+      ]);
   }
 
   /**
@@ -4602,7 +4669,15 @@ export class ServiceHost {
     // before any send can open a new one, on the app and the hosted host
     // alike: each sink hears it as it hears any close (a chat once its
     // platform is back, a routine run, now that its session is known).
+    this.restoreChatLinks();
+    this.holdingNotes = true;
     this.turnLedger.recover();
+    this.holdingNotes = false;
+    // After start, not inside it: the chats' notes the last run left.
+    setTimeout(() => {
+      for (const sessionId of this.heldNotes.keys())
+        this.releaseConnectedNotes(sessionId);
+    }, 0);
     this.adoptLegacyBotSessions();
     this.botService.adoptChannelBots();
     this.reconcileBotChatWorkspaces();
@@ -5405,8 +5480,12 @@ export class ServiceHost {
           "The account is out of credits, so no chat was started. Tell the user, and do not try again until they have credits."
         );
       const sourceDir = this.sessionDirectory(source.id);
+      // With the chats running one another, chats passing work in one
+      // project share its folder, so each sees the other's changes.
       const base =
-        sourceDir == null ? null : await this.gitService.headCommit(sourceDir);
+        sourceDir == null || this.chatsToolsEnabled(source.id)
+          ? null
+          : await this.gitService.headCommit(sourceDir);
       const location =
         base == null || sourceDir == null
           ? null
@@ -5463,8 +5542,14 @@ export class ServiceHost {
       });
       // The send opened its turn before its first await: its end is told back.
       const briefTurn = this.turnLedger.openTurnId(session.id);
-      if (briefTurn != null && this.chatsToolsEnabled(source.id))
-        this.chatReplies.set(briefTurn, { from: source.id, handOff: true });
+      if (briefTurn != null && this.chatsToolsEnabled(source.id)) {
+        this.chatReplies.set(briefTurn, {
+          from: source.id,
+          to: session.id,
+          handOff: true,
+        });
+        this.saveChatLinks();
+      }
       const sent = await sending;
       if (!sent)
         return await fail("The new chat could not start. Do this here.");
@@ -5572,15 +5657,22 @@ export class ServiceHost {
 
   /**
    * Turns working on another chat's message or a hand-off's brief, by turn
-   * id: the chat that sent it hears how each ends. In memory: a restart
-   * loses a reply still owed, and reading the chat still finds it.
+   * id: the chat that sent it hears how each ends, once, across a restart
+   * too (saveChatLinks).
    */
-  private readonly chatReplies = new Map<
-    string,
-    { from: string; handOff?: true; toldApproval?: boolean }
-  >();
-  /** Per chat: messages it sent other chats since the user's last message there. */
-  private readonly chatMessagesSent = new Map<string, number>();
+  private readonly chatReplies = new Map<string, ChatLink>();
+  /** Per sender and chat ("from>to"): the last message sent, as said. */
+  private readonly lastChatMessage = new Map<string, string>();
+
+  /** `from` waits on a reply from `to`: its message is queued or being worked on. */
+  private replyOwed(from: string, to: string): boolean {
+    return (
+      [...this.chatReplies.values()].some(
+        (link) => link.from === from && link.to === to
+      ) ||
+      (this.heldNotes.get(to) ?? []).some((entry) => entry.link?.from === from)
+    );
+  }
 
   /**
    * The one switch for the user's chats running one another: the four tools
@@ -5689,12 +5781,16 @@ export class ServiceHost {
     const turnId = this.turnLedger.openTurnId(callerSession);
     if (turnId != null && this.chatReplies.has(turnId))
       return { error: ANSWERING_A_CHAT };
-    const sent = this.chatMessagesSent.get(callerSession) ?? 0;
-    if (sent >= CHAT_MESSAGES_MAX)
-      return {
-        error: `This chat sent ${sent} messages to other chats since the user's last message, the most it may. Tell the user where things stand and let them decide.`,
-      };
-    this.chatMessagesSent.set(callerSession, sent + 1);
+    // One message in flight per chat, unless the user asked for this one.
+    if (
+      this.turnLedger.openTurnOpener(callerSession) !== "user" &&
+      this.replyOwed(callerSession, chat.id)
+    )
+      return { error: REPLY_OWED };
+    const said = args.message.replace(/\s+/g, " ").trim();
+    const pair = `${callerSession}>${chat.id}`;
+    if (this.lastChatMessage.get(pair) === said) return { error: SAME_MESSAGE };
+    this.lastChatMessage.set(pair, said);
     this.deliverSessionNote(
       chat.id,
       chatMessageNote(
@@ -5711,10 +5807,7 @@ export class ServiceHost {
           },
         },
       },
-      (opened) => {
-        if (opened != null)
-          this.chatReplies.set(opened, { from: callerSession });
-      }
+      { link: { from: callerSession, to: chat.id } }
     );
     return {
       text: `Sent to ${chatName(chat)}${busy ? "; it is busy, so it gets the message when its current work ends" : ""}. Its reply comes back here as a note by itself: do not check on it or wait for it.`,
@@ -5726,6 +5819,7 @@ export class ServiceHost {
     const link = this.chatReplies.get(record.turnId);
     if (link == null) return;
     this.chatReplies.delete(record.turnId);
+    this.saveChatLinks();
     // A hand-off no agent took: its tool call said so already.
     if (record.kind === "not_started" && link.handOff === true) return;
     let reply: string | null = null;
@@ -5743,7 +5837,9 @@ export class ServiceHost {
         outOfCredits:
           record.error != null && ranOutOfAbacusCredits(record.error),
         ...(record.cause != null ? { cause: record.cause } : {}),
-      })
+      }),
+      undefined,
+      {}
     );
   }
 
@@ -9255,8 +9351,6 @@ export class ServiceHost {
   ): void {
     const opener = turnOpenerOf(message, tags);
     if (opener === "user") {
-      // The user spoke: the chat may message other chats again.
-      this.chatMessagesSent.delete(sessionId);
       // A stale account read (the server's switches) is refreshed for the
       // turns after this one; never waited on, at most every few minutes.
       if ((abacusAccountAgeMs() ?? Infinity) > ACCOUNT_STALE_MS)
