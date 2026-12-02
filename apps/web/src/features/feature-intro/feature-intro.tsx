@@ -27,11 +27,20 @@ interface Intro {
   allowed?: (account: AbacusAccountInfo) => boolean;
   /** It points to the user's own page when they have one (install_app). */
   ownPage?: true;
+  /** Whether its line without a page of theirs may show; absent: always. */
+  generic?: (account: AbacusAccountInfo) => boolean;
 }
 
 /** One intro per launched feature, by the id the account names it with. */
 const INTROS: Record<string, Intro> = {
-  install_app: { copy: "installApp", ownPage: true },
+  install_app: {
+    copy: "installApp",
+    ownPage: true,
+    // Only where they mostly work in chats: a bots-first user is pointed at a
+    // page of theirs, or not at all.
+    generic: (account) =>
+      account.focus === "sessions" || account.focus === "mixed",
+  },
   servers: { copy: "servers", allowed: (account) => account.servers === true },
 };
 
@@ -54,6 +63,8 @@ let shownReported = false;
 
 /** How often a due intro looks again for its place to be free. */
 const IDLE_CHECK_MS = 1500;
+/** With nothing to show yet, how long before it looks for a page again (a new page looks at once). */
+const NOTHING_YET_MS = 60_000;
 /** The newest pages looked at for one to point to. */
 const PAGES_LOOKED_AT = 8;
 
@@ -118,6 +129,18 @@ const newestOwnPage = async (
   return null;
 };
 
+/** Which line a feature's intro shows: the user's own page, its generic line, or none yet. */
+export const introLine = (
+  feature: string,
+  account: AbacusAccountInfo,
+  hasPage: boolean
+): "own" | "generic" | null => {
+  const intro = INTROS[feature];
+  if (intro == null) return null;
+  if (hasPage && intro.ownPage) return "own";
+  return (intro.generic?.(account) ?? true) ? "generic" : null;
+};
+
 const funnel = (client: AppClient, step: FunnelStep, feature: string) =>
   void client.system
     .funnelStep({ step, detail: funnelDetail(feature) })
@@ -148,6 +171,9 @@ export const FeatureIntroHost = () => {
   });
   const feature = account?.feature_intro ?? null;
   const intro = feature == null ? undefined : INTROS[feature];
+  // A page made since it last looked: look again at once.
+  const pages = (artifacts ?? []).filter(isPage);
+  const pagesKey = `${pages.length}:${pages.reduce((newest, row) => (row.updatedAt > newest ? row.updatedAt : newest), "")}`;
 
   const due =
     !up &&
@@ -162,16 +188,23 @@ export const FeatureIntroHost = () => {
     !(system.legacyInstall && prefs.dismissals.newLookSeenAt == null);
 
   useEffect(() => {
-    if (!due || !onChats || feature == null) return;
+    if (!due || !onChats || feature == null || account == null) return;
     let live = true;
     let looking = false;
+    let nextLook = 0;
     const timer = setInterval(() => {
-      if (looking || windowBusy()) return;
+      if (looking || Date.now() < nextLook || windowBusy()) return;
       looking = true;
       void (async () => {
         const page = intro?.ownPage ? await ownPage() : null;
         looking = false;
         if (!live || windowBusy()) return;
+        // Nothing to show this user yet (no page of theirs, no generic line):
+        // it stays due and looks again later.
+        if (introLine(feature, account, page != null) == null) {
+          nextLook = Date.now() + NOTHING_YET_MS;
+          return;
+        }
         clearInterval(timer);
         introStore.setState(() => ({ feature, page }));
       })();
@@ -180,7 +213,7 @@ export const FeatureIntroHost = () => {
       live = false;
       clearInterval(timer);
     };
-  }, [due, onChats, feature, intro]);
+  }, [due, onChats, feature, intro, account, pagesKey]);
 
   return null;
 };
