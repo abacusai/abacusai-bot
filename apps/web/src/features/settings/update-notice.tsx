@@ -91,6 +91,7 @@ export const UpdateNotice = ({
   return (
     <section
       data-slot={`${placement}-update`}
+      data-notice
       className={`${placement === "page" ? "mx-4 mt-3 mb-2 shrink-0" : "mb-2"} ${ready ? "animate-in fade-in-0 slide-in-from-bottom-1 duration-200" : ""}`}
       aria-label={t("phase5.settings.updates")}
     >

@@ -77,6 +77,7 @@ export const BrowserAskHost = () => {
     return (
       <section
         role="status"
+        data-notice
         className="bg-popover text-popover-foreground fixed top-14 right-6 z-50 flex max-w-sm items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg"
       >
         <span>
@@ -123,6 +124,7 @@ export const BrowserAskHost = () => {
       <section
         role="dialog"
         aria-label={askTitle}
+        data-notice
         className="bg-popover text-popover-foreground fixed right-6 bottom-6 z-50 flex max-w-md flex-col gap-3 rounded-xl border p-4 shadow-lg"
       >
         <h2 className="font-semibold">{askTitle}</h2>
@@ -153,6 +155,7 @@ export const BrowserAskHost = () => {
           ? t("sessions.browser.site.title", { site: ask.site })
           : t("sessions.browser.permission")
       }
+      data-notice
       className="bg-popover text-popover-foreground fixed right-6 bottom-6 z-50 flex max-w-md flex-col gap-3 rounded-xl border p-4 shadow-lg"
     >
       <h2 className="font-semibold">
@@ -292,6 +295,7 @@ const ServerFormCard = ({
     <section
       role="dialog"
       aria-label={t("servers.form.title")}
+      data-notice
       className="bg-popover text-popover-foreground fixed right-6 bottom-6 z-50 flex max-h-[80vh] w-96 max-w-[calc(100vw-3rem)] flex-col gap-3 overflow-y-auto rounded-xl border p-4 shadow-lg"
     >
       <h2 className="font-semibold">

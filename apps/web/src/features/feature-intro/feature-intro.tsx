@@ -40,10 +40,17 @@ const INTROS: Record<string, Intro> = {
 /** How often a due intro looks again for the window to be free. */
 const IDLE_CHECK_MS = 1500;
 
-/** Another dialog is up (a welcome, the upgrade, a confirm) or the window is hidden. */
+/**
+ * Another prompt is up, or the window is hidden: a dialog (a welcome, the
+ * upgrade, a confirm), or a notice marked `data-notice` (a corner notice, the
+ * update notice, a card under a reply). The intro waits; it never shows
+ * beside one.
+ */
 const windowBusy = (): boolean =>
   document.visibilityState !== "visible" ||
-  document.querySelector('[role="dialog"], [role="alertdialog"]') != null;
+  document.querySelector(
+    '[role="dialog"], [role="alertdialog"], [data-notice]'
+  ) != null;
 
 export const FeatureIntroCard = ({
   intro,
@@ -121,7 +128,7 @@ export const FeatureIntroHost = () => {
   const { transport } = useAppContext();
   const db = useDb();
   const prefs = usePrefs();
-  const updatedFrom = useSystem().updatedFrom;
+  const system = useSystem();
   const feature = useAccount().data?.feature_intro ?? null;
   const navigate = useAppNavigate();
   // The bots' home and chats, and the sessions': not settings or a library page.
@@ -132,7 +139,9 @@ export const FeatureIntroHost = () => {
 
   const due =
     open == null &&
-    updatedFrom != null &&
+    system.updatedFrom != null &&
+    // The upgrade's new-look notice goes first (new-look.tsx).
+    !(system.legacyInstall && prefs.dismissals.newLookSeenAt == null) &&
     feature != null &&
     INTROS[feature] != null &&
     prefs.dismissals.featureIntroSeen !== feature;

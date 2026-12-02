@@ -65,6 +65,7 @@ export const PairingQueueBanner = ({
   return (
     <aside
       role="status"
+      data-notice
       className="bg-muted fixed right-4 bottom-4 z-40 flex items-center gap-3 rounded-xl border p-3 shadow-sm"
     >
       <p>{t("onboarding.pages.pairing", { platform })}</p>

@@ -134,6 +134,7 @@ export const OfferCardFrame = ({
     <div
       data-slot={slot}
       data-moment={moment}
+      data-notice
       className={cn(
         "relative my-2 flex w-full max-w-[520px] gap-3 rounded-xl border p-3.5 text-sm",
         onClose != null && "pr-9",
