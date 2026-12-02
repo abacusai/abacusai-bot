@@ -11,8 +11,8 @@ import { useTranslation } from "react-i18next";
 import { useCollections, useDb } from "#renderer/data/db";
 import { usePrefs } from "#renderer/data/db/prefs";
 import type { AppClient } from "#renderer/data/transport/types";
-import { artifactTarget, sourceFor } from "#renderer/features/artifacts/data";
 import { installHighlight } from "#renderer/lib/install-highlight";
+import { chatTarget } from "#renderer/lib/navigation/chat-target";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext, useSystem } from "#renderer/lib/use-app-context";
@@ -293,14 +293,8 @@ export const FeatureIntroNotice = ({
     const target =
       page == null
         ? null
-        : artifactTarget(
-            sourceFor(
-              page.row,
-              [...collections.sessions.values()],
-              [...collections.routines.values()],
-              [...collections.bots.values()],
-              [...collections.workspaces.values()]
-            ),
+        : chatTarget(
+            collections.sessions.get(page.row.sessionId),
             page.row.sessionId
           );
     if (page != null && target != null) {

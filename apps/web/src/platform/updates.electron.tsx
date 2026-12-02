@@ -1,4 +1,4 @@
-import { FeatureIntroNotice } from "#renderer/features/feature-intro/feature-intro";
+import { FeatureIntroNotice } from "#renderer/features/feature-intro";
 import {
   ComposerUpdateNotice as ComposerUpdate,
   PageUpdateNotice as PageUpdate,

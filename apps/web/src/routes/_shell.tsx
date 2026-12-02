@@ -14,7 +14,7 @@ import { StatusBanner } from "#renderer/components/status-board";
 import { DEFAULT_PREFS } from "#renderer/data/db/prefs";
 import { ResumeCardReturn } from "#renderer/features/bots/start/resume-card";
 import { BotsGlobals } from "#renderer/features/bots/watcher";
-import { FeatureIntroHost } from "#renderer/features/feature-intro/feature-intro";
+import { FeatureIntroHost } from "#renderer/features/feature-intro";
 import { finishCompletion } from "#renderer/features/onboarding/actions";
 import {
   confirmProvisional,
