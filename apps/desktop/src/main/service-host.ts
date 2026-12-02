@@ -410,6 +410,14 @@ import { nextUptime, probeSite } from "./services/agent-tools/uptime-check";
 import { WebhookRelay } from "./services/agent-tools/webhook-relay";
 import { WebhookService } from "./services/agent-tools/webhook-service";
 import { AguiRelayService } from "./services/agui/relay-service";
+import { agentBrowserRunListener } from "./services/artifact-apps/agent-runs";
+import {
+  appFolders,
+  appsForAgent,
+  installApp,
+  presentPage,
+  openInstalledAppWindow,
+} from "./services/artifact-apps/artifact-apps";
 import {
   botAccounts,
   botCreatedDetail,
@@ -1211,6 +1219,8 @@ export class ServiceHost {
     );
     // What each running turn did, for the success pitch at its close.
     this.onAgentEvent(successPitchListener(this.successPitch));
+    // The agent testing a page that saves data: its test rows are not kept.
+    this.onAgentEvent(agentBrowserRunListener());
   }
 
   /** MCP connects through the web host's own `/mcp/*` routes; null on the desktop. */
@@ -2115,6 +2125,26 @@ export class ServiceHost {
     routineSends: this.routineSends,
     routineDelivery: () => this.deliversRoutineReports(),
     githubFixOffered: () => this.githubFixOffered(),
+    presentPage: async (target, kind, sessionId, keep) =>
+      (
+        await presentPage(
+          target,
+          kind === "tool" ||
+            kind === "game" ||
+            kind === "site" ||
+            kind === "document"
+            ? kind
+            : undefined,
+          sessionId,
+          keep
+        )
+      ).created,
+    listApps: (restore) => appsForAgent(restore),
+    installApp: async (target, sessionId) => {
+      const { id, title } = await installApp(target, sessionId, "agent");
+      openInstalledAppWindow(id, "chat");
+      return { title };
+    },
     servers: (tool, args, callerSession) =>
       this.remoteServers?.call(tool, args, callerSession) ??
       Promise.reject(new Error("Servers are not available here.")),
@@ -6790,6 +6820,11 @@ export class ServiceHost {
    * The directory a session's agent runs in (its worktree, else its local
    * workspace), which its relative paths mean; null for an unknown or remote one.
    */
+  /** The folder a chat works in, or null when it has none here. */
+  workspaceOfSession(sessionId: string): string | null {
+    return this.sessionDirectory(sessionId);
+  }
+
   private sessionDirectory(sessionId: string): string | null {
     const workspaceId =
       this.agentSessionManagerService.get(sessionId)?.workspaceId;
@@ -10596,6 +10631,16 @@ export class ServiceHost {
       // A run may use its own folder without the containment gate asking.
       ...this.routineFolderEnvForSession(sessionId),
       ...this.sponsoredRunEnvForSession(sessionId),
+      // A person's chat in this app may change the apps they kept, in their
+      // own folders: never a chat-app lane (anyone can message those).
+      ...(sessionId != null &&
+      this.platform === "electron" &&
+      !this.laneChannels.has(sessionId) &&
+      !this.agentSessionManagerService.isRoutineSession(sessionId) &&
+      !this.hostedRunSessions.has(sessionId) &&
+      !this.isBotAskSession(sessionId)
+        ? { ABACUSAI_BOT_APP_FOLDERS: appFolders().join(path.delimiter) }
+        : {}),
     };
   }
 

@@ -158,6 +158,39 @@ export interface AppOperations {
   markRendererActivity(): void;
   /** The `abacusaibot://` link waiting for the renderer, once (desktop only). */
   takeOpenLink?(): OpenLink | null;
+  /** Pages installed as apps (artifact-apps.ts); desktop only. */
+  artifactApps?: {
+    list(): Array<{
+      id: string;
+      title: string;
+      installed: boolean;
+      page: string;
+      sessionId: string | null;
+      installedAt: string;
+      updatedAt: string;
+      detached: boolean;
+      kind: "app" | "site";
+      openedAt: string | null;
+    }>;
+    status(
+      target: string,
+      sessionId?: string | null
+    ): Promise<{
+      installable: boolean;
+      appId: string | null;
+      installed: boolean;
+      kind: "app" | "site";
+    }>;
+    install(
+      target: string,
+      sessionId: string | null
+    ): Promise<{ id: string; title: string }>;
+    installKept(id: string): Promise<boolean>;
+    uninstall(id: string): Promise<boolean>;
+    remove(id: string): Promise<boolean>;
+    sendCopy(target: string): Promise<boolean>;
+    open(id: string): void;
+  };
 }
 
 /** The browser runtime's legacy channels, restricted to the main renderer. */

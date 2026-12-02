@@ -71,12 +71,17 @@ export const openChatWithText = (
   sessionId: string | null,
   text: string | null,
   db: Pick<Db, "collections">,
-  navigate: ReturnType<typeof useAppNavigate>
+  navigate: ReturnType<typeof useAppNavigate>,
+  workspaceId?: string
 ): void => {
   if (sessionId == null && text != null) {
     void navigate({
       to: "/sessions/new",
-      search: { prompt: text, offer: `open-link-${crypto.randomUUID()}` },
+      search: {
+        prompt: text,
+        offer: `open-link-${crypto.randomUUID()}`,
+        ...(workspaceId != null && { workspace: workspaceId }),
+      },
       transition: "nav-lateral",
     });
     return;
@@ -114,7 +119,16 @@ export const OpenLinkHost = ({
         return;
       }
       await db.collections.sessions.preload().catch(() => undefined);
-      openChatWithText(link.sessionId, link.draft, db, navigate);
+      // An installed app's folder main just added: the new chat may pick it.
+      if (link.workspaceId != null)
+        await db.collections.workspaces.utils.resync().catch(() => undefined);
+      openChatWithText(
+        link.sessionId,
+        link.draft,
+        db,
+        navigate,
+        link.workspaceId
+      );
     };
     void take();
     followNotice(

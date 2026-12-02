@@ -111,8 +111,37 @@
       }
     },
     {
+      "name": "install_app",
+      "description": "Keep a page you made in this chat on the user's computer as an app: its own window\nand launcher, opening without the bot and offline, with its data kept. The same as\nInstall on the page's row.\n\nCall it only when the user, in this chat, asked to install a page or said yes to\nkeeping it as an app; never on your own. When they ask, any page installs, a site or\ndocument too. Give the page's html path or the URL serve gave it. The result says it\nis installed, or why not in plain words: tell the user that in their language.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "The page's html path, or its served URL."
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "list_my_apps",
+      "description": "The apps the user keeps on this computer (tools and games from any chat, installed or\nnot): title, kind, folder and page, installed, last changed. Call it first when the\nuser asks to change an app, game or tracker they already have (\"my ... app\"),\nbefore looking in folders. If more than one fits, ask which and change nothing yet.\nCall it also when the user asks where an app is or how to open it later: its result says where.\nTo change one, edit the files in its folder (never a copy in this chat's folder), then\npresent it as usual: the app updates, its saved data stays, and Versions in its menu\nswitches back. The bot keeps every version itself, so make no backup copies of its files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "restore": {
+            "type": "string",
+            "description": "The folder of the app you are about to change, when the list says its folder is gone: its newest version is put back there first."
+          }
+        }
+      }
+    },
+    {
       "name": "artifact",
-      "description": "Build a page people can use: a report, dashboard, one-pager, diagram or small working\ntool. It opens beside the chat and the user can share it by link. A short answer stays\nin the chat. Read the artifact-design skill first.\n\nActions:\n  \"create\":  a new page (title, body). `body` is what goes inside <body>; the page's\n             head, palette and rules are added for you.\n  \"edit\":    small changes (slug, edits). Each `old` must appear exactly once.\n  \"restore\": go back to a saved version (slug, version).\n\nEvery action saves a new version and returns the page's path. Hand that path to\npresent_deliverable to show it.",
+      "description": "Build a page people can use: a report, dashboard, one-pager, diagram or small working\ntool. It opens beside the chat and the user can share it by link. A short answer stays\nin the chat. Read the artifact-design skill first.\n\nActions:\n  \"create\":  a new page (title, body). `body` is what goes inside <body>; the page's\n             head, palette and rules are added for you.\n  \"edit\":    small changes (slug, edits). Each `old` must appear exactly once.\n  \"restore\": go back to a saved version (slug, version).\n\nEvery action saves a new version and returns the page's path. Hand that path to\npresent_deliverable to show it.\n\nA page that keeps what people enter (a tracker, ledger, list, planner, a game's\nprogress) saves it with localStorage: read on load, write on every change, keep the\nsame keys across edits. The app keeps it on the user's computer, the same in the\npreview and in the installed app. It starts with no rows: no sample, example or demo\nentries, not even ones dated today; the empty state says how to add the first. Only a\nform's date may start as today.\nNever write where data is kept (\"saved in this browser only\"): the app says that itself.\n\nPresent a page with its kind: tool, game, site, or document (a report, dashboard, one-pager or diagram). For a tool or game the result says how to offer keeping it as an app.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -167,7 +196,7 @@
     },
     {
       "name": "serve",
-      "description": "Serve a directory over http and get back a URL, so a web page you wrote can actually\nbe opened. Static files only: html, css, js, images.\n\nUse it the moment you have written a page the user is meant to look at. `bash` cannot\ndo this: it runs a command to completion, so a dev server started there is killed as\nsoon as it reports being ready, and the URL answers nothing.\n\nThen hand the URL to present_deliverable: that is what opens the preview pane. A URL\nin prose is not previewed and not recorded. The URL opens on this computer only, not\nfrom a phone even on the same Wi-Fi: never offer a local IP or network link. To open\nit on a phone, offer Share on its files card row (a public link), or for a one-file\npage, sending the html file. A page meant to be seen by others is best one html\nfile, its styles and scripts inside.\n\nActions:\n  \"start\": serve a directory (directory). Serving it again returns the same URL.\n  \"stop\":  stop serving one (directory).\n  \"list\":  what is being served right now.",
+      "description": "Serve a directory over http and get back a URL, so a web page you wrote can actually\nbe opened. Static files only: html, css, js, images.\n\nUse it the moment you have written a page the user is meant to look at. `bash` cannot\ndo this: it runs a command to completion, so a dev server started there is killed as\nsoon as it reports being ready, and the URL answers nothing.\n\nThen hand the URL to present_deliverable: that is what opens the preview pane. A URL\nin prose is not previewed and not recorded. The URL opens on this computer only, not\nfrom a phone even on the same Wi-Fi: never offer a local IP or network link. To open\nit on a phone, offer Share on its files card row (a public link), or for a one-file\npage, sending the html file. A page meant to be seen by others is best one html\nfile, its styles and scripts inside.\n\nA page that keeps what people enter (a tracker, ledger, list, planner, a game's\nprogress) saves it with localStorage: read on load, write on every change, keep the\nsame keys across edits. The app keeps it on the user's computer, the same in the\npreview and in the installed app. It starts with no rows: no sample, example or demo\nentries, not even ones dated today; the empty state says how to add the first. Only a\nform's date may start as today.\nNever write where data is kept (\"saved in this browser only\"): the app says that itself.\n\nPresent a page with its kind: tool, game, site, or document (a report, dashboard, one-pager or diagram). For a tool or game the result says how to offer keeping it as an app.\n\nActions:\n  \"start\": serve a directory (directory). Serving it again returns the same URL.\n  \"stop\":  stop serving one (directory).\n  \"list\":  what is being served right now.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -210,6 +239,16 @@
                   "type": "string",
                   "description": "For a translated file: the file it was translated from. Every string is compared with its source (missing, untranslated, broken placeholders or numbers, lines shifted onto another id)."
                 },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "tool",
+                    "game",
+                    "site",
+                    "document"
+                  ],
+                  "description": "This page's own kind when the pages in one call differ (a game and a landing page); else give kind once for the call."
+                },
                 "label": {
                   "type": "string",
                   "description": "Short human name, e.g. \"Q3 deck (PDF)\". Defaults to the file name."
@@ -223,6 +262,16 @@
           "summary": {
             "type": "string",
             "description": "One line about what was produced."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tool",
+              "game",
+              "site",
+              "document"
+            ],
+            "description": "For a web page. Decide from the words of the user's ask (any language), not from what the page can do: \"app\", \"tracker\", \"calculator\", \"tool\" is \"tool\"; \"game\" is \"game\"; \"website\", \"landing page\", \"demo page\", \"page for my shop\", \"portfolio\" is \"site\", even with a cart or a working chat; a report or letter is \"document\". Only when the ask names none of these, look at the page. Pages of different kinds in one call: give each item its own kind."
           }
         },
         "required": [
@@ -524,8 +573,37 @@
       }
     },
     {
+      "name": "install_app",
+      "description": "Keep a page you made in this chat on the user's computer as an app: its own window\nand launcher, opening without the bot and offline, with its data kept. The same as\nInstall on the page's row.\n\nCall it only when the user, in this chat, asked to install a page or said yes to\nkeeping it as an app; never on your own. When they ask, any page installs, a site or\ndocument too. Give the page's html path or the URL serve gave it. The result says it\nis installed, or why not in plain words: tell the user that in their language.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "The page's html path, or its served URL."
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "list_my_apps",
+      "description": "The apps the user keeps on this computer (tools and games from any chat, installed or\nnot): title, kind, folder and page, installed, last changed. Call it first when the\nuser asks to change an app, game or tracker they already have (\"my ... app\"),\nbefore looking in folders. If more than one fits, ask which and change nothing yet.\nCall it also when the user asks where an app is or how to open it later: its result says where.\nTo change one, edit the files in its folder (never a copy in this chat's folder), then\npresent it as usual: the app updates, its saved data stays, and Versions in its menu\nswitches back. The bot keeps every version itself, so make no backup copies of its files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "restore": {
+            "type": "string",
+            "description": "The folder of the app you are about to change, when the list says its folder is gone: its newest version is put back there first."
+          }
+        }
+      }
+    },
+    {
       "name": "artifact",
-      "description": "Build a page people can use: a report, dashboard, one-pager, diagram or small working\ntool. It opens beside the chat and the user can share it by link. A short answer stays\nin the chat. Read the artifact-design skill first.\n\nActions:\n  \"create\":  a new page (title, body). `body` is what goes inside <body>; the page's\n             head, palette and rules are added for you.\n  \"edit\":    small changes (slug, edits). Each `old` must appear exactly once.\n  \"restore\": go back to a saved version (slug, version).\n\nEvery action saves a new version and returns the page's path. Hand that path to\npresent_deliverable to show it.",
+      "description": "Build a page people can use: a report, dashboard, one-pager, diagram or small working\ntool. It opens beside the chat and the user can share it by link. A short answer stays\nin the chat. Read the artifact-design skill first.\n\nActions:\n  \"create\":  a new page (title, body). `body` is what goes inside <body>; the page's\n             head, palette and rules are added for you.\n  \"edit\":    small changes (slug, edits). Each `old` must appear exactly once.\n  \"restore\": go back to a saved version (slug, version).\n\nEvery action saves a new version and returns the page's path. Hand that path to\npresent_deliverable to show it.\n\nA page that keeps what people enter (a tracker, ledger, list, planner, a game's\nprogress) saves it with localStorage: read on load, write on every change, keep the\nsame keys across edits. The app keeps it on the user's computer, the same in the\npreview and in the installed app. It starts with no rows: no sample, example or demo\nentries, not even ones dated today; the empty state says how to add the first. Only a\nform's date may start as today.\nNever write where data is kept (\"saved in this browser only\"): the app says that itself.\n\nPresent a page with its kind: tool, game, site, or document (a report, dashboard, one-pager or diagram). For a tool or game the result says how to offer keeping it as an app.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -580,7 +658,7 @@
     },
     {
       "name": "serve",
-      "description": "Serve a directory over http and get back a URL, so a web page you wrote can actually\nbe opened. Static files only: html, css, js, images.\n\nUse it the moment you have written a page the user is meant to look at. `bash` cannot\ndo this: it runs a command to completion, so a dev server started there is killed as\nsoon as it reports being ready, and the URL answers nothing.\n\nThen hand the URL to present_deliverable: that is what opens the preview pane. A URL\nin prose is not previewed and not recorded. The URL opens on this computer only, not\nfrom a phone even on the same Wi-Fi: never offer a local IP or network link. To open\nit on a phone, offer Share on its files card row (a public link), or for a one-file\npage, sending the html file. A page meant to be seen by others is best one html\nfile, its styles and scripts inside.\n\nActions:\n  \"start\": serve a directory (directory). Serving it again returns the same URL.\n  \"stop\":  stop serving one (directory).\n  \"list\":  what is being served right now.",
+      "description": "Serve a directory over http and get back a URL, so a web page you wrote can actually\nbe opened. Static files only: html, css, js, images.\n\nUse it the moment you have written a page the user is meant to look at. `bash` cannot\ndo this: it runs a command to completion, so a dev server started there is killed as\nsoon as it reports being ready, and the URL answers nothing.\n\nThen hand the URL to present_deliverable: that is what opens the preview pane. A URL\nin prose is not previewed and not recorded. The URL opens on this computer only, not\nfrom a phone even on the same Wi-Fi: never offer a local IP or network link. To open\nit on a phone, offer Share on its files card row (a public link), or for a one-file\npage, sending the html file. A page meant to be seen by others is best one html\nfile, its styles and scripts inside.\n\nA page that keeps what people enter (a tracker, ledger, list, planner, a game's\nprogress) saves it with localStorage: read on load, write on every change, keep the\nsame keys across edits. The app keeps it on the user's computer, the same in the\npreview and in the installed app. It starts with no rows: no sample, example or demo\nentries, not even ones dated today; the empty state says how to add the first. Only a\nform's date may start as today.\nNever write where data is kept (\"saved in this browser only\"): the app says that itself.\n\nPresent a page with its kind: tool, game, site, or document (a report, dashboard, one-pager or diagram). For a tool or game the result says how to offer keeping it as an app.\n\nActions:\n  \"start\": serve a directory (directory). Serving it again returns the same URL.\n  \"stop\":  stop serving one (directory).\n  \"list\":  what is being served right now.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -623,6 +701,16 @@
                   "type": "string",
                   "description": "For a translated file: the file it was translated from. Every string is compared with its source (missing, untranslated, broken placeholders or numbers, lines shifted onto another id)."
                 },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "tool",
+                    "game",
+                    "site",
+                    "document"
+                  ],
+                  "description": "This page's own kind when the pages in one call differ (a game and a landing page); else give kind once for the call."
+                },
                 "label": {
                   "type": "string",
                   "description": "Short human name, e.g. \"Q3 deck (PDF)\". Defaults to the file name."
@@ -636,6 +724,16 @@
           "summary": {
             "type": "string",
             "description": "One line about what was produced."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tool",
+              "game",
+              "site",
+              "document"
+            ],
+            "description": "For a web page. Decide from the words of the user's ask (any language), not from what the page can do: \"app\", \"tracker\", \"calculator\", \"tool\" is \"tool\"; \"game\" is \"game\"; \"website\", \"landing page\", \"demo page\", \"page for my shop\", \"portfolio\" is \"site\", even with a cart or a working chat; a report or letter is \"document\". Only when the ask names none of these, look at the page. Pages of different kinds in one call: give each item its own kind."
           }
         },
         "required": [

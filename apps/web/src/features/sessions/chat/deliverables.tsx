@@ -11,6 +11,7 @@ import {
   DeliverablesCard,
   resolveWorkspacePath,
 } from "#renderer/components/file-preview";
+import { InstallAppRowButton } from "#renderer/components/file-preview/install-app-button";
 import { LookRowButton } from "#renderer/components/file-preview/look-row-button";
 import {
   SaveAllButton,
@@ -64,6 +65,8 @@ export const deliverablesAfter = (
 
 export interface SessionDeliverablesOptions {
   workspaceRoot: string | null;
+  /** The chat the card is in: an app installed from it can be edited there. */
+  sessionId?: string;
   /** Open a file (absolute) in the right-panel preview. */
   onOpenFile(absPath: string): void;
   /** Open a URL in the panel's browser tab. */
@@ -79,6 +82,8 @@ export const sessionDeliverablesCard = (
 ): ReactNode => {
   const resolve = (path: string): string =>
     resolveWorkspacePath(path, options.workspaceRoot);
+  // What the agent said each page is: the card's own rows carry only paths.
+  const kinds = new Map(items.map((item) => [item.path, item.kind]));
   return (
     <DeliverablesCard
       items={items}
@@ -102,7 +107,13 @@ export const sessionDeliverablesCard = (
         />
       }
       rowAction={(item) =>
-        item.isUrl ? null : (
+        item.isUrl ? (
+          <InstallAppRowButton
+            target={item.path}
+            sessionId={options.sessionId ?? null}
+            kind={kinds.get(item.path)}
+          />
+        ) : (
           <>
             <SaveRowButton
               path={resolve(item.path)}
@@ -110,6 +121,11 @@ export const sessionDeliverablesCard = (
             />
             <LookRowButton path={resolve(item.path)} />
             <ShareRowButton path={resolve(item.path)} />
+            <InstallAppRowButton
+              target={resolve(item.path)}
+              sessionId={options.sessionId ?? null}
+              kind={kinds.get(item.path)}
+            />
           </>
         )
       }

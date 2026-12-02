@@ -14,6 +14,7 @@ import { promisify } from "node:util";
 
 import { GATEWAY_SERVER_NAME } from "@abacus-ai/connectors/registry";
 
+import { inAppFolder } from "./allowed-paths.js";
 import { prepareEditContent } from "./edit-content.js";
 import { resolveEdit, spliceRanges } from "./edit-resolve.js";
 import { EXIT_PLAN_TOOL_NAME } from "./exit-plan-tool.js";
@@ -813,7 +814,8 @@ function writeTarget(
   const inside =
     landing != null &&
     (isInside(resolved, options.cwd) ||
-      options.allowedWritePaths.some((dir) => isInside(resolved, dir)));
+      options.allowedWritePaths.some((dir) => isInside(resolved, dir)) ||
+      inAppFolder(resolved));
 
   return { requested, resolved, inside };
 }
@@ -934,7 +936,8 @@ function gateRead(tool: ToolRequest, options: GateOptions): Gate {
     return (
       resolved == null ||
       (!isInside(resolved, options.cwd) &&
-        !options.allowedReadPaths.some((dir) => isInside(resolved, dir)))
+        !options.allowedReadPaths.some((dir) => isInside(resolved, dir)) &&
+        !inAppFolder(resolved))
     );
   });
 

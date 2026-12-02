@@ -18,3 +18,25 @@ export const allowedPathsFromEnv = (
     .filter((entry) => entry.length > 0 && path.isAbsolute(entry))
     .map((entry) => path.resolve(entry));
 };
+
+/**
+ * The user's kept and installed apps' folders (or the page alone, when the app
+ * is one page), so a chat other than the one that made an app can change it:
+ * the app updates from its folder. Never `node_modules` or a dot folder in it.
+ */
+export const APP_FOLDERS_ENV = "ABACUSAI_BOT_APP_FOLDERS";
+
+export const inAppFolder = (
+  resolved: string,
+  env: NodeJS.ProcessEnv = process.env
+): boolean =>
+  allowedPathsFromEnv({ [ALLOWED_PATHS_ENV]: env[APP_FOLDERS_ENV] }).some(
+    (folder) => {
+      const rel = path.relative(folder, resolved);
+      if (rel === "") return true;
+      if (rel.startsWith("..") || path.isAbsolute(rel)) return false;
+      return !rel
+        .split(path.sep)
+        .some((part) => part === "node_modules" || part.startsWith("."));
+    }
+  );

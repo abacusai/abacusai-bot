@@ -38,24 +38,102 @@ const FILE_CHECK = [
   "workbook, unfilled blanks) is listed. A translated strings file is compared with its",
   "source: give translatedFrom. Fix what it lists before you call the work done.",
 ].join("\n");
+/** The app backs a page's localStorage with a store on disk (artifact-apps/store.ts). */
+const KEEPS_DATA = [
+  "A page that keeps what people enter (a tracker, ledger, list, planner, a game's",
+  "progress) saves it with localStorage: read on load, write on every change, keep the",
+  "same keys across edits. The app keeps it on the user's computer, the same in the",
+  "preview and in the installed app. It starts with no rows: no sample, example or demo",
+  "entries, not even ones dated today; the empty state says how to add the first. Only a",
+  "form's date may start as today.",
+  'Never write where data is kept ("saved in this browser only"): the app says that itself.',
+].join("\n");
+
+/**
+ * The agent says what a page is when it presents it; for a tool or game,
+ * present_deliverable's result asks for the one-line install offer (a tool
+ * result is followed far more reliably than a hint). Sites and documents keep Share.
+ */
+const OFFER_APP =
+  "Present a page with its kind: tool, game, site, or document (a report, dashboard, one-pager or diagram). For a tool or game the result says how to offer keeping it as an app.";
+
+const offersApp = (channel: ChannelCapabilities): boolean =>
+  channel.pane && !toChat(channel);
+
 export const DELIVERABLES_TOOLS: ToolDefinition[] = [
+  {
+    name: "install_app",
+    toolsets: "always",
+    description: [
+      "Keep a page you made in this chat on the user's computer as an app: its own window",
+      "and launcher, opening without the bot and offline, with its data kept. The same as",
+      "Install on the page's row.",
+      "",
+      "Call it only when the user, in this chat, asked to install a page or said yes to",
+      "keeping it as an app; never on your own. When they ask, any page installs, a site or",
+      "document too. Give the page's html path or the URL serve gave it. The result says it",
+      "is installed, or why not in plain words: tell the user that in their language.",
+    ].join("\n"),
+    inputSchema: {
+      type: "object",
+      properties: {
+        target: {
+          type: "string",
+          description: "The page's html path, or its served URL.",
+        },
+      },
+      required: ["target"],
+    },
+    offeredTo: offersApp,
+    run: (host, args, callerSession) => host.installApp(args, callerSession),
+  },
+  {
+    name: "list_my_apps",
+    toolsets: "always",
+    description: [
+      "The apps the user keeps on this computer (tools and games from any chat, installed or",
+      "not): title, kind, folder and page, installed, last changed. Call it first when the",
+      'user asks to change an app, game or tracker they already have ("my ... app"),',
+      "before looking in folders. If more than one fits, ask which and change nothing yet.",
+      "Call it also when the user asks where an app is or how to open it later: its result says where.",
+      "To change one, edit the files in its folder (never a copy in this chat's folder), then",
+      "present it as usual: the app updates, its saved data stays, and Versions in its menu",
+      "switches back. The bot keeps every version itself, so make no backup copies of its files.",
+    ].join("\n"),
+    inputSchema: {
+      type: "object",
+      properties: {
+        restore: {
+          type: "string",
+          description:
+            "The folder of the app you are about to change, when the list says its folder is gone: its newest version is put back there first.",
+        },
+      },
+    },
+    offeredTo: offersApp,
+    run: (host, args, callerSession) => host.listMyApps(args, callerSession),
+  },
   {
     name: "artifact",
     toolsets: "always",
-    description: [
-      "Build a page people can use: a report, dashboard, one-pager, diagram or small working",
-      "tool. It opens beside the chat and the user can share it by link. A short answer stays",
-      "in the chat. Read the artifact-design skill first.",
-      "",
-      "Actions:",
-      '  "create":  a new page (title, body). `body` is what goes inside <body>; the page\'s',
-      "             head, palette and rules are added for you.",
-      '  "edit":    small changes (slug, edits). Each `old` must appear exactly once.',
-      '  "restore": go back to a saved version (slug, version).',
-      "",
-      "Every action saves a new version and returns the page's path. Hand that path to",
-      "present_deliverable to show it.",
-    ].join("\n"),
+    description: (channel) =>
+      [
+        "Build a page people can use: a report, dashboard, one-pager, diagram or small working",
+        "tool. It opens beside the chat and the user can share it by link. A short answer stays",
+        "in the chat. Read the artifact-design skill first.",
+        "",
+        "Actions:",
+        '  "create":  a new page (title, body). `body` is what goes inside <body>; the page\'s',
+        "             head, palette and rules are added for you.",
+        '  "edit":    small changes (slug, edits). Each `old` must appear exactly once.',
+        '  "restore": go back to a saved version (slug, version).',
+        "",
+        "Every action saves a new version and returns the page's path. Hand that path to",
+        "present_deliverable to show it.",
+        "",
+        KEEPS_DATA,
+        ...(offersApp(channel) ? ["", OFFER_APP] : []),
+      ].join("\n"),
     inputSchema: {
       type: "object",
       properties: {
@@ -113,6 +191,9 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
               "page, sending the html file. A page meant to be seen by others is best one html",
               "file, its styles and scripts inside.",
             ]),
+        "",
+        KEEPS_DATA,
+        ...(offersApp(channel) ? ["", OFFER_APP] : []),
         "",
         "Actions:",
         '  "start": serve a directory (directory). Serving it again returns the same URL.',
@@ -209,6 +290,16 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
                   "For a translated file: the file it was translated from. Every string is compared with its " +
                   "source (missing, untranslated, broken placeholders or numbers, lines shifted onto another id).",
               },
+              ...(offersApp(channel)
+                ? {
+                    kind: {
+                      type: "string",
+                      enum: ["tool", "game", "site", "document"],
+                      description:
+                        "This page's own kind when the pages in one call differ (a game and a landing page); else give kind once for the call.",
+                    },
+                  }
+                : {}),
               label: {
                 type: "string",
                 description:
@@ -222,6 +313,16 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
           type: "string",
           description: "One line about what was produced.",
         },
+        ...(offersApp(channel)
+          ? {
+              kind: {
+                type: "string",
+                enum: ["tool", "game", "site", "document"],
+                description:
+                  'For a web page. Decide from the words of the user\'s ask (any language), not from what the page can do: "app", "tracker", "calculator", "tool" is "tool"; "game" is "game"; "website", "landing page", "demo page", "page for my shop", "portfolio" is "site", even with a cart or a working chat; a report or letter is "document". Only when the ask names none of these, look at the page. Pages of different kinds in one call: give each item its own kind.',
+              },
+            }
+          : {}),
       },
       required: ["items"],
     }),

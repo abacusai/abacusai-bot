@@ -93,6 +93,9 @@ const SERVER_TOOLS_REASON =
 
 /** The built-in tools the phone does not get, each with why. */
 export const PHONE_EXCLUDED_MCP_TOOLS: Readonly<Record<string, string>> = {
+  install_app:
+    "an app is kept on the desktop computer, asked for in its own chat there",
+  list_my_apps: "an app is changed on the desktop computer, in a chat there",
   server_list: SERVER_TOOLS_REASON,
   server_add: SERVER_TOOLS_REASON,
   server_run: SERVER_TOOLS_REASON,
@@ -244,6 +247,9 @@ const NO_OUTPUT = "a run's only output is its answer to its owner";
 
 /** The built-in tools an unattended run never gets, each with why. */
 export const UNATTENDED_EXCLUDED_TOOLS: Readonly<Record<string, string>> = {
+  install_app: "only after the user says yes in the chat, never unattended",
+  list_my_apps:
+    "an app is changed when the user asks in a chat, never unattended",
   server_list: SERVER_TOOLS_REASON,
   server_add: SERVER_TOOLS_REASON,
   server_run: SERVER_TOOLS_REASON,

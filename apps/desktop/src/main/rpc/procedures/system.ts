@@ -106,6 +106,65 @@ export const systemRouter = impl.system.router({
     requireMainRenderer(context);
     return context.deps.app.takeOpenLink?.() ?? null;
   }),
+  artifactApps: {
+    list: impl.system.artifactApps.list.handler(
+      ({ context }) => context.deps.app.artifactApps?.list() ?? []
+    ),
+    status: impl.system.artifactApps.status.handler(
+      async ({ input, context }) =>
+        (await context.deps.app.artifactApps?.status(
+          input.target,
+          input.sessionId ?? null
+        )) ?? {
+          installable: false,
+          appId: null,
+          installed: false,
+          kind: "site" as const,
+        }
+    ),
+    install: impl.system.artifactApps.install.handler(
+      async ({ input, context }) => {
+        requireMainRenderer(context);
+        const apps = context.deps.app.artifactApps;
+        if (!apps) throw forbidden("Installing apps needs the desktop app.");
+        return await apps.install(input.target, input.sessionId);
+      }
+    ),
+    uninstall: impl.system.artifactApps.uninstall.handler(
+      async ({ input, context }) => {
+        requireMainRenderer(context);
+        return (
+          (await context.deps.app.artifactApps?.uninstall(input.id)) ?? false
+        );
+      }
+    ),
+    installKept: impl.system.artifactApps.installKept.handler(
+      async ({ input, context }) => {
+        requireMainRenderer(context);
+        return (
+          (await context.deps.app.artifactApps?.installKept(input.id)) ?? false
+        );
+      }
+    ),
+    remove: impl.system.artifactApps.remove.handler(
+      async ({ input, context }) => {
+        requireMainRenderer(context);
+        return (await context.deps.app.artifactApps?.remove(input.id)) ?? false;
+      }
+    ),
+    sendCopy: impl.system.artifactApps.sendCopy.handler(
+      async ({ input, context }) => {
+        requireMainRenderer(context);
+        const apps = context.deps.app.artifactApps;
+        if (!apps) throw forbidden("Saving a copy needs the desktop app.");
+        return { saved: await apps.sendCopy(input.target) };
+      }
+    ),
+    open: impl.system.artifactApps.open.handler(({ input, context }) => {
+      requireMainRenderer(context);
+      context.deps.app.artifactApps?.open(input.id);
+    }),
+  },
   funnelStep: impl.system.funnelStep.handler(({ input, context }) => {
     if (input.once === true)
       context.deps.app.reportFunnelStep(input.step, input.detail, true);

@@ -121,6 +121,23 @@ import { publishToWindowViews } from "./rpc/window-events";
 import { ServiceHost } from "./service-host";
 import { revivePreview } from "./services/agent-tools/served-previews";
 import { isSiteExport } from "./services/agent-tools/site-pack";
+import {
+  appStatus,
+  artifactAppLinkId,
+  artifactAppLinkInArgv,
+  flushAllStores,
+  appsList,
+  deleteApp,
+  installApp,
+  installKeptApp,
+  sendCopy,
+  isPagePreviewUrl,
+  openInstalledAppWindow,
+  relabelAppWindows,
+  servePageStore,
+  startInstalledApps,
+  uninstallApp,
+} from "./services/artifact-apps/artifact-apps";
 import { ElectronBrowserRuntime } from "./services/browser/electron-browser-runtime";
 import type { BrowserRuntimeWindow } from "./services/browser/electron-browser-runtime";
 import {
@@ -639,7 +656,9 @@ async function createWindow(restored?: RecreatedWindowState) {
   // Set before a silent update restart of a hidden window, so the relaunch
   // stays hidden instead of popping over the user's work.
   const startHiddenAfterUpdate =
-    restored !== undefined ? !restored.visible : consumeRelaunchHidden();
+    (restored !== undefined ? !restored.visible : consumeRelaunchHidden()) ||
+    // Started from an installed app's launcher: only its window shows.
+    takeStartHiddenForApp();
 
   const { width: screenWidth, height: screenHeight } =
     screen.getPrimaryDisplay().workAreaSize;
@@ -1083,7 +1102,20 @@ async function createWindow(restored?: RecreatedWindowState) {
       delete params.preload;
       delete params.nodeintegration;
       delete params.nodeintegrationinsubframes;
+      // A page the agent made gets only its saved data, the same store its
+      // installed app uses (artifact-apps.ts).
+      if (isPagePreviewUrl(params.src ?? "")) {
+        webPreferences.preload = join(
+          import.meta.dirname,
+          "../preload/index.cjs"
+        );
+        webPreferences.additionalArguments = ["--abacus-window=artifact-app"];
+        webPreferences.sandbox = true;
+      }
     });
+    contents.on("did-attach-webview", (_event, webview) =>
+      servePageStore(webview)
+    );
 
     // A reload of the live renderer must dispose its browser views first, or
     // crash recovery leaks hidden Chromium pages with no owner. Only the live
@@ -1260,7 +1292,10 @@ const PICKED_FILE_MIME: Record<string, string> = {
  * Electron's default menu does; the Window menu keeps its role too, which is
  * how macOS lists the open windows in it. Quit asks first when work runs.
  */
-function updateApplicationMenu(): void {
+function updateApplicationMenu(
+  /** macOS: the focused installed app's menu, shown as "App". */
+  appItems: Electron.MenuItemConstructorOptions[] | null = null
+): void {
   app.setAboutPanelOptions({
     applicationName: APP_DISPLAY_NAME,
     applicationVersion: app.getVersion(),
@@ -1348,6 +1383,9 @@ function updateApplicationMenu(): void {
           },
         ],
       },
+      ...(appItems
+        ? [{ label: nativeT("installedAppMenu"), submenu: appItems }]
+        : []),
       {
         label: nativeT("file"),
         submenu: [{ role: "close", label: nativeT("close") }],
@@ -1371,8 +1409,10 @@ function updateApplicationMenu(): void {
 /** Loads the app's language for native words and relabels the menu when it changed. */
 async function applyNativeLanguage(): Promise<void> {
   try {
-    if (await setNativeLanguage(appLanguage(prefsStore.get().language).ui))
+    if (await setNativeLanguage(appLanguage(prefsStore.get().language).ui)) {
       updateApplicationMenu();
+      relabelAppWindows();
+    }
   } catch (error) {
     console.error(
       "[i18n] native language failed; keeping the current one",
@@ -1758,6 +1798,16 @@ const appOperations: AppOperations = {
   loginItem: createLoginItem(app),
 
   takeOpenLink: () => openLinks.take(),
+  artifactApps: {
+    list: () => appsList(),
+    status: (target, sessionId) => appStatus(target, sessionId),
+    install: (target, sessionId) => installApp(target, sessionId),
+    installKept: (id) => installKeptApp(id),
+    uninstall: (id) => uninstallApp(id),
+    remove: (id) => deleteApp(id),
+    sendCopy: (target) => sendCopy({ page: target }),
+    open: (id) => void openInstalledAppWindow(id, "chat"),
+  },
 
   markRendererActivity() {
     lastRendererActivity = Date.now();
@@ -1957,6 +2007,49 @@ function revealOnRelaunch(): void {
     void app.dock.show();
   revealMainWindow();
 }
+// An installed artifact app's launcher (artifact-apps.ts): its own window,
+// and the main window stays as it was (hidden when the app was not open).
+// On macOS the launcher's link comes as open-url, not in argv; before the
+// main window exists it is a cold start, opened once that window is made.
+let launchedApp = artifactAppLinkInArgv(process.argv);
+let mainWindowStarted = false;
+let startHiddenForApp = launchedApp != null;
+function takeStartHiddenForApp(): boolean {
+  const hidden = startHiddenForApp;
+  startHiddenForApp = false;
+  return hidden;
+}
+function startApps(): void {
+  startInstalledApps({
+    workspaceOf: (sessionId) =>
+      workspaceServiceHost.workspaceOfSession(sessionId),
+    funnel: (step, detail) => {
+      if (isFunnelStep(step)) reportFunnelStep(step, funnelDetail(detail));
+    },
+    openChat: (sessionId) =>
+      receiveOpenLink(
+        `abacusaibot://open?session=${encodeURIComponent(sessionId)}&src=app_edit`
+      ),
+    newChat: (dir, draft) =>
+      void workspaceServiceHost.addWorkspace(dir).then((added) =>
+        openLinks.open({
+          sessionId: null,
+          draft,
+          src: "app_edit",
+          ...(added.workspaceId != null && { workspaceId: added.workspaceId }),
+        })
+      ),
+    appMenu: (items) => updateApplicationMenu(items),
+    // The last app window closed with the main window hidden: quit, as
+    // closing the main window does on Windows and Linux.
+    onAllClosed: () => {
+      if (process.platform !== "darwin" && !aliveMainWindow()?.isVisible())
+        app.quit();
+    },
+    changed: () => emitBusChannel("system", { type: "installed-apps-changed" }),
+  });
+  app.on("will-quit", flushAllStores);
+}
 const openLinks = new OpenLinkInbox({
   reveal: revealOnRelaunch,
   announce: () => emitBusChannel("system", { type: "open-link" }),
@@ -1976,6 +2069,14 @@ function onSecondInstance(
   _workingDirectory: string,
   data: unknown
 ): void {
+  const appId = artifactAppLinkInArgv(argv);
+  if (appId != null) {
+    if ((data as { retry?: unknown } | null)?.retry !== true)
+      void app
+        .whenReady()
+        .then(() => openInstalledAppWindow(appId, "launcher"));
+    return;
+  }
   revealOnRelaunch();
   if ((data as { retry?: unknown } | null)?.retry !== true)
     receiveOpenLink(openLinkInArgv(argv));
@@ -1983,6 +2084,17 @@ function onSecondInstance(
 // macOS, before `whenReady` too: a link can be what launched the app.
 app.on("open-url", (event, url) => {
   event.preventDefault();
+  const appId = artifactAppLinkId(url);
+  if (appId != null) {
+    if (!mainWindowStarted) {
+      launchedApp = appId;
+      startHiddenForApp = true;
+    } else
+      void app
+        .whenReady()
+        .then(() => openInstalledAppWindow(appId, "launcher"));
+    return;
+  }
   receiveOpenLink(url);
 });
 if (gotSingleInstanceLock) {
@@ -2212,8 +2324,14 @@ app
       console.error("[experience] runtime failed to initialize", error);
     }
   })
-  .then(() => createWindow())
+  .then(() => {
+    startApps();
+    mainWindowStarted = true;
+    return createWindow();
+  })
   .then(async () => {
+    if (launchedApp != null && !openInstalledAppWindow(launchedApp, "launcher"))
+      revealMainWindow();
     updateService.checkForUpdatesOnStartup();
 
     app.on("activate", function () {

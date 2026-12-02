@@ -132,6 +132,7 @@ import {
 } from "../agent-tools/served-previews";
 import { listServed, htmlPagesIn } from "../agent-tools/static-server";
 import { renderTodos, readTodos, setTodos } from "../agent-tools/todo-store";
+import type { AgentApp } from "../artifact-apps/artifact-apps";
 import {
   askLogLine,
   askStartedText,
@@ -383,6 +384,30 @@ export interface McpAgentToolsServerOptions {
   routineDelivery?: () => boolean;
   /** Phone fixes of what the GitHub watcher found are on (`github_fix` is listed). */
   githubFixOffered?: () => boolean;
+  /**
+   * Installs a page (path or local URL) as an app and opens its window, as
+   * the row's button does; throws the reason, in the user's words.
+   */
+  installApp?: (
+    target: string,
+    sessionId: string | null
+  ) => Promise<{ title: string }>;
+  /**
+   * A page was presented with this kind: noted (the one answer to tool or site
+   * for its row and list_my_apps), and a tool or game kept when `keep`. True
+   * when this call kept it: the install offer comes then, once per app.
+   */
+  presentPage?: (
+    target: string,
+    kind: string | undefined,
+    sessionId: string | null,
+    keep: boolean
+  ) => Promise<boolean>;
+  /**
+   * Every kept app; `restore` puts back the folder of the one about to change.
+   * The asking chat may change any of them: its rows show them from now on.
+   */
+  listApps?: (restore?: string) => AgentApp[];
   /** The server_* tools (services/servers): the result text, or a refusal. */
   servers?: (
     tool: string,
@@ -837,6 +862,9 @@ const printedSourceOf = async (file: string): Promise<string | null> => {
     : null;
 };
 
+const isPageItem = (item: { target: string; isUrl: boolean }): boolean =>
+  item.isUrl ? isLoopbackUrl(item.target) : /\.html?$/i.test(item.target);
+
 export class McpAgentToolsServer extends McpHttpServer {
   constructor(private readonly options: McpAgentToolsServerOptions) {
     // listChanged: a platform's tools appear the moment it connects, and
@@ -876,6 +904,8 @@ export class McpAgentToolsServer extends McpHttpServer {
             ? ROUTINE_EDITOR_TOOLS.has(definition.name)
             : this.isListedTool(definition, enabled, forBot, callerSession) &&
               this.reachesCaller(definition, callerSession) &&
+              (!("offeredTo" in definition) ||
+                definition.offeredTo?.(channel) !== false) &&
               // Only a bot with requests to follow up gets the follow-up
               // tools: every listed tool costs every turn.
               (!BOT_REQUEST_FOLLOW_UPS.has(definition.name) ||
@@ -2111,12 +2141,81 @@ export class McpAgentToolsServer extends McpHttpServer {
     return outcome ?? "sent";
   }
 
-  /**
-   * The end-of-turn handover, as a markdown list so each deliverable is
-   * clickable; the only record of a file written by `bash`. Missing files are
-   * named and an empty result is an error: a success with nothing behind it
-   * is worse than a failure the model can correct.
-   */
+  /** `install_app`: only in the app's own chat, after the user said yes. */
+  async installApp(
+    args: Record<string, unknown>,
+    callerSession?: string
+  ): Promise<ToolResult> {
+    const target = String(args.target ?? "").trim();
+    if (target.length === 0)
+      return this.err("target is required: the page's html path or its URL.");
+    if (
+      this.options.installApp == null ||
+      this.options.requireSession?.() === true ||
+      !this.channelFor(callerSession).pane
+    )
+      return this.err(
+        "Installing works only in a chat in the desktop app, where the page's row has Install."
+      );
+    try {
+      const { title } = await this.options.installApp(
+        /^https?:\/\//i.test(target)
+          ? target
+          : this.resolveOutputPath(target, callerSession),
+        callerSession ?? null
+      );
+      return this.ok(
+        `Installed "${title}": it is open in its own window and in the computer's apps (Start menu, Applications, the app launcher). It opens without the bot, and its data stays on this computer. Tell the user in one line, in their language.`
+      );
+    } catch (error) {
+      return this.err(
+        `Not installed: ${(error as Error)?.message || "it could not be installed."} Tell the user this in their language.`
+      );
+    }
+  }
+
+  listMyApps(
+    args: Record<string, unknown>,
+    callerSession?: string
+  ): ToolResult {
+    if (this.options.listApps == null || !this.channelFor(callerSession).pane)
+      return this.err("The user's apps are listed only in the desktop app.");
+    const restore = String(args.restore ?? "").trim();
+    const apps = this.options.listApps(
+      restore.length > 0 ? restore : undefined
+    );
+    if (apps.length === 0)
+      return this.ok("The user keeps no apps on this computer yet.");
+    return this.ok(
+      [
+        ...apps.map((app) =>
+          [
+            `- ${app.title} (${app.kind === "app" ? "tool or game" : "site or document"}${app.installed ? ", installed" : ", kept, not installed"}; last changed ${app.changedAt})`,
+            `  folder: ${app.folder}`,
+            `  page: ${app.entry}`,
+            ...(app.restored
+              ? [
+                  "  Its folder was gone: the app's newest version was put back there.",
+                ]
+              : []),
+            ...(app.problem != null
+              ? [`  Cannot be changed: ${app.problem}.`]
+              : []),
+          ].join("\n")
+        ),
+        `Where the user finds them: an installed app has its own icon (${
+          process.platform === "win32"
+            ? "Start menu, folder AbacusAI Bot apps, and the desktop"
+            : process.platform === "darwin"
+              ? "Applications, folder AbacusAI Bot apps; Spotlight finds it"
+              : "the system's app menu"
+        }) and opens without the bot. Every app, installed or not, is on the bot's Artifacts page, whose ... menu has Open, Install or Uninstall, and Delete; an open app's window has the same in its right-click menu. Clearing this chat or the app's folder does not remove it: the bot keeps its code. Install is for this computer only: for a phone or another person, Share on the page in this chat gives a link that opens anywhere, and Send a copy (in those menus) one file; neither carries the user's saved data. Say only these places.`,
+        "If the user's words fit more than one of these, ask which one, in their language, and change nothing until they answer.",
+        "Change an app by editing its files in place. The bot keeps every version itself and Versions in its menu switches back, so make no backup or copy of its files.",
+      ].join("\n")
+    );
+  }
+
   async serve(
     args: Record<string, unknown>,
     callerSession?: string
@@ -2241,6 +2340,12 @@ export class McpAgentToolsServer extends McpHttpServer {
     }
   }
 
+  /**
+   * The end-of-turn handover, as a markdown list so each deliverable is
+   * clickable; the only record of a file written by `bash`. Missing files are
+   * named and an empty result is an error: a success with nothing behind it
+   * is worse than a failure the model can correct.
+   */
   async presentDeliverable(
     args: Record<string, unknown>,
     callerSession?: string
@@ -2252,7 +2357,12 @@ export class McpAgentToolsServer extends McpHttpServer {
         "At least one item is required, each with a path or an http(s) URL."
       );
 
-    let valid: Array<{ label: string; target: string; isUrl: boolean }> = [];
+    let valid: Array<{
+      label: string;
+      target: string;
+      isUrl: boolean;
+      kind?: string;
+    }> = [];
     const missing: string[] = [];
     const unanswered: string[] = [];
     const checked: string[] = [];
@@ -2307,6 +2417,9 @@ export class McpAgentToolsServer extends McpHttpServer {
           label.length > 0 ? label : isUrl ? target : path.basename(target),
         target,
         isUrl,
+        ...(["tool", "game", "site", "document"].includes(String(item.kind))
+          ? { kind: String(item.kind) }
+          : {}),
       });
     }
 
@@ -2384,6 +2497,25 @@ export class McpAgentToolsServer extends McpHttpServer {
     // files card. A bot's turn opens nothing: a document jumping open over
     // the user's unrelated work reads as the app misbehaving.
     const forBot = this.isBotCaller(callerSession);
+    // A tool or game is kept now, before the pane shows it: what the user
+    // enters in the preview is saved with the app from the first row.
+    let keptNow = false;
+    if (!forBot && channel.pane && this.options.presentPage != null)
+      for (const page of valid.filter(isPageItem)) {
+        const kept = await this.options
+          .presentPage(
+            page.target,
+            page.kind ??
+              (typeof args.kind === "string" ? args.kind : undefined),
+            callerSession ?? null,
+            unanswered.length === 0
+          )
+          .catch((error: unknown) => {
+            console.warn("[present] not kept:", (error as Error)?.message);
+            return false;
+          });
+        keptNow ||= kept;
+      }
     const pane =
       !forBot && channel.pane
         ? await this.openInPane(first.target, callerSession)
@@ -2420,6 +2552,24 @@ export class McpAgentToolsServer extends McpHttpServer {
       );
     if (checked.length > 0) lines.push("", "Checked:", ...checked);
     lines.push(...problemLines);
+    if (!forBot && channel.pane && unanswered.length === 0 && keptNow)
+      lines.push(
+        "",
+        "End your reply with one line, in the user's language, offering to keep it on their computer as an app (its own window, opens offline, data kept), before any other question. Call install_app only if they say yes."
+      );
+    // Pages with no kind are never kept: say so, or a tool shown next to a
+    // site ("a game and a landing page") silently is not one.
+    if (
+      !forBot &&
+      channel.pane &&
+      this.options.presentPage != null &&
+      args.kind == null &&
+      valid.some((item) => isPageItem(item) && item.kind == null)
+    )
+      lines.push(
+        "",
+        "No kind was given, so no page was kept as an app. Present them again with kind (each item's own kind when they differ)."
+      );
     // The files card and the artifacts ledger read these, not the arguments.
     lines.push("", ...valid.map((item) => artifactPathLine(item.target)));
 

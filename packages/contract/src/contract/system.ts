@@ -57,6 +57,8 @@ export type SystemEvent =
       type: "notification-clicked";
       metadata: NotificationMetadata;
     }
+  /** A page was installed as an app or uninstalled: install buttons ask again. */
+  | { type: "installed-apps-changed" }
   /** An `abacusaibot://` link is waiting: `takeOpenLink` hands it over. */
   | { type: "open-link" }
   /** A quit met running work, or its wait changed; see `quitGuard`. */
@@ -200,6 +202,78 @@ export const system = {
    * there is none or another caller took it.
    */
   takeOpenLink: mutation.input(NoInput).output(type<OpenLink | null>()),
+  /**
+   * Apps the agent made in a chat (a served URL, an html file): a tool or game
+   * is kept (its own copy and data) when presented; "Install as app" adds a
+   * launcher entry. Each opens in a window of its own. Desktop only.
+   */
+  artifactApps: {
+    list: query.input(NoInput).output(
+      type<
+        Array<{
+          id: string;
+          title: string;
+          installed: boolean;
+          page: string;
+          sessionId: string | null;
+          installedAt: string;
+          updatedAt: string;
+          detached: boolean;
+          /** A tool or game ("app"), or a site or document. */
+          kind: "app" | "site";
+          /** When its own window last opened, or null: never. */
+          openedAt: string | null;
+        }>
+      >()
+    ),
+    /** Whether a presented page (URL or path) can be installed, and its app's id when it is kept or installed. */
+    status: query
+      .input(
+        v.object({
+          target: v.pipe(v.string(), v.nonEmpty()),
+          /** The row's chat: a row from a chat that never knew the app here shows none. */
+          sessionId: v.optional(v.nullable(v.string())),
+        })
+      )
+      .output(
+        type<{
+          installable: boolean;
+          appId: string | null;
+          /** It has launchers (not only kept). */
+          installed: boolean;
+          /** "app": a tool or game (keeps data, draws, animates); "site": a page to read. */
+          kind: "app" | "site";
+        }>()
+      ),
+    /** Installs it, or returns the app it already is. */
+    install: mutation
+      .input(
+        v.object({
+          target: v.pipe(v.string(), v.nonEmpty()),
+          sessionId: v.nullable(v.pipe(v.string(), v.maxLength(200))),
+        })
+      )
+      .output(type<{ id: string; title: string }>()),
+    /** Gives a kept app its launchers; false when there is no such app. */
+    installKept: mutation
+      .input(v.object({ id: v.pipe(v.string(), v.regex(/^[a-f0-9]{16}$/)) }))
+      .output(type<boolean>()),
+    /** Removes the launchers (the app stays kept); asks first, false when cancelled. */
+    uninstall: mutation
+      .input(v.object({ id: v.pipe(v.string(), v.regex(/^[a-f0-9]{16}$/)) }))
+      .output(type<boolean>()),
+    /** Removes a kept or installed app; asks first (and about its data), false when cancelled. */
+    remove: mutation
+      .input(v.object({ id: v.pipe(v.string(), v.regex(/^[a-f0-9]{16}$/)) }))
+      .output(type<boolean>()),
+    /** Saves the page as one html file, without its data, where the user picks. */
+    sendCopy: mutation
+      .input(v.object({ target: v.pipe(v.string(), v.nonEmpty()) }))
+      .output(type<{ saved: boolean }>()),
+    open: mutation
+      .input(v.object({ id: v.pipe(v.string(), v.regex(/^[a-f0-9]{16}$/)) }))
+      .output(type<void>()),
+  },
   /** First-run milestones; fire-and-forget. */
   funnelStep: mutation
     .input(

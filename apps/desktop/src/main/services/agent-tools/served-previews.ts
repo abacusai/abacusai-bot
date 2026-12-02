@@ -143,3 +143,37 @@ export const previewDirectory = (url: string): string | null => {
     null
   );
 };
+
+/** The folder `serve` is serving on `url`'s loopback port right now, or null. */
+export const servedDirectoryNow = (url: string): string | null => {
+  if (!isLoopbackUrl(url)) return null;
+  const port = Number(new URL(url).port);
+  return listServed().find((served) => served.port === port)?.directory ?? null;
+};
+
+/**
+ * Whether `url` is a page `serve` is serving right now: a static server over
+ * the agent's own folder, on loopback. The agent's browser may open it to
+ * check its own work, whether or not the user wrote the address.
+ */
+export const isServedNow = (url: string): boolean =>
+  servedDirectoryNow(url) != null;
+
+/**
+ * The URL a folder `serve` is serving right now shows `file` at (the deepest
+ * such folder), or null: where the chat preview may have kept its rows.
+ */
+export const servedUrlOf = (file: string): string | null => {
+  const at = path.resolve(file);
+  const served = listServed()
+    .filter((s) => at.startsWith(`${path.resolve(s.directory)}${path.sep}`))
+    .sort((a, b) => b.directory.length - a.directory.length)[0];
+  if (served == null) return null;
+  const rel = path
+    .relative(path.resolve(served.directory), at)
+    .split(path.sep)
+    .map(encodeURIComponent)
+    .join("/");
+  // The served URL's own host: the preview's storage is per origin.
+  return new URL(rel, `${new URL(served.url).origin}/`).href;
+};

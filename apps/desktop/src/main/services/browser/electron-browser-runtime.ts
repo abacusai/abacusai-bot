@@ -34,6 +34,7 @@ import {
 
 import { publishIpcEvent } from "#main/rpc/emit";
 
+import { servePageStore } from "../artifact-apps/artifact-apps";
 import { sameSite } from "../vault/site";
 import {
   BrowserRuntimeRegistry,
@@ -908,10 +909,23 @@ export class ElectronBrowserRuntime {
         focusOnNavigation: false,
         // Chromium's PDF viewer is a plugin.
         ...(localFile != null && { plugins: true }),
+        // A page the agent made (an html file here, or a folder `serve`
+        // put on this computer) gets its saved data, the same store as its
+        // installed app (artifact-apps.ts), and nothing else. The preload
+        // does nothing on any other origin, and main hands a store only to
+        // a top frame whose URL is such a page; an imported profile's tabs
+        // never get it.
+        ...((localFile != null
+          ? /\.html?$/i.test(localFile.file)
+          : options?.profileId == null) && {
+          preload: path.join(import.meta.dirname, "../preload/index.cjs"),
+          additionalArguments: ["--abacus-window=artifact-app"],
+        }),
       },
     });
     if (localFile != null)
       this.lockToLocalFile(view, localFile, partitionSession);
+    servePageStore(view.webContents, localFile == null);
     view.setBounds(PARKED_BOUNDS);
     this.park(view);
     this.currentLease.set(view, lease);
