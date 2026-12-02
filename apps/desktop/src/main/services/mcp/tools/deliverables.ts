@@ -42,7 +42,9 @@ const FILE_CHECK = [
 const KEEPS_DATA = [
   "A page that keeps what people enter (a tracker, ledger, list, planner, a game's",
   "progress) saves it with localStorage: read on load, write on every change, keep the",
-  "same keys across edits. The app keeps it on the user's computer, the same in the",
+  "same keys across edits. Change a saved record in place; never rebuild it from only the",
+  "fields this page knows, because an older version of the app may run on the same data.",
+  "The app keeps it on the user's computer, the same in the",
   "preview and in the installed app. It starts with no rows: no sample, example or demo",
   "entries, not even ones dated today; the empty state says how to add the first. Only a",
   "form's date may start as today.",
