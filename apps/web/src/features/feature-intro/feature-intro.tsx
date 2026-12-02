@@ -74,6 +74,15 @@ const isPage = (row: ArtifactRow): boolean =>
     ? /\.html?$/i.test(row.location)
     : /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(row.location);
 
+/** A page's file name as a name: "tip-calculator.html" is "Tip calculator". */
+const nameOfFile = (title: string): string => {
+  const name = title
+    .replace(/\.html?$/i, "")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
 /** The newest tool or game page the agent made that is not installed yet, if any. */
 const newestOwnPage = async (
   client: AppClient,
@@ -88,11 +97,23 @@ const newestOwnPage = async (
       .status({ target: row.location, sessionId: row.sessionId })
       .catch(() => null);
     if (
-      status?.installable === true &&
-      !status.installed &&
-      status.kind !== "site"
+      status?.installable !== true ||
+      status.installed ||
+      status.kind === "site"
     )
-      return { title: row.title, location: row.location, row };
+      continue;
+    // Its app's name when it is kept (the page's <title>, as its launcher will say).
+    const kept =
+      status.appId == null
+        ? undefined
+        : (await client.system.artifactApps.list({}).catch(() => [])).find(
+            (app) => app.id === status.appId
+          );
+    return {
+      title: kept?.title || nameOfFile(row.title),
+      location: row.location,
+      row,
+    };
   }
   return null;
 };
