@@ -95,12 +95,26 @@ const nameOfFile = (title: string): string => {
 };
 
 /** The newest tool or game page the agent made that is not installed yet, if any. */
+/**
+ * A page made before the update the intro is due from: one made since got
+ * the agent's own offer in the reply that made it (OFFER_APP and its Next
+ * card), so the notice would only repeat it.
+ */
+const madeBefore = (madeAt: string, dueSince: number): boolean =>
+  Date.parse(madeAt) < dueSince;
+
 const newestOwnPage = async (
   client: AppClient,
-  rows: readonly ArtifactRow[]
+  rows: readonly ArtifactRow[],
+  dueSince: number
 ): Promise<OwnPage | null> => {
   const pages = rows
-    .filter((row) => isPage(row) && row.sessionId !== "")
+    .filter(
+      (row) =>
+        isPage(row) &&
+        row.sessionId !== "" &&
+        madeBefore(row.createdAt, dueSince)
+    )
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, PAGES_LOOKED_AT);
   for (const row of pages) {
@@ -133,11 +147,14 @@ const newestOwnPage = async (
 export const introLine = (
   feature: string,
   account: AbacusAccountInfo,
-  hasPage: boolean
+  /** When the user's page was made, if they have one. */
+  pageMadeAt: string | null,
+  dueSince: number
 ): "own" | "generic" | null => {
   const intro = INTROS[feature];
   if (intro == null) return null;
-  if (hasPage && intro.ownPage) return "own";
+  if (pageMadeAt != null && intro.ownPage && madeBefore(pageMadeAt, dueSince))
+    return "own";
   return (intro.generic?.(account) ?? true) ? "generic" : null;
 };
 
@@ -162,7 +179,7 @@ export const FeatureIntroHost = () => {
   const artifacts = useLiveQuery(useCollections().artifacts).data;
   // The latest rows, read when it is time to point to one.
   const ownPage = useEffectEvent(() =>
-    newestOwnPage(transport.client, artifacts ?? [])
+    newestOwnPage(transport.client, artifacts ?? [], system.introDueSince ?? 0)
   );
   const up = useSelector(introStore, (showing) => showing != null);
   // The bots' home and chats, and the sessions': not settings or a library page.
@@ -201,7 +218,14 @@ export const FeatureIntroHost = () => {
         if (!live || windowBusy()) return;
         // Nothing to show this user yet (no page of theirs, no generic line):
         // it stays due and looks again later.
-        if (introLine(feature, account, page != null) == null) {
+        if (
+          introLine(
+            feature,
+            account,
+            page?.row.createdAt ?? null,
+            system.introDueSince ?? 0
+          ) == null
+        ) {
           nextLook = Date.now() + NOTHING_YET_MS;
           return;
         }
@@ -213,7 +237,7 @@ export const FeatureIntroHost = () => {
       live = false;
       clearInterval(timer);
     };
-  }, [due, onChats, feature, intro, account, pagesKey]);
+  }, [due, onChats, feature, intro, account, pagesKey, system.introDueSince]);
 
   return null;
 };
