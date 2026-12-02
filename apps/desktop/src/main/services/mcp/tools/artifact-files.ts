@@ -226,7 +226,7 @@ export const artifactDocument = (
 <style>${ARTIFACT_STYLE}${faceCss}${script != null ? scriptStyle(script.font) : ""}</style>
 </head>
 <body>
-${body}
+${/\bclass\s*=\s*["'][^"']*\bpage\b/.test(body) ? body : `<main class="page">\n${body}\n</main>`}
 </body>
 </html>
 `;
