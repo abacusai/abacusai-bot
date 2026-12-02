@@ -112,8 +112,10 @@ overrides:
   # Packaging (@electron/universal) and the coding agent's package filters:
   # globparts amplification (GHSA-g3hv-75wg-m249). Both call only minimatch(),
   # which 11 keeps.
-  "minimatch@9": ^11.0.1
-  "minimatch@10": ^11.0.1
+  "minimatch@9": ^11.0.7
+  "minimatch@10": ^11.0.7
+  # Quadratic compile time for long wildcard patterns (GHSA-cf2h-pxjq-68xw).
+  "minimatch@11": ^11.0.7
   # exceljs calls only uuid's v4(); 11 still ships CommonJS (GHSA-w5hq-g745-h8pq).
   "uuid@8": ^11.1.1
   # transformers.js runs Whisper in the renderer on onnxruntime-web; its Node
@@ -123,6 +125,12 @@ overrides:
   # exceljs's streaming reader, which the agent's bundle stubs out
   # (src/modules/unzipper-stub.cjs): two of its dependencies ship no license.
   "exceljs>unzipper": "-"
+  # December 2026 audit: unbounded pong responses (GHSA-37g9-w4hg-h9qr), via
+  # @google/genai.
+  "ws@8": ^8.23.0
+  # node-gyp (electron-builder, packaging only): the November and December
+  # symlink, PAX and extraction advisories, fixed only in 8.
+  "tar@7": ^8.0.0
 
 minimumReleaseAgeExclude:
   # Pinned exact in apps/desktop, so the age gate could only block that one
