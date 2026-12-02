@@ -13,6 +13,11 @@ export interface SystemInfo {
   legacyComposerDrafts?: Record<string, string>;
   /** Upgraded from the old renderer (1.0.85 or earlier). */
   legacyInstall: boolean;
+  /**
+   * The version this launch updated from: set only on the first launch after
+   * an update, never on a fresh install. Absent from an older main.
+   */
+  updatedFrom?: string | null;
   platform: string;
   /**
    * The OS's preferred languages, in order (absent from an older main): what

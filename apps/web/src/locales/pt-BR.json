@@ -6063,5 +6063,14 @@
       "port": "A porta é um número de 1 a 65535.",
       "invalid": "Confira os campos e tente de novo."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Peça uma ferramenta simples e toque em {{button}}. Ela ganha janela e atalho próprios, como qualquer outro app.",
+      "starter": "Crie um rastreador de hábitos simples que eu possa guardar como app",
+      "title": "Novidade: guarde como app o que o agente cria"
+    },
+    "notNow": "Agora não",
+    "tryIt": "Experimentar"
   }
 }

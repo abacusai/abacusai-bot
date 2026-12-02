@@ -252,6 +252,8 @@ export const PREFS_GROUP_ENTRIES = {
     routeLlmSwitched: v.boolean(),
     /** The upgrade's new-look notice, dismissed. */
     newLookSeenAt: NullableTimestamp,
+    /** The feature whose intro was shown on this install, once (feature-intro.tsx). */
+    featureIntroSeen: v.nullable(v.string()),
     /** The agent told the user, once, where routines run 24/7. */
     routinesAlwaysOnToldAt: NullableTimestamp,
     /** The Routines page's 24/7 card, dismissed. */

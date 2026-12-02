@@ -6063,5 +6063,14 @@
       "port": "Le port est un nombre de 1 à 65535.",
       "invalid": "Vérifiez les champs et réessayez."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Demandez un petit outil, puis touchez {{button}}. Il aura sa propre fenêtre et son raccourci, comme n'importe quelle app.",
+      "starter": "Crée-moi un suivi d'habitudes simple que je peux garder comme app",
+      "title": "Nouveau : gardez ce que l'agent crée sous forme d'app"
+    },
+    "notNow": "Plus tard",
+    "tryIt": "Essayer"
   }
 }

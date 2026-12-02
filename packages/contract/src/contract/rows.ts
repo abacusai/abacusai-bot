@@ -251,6 +251,7 @@ export interface PrefsRow {
     routeLlmNudgeAt: number | null;
     routeLlmSwitched: boolean;
     newLookSeenAt: number | null;
+    featureIntroSeen: string | null;
     routinesAlwaysOnToldAt: number | null;
     routinesAlwaysOnCardAt: number | null;
     routinesMissedSeenAt: number | null;

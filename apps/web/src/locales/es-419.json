@@ -6063,5 +6063,14 @@
       "port": "El puerto es un número del 1 al 65535.",
       "invalid": "Revisa los campos e inténtalo de nuevo."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Pide una herramienta sencilla y toca {{button}}. Tendrá su propia ventana y su ícono, como cualquier otra app.",
+      "starter": "Hazme un registro de hábitos sencillo que pueda guardar como app",
+      "title": "Nuevo: guarda como app lo que crea el agente"
+    },
+    "notNow": "Ahora no",
+    "tryIt": "Probar"
   }
 }

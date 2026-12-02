@@ -88,6 +88,8 @@ export interface AppOperations {
   botHome(): string;
   /** Upgraded from the old renderer, as found at launch. */
   legacyInstall(): boolean;
+  /** The version this launch updated from; null unless it is the first after an update. */
+  updatedFrom(): string | null;
   restartApp(): void;
   /** Desktop only: the quit asked about running work (quit-guard.ts). */
   quitGuard?: {

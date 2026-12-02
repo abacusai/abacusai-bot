@@ -6063,5 +6063,14 @@
       "port": "De poort is een getal van 1 tot 65535.",
       "invalid": "Controleer de velden en probeer het opnieuw."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Vraag om een kleine tool en tik dan op {{button}}. Hij krijgt een eigen venster en snelkoppeling, net als elke andere app.",
+      "starter": "Maak een eenvoudige gewoontetracker voor me die ik als app kan bewaren",
+      "title": "Nieuw: bewaar wat de agent bouwt als app"
+    },
+    "notNow": "Niet nu",
+    "tryIt": "Probeer het"
   }
 }

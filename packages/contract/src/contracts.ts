@@ -1745,6 +1745,11 @@ export interface AbacusAccountInfo {
    * tools, Settings → Servers). Absent from older servers: off.
    */
   servers?: boolean;
+  /**
+   * The feature whose intro to show this user now ("install_app"), until it
+   * was shown once; null when none. Absent from older servers: none.
+   */
+  feature_intro?: string | null;
   /** The daily streak of a new free account; absent or null when the platform offers none today. */
   streak?: AbacusStreak | null;
   /**

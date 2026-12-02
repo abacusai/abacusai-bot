@@ -6063,5 +6063,14 @@
       "port": "La porta è un numero da 1 a 65535.",
       "invalid": "Controlla i campi e riprova."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Chiedi un piccolo strumento, poi tocca {{button}}. Avrà una sua finestra e una sua icona, come qualsiasi altra app.",
+      "starter": "Creami un semplice tracker delle abitudini da tenere come app",
+      "title": "Novità: tieni come app ciò che crea l'agente"
+    },
+    "notNow": "Non ora",
+    "tryIt": "Prova"
   }
 }

@@ -6063,5 +6063,14 @@
       "port": "Port adalah angka dari 1 sampai 65535.",
       "invalid": "Periksa isian lalu coba lagi."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Minta alat kecil, lalu ketuk {{button}}. Alat itu punya jendela dan pintasan sendiri, seperti aplikasi lainnya.",
+      "starter": "Buatkan pelacak kebiasaan sederhana yang bisa kusimpan sebagai aplikasi",
+      "title": "Baru: simpan buatan agen sebagai aplikasi"
+    },
+    "notNow": "Nanti saja",
+    "tryIt": "Coba"
   }
 }

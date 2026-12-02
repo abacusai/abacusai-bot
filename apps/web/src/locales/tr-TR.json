@@ -6063,5 +6063,14 @@
       "port": "Bağlantı noktası 1 ile 65535 arasında bir sayıdır.",
       "invalid": "Alanları kontrol edip yeniden deneyin."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Küçük bir araç isteyin, sonra {{button}} düğmesine dokunun. Diğer uygulamalar gibi kendi penceresi ve kısayolu olur.",
+      "starter": "Bana uygulama olarak saklayabileceğim basit bir alışkanlık takipçisi yap",
+      "title": "Yeni: Ajanın yaptığını uygulama olarak saklayın"
+    },
+    "notNow": "Şimdi değil",
+    "tryIt": "Dene"
   }
 }

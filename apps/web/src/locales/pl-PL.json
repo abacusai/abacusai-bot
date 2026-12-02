@@ -6271,5 +6271,14 @@
       "port": "Port to liczba od 1 do 65535.",
       "invalid": "Sprawdź pola i spróbuj ponownie."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Poproś o małe narzędzie i dotknij {{button}}. Dostanie własne okno i skrót, jak każda inna aplikacja.",
+      "starter": "Zrób mi prosty tracker nawyków, który zachowam jako aplikację",
+      "title": "Nowość: zachowaj jako aplikację to, co zbuduje agent"
+    },
+    "notNow": "Nie teraz",
+    "tryIt": "Wypróbuj"
   }
 }

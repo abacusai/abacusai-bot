@@ -26,6 +26,8 @@ import type {
 import {
   funnelDetail,
   isFunnelStep,
+  featureAccountStep,
+  featureIntroAccountStep,
   onboardingOfferAccountStep,
 } from "@abacus-ai/contract/funnel";
 import { THEME_FILE_MAX_BYTES } from "@abacus-ai/contract/look";
@@ -181,7 +183,11 @@ import { logStore, RETENTION_DAYS } from "./services/diagnostics/log-store";
 import { buildZip, type ZipFile } from "./services/diagnostics/zip-write";
 import { fetchAbacusAccount } from "./services/providers/abacus";
 import { abacusAppHost } from "./services/providers/abacus-host";
-import { reportOnboardingOffer } from "./services/providers/abacus-upgrade";
+import {
+  reportFeatureIntro,
+  reportFeatureStep,
+  reportOnboardingOffer,
+} from "./services/providers/abacus-upgrade";
 import {
   readAccountState,
   forgetAccount,
@@ -197,6 +203,7 @@ import {
   registerAppScheme,
 } from "./services/updates/experience/runtime";
 import type { ExperienceRuntime } from "./services/updates/experience/runtime";
+import { readUpdatedFrom } from "./services/updates/launch-version";
 import { consumeRelaunchHidden } from "./services/updates/relaunch-hidden";
 import { UpdateService } from "./services/updates/update-service";
 import { saveCopies } from "./services/workspace/save-copy";
@@ -250,6 +257,8 @@ const legacyInstall = detectLegacyInstall(
   app.getPath("userData"),
   abacusBotHome()
 );
+/** Before the migrations too: they stamp this version on a fresh install. */
+const updatedFrom = readUpdatedFrom(abacusBotHome(), app.getVersion());
 
 /** What CI greps for to know the app started; packaged-startup.test.ts pins it. */
 const SMOKE_TEST_READY = "[smoke] main process ready";
@@ -1611,6 +1620,7 @@ const appOperations: AppOperations = {
   homeDir: () => os.homedir(),
   botHome: () => abacusBotHome(),
   legacyInstall: () => legacyInstall,
+  updatedFrom: () => updatedFrom,
 
   // Relaunch after adding skills so new agent processes load them at startup.
   // Asks first like any quit the user starts; relaunches once it goes.
@@ -1638,6 +1648,13 @@ const appOperations: AppOperations = {
     // the offer is counted per account, and they carry nothing but the step.
     const offerStep = onboardingOfferAccountStep(step);
     if (offerStep != null) reportOnboardingOffer(offerStep);
+    // So are a feature intro's: the platform shows each one once per account.
+    const introStep = featureIntroAccountStep(step);
+    if (introStep != null) reportFeatureIntro(funnelDetail(detail), introStep);
+    // And a launched feature's use, counted per account (counts, no names).
+    const use = featureAccountStep(step);
+    if (use != null)
+      reportFeatureStep(use.feature, use.step, funnelDetail(detail));
     // The website's prompt was run or passed over: the account lets go of it,
     // whatever the diagnostics toggle, so no other install runs it again.
     if (step === "website_prompt_run" || step === "website_prompt_skipped")

@@ -6063,5 +6063,14 @@
       "port": "Der Port ist eine Zahl von 1 bis 65535.",
       "invalid": "Prüfe die Felder und versuche es erneut."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "body": "Bitte um ein kleines Tool und tippe dann auf {{button}}. Es bekommt ein eigenes Fenster und ein Startsymbol, wie jede andere App.",
+      "starter": "Bau mir einen einfachen Gewohnheits-Tracker, den ich als App behalten kann",
+      "title": "Neu: Was der Agent baut, als App behalten"
+    },
+    "notNow": "Nicht jetzt",
+    "tryIt": "Ausprobieren"
   }
 }
