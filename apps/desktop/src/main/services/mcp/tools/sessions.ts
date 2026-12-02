@@ -34,6 +34,7 @@ const HAND_OFF_SESSION: ToolDefinition = {
       ...(host.myChats === true
         ? [
             "When its turn ends, its reply comes back to you here as a note by itself: do not check on it or wait for it.",
+            "Chats you start cannot message each other or you: you pass each result on yourself (the tester's bug list to the builder, the fix back to the tester), so never brief a chat to message another one.",
           ]
         : []),
     ].join("\n"),
