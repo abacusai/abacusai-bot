@@ -21,6 +21,7 @@
       "defaultMode": "legacy",
       "dismissals.creditThresholdCards": "legacy",
       "dismissals.deliverableOffer": "legacy",
+      "dismissals.featureIntroSeen": "legacy",
       "dismissals.freePlanSeenAt": "legacy",
       "dismissals.keepRunningCards": "legacy",
       "dismissals.newLookSeenAt": "legacy",
@@ -109,6 +110,7 @@
       "dismissals": {
         "creditThresholdCards": {},
         "deliverableOffer": null,
+        "featureIntroSeen": null,
         "freePlanSeenAt": null,
         "keepRunningCards": {},
         "newLookSeenAt": null,
