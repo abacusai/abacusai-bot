@@ -5452,6 +5452,8 @@ export class ServiceHost {
       reserved +
       handOffs.filter(
         (session) =>
+          // A chat still being started already counts in reserved.
+          !this.handOffsStarting.has(session.id) &&
           this.sessionTurnStateService.get(session.workspaceId, session.id)
             .isBusy
       ).length;
@@ -5501,6 +5503,7 @@ export class ServiceHost {
           continuedFrom: { sessionId: source.id, kind: "handoff" },
         }
       );
+      this.handOffsStarting.add(session.id);
       if (base != null) {
         const made = await this.materializeSessionWorktree({
           workspaceId: session.workspaceId,
@@ -5556,6 +5559,7 @@ export class ServiceHost {
       started = true;
       return { sessionId: session.id, sharedFolder: base == null };
     } finally {
+      if (session != null) this.handOffsStarting.delete(session.id);
       const left = (this.handOffsReserved.get(source.id) ?? 1) - 1;
       if (left > 0) this.handOffsReserved.set(source.id, left);
       else this.handOffsReserved.delete(source.id);
@@ -7860,6 +7864,7 @@ export class ServiceHost {
   private readonly hostedRunSessions = new Set<string>();
   /** Per source chat: hand-offs still being set up, each holding a working slot. */
   private readonly handOffsReserved = new Map<string, number>();
+  private readonly handOffsStarting = new Set<string>();
   /** Per source chat: how many hand-offs its open turn has started. */
   private readonly handOffTurns = new Map<
     string,
