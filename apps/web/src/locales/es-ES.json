@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Guardado en este ordenador · copia de seguridad diaria",
     "installedAppLastBackup": "Última copia de seguridad: {{time}}",
     "installedAppNoBackupYet": "Aún no hay copia de seguridad: se hace cuando haya datos",
-    "installedAppChangesNotice": "Cambia cuando se lo pides al agente; Deshacer en el menú",
+    "installedAppChangesNotice": "Cambia cuando se lo pides al agente; Versiones en el menú",
     "installedAppCopyMenu": "Enviar una copia (un archivo)…",
     "installedAppCopyTitle": "Guardar una copia (un archivo, sin tus datos)",
     "installedAppCopyTooBig": "Esta página ocupa más de 25 MB como un solo archivo, así que no se puede guardar como copia.",

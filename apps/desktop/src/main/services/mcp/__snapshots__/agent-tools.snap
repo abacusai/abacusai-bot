@@ -128,7 +128,7 @@
     },
     {
       "name": "list_my_apps",
-      "description": "The apps the user keeps on this computer (tools and games from any chat, installed or\nnot): title, kind, folder and page, installed, last changed. Call it first when the\nuser asks to change an app, game or tracker they already have (\"my ... app\"),\nbefore looking in folders. If more than one fits, ask which and change nothing yet.\nCall it also when the user asks where an app is or how to open it later: its result says where.\nTo change one, edit the files in its folder (never a copy in this chat's folder), then\npresent it as usual: the app updates, its saved data stays, and Undo in its menu goes\nback. The bot keeps every version itself, so make no backup copies of its files.",
+      "description": "The apps the user keeps on this computer (tools and games from any chat, installed or\nnot): title, kind, folder and page, installed, last changed. Call it first when the\nuser asks to change an app, game or tracker they already have (\"my ... app\"),\nbefore looking in folders. If more than one fits, ask which and change nothing yet.\nCall it also when the user asks where an app is or how to open it later: its result says where.\nTo change one, edit the files in its folder (never a copy in this chat's folder), then\npresent it as usual: the app updates, its saved data stays, and Versions in its menu\nswitches back. The bot keeps every version itself, so make no backup copies of its files.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -478,7 +478,7 @@
     },
     {
       "name": "list_my_apps",
-      "description": "The apps the user keeps on this computer (tools and games from any chat, installed or\nnot): title, kind, folder and page, installed, last changed. Call it first when the\nuser asks to change an app, game or tracker they already have (\"my ... app\"),\nbefore looking in folders. If more than one fits, ask which and change nothing yet.\nCall it also when the user asks where an app is or how to open it later: its result says where.\nTo change one, edit the files in its folder (never a copy in this chat's folder), then\npresent it as usual: the app updates, its saved data stays, and Undo in its menu goes\nback. The bot keeps every version itself, so make no backup copies of its files.",
+      "description": "The apps the user keeps on this computer (tools and games from any chat, installed or\nnot): title, kind, folder and page, installed, last changed. Call it first when the\nuser asks to change an app, game or tracker they already have (\"my ... app\"),\nbefore looking in folders. If more than one fits, ask which and change nothing yet.\nCall it also when the user asks where an app is or how to open it later: its result says where.\nTo change one, edit the files in its folder (never a copy in this chat's folder), then\npresent it as usual: the app updates, its saved data stays, and Versions in its menu\nswitches back. The bot keeps every version itself, so make no backup copies of its files.",
       "inputSchema": {
         "type": "object",
         "properties": {

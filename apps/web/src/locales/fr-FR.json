@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Enregistré sur cet ordinateur · sauvegardé chaque jour",
     "installedAppLastBackup": "Dernière sauvegarde : {{time}}",
     "installedAppNoBackupYet": "Pas encore de sauvegarde : elle se fait dès qu'il y a des données",
-    "installedAppChangesNotice": "Change quand tu le demandes à l'agent ; Annuler dans le menu",
+    "installedAppChangesNotice": "Change quand tu le demandes à l'agent ; Versions dans le menu",
     "installedAppCopyMenu": "Envoyer une copie (un fichier)…",
     "installedAppCopyTitle": "Enregistrer une copie (un fichier, sans tes données)",
     "installedAppCopyTooBig": "Cette page dépasse 25 Mo en un seul fichier, elle ne peut donc pas être enregistrée en copie.",

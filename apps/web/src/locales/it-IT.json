@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Salvato su questo computer · backup giornaliero",
     "installedAppLastBackup": "Ultimo backup: {{time}}",
     "installedAppNoBackupYet": "Nessun backup ancora: viene creato quando ci sono dati",
-    "installedAppChangesNotice": "Cambia quando lo chiedi all'agente; Annulla nel menu",
+    "installedAppChangesNotice": "Cambia quando lo chiedi all'agente; Versioni nel menu",
     "installedAppCopyMenu": "Invia una copia (un file)…",
     "installedAppCopyTitle": "Salva una copia (un file, senza i tuoi dati)",
     "installedAppCopyTooBig": "Questa pagina supera i 25 MB come file unico, quindi non si può salvare come copia.",

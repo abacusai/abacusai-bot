@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "このコンピューターに保存 · 毎日バックアップ",
     "installedAppLastBackup": "最終バックアップ: {{time}}",
     "installedAppNoBackupYet": "バックアップはまだありません。データが入ると作成されます",
-    "installedAppChangesNotice": "エージェントに頼むと変わります・元に戻すはメニューから",
+    "installedAppChangesNotice": "エージェントに頼むと変わります・バージョンはメニューから",
     "installedAppCopyMenu": "コピーを送る（1ファイル）…",
     "installedAppCopyTitle": "コピーを保存（1ファイル、データは含まれません）",
     "installedAppCopyTooBig": "このページは1ファイルにすると25 MBを超えるため、コピーとして保存できません。",

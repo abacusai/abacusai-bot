@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Salvo neste computador · backup diário",
     "installedAppLastBackup": "Último backup: {{time}}",
     "installedAppNoBackupYet": "Ainda sem backup: ele é feito quando houver dados",
-    "installedAppChangesNotice": "Muda quando você pede ao agente; Desfazer no menu",
+    "installedAppChangesNotice": "Muda quando você pede ao agente; Versões no menu",
     "installedAppCopyMenu": "Enviar uma cópia (um arquivo)…",
     "installedAppCopyTitle": "Salvar uma cópia (um arquivo, sem os seus dados)",
     "installedAppCopyTooBig": "Esta página passa de 25 MB como um só arquivo, então não pode ser salva como cópia.",

@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Auf diesem Computer gespeichert · täglich gesichert",
     "installedAppLastBackup": "Letzte Sicherung: {{time}}",
     "installedAppNoBackupYet": "Noch keine Sicherung: Sie entsteht, sobald Daten da sind",
-    "installedAppChangesNotice": "Ändert sich, wenn du den Agenten bittest; Rückgängig im Menü",
+    "installedAppChangesNotice": "Ändert sich, wenn du den Agenten bittest; Versionen im Menü",
     "installedAppCopyMenu": "Kopie senden (eine Datei)…",
     "installedAppCopyTitle": "Kopie speichern (eine Datei, ohne deine Daten)",
     "installedAppCopyTooBig": "Diese Seite ist als eine Datei größer als 25 MB und kann daher nicht als Kopie gespeichert werden.",

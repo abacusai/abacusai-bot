@@ -12,7 +12,7 @@
  * the window serves the copy itself (`abacus-app://<id>/`), offline, with the
  * bot's main window closed and nobody signed in. When the agent changes the
  * source folder, a new copy (a version) is made and the window reloads; the
- * last versions are kept for "Undo last change". The data the page saves
+ * last versions are kept for the Versions menu. The data the page saves
  * lives apart from the code (store.ts) and is shared with the chat preview.
  *
  * Under `<profile base>/installed-apps/` (one place for every account here):

@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Opgeslagen op deze computer · dagelijks geback-upt",
     "installedAppLastBackup": "Laatste back-up: {{time}}",
     "installedAppNoBackupYet": "Nog geen back-up: die komt zodra er gegevens zijn",
-    "installedAppChangesNotice": "Verandert als je het de agent vraagt; Ongedaan maken in het menu",
+    "installedAppChangesNotice": "Verandert als je het de agent vraagt; Versies in het menu",
     "installedAppCopyMenu": "Kopie sturen (één bestand)…",
     "installedAppCopyTitle": "Kopie opslaan (één bestand, zonder je gegevens)",
     "installedAppCopyTooBig": "Deze pagina is als één bestand groter dan 25 MB en kan daarom niet als kopie worden opgeslagen.",

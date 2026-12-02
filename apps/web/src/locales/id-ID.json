@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Disimpan di komputer ini · dicadangkan setiap hari",
     "installedAppLastBackup": "Cadangan terakhir: {{time}}",
     "installedAppNoBackupYet": "Belum ada cadangan: dibuat setelah ada data",
-    "installedAppChangesNotice": "Berubah saat kamu meminta agen; Urungkan ada di menu",
+    "installedAppChangesNotice": "Berubah saat kamu meminta agen; Versi ada di menu",
     "installedAppCopyMenu": "Kirim salinan (satu file)…",
     "installedAppCopyTitle": "Simpan salinan (satu file, tanpa datamu)",
     "installedAppCopyTooBig": "Halaman ini lebih dari 25 MB sebagai satu file, jadi tidak bisa disimpan sebagai salinan.",

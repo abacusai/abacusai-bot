@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "이 컴퓨터에 저장됨 · 매일 백업",
     "installedAppLastBackup": "마지막 백업: {{time}}",
     "installedAppNoBackupYet": "아직 백업이 없습니다. 데이터가 생기면 만들어집니다",
-    "installedAppChangesNotice": "에이전트에게 요청하면 바뀌어요 · 실행 취소는 메뉴에서",
+    "installedAppChangesNotice": "에이전트에게 요청하면 바뀌어요 · 버전은 메뉴에서",
     "installedAppCopyMenu": "사본 보내기(파일 하나)…",
     "installedAppCopyTitle": "사본 저장(파일 하나, 데이터 제외)",
     "installedAppCopyTooBig": "이 페이지는 파일 하나로 만들면 25MB가 넘어 사본으로 저장할 수 없어요.",

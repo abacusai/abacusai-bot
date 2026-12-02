@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Saved on this computer · backed up daily",
     "installedAppLastBackup": "Last backup: {{time}}",
     "installedAppNoBackupYet": "No backup yet: one is made once it has data",
-    "installedAppChangesNotice": "Changes when you ask the agent; Undo in the menu",
+    "installedAppChangesNotice": "Changes when you ask the agent; Versions in the menu",
     "installedAppCopyMenu": "Send a copy (one file)…",
     "installedAppCopyTitle": "Save a copy (one file, without your data)",
     "installedAppCopyTooBig": "This page is over 25 MB as one file, so it can't be saved as a copy.",

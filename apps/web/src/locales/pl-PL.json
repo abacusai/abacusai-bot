@@ -5793,7 +5793,7 @@
     "installedAppSavedNotice": "Zapisane na tym komputerze · codzienna kopia zapasowa",
     "installedAppLastBackup": "Ostatnia kopia zapasowa: {{time}}",
     "installedAppNoBackupYet": "Brak kopii zapasowej: powstanie, gdy pojawią się dane",
-    "installedAppChangesNotice": "Zmienia się, gdy poprosisz agenta; Cofnij w menu",
+    "installedAppChangesNotice": "Zmienia się, gdy poprosisz agenta; Wersje w menu",
     "installedAppCopyMenu": "Wyślij kopię (jeden plik)…",
     "installedAppCopyTitle": "Zapisz kopię (jeden plik, bez twoich danych)",
     "installedAppCopyTooBig": "Ta strona jako jeden plik ma ponad 25 MB, więc nie można jej zapisać jako kopii.",

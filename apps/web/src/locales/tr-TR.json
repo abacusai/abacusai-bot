@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "Bu bilgisayara kaydedildi · her gün yedeklenir",
     "installedAppLastBackup": "Son yedek: {{time}}",
     "installedAppNoBackupYet": "Henüz yedek yok: veri olunca alınır",
-    "installedAppChangesNotice": "Ajana söylediğinde değişir; Geri al menüde",
+    "installedAppChangesNotice": "Ajana söylediğinde değişir; Sürümler menüde",
     "installedAppCopyMenu": "Kopya gönder (tek dosya)…",
     "installedAppCopyTitle": "Kopya kaydet (tek dosya, verilerin olmadan)",
     "installedAppCopyTooBig": "Bu sayfa tek dosya olarak 25 MB'tan büyük, bu yüzden kopya olarak kaydedilemiyor.",

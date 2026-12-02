@@ -97,8 +97,8 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
       "before looking in folders. If more than one fits, ask which and change nothing yet.",
       "Call it also when the user asks where an app is or how to open it later: its result says where.",
       "To change one, edit the files in its folder (never a copy in this chat's folder), then",
-      "present it as usual: the app updates, its saved data stays, and Undo in its menu goes",
-      "back. The bot keeps every version itself, so make no backup copies of its files.",
+      "present it as usual: the app updates, its saved data stays, and Versions in its menu",
+      "switches back. The bot keeps every version itself, so make no backup copies of its files.",
     ].join("\n"),
     inputSchema: {
       type: "object",

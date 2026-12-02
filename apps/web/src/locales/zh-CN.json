@@ -5609,7 +5609,7 @@
     "installedAppSavedNotice": "已保存在这台电脑上 · 每天备份",
     "installedAppLastBackup": "上次备份：{{time}}",
     "installedAppNoBackupYet": "还没有备份：有数据后会自动备份",
-    "installedAppChangesNotice": "让智能体修改时才会变化；可在菜单中撤销",
+    "installedAppChangesNotice": "让智能体修改时才会变化；可在菜单的“版本”中切换",
     "installedAppCopyMenu": "发送副本（单个文件）…",
     "installedAppCopyTitle": "保存副本（单个文件，不含你的数据）",
     "installedAppCopyTooBig": "这个页面合成单个文件后超过 25 MB，无法保存为副本。",
