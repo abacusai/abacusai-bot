@@ -101,7 +101,7 @@ export const chatReplyNote = (
 
 /** A message to a chat whose reply to the last one has not come back. */
 export const REPLY_OWED =
-  "That chat has not answered your last message yet; its reply comes back here by itself. Send it more only after that, unless the user asks you to now.";
+  "Not sent: that chat has not answered your last message yet. Its reply comes back here by itself; once it has, send this again if it is still needed (unless the user asks you to send it now).";
 
 /** The same message to the same chat twice in a row. */
 export const SAME_MESSAGE =
