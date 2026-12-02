@@ -22,6 +22,7 @@ export const SERVER_TOOLS: ToolDefinition[] = [
     name: "server_list",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.servers === true,
     description:
       "The user's saved servers (their own websites and machines reached over SSH): names, user and address only. Check here before asking the user for a server.",
     inputSchema: { type: "object", properties: {} },
@@ -32,6 +33,7 @@ export const SERVER_TOOLS: ToolDefinition[] = [
     name: "server_add",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.servers === true,
     description: [
       "Ask the user to add a server: opens a secure form in the chat where they type its address, user and password or",
       "private key. Waits until they save or close it. Never ask for a password or key in the chat, and never use one",
@@ -57,6 +59,7 @@ export const SERVER_TOOLS: ToolDefinition[] = [
     name: "server_run",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.servers === true,
     description: [
       "Run one shell command on a saved server over SSH and get its exit code and output (capped; long output keeps",
       "its start and end). No interactive programs (editors, top, prompts): use flags like -y, --no-pager. It is stopped",
@@ -82,6 +85,7 @@ export const SERVER_TOOLS: ToolDefinition[] = [
     name: "server_read_file",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.servers === true,
     description:
       "Read a text file (up to 256 KB) on a saved server, by absolute path.",
     inputSchema: {
@@ -96,6 +100,7 @@ export const SERVER_TOOLS: ToolDefinition[] = [
     name: "server_write_file",
     toolsets: "always",
     appChatOnly: true,
+    offered: (host) => host.servers === true,
     description: [
       "Change or create a text file on a saved server, by absolute path. To change part of a file, give old_text (exact, found once)",
       "and new_text: every other byte stays as it is. Give content only for a new file or a full rewrite the user asked for.",

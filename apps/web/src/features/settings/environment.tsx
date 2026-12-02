@@ -20,6 +20,7 @@ import { usePrefs, useUpdatePrefs } from "#renderer/data/db/prefs";
 import { optimistic, useMutation } from "#renderer/data/query-client";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showFailure, showInfo } from "#renderer/lib/toast";
+import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import { Input } from "#renderer/ui/input";
@@ -28,6 +29,7 @@ import { NativeSelect, NativeSelectOption } from "#renderer/ui/native-select";
 import { GithubSettings } from "./github";
 export const EnvironmentPage = () => {
   const { t } = useTranslation();
+  const account = useAccount();
   const { transport } = useAppContext();
   const cache = useQueryClient();
   const query = useQuery(
@@ -177,7 +179,7 @@ export const EnvironmentPage = () => {
           </StatePill>
         </SettingRow>
       </GroupCard>
-      {IS_ELECTRON && <ServersSettings />}
+      {IS_ELECTRON && account.data?.servers === true && <ServersSettings />}
       <GithubSettings />
     </AreaPage>
   );
