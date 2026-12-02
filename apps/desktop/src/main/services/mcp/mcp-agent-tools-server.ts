@@ -4133,7 +4133,10 @@ export class McpAgentToolsServer extends McpHttpServer {
       `Started a new chat (session: ${started.sessionId}) on “${name}”. It runs on its own; the user follows it from the card here and the sidebar. Do not do that task here too.` +
         (started.sharedFolder
           ? " It works in this same folder at the same time: do not edit files it is working on."
-          : " It works in a checkout of its own, made from this chat's last commit.")
+          : " It works in a checkout of its own, made from this chat's last commit.") +
+        (this.hostCapabilities(callerSession).myChats === true
+          ? " If the user named chats by role (one builds, one tests…), every role they named gets a new chat, the builder too: start any still missing now. This chat takes none of those roles; it runs the work between them."
+          : "")
     );
   }
 
