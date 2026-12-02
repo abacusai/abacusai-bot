@@ -74,6 +74,23 @@ export const chatMessageNote = (from: string, message: string): string =>
 export const chatReplyNote = (
   chat: string,
   end: TurnEnd | "approval",
+  detail: {
+    reply?: string | null;
+    outOfCredits?: boolean;
+    cause?: string;
+    /** A message this chat tried to send it meanwhile, which was not sent. */
+    unsent?: string;
+  }
+): string => {
+  const note = chatEndNote(chat, end, detail);
+  return detail.unsent == null || end === "approval"
+    ? note
+    : `${note}\n\nWhile it worked, you tried to send it this message, which was NOT sent. Send it now if it is still needed after the reply above:\n\n${clipReply(detail.unsent)}`;
+};
+
+const chatEndNote = (
+  chat: string,
+  end: TurnEnd | "approval",
   detail: { reply?: string | null; outOfCredits?: boolean; cause?: string }
 ): string => {
   const head = `${appNoteTag("chat reply")} The chat ${chat}, working on what this chat sent it,`;

@@ -5661,6 +5661,8 @@ export class ServiceHost {
    * too (saveChatLinks).
    */
   private readonly chatReplies = new Map<string, ChatLink>();
+  /** Per sender and chat ("from>to"): a message refused while a reply was owed. */
+  private readonly unsentChatMessage = new Map<string, string>();
   /** Per sender and chat ("from>to"): the last message sent, as said. */
   private readonly lastChatMessage = new Map<string, string>();
 
@@ -5785,8 +5787,11 @@ export class ServiceHost {
     if (
       this.turnLedger.openTurnOpener(callerSession) !== "user" &&
       this.replyOwed(callerSession, chat.id)
-    )
+    ) {
+      // Kept for the reply's note: the sender is reminded of it then.
+      this.unsentChatMessage.set(`${callerSession}>${chat.id}`, args.message);
       return { error: REPLY_OWED };
+    }
     const said = args.message.replace(/\s+/g, " ").trim();
     const pair = `${callerSession}>${chat.id}`;
     if (this.lastChatMessage.get(pair) === said) return { error: SAME_MESSAGE };
@@ -5830,6 +5835,9 @@ export class ServiceHost {
         await new Promise((resolve) => setTimeout(resolve, 200));
       reply = this.closingText(record.sessionId, record.endedAt);
     }
+    const pair = `${link.from}>${link.to}`;
+    const unsent = this.unsentChatMessage.get(pair);
+    this.unsentChatMessage.delete(pair);
     this.deliverSessionNote(
       link.from,
       chatReplyNote(this.chatNameOf(record.sessionId), record.kind, {
@@ -5837,6 +5845,7 @@ export class ServiceHost {
         outOfCredits:
           record.error != null && ranOutOfAbacusCredits(record.error),
         ...(record.cause != null ? { cause: record.cause } : {}),
+        ...(unsent != null ? { unsent } : {}),
       }),
       undefined,
       {}
