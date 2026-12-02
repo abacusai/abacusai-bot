@@ -17,11 +17,16 @@ const HAND_OFF_SESSION: ToolDefinition = {
       "The task starts at once and the user follows it from a card here and from the sidebar, where it sits under this chat.",
       "Call it only when it is needed:",
       "- the user asks for it: to split something off, do it separately, in parallel or in its own chat or session;",
+      ...(host.myChats === true
+        ? [
+            "- or the user asks for chats by role or part (one chat builds, one tests, one writes the guide): start one chat for each, and run the work between them from here;",
+          ]
+        : []),
       "- or a task of its own comes up that does not need this conversation's result and would take long enough to be",
       "  worth running at the same time (another bug, another feature, another document), and the user agreed or asked",
       "  for everything to be done.",
       "Never call it for a step of the current task, for something a few tool calls finish, for a question, or to split",
-      "one task into pieces: do those here (delegate_task is for a helper whose result you need back). Never call it",
+      `one task into pieces${host.myChats === true ? " the user did not ask chats for" : ""}: do those here (delegate_task is for a helper whose result you need back). Never call it`,
       "twice for the same task. When in doubt, do the work here.",
       "Unless the chat runs with approvals off, the user approves each one first. At most three from one message; a chat that was itself handed off cannot hand off.",
       "The new chat knows nothing of this one: write prompt as a complete brief.",
