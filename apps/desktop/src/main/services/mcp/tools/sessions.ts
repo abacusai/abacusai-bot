@@ -19,7 +19,7 @@ const HAND_OFF_SESSION: ToolDefinition = {
       "- the user asks for it: to split something off, do it separately, in parallel or in its own chat or session;",
       ...(host.myChats === true
         ? [
-            "- or the user asks for chats by role or part (one chat builds, one tests, one writes the guide): start one chat for each, and run the work between them from here;",
+            "- or the user asks for chats by role or part (one chat builds, one tests, one writes the guide): start a new chat for every role they named, the builder too. This chat takes none of those roles itself: it runs the work between them and tells the user;",
           ]
         : []),
       "- or a task of its own comes up that does not need this conversation's result and would take long enough to be",
@@ -73,7 +73,7 @@ const MY_CHATS_TOOLS: ToolDefinition[] = [
     offered: (host) => host.myChats === true,
     description: [
       "List the user's chats in this app, newest first: each one's id, name, folder, state (working, idle, waiting for approval, failed) and how its latest reply starts.",
-      "Call it whenever the user asks where things stand, even if you heard from the chats already: they change on their own (the user works in them too), so what you remember may be out of date. Also to find a chat to read or message. Not their WhatsApp or other messaging chats.",
+      "Whenever the user asks where things stand, call it in that same turn (and read_my_chat for detail) and answer only from what it returns, never from memory or earlier notes: chats change on their own (the user works in them too). Also to find a chat to read or message. Not their WhatsApp or other messaging chats.",
     ].join("\n"),
     inputSchema: { type: "object", properties: {} },
     run: (host, _args, callerSession) =>
