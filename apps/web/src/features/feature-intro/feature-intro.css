@@ -1,0 +1,10 @@
+/* A mounted chat owns the notice place directly above its composer (as update-notice.css). */
+[data-slot="pane"]:has([data-slot="composer-update-owner"]) [data-slot="page-intro"] {
+  display: none;
+}
+
+/* One notice in that place: a feature's intro steps aside for the update's. */
+[data-slot="pane"]:has([data-slot="page-update"], [data-slot="composer-update"])
+  :is([data-slot="page-intro"], [data-slot="composer-intro"]) {
+  display: none;
+}
