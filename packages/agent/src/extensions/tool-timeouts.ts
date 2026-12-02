@@ -47,6 +47,13 @@ const BUDGETS: Record<string, Budget> = {
   // Its `wait` action may ask for two minutes; the browser server bounds
   // one call at 150s.
   browser_interact: { seconds: 150, stopped: true },
+  // The user's servers (desktop services/servers): a first use waits for the
+  // approval card (5 min), a command may run 10 (plus the desktop's 10 s
+  // guard and a 10 s sign-in), the add form waits 14.
+  server_run: { seconds: 5 * 60 + 600 + 10 + 10 + 30, stopped: true },
+  server_add: { seconds: 900, stopped: true },
+  server_read_file: { seconds: 360, stopped: true },
+  server_write_file: { seconds: 360, stopped: true },
   ast_edit: { seconds: 60 },
   // code_map bounds itself at 20s; the watchdog only catches a genuine hang.
   code_map: { seconds: 30 },

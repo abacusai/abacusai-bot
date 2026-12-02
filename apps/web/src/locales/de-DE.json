@@ -5957,5 +5957,65 @@
     "noteBonusIn_one": "Noch {{count}} Tag bis zum Wochenbonus von +{{credits}}.",
     "noteBonusIn_other": "Noch {{count}} Tage bis zum Wochenbonus von +{{credits}}.",
     "noteCta": "Verstanden"
+  },
+  "servers": {
+    "ask": {
+      "title": "Darf der Agent in diesem Chat auf {{name}} arbeiten?",
+      "titleChat": "Darf der Agent im Chat „{{chat}}“ an {{name}} arbeiten?",
+      "detail": "Er meldet sich bei {{address}} an und führt dort Befehle aus. Jeder Befehl wird in diesem Chat angezeigt.",
+      "allow": "In diesem Chat erlauben",
+      "deny": "Nicht erlauben",
+      "elsewhere": "„{{chat}}“ braucht deine Zustimmung",
+      "anotherChat": "Ein anderer Chat",
+      "openChat": "Chat öffnen"
+    },
+    "form": {
+      "title": "Server hinzufügen",
+      "private": "Was du hier eingibst, wird sicher auf diesem Computer gespeichert. Der Agent sieht dein Passwort oder deinen Schlüssel nie.",
+      "name": "Name",
+      "host": "Adresse",
+      "user": "Benutzer",
+      "port": "Port",
+      "password": "Passwort",
+      "key": "Oder ein privater Schlüssel",
+      "passphrase": "Passphrase des Schlüssels",
+      "save": "Prüfen und speichern",
+      "checking": "Wird geprüft…",
+      "cancel": "Abbrechen",
+      "agentSays": "Der Agent sagt:",
+      "trustTitle": "Ist das dein Server?",
+      "fingerprint": "Seine Identität (Host-Schlüssel): {{fingerprint}}",
+      "trustSave": "Vertrauen und speichern",
+      "replaceTitle": "Den Server {{name}} ersetzen?",
+      "replaceFrom": "Jetzt gespeichert als {{old}}. Beim Speichern wird er durch die Adresse oben ersetzt.",
+      "replaceSave": "Ersetzen und speichern",
+      "reinstalledSave": "Der Server wurde neu installiert: neuen Schlüssel speichern",
+      "back": "Zurück",
+      "keyChanged": "Seine Identität (Hostschlüssel) ist nicht die für diese Adresse gespeicherte ({{old}}). Wenn der Server nicht neu installiert wurde, fängt womöglich jemand die Verbindung ab: Speichere ihn nicht.",
+      "sudoPassword": "Passwort (für sudo)"
+    },
+    "settings": {
+      "title": "Server",
+      "empty": "Noch keine. Bitte den Agenten, auf deinem Server zu arbeiten, dann fragt er dich, einen hinzuzufügen.",
+      "withKey": "Schlüssel",
+      "withPassword": "Passwort",
+      "remove": "Entfernen"
+    },
+    "errors": {
+      "auth": "{{name}} hat diesen Benutzernamen und dieses Passwort bzw. diesen Schlüssel nicht akzeptiert.",
+      "notFound": "Unter dieser Adresse wurde kein Server gefunden.",
+      "refused": "Der Server hat die Verbindung abgelehnt. Vielleicht läuft SSH nicht auf diesem Port, oder eine Firewall blockiert ihn.",
+      "unreachable": "Der Server ist über das Netzwerk nicht erreichbar.",
+      "timeout": "Der Server hat nicht rechtzeitig geantwortet.",
+      "passphrase": "Dieser Schlüssel braucht eine Passphrase, oder die Passphrase ist falsch.",
+      "badKey": "Das ist kein privater Schlüssel.",
+      "puttyKey": "Das ist ein PuTTY-Schlüssel (.ppk), der so nicht verwendet werden kann. Öffne ihn in PuTTYgen, wähle Conversions > Export OpenSSH key und füge stattdessen den exportierten Schlüssel ein.",
+      "hostKey": "Die Identität dieses Servers hat sich seit dem Speichern geändert, daher wurde nichts gesendet. Falls er neu installiert wurde, entferne ihn in den Einstellungen und füge ihn erneut hinzu.",
+      "noKeyring": "Dieser Computer hat keinen Passwortspeicher (etwa GNOME Keyring oder KWallet), daher wurde der Server nicht gespeichert. Ohne einen wäre sein Passwort für alle lesbar, die diesen Computer benutzen.",
+      "missing": "Gib ein Passwort oder einen privaten Schlüssel ein.",
+      "other": "Die Verbindung zum Server ist fehlgeschlagen ({{message}}).",
+      "port": "Der Port ist eine Zahl von 1 bis 65535.",
+      "invalid": "Prüfe die Felder und versuche es erneut."
+    }
   }
 }

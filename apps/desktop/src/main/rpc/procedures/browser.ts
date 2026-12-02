@@ -204,6 +204,9 @@ export const browserRouter = impl.browser.router({
     ),
     respond: impl.browser.permissions.respond.handler(
       async ({ input, context }) => {
+        // A server's or a site's yes is the main window's to give, as the
+        // servers router is (procedures/servers.ts).
+        requireMainRenderer(context);
         await context.deps.serviceHost.respondBrowserPermission(input);
       }
     ),

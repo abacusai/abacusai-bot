@@ -5957,5 +5957,65 @@
     "noteBonusIn_one": "Falta {{count}} dia para o bônus semanal de +{{credits}}.",
     "noteBonusIn_other": "Faltam {{count}} dias para o bônus semanal de +{{credits}}.",
     "noteCta": "Entendi"
+  },
+  "servers": {
+    "ask": {
+      "title": "Deixar o agente trabalhar em {{name}} nesta conversa?",
+      "titleChat": "Deixar o agente trabalhar em {{name}} no chat “{{chat}}”?",
+      "detail": "Ele vai entrar em {{address}} e executar comandos lá. Cada comando aparece nesta conversa.",
+      "allow": "Permitir nesta conversa",
+      "deny": "Não permitir",
+      "elsewhere": "“{{chat}}” precisa da sua aprovação",
+      "anotherChat": "Outro chat",
+      "openChat": "Abrir chat"
+    },
+    "form": {
+      "title": "Adicionar um servidor",
+      "private": "O que você digitar aqui fica salvo com segurança neste computador. O agente nunca vê sua senha nem sua chave.",
+      "name": "Nome",
+      "host": "Endereço",
+      "user": "Usuário",
+      "port": "Porta",
+      "password": "Senha",
+      "key": "Ou uma chave privada",
+      "passphrase": "Frase secreta da chave",
+      "save": "Verificar e salvar",
+      "checking": "Verificando…",
+      "cancel": "Cancelar",
+      "agentSays": "O agente diz:",
+      "trustTitle": "Este é o seu servidor?",
+      "fingerprint": "A identidade dele (chave do host): {{fingerprint}}",
+      "trustSave": "Confiar e salvar",
+      "replaceTitle": "Substituir o servidor {{name}}?",
+      "replaceFrom": "Salvo agora como {{old}}. Ao salvar, ele é substituído pelo endereço acima.",
+      "replaceSave": "Substituir e salvar",
+      "reinstalledSave": "O servidor foi reinstalado: salvar a nova chave",
+      "back": "Voltar",
+      "keyChanged": "A identidade dele (chave de host) não é a salva para este endereço ({{old}}). Se o servidor não foi reinstalado, alguém pode estar interceptando a conexão: não salve.",
+      "sudoPassword": "Senha (para sudo)"
+    },
+    "settings": {
+      "title": "Servidores",
+      "empty": "Nenhum ainda. Peça ao agente para trabalhar no seu servidor e ele vai pedir para você adicionar um.",
+      "withKey": "chave",
+      "withPassword": "senha",
+      "remove": "Remover"
+    },
+    "errors": {
+      "auth": "{{name}} não aceitou este nome de usuário e esta senha ou chave.",
+      "notFound": "Nenhum servidor foi encontrado neste endereço.",
+      "refused": "O servidor recusou a conexão. Talvez o SSH não esteja rodando nesta porta, ou um firewall esteja bloqueando.",
+      "unreachable": "Não foi possível alcançar o servidor pela rede.",
+      "timeout": "O servidor não respondeu a tempo.",
+      "passphrase": "Esta chave precisa de uma frase secreta, ou a frase secreta está errada.",
+      "badKey": "Isto não é uma chave privada.",
+      "puttyKey": "Esta é uma chave do PuTTY (.ppk) e não pode ser usada assim. Abra-a no PuTTYgen, escolha Conversions > Export OpenSSH key e cole a chave exportada.",
+      "hostKey": "A identidade deste servidor mudou desde que foi salvo, então nada foi enviado. Se ele foi reinstalado, remova-o em Configurações e adicione de novo.",
+      "noKeyring": "Este computador não tem um chaveiro de senhas (como GNOME Keyring ou KWallet), então o servidor não foi salvo. Sem ele, a senha ficaria guardada onde qualquer pessoa que use este computador poderia lê-la.",
+      "missing": "Digite uma senha ou uma chave privada.",
+      "other": "A conexão com o servidor falhou ({{message}}).",
+      "port": "A porta é um número de 1 a 65535.",
+      "invalid": "Confira os campos e tente de novo."
+    }
   }
 }

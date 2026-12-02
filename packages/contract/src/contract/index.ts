@@ -25,6 +25,7 @@ import { models } from "./models";
 import { notch } from "./notch";
 import { referrals } from "./referrals";
 import { routines } from "./routines";
+import { servers } from "./servers";
 import { sessions } from "./sessions";
 import { settings } from "./settings";
 import { shares } from "./shares";
@@ -44,6 +45,7 @@ export const contract = {
   github,
   files,
   sessions,
+  servers,
   agent,
   ai,
   bots,

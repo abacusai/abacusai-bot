@@ -11,6 +11,7 @@ import { INTEGRATIONS_TOOLS } from "./integrations";
 import { MEDIA_TOOLS } from "./media";
 import { MESSAGING_TOOLS } from "./messaging";
 import { PAID_FEATURE_TOOLS } from "./paid-features";
+import { SERVER_TOOLS } from "./servers";
 import { SESSIONS_TOOLS } from "./sessions";
 import { SKILLS_TOOLS } from "./skills";
 import { SUGGESTED_TASKS_TOOLS } from "./suggested-tasks";
@@ -40,6 +41,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   ...SESSIONS_TOOLS,
   ...SUGGESTED_TASKS_TOOLS,
   ...GITHUB_WATCH_TOOLS,
+  ...SERVER_TOOLS,
 ];
 
 const byName = new Map<string, ToolDefinition>();

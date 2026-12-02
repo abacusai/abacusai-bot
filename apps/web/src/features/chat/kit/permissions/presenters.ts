@@ -386,25 +386,33 @@ export const present = (request: PermissionRequest): CardModel => {
         delayed: true,
         chip: "browser",
       };
-    case "generic":
+    case "generic": {
+      // A command or write on the user's server is asked each time: no
+      // tool-wide "always", which would approve every command anywhere.
+      const onServer = /server_(?:run|write_file)$/.test(request.toolName);
       return {
         title: "generic",
         titleValues: { tool: request.toolName },
-        body: { kind: "text", text: request.inputSummary },
-        actions: [
-          allowOnce(),
-          {
-            id: "allowAlways",
-            label: "alwaysAllow",
-            decision: "allowAlways",
-            variant: "secondary",
-          },
-          deny(),
-        ],
+        body: onServer
+          ? { kind: "command", command: request.inputSummary }
+          : { kind: "text", text: request.inputSummary },
+        actions: onServer
+          ? [allowOnce(), deny()]
+          : [
+              allowOnce(),
+              {
+                id: "allowAlways",
+                label: "alwaysAllow",
+                decision: "allowAlways",
+                variant: "secondary",
+              },
+              deny(),
+            ],
         note: true,
         chip: "generic",
         chipValues: { tool: request.toolName },
       };
+    }
     case "hand_off":
       return {
         title: "handOff",
