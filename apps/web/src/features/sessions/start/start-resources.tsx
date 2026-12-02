@@ -151,6 +151,7 @@ export const SessionStartResources = ({
             id={tabId}
             root={root}
             url={tab.url}
+            presented={tab.presented}
             visible={visible}
             presenter={presenter}
             blocked={blocked}

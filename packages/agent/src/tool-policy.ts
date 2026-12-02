@@ -87,11 +87,20 @@ const MESSAGING =
 const MEDIA_OFF =
   "its toolset is off on the hosted bot, and audio or video cannot go to the chat";
 
+/** The user's servers over SSH: a card in the app approves each chat's first use. */
+const SERVER_TOOLS_REASON =
+  "the user's servers: approved on a card in the app's own chat";
+
 /** The built-in tools the phone does not get, each with why. */
 export const PHONE_EXCLUDED_MCP_TOOLS: Readonly<Record<string, string>> = {
   install_app:
     "an app is kept on the desktop computer, asked for in its own chat there",
   list_my_apps: "an app is changed on the desktop computer, in a chat there",
+  server_list: SERVER_TOOLS_REASON,
+  server_add: SERVER_TOOLS_REASON,
+  server_run: SERVER_TOOLS_REASON,
+  server_read_file: SERVER_TOOLS_REASON,
+  server_write_file: SERVER_TOOLS_REASON,
   artifact: "a page that opens beside the chat; a phone has no pane",
   vision_analyze:
     "the chat's model sees a photo itself when it reads the file; a second model call only adds a way to fail",
@@ -241,6 +250,11 @@ export const UNATTENDED_EXCLUDED_TOOLS: Readonly<Record<string, string>> = {
   install_app: "only after the user says yes in the chat, never unattended",
   list_my_apps:
     "an app is changed when the user asks in a chat, never unattended",
+  server_list: SERVER_TOOLS_REASON,
+  server_add: SERVER_TOOLS_REASON,
+  server_run: SERVER_TOOLS_REASON,
+  server_read_file: SERVER_TOOLS_REASON,
+  server_write_file: SERVER_TOOLS_REASON,
   set_user_language:
     "only the user's own words set their language, never a routine's",
   bash: NO_CODE,

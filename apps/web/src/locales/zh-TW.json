@@ -6003,5 +6003,65 @@
     "noteBonusIn_one": "距離 +{{credits}} 週獎勵還有 {{count}} 天。",
     "noteBonusIn_other": "距離 +{{credits}} 週獎勵還有 {{count}} 天。",
     "noteCta": "知道了"
+  },
+  "servers": {
+    "ask": {
+      "title": "允許代理在此對話中操作 {{name}} 嗎?",
+      "titleChat": "允許代理程式在聊天「{{chat}}」中操作 {{name}} 嗎?",
+      "detail": "它會登入 {{address}} 並在那裡執行指令。每個指令都會顯示在此對話中。",
+      "allow": "在此對話中允許",
+      "deny": "不允許",
+      "elsewhere": "「{{chat}}」需要你的核准",
+      "anotherChat": "另一個聊天",
+      "openChat": "開啟聊天"
+    },
+    "form": {
+      "title": "新增伺服器",
+      "private": "你在這裡輸入的內容會安全地儲存在這台電腦上。代理永遠看不到你的密碼或金鑰。",
+      "name": "名稱",
+      "host": "位址",
+      "user": "使用者",
+      "port": "連接埠",
+      "password": "密碼",
+      "key": "或私密金鑰",
+      "passphrase": "金鑰密語",
+      "save": "檢查並儲存",
+      "checking": "正在檢查…",
+      "cancel": "取消",
+      "agentSays": "代理程式說:",
+      "trustTitle": "這是你的伺服器嗎?",
+      "fingerprint": "它的身分(主機金鑰):{{fingerprint}}",
+      "trustSave": "信任並儲存",
+      "replaceTitle": "要取代伺服器 {{name}} 嗎?",
+      "replaceFrom": "目前儲存為 {{old}}。儲存後會改成上方的位址。",
+      "replaceSave": "取代並儲存",
+      "reinstalledSave": "伺服器已重新安裝：儲存新金鑰",
+      "back": "返回",
+      "keyChanged": "它的身分（主機金鑰）與此位址已儲存的（{{old}}）不同。如果伺服器沒有重新安裝，可能有人在攔截連線：請不要儲存。",
+      "sudoPassword": "密碼（用於 sudo）"
+    },
+    "settings": {
+      "title": "伺服器",
+      "empty": "還沒有。請代理在你的伺服器上工作時,它會請你新增一台。",
+      "withKey": "金鑰",
+      "withPassword": "密碼",
+      "remove": "移除"
+    },
+    "errors": {
+      "auth": "{{name}} 不接受這組使用者名稱和密碼或金鑰。",
+      "notFound": "在這個位址找不到伺服器。",
+      "refused": "伺服器拒絕了連線。可能這個連接埠沒有執行 SSH,或被防火牆封鎖。",
+      "unreachable": "無法透過網路連到伺服器。",
+      "timeout": "伺服器沒有及時回應。",
+      "passphrase": "這把金鑰需要密語,或密語不正確。",
+      "badKey": "這不是私密金鑰。",
+      "puttyKey": "這是 PuTTY 金鑰 (.ppk)，無法直接使用。請在 PuTTYgen 中開啟，選擇 Conversions > Export OpenSSH key，再貼上匯出的金鑰。",
+      "hostKey": "這台伺服器的身分在儲存後已變更,因此沒有傳送任何內容。如果它重新安裝過,請在設定中移除後再新增一次。",
+      "noKeyring": "這台電腦沒有密碼鑰匙圈(例如 GNOME Keyring 或 KWallet),所以沒有儲存這台伺服器。沒有鑰匙圈,它的密碼會存放在任何使用這台電腦的人都能讀取的地方。",
+      "missing": "請輸入密碼或私密金鑰。",
+      "other": "無法連線到伺服器（{{message}}）。",
+      "port": "連接埠是 1 到 65535 之間的數字。",
+      "invalid": "請檢查各欄位後再試一次。"
+    }
   }
 }

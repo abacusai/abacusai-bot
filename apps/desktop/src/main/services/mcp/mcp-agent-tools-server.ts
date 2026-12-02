@@ -408,6 +408,12 @@ export interface McpAgentToolsServerOptions {
    * The asking chat may change any of them: its rows show them from now on.
    */
   listApps?: (restore?: string) => AgentApp[];
+  /** The server_* tools (services/servers): the result text, or a refusal. */
+  servers?: (
+    tool: string,
+    args: Record<string, unknown>,
+    callerSession: string | undefined
+  ) => Promise<string>;
   /** Start the fix of a watcher event; `ok: false` is a refusal the model words. */
   githubFix?: (
     eventId: string | null,
@@ -4418,6 +4424,20 @@ export class McpAgentToolsServer extends McpHttpServer {
   }
 
   // ── Result helpers ───────────────────────────────────────────────────────
+
+  async servers(
+    tool: string,
+    args: Record<string, unknown>,
+    callerSession?: string
+  ): Promise<ToolResult> {
+    if (this.options.servers == null)
+      return this.err("Servers are not available here.");
+    try {
+      return this.ok(await this.options.servers(tool, args, callerSession));
+    } catch (error) {
+      return this.err((error as Error).message);
+    }
+  }
 
   async githubFix(
     args: Record<string, unknown>,

@@ -49,6 +49,8 @@ const GROUPS = [
   "providers",
   "sandbox",
   "session",
+  // The user's own servers over SSH: the saved list and the server_* tools' runs.
+  "servers",
   // The status board: the one teller of what stopped (routines, lanes, runs).
   "status",
   "updates",

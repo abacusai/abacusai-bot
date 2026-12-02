@@ -1175,6 +1175,8 @@ export class AbacusBotSession {
                         ? { document: documentTool }
                         : {}),
                       ...(deckTool != null ? { ppt: deckTool } : {}),
+                      chat: () => this.session?.sessionId,
+                      cwd: this.options.cwd,
                     }) as unknown as (pi: ExtensionAPI) => void,
                   },
                 ]

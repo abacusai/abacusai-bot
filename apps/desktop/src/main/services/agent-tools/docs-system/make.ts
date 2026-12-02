@@ -24,6 +24,7 @@ import { buildDocx, collectBlocks, type Block } from "./docx-export";
 import { dropNumbers } from "./drop";
 import {
   briefFigures,
+  READ_MARK,
   briefValues,
   rowDerivations,
   sharesNotGiven,
@@ -671,7 +672,15 @@ export const makeDocument = async (opts: {
   let relief = 0;
   let prints = 0;
   const briefNumbers = briefValues(opts.brief);
-  const checkFacts = opts.ask.genre !== "teaching";
+  // A how-to the bot writes from general knowledge keeps its general numbers
+  // (a router's address, its bands), unless the user's own words or files
+  // give a figure. What the bot read never counts here: it lists folders
+  // before every change (Mac, 30 Nov).
+  const general =
+    opts.ask.howTo &&
+    briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
+      .length === 0;
+  const checkFacts = opts.ask.genre !== "teaching" && !general;
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);

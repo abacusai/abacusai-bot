@@ -51,6 +51,7 @@ export type ToolHost = Pick<
   | "routineOfferClosed"
   | "planCardFor"
   | "githubFix"
+  | "servers"
   | "handOffSession"
   | "ok"
   | "err"

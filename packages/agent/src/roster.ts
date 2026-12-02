@@ -315,6 +315,7 @@ export const SUB_AGENT_TOOLS: readonly RosterEntry[] = [
       buildDocumentTool(
         subAgentOptions(ctx, {
           hostServices: ctx.hostServices!,
+          sessionId: ctx.sessionId,
         }),
         ctx.emit
       ),
@@ -338,6 +339,7 @@ export const SUB_AGENT_TOOLS: readonly RosterEntry[] = [
       buildDeckTool(
         subAgentOptions(ctx, {
           hostServices: ctx.hostServices!,
+          sessionId: ctx.sessionId,
         }),
         ctx.emit
       ),

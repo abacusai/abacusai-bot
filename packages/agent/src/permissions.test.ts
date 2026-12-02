@@ -273,6 +273,51 @@ describe("the shell judge at the gate", () => {
   });
 });
 
+describe("the user's servers", () => {
+  const run = call("server_run", {
+    server: "shop",
+    command: "systemctl restart nginx",
+    sudo: true,
+  });
+  const write = call("server_write_file", {
+    server: "shop",
+    path: "/var/www/html/index.html",
+    content: "<p>hi</p>",
+  });
+
+  it.each([run, write])("plan mode refuses %#", (tool) => {
+    expect(gateToolCall(tool, options({ mode: AgentMode.PlanMode })).kind).toBe(
+      "refuse"
+    );
+  });
+
+  it("Supervised asks every time, showing the exact command or file", () => {
+    for (const [tool, shown] of [
+      [run, "[shop] $ sudo systemctl restart nginx"],
+      [
+        write,
+        "[shop] write /var/www/html/index.html (9 characters:\n<p>hi</p>)",
+      ],
+    ] as const) {
+      // A tool-wide "always" from an older card does not skip it.
+      const gate = gateToolCall(
+        tool,
+        options({ mode: AgentMode.Normal, allowedTools: [tool.name] })
+      );
+      expect(gate.kind).toBe("ask");
+      if (gate.kind === "ask")
+        expect(gate.request).toMatchObject({ inputSummary: shown });
+    }
+  });
+
+  it.each([AgentMode.AcceptEdits, AgentMode.Auto, AgentMode.Yolo])(
+    "%s leaves it to the once-per-server card",
+    (mode) => {
+      expect(gateToolCall(run, options({ mode })).kind).toBe("allow");
+    }
+  );
+});
+
 describe("plan mode", () => {
   it.each([
     "write",

@@ -8,6 +8,8 @@ export const WEB_HOST_DENIED = [
   "devices",
   "update",
   "browser",
+  // The user's own servers over SSH: their keys live in the desktop app.
+  "servers",
   "system.dialog",
   "system.openExternal",
   "system.notify",

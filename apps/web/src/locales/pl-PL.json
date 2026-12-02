@@ -6211,5 +6211,65 @@
     "noteBonusIn_few": "Jeszcze {{count}} dni do tygodniowego bonusu +{{credits}}.",
     "noteBonusIn_many": "Jeszcze {{count}} dni do tygodniowego bonusu +{{credits}}.",
     "noteCta": "Rozumiem"
+  },
+  "servers": {
+    "ask": {
+      "title": "Pozwolić agentowi pracować na {{name}} w tym czacie?",
+      "titleChat": "Pozwolić agentowi pracować na {{name}} w czacie „{{chat}}”?",
+      "detail": "Zaloguje się na {{address}} i będzie tam uruchamiać polecenia. Każde polecenie widać w tym czacie.",
+      "allow": "Zezwól w tym czacie",
+      "deny": "Nie zezwalaj",
+      "elsewhere": "„{{chat}}” czeka na Twoją zgodę",
+      "anotherChat": "Inny czat",
+      "openChat": "Otwórz czat"
+    },
+    "form": {
+      "title": "Dodaj serwer",
+      "private": "To, co tu wpiszesz, jest bezpiecznie zapisywane na tym komputerze. Agent nigdy nie widzi Twojego hasła ani klucza.",
+      "name": "Nazwa",
+      "host": "Adres",
+      "user": "Użytkownik",
+      "port": "Port",
+      "password": "Hasło",
+      "key": "Albo klucz prywatny",
+      "passphrase": "Hasło klucza",
+      "save": "Sprawdź i zapisz",
+      "checking": "Sprawdzanie…",
+      "cancel": "Anuluj",
+      "agentSays": "Agent mówi:",
+      "trustTitle": "Czy to Twój serwer?",
+      "fingerprint": "Jego tożsamość (klucz hosta): {{fingerprint}}",
+      "trustSave": "Zaufaj i zapisz",
+      "replaceTitle": "Zastąpić serwer {{name}}?",
+      "replaceFrom": "Teraz zapisany jako {{old}}. Zapisanie zastąpi go adresem powyżej.",
+      "replaceSave": "Zastąp i zapisz",
+      "reinstalledSave": "Serwer został zainstalowany ponownie: zapisz nowy klucz",
+      "back": "Wstecz",
+      "keyChanged": "Jego tożsamość (klucz hosta) nie jest tą zapisaną dla tego adresu ({{old}}). Jeśli serwer nie był instalowany od nowa, ktoś może przechwytywać połączenie: nie zapisuj go.",
+      "sudoPassword": "Hasło (do sudo)"
+    },
+    "settings": {
+      "title": "Serwery",
+      "empty": "Jeszcze żadnych. Poproś agenta o pracę na Twoim serwerze, a poprosi Cię o dodanie go.",
+      "withKey": "klucz",
+      "withPassword": "hasło",
+      "remove": "Usuń"
+    },
+    "errors": {
+      "auth": "{{name}} nie przyjął tej nazwy użytkownika i hasła lub klucza.",
+      "notFound": "Pod tym adresem nie znaleziono serwera.",
+      "refused": "Serwer odrzucił połączenie. Być może SSH nie działa na tym porcie albo blokuje go zapora.",
+      "unreachable": "Nie można połączyć się z serwerem przez sieć.",
+      "timeout": "Serwer nie odpowiedział na czas.",
+      "passphrase": "Ten klucz wymaga hasła albo hasło jest błędne.",
+      "badKey": "To nie jest klucz prywatny.",
+      "puttyKey": "To klucz PuTTY (.ppk), którego nie można użyć bezpośrednio. Otwórz go w PuTTYgen, wybierz Conversions > Export OpenSSH key i wklej wyeksportowany klucz.",
+      "hostKey": "Tożsamość tego serwera zmieniła się od zapisania, więc nic nie zostało wysłane. Jeśli został zainstalowany od nowa, usuń go w Ustawieniach i dodaj ponownie.",
+      "noKeyring": "Ten komputer nie ma pęku kluczy na hasła (takiego jak GNOME Keyring lub KWallet), więc serwer nie został zapisany. Bez niego hasło byłoby przechowywane tam, gdzie każdy użytkownik tego komputera mógłby je odczytać.",
+      "missing": "Wpisz hasło albo klucz prywatny.",
+      "other": "Nie udało się połączyć z serwerem ({{message}}).",
+      "port": "Port to liczba od 1 do 65535.",
+      "invalid": "Sprawdź pola i spróbuj ponownie."
+    }
   }
 }

@@ -6003,5 +6003,65 @@
     "noteBonusIn_one": "Nog {{count}} dag tot de weekbonus van +{{credits}}.",
     "noteBonusIn_other": "Nog {{count}} dagen tot de weekbonus van +{{credits}}.",
     "noteCta": "Begrepen"
+  },
+  "servers": {
+    "ask": {
+      "title": "Mag de agent in deze chat op {{name}} werken?",
+      "titleChat": "Mag de agent in de chat ‘{{chat}}’ op {{name}} werken?",
+      "detail": "Hij logt in op {{address}} en voert daar opdrachten uit. Elke opdracht verschijnt in deze chat.",
+      "allow": "Toestaan in deze chat",
+      "deny": "Niet toestaan",
+      "elsewhere": "‘{{chat}}’ wacht op je goedkeuring",
+      "anotherChat": "Een andere chat",
+      "openChat": "Chat openen"
+    },
+    "form": {
+      "title": "Een server toevoegen",
+      "private": "Wat je hier typt, wordt veilig op deze computer opgeslagen. De agent ziet je wachtwoord of sleutel nooit.",
+      "name": "Naam",
+      "host": "Adres",
+      "user": "Gebruiker",
+      "port": "Poort",
+      "password": "Wachtwoord",
+      "key": "Of een privésleutel",
+      "passphrase": "Wachtwoordzin van de sleutel",
+      "save": "Controleren en opslaan",
+      "checking": "Controleren…",
+      "cancel": "Annuleren",
+      "agentSays": "De agent zegt:",
+      "trustTitle": "Is dit jouw server?",
+      "fingerprint": "Zijn identiteit (hostsleutel): {{fingerprint}}",
+      "trustSave": "Vertrouwen en opslaan",
+      "replaceTitle": "De server {{name}} vervangen?",
+      "replaceFrom": "Nu opgeslagen als {{old}}. Bij opslaan wordt hij vervangen door het adres hierboven.",
+      "replaceSave": "Vervangen en opslaan",
+      "reinstalledSave": "De server is opnieuw geïnstalleerd: nieuwe sleutel opslaan",
+      "back": "Terug",
+      "keyChanged": "De identiteit (hostsleutel) is niet die voor dit adres is opgeslagen ({{old}}). Als de server niet opnieuw is geïnstalleerd, onderschept iemand misschien de verbinding: sla hem niet op.",
+      "sudoPassword": "Wachtwoord (voor sudo)"
+    },
+    "settings": {
+      "title": "Servers",
+      "empty": "Nog geen. Vraag de agent om op je server te werken, dan vraagt hij je er een toe te voegen.",
+      "withKey": "sleutel",
+      "withPassword": "wachtwoord",
+      "remove": "Verwijderen"
+    },
+    "errors": {
+      "auth": "{{name}} heeft deze gebruikersnaam en dit wachtwoord of deze sleutel niet geaccepteerd.",
+      "notFound": "Er is geen server op dit adres gevonden.",
+      "refused": "De server weigerde de verbinding. Misschien draait SSH niet op deze poort, of blokkeert een firewall die.",
+      "unreachable": "De server is via het netwerk niet bereikbaar.",
+      "timeout": "De server antwoordde niet op tijd.",
+      "passphrase": "Deze sleutel heeft een wachtwoordzin nodig, of de wachtwoordzin klopt niet.",
+      "badKey": "Dit is geen privésleutel.",
+      "puttyKey": "Dit is een PuTTY-sleutel (.ppk) die zo niet bruikbaar is. Open hem in PuTTYgen, kies Conversions > Export OpenSSH key en plak de geëxporteerde sleutel.",
+      "hostKey": "De identiteit van deze server is veranderd sinds hij is opgeslagen, dus er is niets verstuurd. Als hij opnieuw is geïnstalleerd, verwijder hem in Instellingen en voeg hem opnieuw toe.",
+      "noKeyring": "Deze computer heeft geen wachtwoordsleutelhanger (zoals GNOME Keyring of KWallet), dus de server is niet opgeslagen. Zonder sleutelhanger zou het wachtwoord worden bewaard waar iedereen die deze computer gebruikt het kan lezen.",
+      "missing": "Voer een wachtwoord of een privésleutel in.",
+      "other": "De verbinding met de server is mislukt ({{message}}).",
+      "port": "De poort is een getal van 1 tot 65535.",
+      "invalid": "Controleer de velden en probeer het opnieuw."
+    }
   }
 }

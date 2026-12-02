@@ -6,13 +6,20 @@
  * controls, both skins).
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MessageFeedback } from "#renderer/components/message-feedback";
 
 import * as b from "../fixtures/builders";
 import { FakeRelay } from "../fixtures/relay";
-import { renderRelay, renderScenario } from "../testing";
+import { renderRelay, renderScenario, settleThumbs } from "../testing";
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 let current: Awaited<ReturnType<typeof renderScenario>> | null = null;
 const cleanups: Array<() => Promise<void>> = [];
@@ -307,6 +314,7 @@ it("a long thumbs note in a chat is saved where the chat's composer saves a past
       files.map((file) => `${base}/.abacusai-bot/temp/${file.name}`)
     );
   fireEvent.click(await screen.findByRole("button", { name: "Bad response" }));
+  settleThumbs();
   const box = await screen.findByRole("textbox", { name: "Tell us more" });
   const note = "a note the user pasted ".repeat(5_000);
   fireEvent.change(box, { target: { value: note } });

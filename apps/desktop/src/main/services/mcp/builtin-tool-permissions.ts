@@ -167,17 +167,31 @@ export class BuiltinToolPermissions {
   ): Promise<SiteDecision> {
     // Not even a mode where nothing asks answers it (bots run in one by
     // default): "ask first" is the user's rule for this site, not a tool prompt.
+    return this.askOnCard(
+      { tool: "browser_site", summary, server: "browser", site },
+      sessionId,
+      timeoutMs
+    );
+  }
+
+  /**
+   * A card in the session's chat whose answer is the user's exact choice
+   * (a site's sign-in, a server_* tool's first use of a server); "unasked"
+   * when nobody can answer it in time. Asked whatever the mode.
+   */
+  async askOnCard(
+    fields: Omit<BrowserPermissionRequest, "requestId" | "conversationKey">,
+    sessionId: string,
+    timeoutMs = SITE_ASK_TIMEOUT_MS
+  ): Promise<SiteDecision> {
     if (this.deps.isUnattended?.(sessionId) === true) return "unasked";
     const conversationKey = this.deps.conversationKeyForSession(sessionId);
     if (conversationKey == null) return "unasked";
     const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const request: BrowserPermissionRequest = {
+      ...fields,
       requestId,
-      tool: "browser_site",
-      summary,
-      server: "browser",
       conversationKey,
-      site,
     };
     return new Promise<SiteDecision>((resolve) => {
       const timer = setTimeout(() => {

@@ -6003,5 +6003,65 @@
     "noteBonusIn_one": "{{count}} more day to the +{{credits}} full-week bonus.",
     "noteBonusIn_other": "{{count}} more days to the +{{credits}} full-week bonus.",
     "noteCta": "Got it"
+  },
+  "servers": {
+    "ask": {
+      "title": "Let the agent work on {{name}} in this chat?",
+      "titleChat": "Let the agent work on {{name}} in the chat “{{chat}}”?",
+      "detail": "It will sign in to {{address}} and run commands there. Each command shows in this chat.",
+      "allow": "Allow in this chat",
+      "deny": "Don’t allow",
+      "elsewhere": "“{{chat}}” needs your approval",
+      "anotherChat": "Another chat",
+      "openChat": "Open chat"
+    },
+    "form": {
+      "title": "Add a server",
+      "private": "What you type here is saved securely on this computer. The agent never sees your password or key.",
+      "name": "Name",
+      "host": "Address",
+      "user": "User",
+      "port": "Port",
+      "password": "Password",
+      "key": "Or a private key",
+      "passphrase": "Key passphrase",
+      "save": "Check and save",
+      "checking": "Checking…",
+      "cancel": "Cancel",
+      "agentSays": "The agent says:",
+      "trustTitle": "Is this your server?",
+      "fingerprint": "Its identity (host key): {{fingerprint}}",
+      "trustSave": "Trust and save",
+      "replaceTitle": "Replace the server {{name}}?",
+      "replaceFrom": "Saved now as {{old}}. Saving replaces it with the address above.",
+      "replaceSave": "Replace and save",
+      "reinstalledSave": "The server was reinstalled: save the new key",
+      "back": "Back",
+      "keyChanged": "Its identity (host key) is not the one saved for this address ({{old}}). If the server was not reinstalled, someone may be intercepting the connection: don’t save it.",
+      "sudoPassword": "Password (for sudo)"
+    },
+    "settings": {
+      "title": "Servers",
+      "empty": "None yet. Ask the agent to work on your server and it will ask you to add one.",
+      "withKey": "key",
+      "withPassword": "password",
+      "remove": "Remove"
+    },
+    "errors": {
+      "auth": "{{name}} did not accept this user name and password or key.",
+      "notFound": "No server was found at this address.",
+      "refused": "The server refused the connection. SSH may not be running on this port, or a firewall blocks it.",
+      "unreachable": "The server could not be reached over the network.",
+      "timeout": "The server did not answer in time.",
+      "passphrase": "This key needs a passphrase, or the passphrase is wrong.",
+      "badKey": "This is not a private key.",
+      "puttyKey": "This is a PuTTY key (.ppk), which can’t be used as it is. Open it in PuTTYgen, choose Conversions > Export OpenSSH key, and paste the exported key instead.",
+      "hostKey": "This server’s identity changed since it was saved, so nothing was sent. If it was reinstalled, remove it in Settings and add it again.",
+      "noKeyring": "This computer has no password keyring (such as GNOME Keyring or KWallet), so the server was not saved. Without one, its password would be stored where anyone using this computer could read it.",
+      "missing": "Enter a password or a private key.",
+      "other": "The connection to the server failed ({{message}}).",
+      "port": "The port is a number from 1 to 65535.",
+      "invalid": "Check the fields and try again."
+    }
   }
 }

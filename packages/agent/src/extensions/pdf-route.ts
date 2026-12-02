@@ -5,7 +5,11 @@
  * or script that makes a PDF is blocked with the way to do it; reading,
  * checking and converting what exists are not.
  */
+import path from "node:path";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+import { chatOf } from "../docs-system-task.js";
 
 const MAKES_PDF =
   /\b(weasyprint|reportlab|wkhtmltopdf|xhtml2pdf|fpdf2?|pdfkit)\b|--print-to-pdf|\.write_pdf\(|\.pdf\(\s*(path\s*=|\{\s*path)/i;
@@ -58,10 +62,55 @@ export const handBuiltDeck = (toolName: string, input: unknown): boolean => {
   return MAKES_DECK.test(text) && NAMES_PPTX.test(text);
 };
 
+/**
+ * Files in a present_deliverable call that another chat made with the
+ * document or ppt tool. A new chat handed over an earlier chat's guide as its
+ * own, so no checks ran (Mac and Windows, 30 Nov).
+ */
+export const otherChatsFiles = async (
+  input: unknown,
+  cwd: string,
+  chat: string
+): Promise<string[]> => {
+  const items = (input as { items?: unknown } | null)?.items;
+  const out: string[] = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    const raw = String((item as { path?: unknown } | null)?.path ?? "").trim();
+    if (raw.length === 0 || /^https?:\/\//i.test(raw)) continue;
+    const made = await chatOf(path.resolve(cwd, raw));
+    if (made != null && made !== chat) out.push(raw);
+  }
+  return out;
+};
+
 /** Registered where the document or ppt tool is (session.ts, forever/components.ts). */
-export default (tools: { document?: string; ppt?: string }) =>
+export default (tools: {
+  document?: string;
+  ppt?: string;
+  /** The chat calling and its folder: another chat's document is held back once. */
+  chat?: () => string | undefined;
+  cwd?: string;
+}) =>
   (pi: ExtensionAPI): void => {
+    const heldBack = new Set<string>();
     pi.on("tool_call", async (event) => {
+      const chat = tools.chat?.();
+      if (
+        chat != null &&
+        tools.cwd != null &&
+        event.toolName.endsWith("present_deliverable")
+      ) {
+        const theirs = (
+          await otherChatsFiles(event.input, tools.cwd, chat)
+        ).filter((raw) => !heldBack.has(raw));
+        if (theirs.length > 0) {
+          for (const raw of theirs) heldBack.add(raw);
+          return {
+            block: true,
+            reason: `${theirs.join(", ")}: made in another chat, not by this one. For a new request, make it now with \`${tools.document ?? tools.ppt}\`; present that earlier file only if the user asked for it, by presenting it again.`,
+          };
+        }
+      }
       if (tools.document != null && handBuiltPdf(event.toolName, event.input))
         return {
           block: true,

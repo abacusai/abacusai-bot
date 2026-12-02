@@ -8,7 +8,7 @@
  * let "28% of ₹8.3 lakh is ₹7.7 lakh" through as a "simple derivation".
  */
 /** Where the facts turn to what the bot read: the same mark as request-facts.ts. */
-const READ_MARK = "\n\n\u2063read\u2063\n\n";
+export const READ_MARK = "\n\n\u2063read\u2063\n\n";
 
 const TOKEN = /\d[\d.,]*\d|\d/g;
 

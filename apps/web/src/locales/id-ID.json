@@ -6003,5 +6003,65 @@
     "noteBonusIn_one": "{{count}} hari lagi menuju bonus mingguan +{{credits}}.",
     "noteBonusIn_other": "{{count}} hari lagi menuju bonus mingguan +{{credits}}.",
     "noteCta": "Oke"
+  },
+  "servers": {
+    "ask": {
+      "title": "Izinkan agen bekerja di {{name}} dalam chat ini?",
+      "titleChat": "Izinkan agen bekerja di {{name}} dalam chat “{{chat}}”?",
+      "detail": "Agen akan masuk ke {{address}} dan menjalankan perintah di sana. Setiap perintah tampil di chat ini.",
+      "allow": "Izinkan di chat ini",
+      "deny": "Jangan izinkan",
+      "elsewhere": "“{{chat}}” memerlukan persetujuan Anda",
+      "anotherChat": "Chat lain",
+      "openChat": "Buka chat"
+    },
+    "form": {
+      "title": "Tambahkan server",
+      "private": "Yang Anda ketik di sini disimpan dengan aman di komputer ini. Agen tidak pernah melihat kata sandi atau kunci Anda.",
+      "name": "Nama",
+      "host": "Alamat",
+      "user": "Pengguna",
+      "port": "Port",
+      "password": "Kata sandi",
+      "key": "Atau kunci privat",
+      "passphrase": "Frasa sandi kunci",
+      "save": "Periksa dan simpan",
+      "checking": "Memeriksa…",
+      "cancel": "Batal",
+      "agentSays": "Kata agen:",
+      "trustTitle": "Apakah ini server Anda?",
+      "fingerprint": "Identitasnya (kunci host): {{fingerprint}}",
+      "trustSave": "Percayai dan simpan",
+      "replaceTitle": "Ganti server {{name}}?",
+      "replaceFrom": "Saat ini tersimpan sebagai {{old}}. Menyimpan akan menggantinya dengan alamat di atas.",
+      "replaceSave": "Ganti dan simpan",
+      "reinstalledSave": "Server sudah diinstal ulang: simpan kunci baru",
+      "back": "Kembali",
+      "keyChanged": "Identitasnya (kunci host) bukan yang tersimpan untuk alamat ini ({{old}}). Jika server tidak dipasang ulang, mungkin ada yang menyadap koneksi: jangan simpan.",
+      "sudoPassword": "Kata sandi (untuk sudo)"
+    },
+    "settings": {
+      "title": "Server",
+      "empty": "Belum ada. Minta agen bekerja di server Anda, lalu agen akan meminta Anda menambahkannya.",
+      "withKey": "kunci",
+      "withPassword": "kata sandi",
+      "remove": "Hapus"
+    },
+    "errors": {
+      "auth": "{{name}} tidak menerima nama pengguna dan kata sandi atau kunci ini.",
+      "notFound": "Tidak ada server yang ditemukan di alamat ini.",
+      "refused": "Server menolak koneksi. Mungkin SSH tidak berjalan di port ini, atau firewall memblokirnya.",
+      "unreachable": "Server tidak dapat dijangkau melalui jaringan.",
+      "timeout": "Server tidak menjawab tepat waktu.",
+      "passphrase": "Kunci ini memerlukan frasa sandi, atau frasa sandinya salah.",
+      "badKey": "Ini bukan kunci privat.",
+      "puttyKey": "Ini kunci PuTTY (.ppk) yang tidak bisa dipakai apa adanya. Buka di PuTTYgen, pilih Conversions > Export OpenSSH key, lalu tempel kunci hasil ekspor.",
+      "hostKey": "Identitas server ini berubah sejak disimpan, jadi tidak ada yang dikirim. Jika server dipasang ulang, hapus di Setelan lalu tambahkan lagi.",
+      "noKeyring": "Komputer ini tidak memiliki keyring kata sandi (seperti GNOME Keyring atau KWallet), jadi server tidak disimpan. Tanpa itu, kata sandinya akan tersimpan di tempat yang bisa dibaca siapa pun yang memakai komputer ini.",
+      "missing": "Masukkan kata sandi atau kunci privat.",
+      "other": "Koneksi ke server gagal ({{message}}).",
+      "port": "Port adalah angka dari 1 sampai 65535.",
+      "invalid": "Periksa isian lalu coba lagi."
+    }
   }
 }

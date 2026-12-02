@@ -342,6 +342,9 @@ export function repairEscapedPaths(
       nativeDriveCommand(input.command, cwd, exists) ?? input.command;
 }
 
+/** The tools that change one of the user's servers (desktop services/servers). */
+const SERVER_CHANGE_TOOLS = ["server_run", "server_write_file"];
+
 /** Tools that change something on disk or run code. */
 const MUTATING_TOOLS = new Set([
   "write",
@@ -379,6 +382,9 @@ const MUTATING_TOOLS = new Set([
   // A fetch and a write at once, and what lands is text this agent will then
   // follow.
   "skill_add",
+  // Commands and writes on the user's own servers (desktop services/servers):
+  // plan mode refuses them and Supervised asks each time (gateServerTool).
+  ...SERVER_CHANGE_TOOLS,
 ]);
 
 /**
@@ -585,6 +591,9 @@ export function gateToolCall(tool: ToolRequest, options: GateOptions): Gate {
         "Do not ask them to flip a switch themselves.",
     };
   }
+
+  if (SERVER_CHANGE_TOOLS.includes(tool.name))
+    return gateServerTool(tool, options);
 
   // bash and web_fetch have their own, narrower allowance stores; a blanket
   // tool-level "always allow" would approve every command and every host.
@@ -1171,6 +1180,40 @@ function buildHandOffRequest(
     title: String(tool.input.title ?? "").trim(),
     brief: String(tool.input.prompt ?? "").trim(),
     ownCheckout,
+  };
+}
+
+/**
+ * A command or a write on one of the user's servers. Accept-edits waves it
+ * through: the desktop's once-per-server card in the chat still asks first
+ * (as in Auto). Supervised asks every time, on a card with the exact command
+ * or file, and never with a tool-wide "always", which would approve every
+ * command on every server.
+ */
+/** A whole new text for a file, as the card shows it: its start and its end. */
+const wholeFile = (content: string) =>
+  content.length <= 1600
+    ? `${content.length} characters:\n${content}`
+    : `${content.length} characters, start and end:\n${content.slice(0, 1000)}\n[…]\n${content.slice(-500)}`;
+
+function gateServerTool(tool: ToolRequest, options: GateOptions): Gate {
+  if (options.mode === AgentMode.AcceptEdits) return { kind: "allow" };
+  const server = String(tool.input.server ?? "");
+  const write = tool.name === "server_write_file";
+  const detail = !write
+    ? `${tool.input.sudo === true ? "sudo " : ""}${String(tool.input.command ?? "")}`
+    : typeof tool.input.old_text === "string"
+      ? `${String(tool.input.path ?? "")}: ${JSON.stringify(tool.input.old_text)} → ${JSON.stringify(String(tool.input.new_text ?? ""))}`
+      : `${String(tool.input.path ?? "")} (${wholeFile(String(tool.input.content ?? ""))})`;
+  return {
+    kind: "ask",
+    request: {
+      type: "generic",
+      tool,
+      displayName: tool.name,
+      toolName: tool.name,
+      inputSummary: `[${server}] ${write ? (tool.input.sudo === true ? "sudo write " : "write ") : "$ "}${detail}`,
+    },
   };
 }
 

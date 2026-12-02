@@ -253,7 +253,10 @@ for (const [dir, pkg] of [...packages].sort((a, b) =>
     version: pkg.version,
     license: (typeof pkg.license === "string"
       ? pkg.license
-      : (pkg.license?.type ?? "UNKNOWN")
+      : (pkg.license?.type ??
+        // The legacy array form (ssh2 and its optional deps: MIT).
+        (pkg.licenses?.map((license) => license.type).join(" OR ") ||
+          "UNKNOWN"))
     ).replace(
       /[A-Za-z0-9.-]+/g,
       (id) =>

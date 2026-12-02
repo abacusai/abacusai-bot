@@ -2,7 +2,7 @@ import { Bot, Laptop, Plug, Sparkles } from "lucide-react";
 import type { Ref } from "react";
 
 import type { StepContext } from "./context";
-import { StepBody, StepButton, StepTitle } from "./kit";
+import { StepActions, StepBody, StepButton, StepTitle } from "./kit";
 
 export const ConnectedStep = ({
   ctx,
@@ -45,11 +45,11 @@ export const ConnectedStep = ({
           </li>
         ))}
       </ul>
-      <div className="mt-5">
+      <StepActions className="mt-5">
         <StepButton disabled={busy} onClick={advance}>
           {t("onboarding.connectedCta")}
         </StepButton>
-      </div>
+      </StepActions>
     </>
   );
 };

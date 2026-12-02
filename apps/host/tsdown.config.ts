@@ -27,6 +27,9 @@ export default defineConfig({
       "ffi-rs",
       "conf",
       "ws",
+      // ssh2's optional native speed-up (never built here): ssh2 requires it
+      // in a try/catch and runs without it.
+      "cpu-features",
     ],
     alwaysBundle: [/^@abacus-ai\//],
     onlyBundle: false,

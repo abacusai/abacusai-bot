@@ -10,8 +10,17 @@ import { feedbackSegmentId } from "@abacus-ai/contract/transcript/feedback-targe
 import type { UIMessage } from "@tanstack/ai-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
+import { settleThumbs } from "#renderer/features/chat/testing";
 import * as turns from "#renderer/lib/bot-turns/turns";
 import { i18n, initI18n } from "#renderer/lib/i18n";
 
@@ -44,6 +53,14 @@ beforeAll(async () => {
 });
 
 type Part = UIMessage["parts"][number];
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 const text = (content: string): Part => ({ type: "text", content }) as Part;
 const tool = (
   id: string,
@@ -206,6 +223,7 @@ describe("botMessageDecorations", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Good response" })
     );
+    settleThumbs();
     await waitFor(() =>
       expect(opts.sendFeedback).toHaveBeenCalledWith({
         sessionId: "s-1",
@@ -215,6 +233,7 @@ describe("botMessageDecorations", () => {
       })
     );
     fireEvent.click(screen.getByRole("button", { name: "Good response" }));
+    settleThumbs();
     await waitFor(() =>
       expect(opts.sendFeedback).toHaveBeenLastCalledWith(
         expect.objectContaining({ rating: "clear" })
@@ -235,6 +254,7 @@ describe("botMessageDecorations", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Bad response" })
     );
+    settleThumbs();
     await screen.findByText("Couldn't send feedback yet");
   });
 
@@ -289,6 +309,7 @@ describe("botMessageDecorations", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Good response" })
     );
+    settleThumbs();
     await waitFor(() =>
       expect(opts.sendFeedback).toHaveBeenCalledWith(
         expect.objectContaining({ segmentId: "a#2", rating: "up" })

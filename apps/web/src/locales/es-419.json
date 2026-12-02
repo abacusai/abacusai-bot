@@ -6003,5 +6003,65 @@
     "noteBonusIn_one": "Falta {{count}} día para la bonificación semanal de +{{credits}}.",
     "noteBonusIn_other": "Faltan {{count}} días para la bonificación semanal de +{{credits}}.",
     "noteCta": "Entendido"
+  },
+  "servers": {
+    "ask": {
+      "title": "¿Dejas que el agente trabaje en {{name}} en este chat?",
+      "titleChat": "¿Permitir que el agente trabaje en {{name}} en el chat “{{chat}}”?",
+      "detail": "Iniciará sesión en {{address}} y ejecutará comandos ahí. Cada comando se muestra en este chat.",
+      "allow": "Permitir en este chat",
+      "deny": "No permitir",
+      "elsewhere": "“{{chat}}” necesita tu aprobación",
+      "anotherChat": "Otro chat",
+      "openChat": "Abrir chat"
+    },
+    "form": {
+      "title": "Agregar un servidor",
+      "private": "Lo que escribas aquí se guarda de forma segura en esta computadora. El agente nunca ve tu contraseña ni tu clave.",
+      "name": "Nombre",
+      "host": "Dirección",
+      "user": "Usuario",
+      "port": "Puerto",
+      "password": "Contraseña",
+      "key": "O una clave privada",
+      "passphrase": "Frase de contraseña de la clave",
+      "save": "Comprobar y guardar",
+      "checking": "Comprobando…",
+      "cancel": "Cancelar",
+      "agentSays": "El agente dice:",
+      "trustTitle": "¿Es este tu servidor?",
+      "fingerprint": "Su identidad (clave del host): {{fingerprint}}",
+      "trustSave": "Confiar y guardar",
+      "replaceTitle": "¿Reemplazar el servidor {{name}}?",
+      "replaceFrom": "Ahora está guardado como {{old}}. Al guardar se reemplaza por la dirección de arriba.",
+      "replaceSave": "Reemplazar y guardar",
+      "reinstalledSave": "El servidor se reinstaló: guardar la clave nueva",
+      "back": "Atrás",
+      "keyChanged": "Su identidad (clave de host) no es la guardada para esta dirección ({{old}}). Si el servidor no se reinstaló, alguien podría estar interceptando la conexión: no lo guardes.",
+      "sudoPassword": "Contraseña (para sudo)"
+    },
+    "settings": {
+      "title": "Servidores",
+      "empty": "Todavía ninguno. Pídele al agente que trabaje en tu servidor y te pedirá que agregues uno.",
+      "withKey": "clave",
+      "withPassword": "contraseña",
+      "remove": "Quitar"
+    },
+    "errors": {
+      "auth": "{{name}} no aceptó este usuario y esta contraseña o clave.",
+      "notFound": "No se encontró ningún servidor en esta dirección.",
+      "refused": "El servidor rechazó la conexión. Puede que SSH no esté funcionando en este puerto o que un firewall lo bloquee.",
+      "unreachable": "No se pudo llegar al servidor por la red.",
+      "timeout": "El servidor no respondió a tiempo.",
+      "passphrase": "Esta clave necesita una frase de contraseña, o la frase es incorrecta.",
+      "badKey": "Esto no es una clave privada.",
+      "puttyKey": "Es una clave de PuTTY (.ppk) y no se puede usar tal cual. Ábrela en PuTTYgen, elige Conversions > Export OpenSSH key y pega la clave exportada.",
+      "hostKey": "La identidad de este servidor cambió desde que se guardó, así que no se envió nada. Si se reinstaló, quítalo en Configuración y agrégalo de nuevo.",
+      "noKeyring": "Esta computadora no tiene un llavero de contraseñas (como GNOME Keyring o KWallet), así que el servidor no se guardó. Sin él, su contraseña quedaría donde cualquiera que use esta computadora podría leerla.",
+      "missing": "Escribe una contraseña o una clave privada.",
+      "other": "Falló la conexión con el servidor ({{message}}).",
+      "port": "El puerto es un número del 1 al 65535.",
+      "invalid": "Revisa los campos e inténtalo de nuevo."
+    }
   }
 }

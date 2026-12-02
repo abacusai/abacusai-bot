@@ -263,7 +263,7 @@ import {
 } from "@abacus-ai/contract/toolsets";
 import type { DictationLanguage } from "@abacus-ai/contract/voice";
 import { ORPCError } from "@orpc/server";
-import { app, net, session as electronSession } from "electron";
+import { app, net, safeStorage, session as electronSession } from "electron";
 
 import {
   abacusBotHome,
@@ -677,6 +677,7 @@ import {
   type WorkWaitingPlace,
 } from "./services/providers/work-waiting";
 import { SandboxProbeService } from "./services/sandbox/sandbox-probe-service";
+import { RemoteServers } from "./services/servers/servers";
 import {
   agentBusySessionIds,
   agentTurnBusy,
@@ -783,6 +784,10 @@ const SENDER_CHAT_POLICY: UnattendedPolicy = {
 
 /** A new routine; a hosted one carries what the server says of it. */
 type CreatedRoutine = Routine & Pick<RoutineListItem, "hosted">;
+
+/** An unpackaged test run on Linux with no keyring may save servers in plain text. */
+const basicSecretsForTests = (): boolean =>
+  process.env.ABACUSAI_BOT_SERVERS_BASIC_SECRETS === "1";
 
 /** Routine runs whose fire is kept for their sends; far more than run at once. */
 /** How far back a routine's runs show what it reaches besides a chat app. */
@@ -1084,6 +1089,39 @@ export class ServiceHost {
       platform === "web-host"
         ? new Vault({ client: new VaultClient(), steps: this.stepEvents })
         : null;
+    this.remoteServers =
+      platform === "web-host"
+        ? null
+        : new RemoteServers({
+            file: () => path.join(app.getPath("userData"), "servers.json"),
+            canSeal: () => {
+              // Linux with no keyring: refused. An unpackaged test run may
+              // opt into Electron's plain-text fallback; a shipped app never.
+              if (process.platform === "linux") {
+                if (!app.isPackaged && basicSecretsForTests())
+                  safeStorage.setUsePlainTextEncryption(true);
+                else if (
+                  safeStorage.getSelectedStorageBackend() === "basic_text"
+                )
+                  return false;
+              }
+              return safeStorage.isEncryptionAvailable();
+            },
+            seal: (text) => safeStorage.encryptString(text).toString("base64"),
+            unseal: (sealed) => {
+              if (!app.isPackaged && basicSecretsForTests())
+                safeStorage.setUsePlainTextEncryption(true);
+              return safeStorage.decryptString(Buffer.from(sealed, "base64"));
+            },
+            emitEvent: (event) => this.emitEvent(event),
+            conversationKeyForSession: (sessionId) =>
+              this.conversationKeyForSession(sessionId),
+            chatTitle: (sessionId) =>
+              this.agentSessionManagerService.get(sessionId)?.label ?? null,
+            isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
+            ask: (fields, sessionId) =>
+              this.builtinToolPermissions.askOnCard(fields, sessionId),
+          });
     const base = platform === "web-host" ? hostPublicBase() : null;
     this.hostedMcp =
       base == null
@@ -1397,6 +1435,8 @@ export class ServiceHost {
    * hosted bot has one (set in the constructor); null everywhere else.
    */
   private readonly vault: Vault | null;
+  /** The user's own servers for the server_* tools; desktop only. */
+  readonly remoteServers: RemoteServers | null;
 
   /** The agent runtime's capability for `browser_checkout`, handed over at spawn. */
   private readonly checkoutToken = randomBytes(32).toString("hex");
@@ -2105,6 +2145,9 @@ export class ServiceHost {
       openInstalledAppWindow(id, "chat");
       return { title };
     },
+    servers: (tool, args, callerSession) =>
+      this.remoteServers?.call(tool, args, callerSession) ??
+      Promise.reject(new Error("Servers are not available here.")),
     githubFix: (eventId, callerSession) =>
       this.githubFix(eventId, callerSession),
     routineDeliversToSelf: (sessionId, platform) =>
@@ -4502,9 +4545,11 @@ export class ServiceHost {
           last: boolean;
           slides?: number;
           word?: boolean;
+          howTo?: boolean;
         };
         const ask = readAsk(p.brief);
         if (p.slides != null) ask.slides = p.slides;
+        ask.howTo = p.howTo === true;
         if (p.word === true && !ask.formats.includes("docx"))
           ask.formats = ["docx", ...ask.formats];
         if (p.kind === "deck" && !ask.formats.includes("pptx"))
@@ -9052,6 +9097,8 @@ export class ServiceHost {
       this.userWords.delete(sessionId);
       return;
     }
+    // The user's own words: a server they declined in this chat may be asked again.
+    this.remoteServers?.userSpoke(sessionId);
     // The follow-up is idempotent, so it comes before the dedupe. A message
     // sent while a task runs in this chat waits behind it: it is kept on the
     // task, and the follow-up starts with it once the task ends.
