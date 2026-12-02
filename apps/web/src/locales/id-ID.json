@@ -6066,11 +6066,15 @@
   },
   "featureIntro": {
     "installApp": {
-      "body": "Minta alat kecil, lalu ketuk {{button}}. Alat itu punya jendela dan pintasan sendiri, seperti aplikasi lainnya.",
+      "own": "Baru: simpan {{name}} sebagai aplikasi",
       "starter": "Buatkan pelacak kebiasaan sederhana yang bisa kusimpan sebagai aplikasi",
       "title": "Baru: simpan buatan agen sebagai aplikasi"
     },
-    "seeHow": "Lihat caranya",
+    "openIt": "Buka",
+    "servers": {
+      "starter": "Cek sisa ruang disk di serverku",
+      "title": "Baru: agen kini bisa bekerja di server milikmu lewat SSH"
+    },
     "tryIt": "Coba"
   }
 }

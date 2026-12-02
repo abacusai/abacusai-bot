@@ -6066,11 +6066,15 @@
   },
   "featureIntro": {
     "installApp": {
-      "body": "Bitte um ein kleines Tool und tippe dann auf {{button}}. Es bekommt ein eigenes Fenster und ein Startsymbol, wie jede andere App.",
+      "own": "Neu: {{name}} als App behalten",
       "starter": "Bau mir einen einfachen Gewohnheits-Tracker, den ich als App behalten kann",
       "title": "Neu: Was der Agent baut, als App behalten"
     },
-    "seeHow": "So geht's",
+    "openIt": "Öffnen",
+    "servers": {
+      "starter": "Prüf den freien Speicherplatz auf meinem Server",
+      "title": "Neu: Der Agent kann per SSH auf deinem eigenen Server arbeiten"
+    },
     "tryIt": "Ausprobieren"
   }
 }

@@ -6066,11 +6066,15 @@
   },
   "featureIntro": {
     "installApp": {
-      "body": "Küçük bir araç isteyin, sonra {{button}} düğmesine dokunun. Diğer uygulamalar gibi kendi penceresi ve kısayolu olur.",
+      "own": "Yeni: {{name}} artık uygulama olarak saklanabilir",
       "starter": "Bana uygulama olarak saklayabileceğim basit bir alışkanlık takipçisi yap",
       "title": "Yeni: Ajanın yaptığını uygulama olarak saklayın"
     },
-    "seeHow": "Nasıl yapılır",
+    "openIt": "Aç",
+    "servers": {
+      "starter": "Sunucumdaki disk alanını kontrol et",
+      "title": "Yeni: Ajan, SSH ile kendi sunucunuzda çalışabilir"
+    },
     "tryIt": "Dene"
   }
 }

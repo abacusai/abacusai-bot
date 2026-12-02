@@ -6066,11 +6066,15 @@
   },
   "featureIntro": {
     "installApp": {
-      "body": "Ask for a small tool, then tap {{button}}. It gets its own window and a launcher, like any other app.",
+      "own": "New: keep {{name}} as an app",
       "starter": "Make me a simple habit tracker I can keep as an app",
       "title": "New: keep what the agent builds as an app"
     },
-    "seeHow": "See how",
+    "openIt": "Open it",
+    "servers": {
+      "starter": "Check the disk space on my server",
+      "title": "New: the agent can work on your own server over SSH"
+    },
     "tryIt": "Try it"
   }
 }

@@ -6066,11 +6066,15 @@
   },
   "featureIntro": {
     "installApp": {
-      "body": "Pide una herramienta sencilla y pulsa {{button}}. Tendrá su propia ventana y su icono, como cualquier otra app.",
+      "own": "Novedad: guarda {{name}} como app",
       "starter": "Hazme un registro de hábitos sencillo que pueda guardar como app",
       "title": "Novedad: guarda como app lo que crea el agente"
     },
-    "seeHow": "Ver cómo",
+    "openIt": "Abrir",
+    "servers": {
+      "starter": "Revisa el espacio en disco de mi servidor",
+      "title": "Novedad: el agente puede trabajar en tu propio servidor por SSH"
+    },
     "tryIt": "Probar"
   }
 }

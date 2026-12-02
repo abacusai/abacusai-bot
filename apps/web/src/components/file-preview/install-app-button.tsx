@@ -6,10 +6,12 @@
  * Its ⋯ menu has "Send a copy": the page as one html file, without its data.
  */
 import type { DeliverableKind } from "@abacus-ai/contract/deliverables";
+import { useSelector } from "@tanstack/react-store";
 import { AppWindow, FileDown, MoreHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { installHighlight } from "#renderer/lib/install-highlight";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showInfo } from "#renderer/lib/toast";
 import { useAppContext } from "#renderer/lib/use-app-context";
@@ -51,6 +53,15 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
   // and Install waits in its ⋯ menu. A tool or game shows the button.
   const [site, setSite] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A feature intro's Open it: this page's button shows itself, briefly.
+  const button = useRef<HTMLButtonElement>(null);
+  const pointed = useSelector(installHighlight, (page) => page === target);
+  useEffect(() => {
+    if (!pointed || button.current == null) return;
+    button.current.scrollIntoView({ block: "center", behavior: "smooth" });
+    const done = setTimeout(() => installHighlight.setState(() => null), 2400);
+    return () => clearTimeout(done);
+  }, [pointed, installable]);
   useEffect(() => {
     let live = true;
     const refresh = () =>
@@ -112,8 +123,10 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
         <Button
           variant="outline"
           size="sm"
+          ref={button}
           data-slot="install-app-button"
-          className="ml-0.5 shrink-0"
+          data-pointed={pointed ? "" : undefined}
+          className="data-[pointed]:ring-primary data-[pointed]:ring-offset-background ml-0.5 shrink-0 transition-shadow data-[pointed]:ring-2 data-[pointed]:ring-offset-2"
           disabled={busy}
           onClick={run}
         >

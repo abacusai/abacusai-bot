@@ -6274,11 +6274,15 @@
   },
   "featureIntro": {
     "installApp": {
-      "body": "Poproś o małe narzędzie i dotknij {{button}}. Dostanie własne okno i skrót, jak każda inna aplikacja.",
+      "own": "Nowość: zachowaj {{name}} jako aplikację",
       "starter": "Zrób mi prosty tracker nawyków, który zachowam jako aplikację",
       "title": "Nowość: zachowaj jako aplikację to, co zbuduje agent"
     },
-    "seeHow": "Zobacz jak",
+    "openIt": "Otwórz",
+    "servers": {
+      "starter": "Sprawdź wolne miejsce na dysku mojego serwera",
+      "title": "Nowość: agent może pracować na Twoim serwerze przez SSH"
+    },
     "tryIt": "Wypróbuj"
   }
 }

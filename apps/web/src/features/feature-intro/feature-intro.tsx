@@ -1,54 +1,66 @@
+import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
+import type { AbacusAccountInfo } from "@abacus-ai/contract/contracts";
 import { funnelDetail, type FunnelStep } from "@abacus-ai/contract/funnel";
+import { useLiveQuery } from "@tanstack/react-db";
 import { useRouterState } from "@tanstack/react-router";
 import { Store, useSelector } from "@tanstack/react-store";
 import { Sparkles, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import installAppPoster from "#renderer/assets/feature-intro/install-app-poster.jpg";
-import installAppMp4 from "#renderer/assets/feature-intro/install-app.mp4";
-import installAppWebm from "#renderer/assets/feature-intro/install-app.webm";
-import { useDb } from "#renderer/data/db";
+import { useCollections, useDb } from "#renderer/data/db";
 import { usePrefs } from "#renderer/data/db/prefs";
 import type { AppClient } from "#renderer/data/transport/types";
+import { artifactTarget, sourceFor } from "#renderer/features/artifacts/data";
+import { installHighlight } from "#renderer/lib/install-highlight";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext, useSystem } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "#renderer/ui/popover";
 
 import "./feature-intro.css";
 
 interface Intro {
   /** Its copy, under `featureIntro.<copy>` in the locales. */
   copy: string;
-  media: { webm: string; mp4: string; poster: string };
+  /** Whether the account has the feature at all; absent: always. */
+  allowed?: (account: AbacusAccountInfo) => boolean;
+  /** It points to the user's own page when they have one (install_app). */
+  ownPage?: true;
 }
 
 /** One intro per launched feature, by the id the account names it with. */
 const INTROS: Record<string, Intro> = {
-  install_app: {
-    copy: "installApp",
-    media: {
-      webm: installAppWebm,
-      mp4: installAppMp4,
-      poster: installAppPoster,
-    },
-  },
+  install_app: { copy: "installApp", ownPage: true },
+  servers: { copy: "servers", allowed: (account) => account.servers === true },
 };
 
-/** The feature whose notice is up: both placements read it. */
-const introStore = new Store<string | null>(null);
+/** A page of the user's the intro points to: their newest tool or game not yet installed. */
+interface OwnPage {
+  title: string;
+  location: string;
+  row: ArtifactRow;
+}
+
+interface Showing {
+  feature: string;
+  page: OwnPage | null;
+}
+
+/** The intro on screen: both placements read it. */
+const introStore = new Store<Showing | null>(null);
 /** Shown is reported once per launch, from whichever placement is seen first. */
 let shownReported = false;
 
-/** How often a due intro looks again for its spot to be free. */
+/** How often a due intro looks again for its place to be free. */
 const IDLE_CHECK_MS = 1500;
+/** The newest pages looked at for one to point to. */
+const PAGES_LOOKED_AT = 8;
 
 /**
  * Another prompt is up, or the window is hidden: a dialog (a welcome, the
  * upgrade, a confirm), or a notice marked `data-notice` (the update notice in
- * the intro's own spot, a corner notice, a card under a reply). The intro
+ * the intro's own place, a corner notice, a card under a reply). The intro
  * waits; it never comes up beside one.
  */
 const windowBusy = (): boolean =>
@@ -56,6 +68,34 @@ const windowBusy = (): boolean =>
   document.querySelector(
     '[role="dialog"], [role="alertdialog"], [data-notice]'
   ) != null;
+
+const isPage = (row: ArtifactRow): boolean =>
+  row.kind === "file"
+    ? /\.html?$/i.test(row.location)
+    : /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(row.location);
+
+/** The newest tool or game page the agent made that is not installed yet, if any. */
+const newestOwnPage = async (
+  client: AppClient,
+  rows: readonly ArtifactRow[]
+): Promise<OwnPage | null> => {
+  const pages = rows
+    .filter((row) => isPage(row) && row.sessionId !== "")
+    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, PAGES_LOOKED_AT);
+  for (const row of pages) {
+    const status = await client.system.artifactApps
+      .status({ target: row.location, sessionId: row.sessionId })
+      .catch(() => null);
+    if (
+      status?.installable === true &&
+      !status.installed &&
+      status.kind !== "site"
+    )
+      return { title: row.title, location: row.location, row };
+  }
+  return null;
+};
 
 const funnel = (client: AppClient, step: FunnelStep, feature: string) =>
   void client.system
@@ -65,88 +105,70 @@ const funnel = (client: AppClient, step: FunnelStep, feature: string) =>
 /**
  * A release's one new feature, introduced once: on the first launch after the
  * update that brought it (never a fresh install), when the account names it
- * (the platform shows it once per user) and this install has not shown it.
- * It comes up when the window is free on a chat or the start page, in the
- * update notice's place; this decides when, and renders nothing.
+ * (the platform shows it once per user) and has the feature, and this install
+ * has not shown it. It comes up when the window is free on a chat or the
+ * start page, in the update notice's place; this decides when, and renders
+ * nothing.
  */
 export const FeatureIntroHost = () => {
+  const { transport } = useAppContext();
   const prefs = usePrefs();
   const system = useSystem();
-  const feature = useAccount().data?.feature_intro ?? null;
-  const up = useSelector(introStore, (open) => open != null);
+  const account = useAccount().data;
+  const artifacts = useLiveQuery(useCollections().artifacts).data;
+  // The latest rows, read when it is time to point to one.
+  const ownPage = useEffectEvent(() =>
+    newestOwnPage(transport.client, artifacts ?? [])
+  );
+  const up = useSelector(introStore, (showing) => showing != null);
   // The bots' home and chats, and the sessions': not settings or a library page.
   const onChats = useRouterState({
     select: (state) => /^\/(bots|sessions)(\/|$)/.test(state.location.pathname),
   });
+  const feature = account?.feature_intro ?? null;
+  const intro = feature == null ? undefined : INTROS[feature];
 
   const due =
     !up &&
     !shownReported &&
     system.updatedFrom != null &&
+    account != null &&
     feature != null &&
-    INTROS[feature] != null &&
+    intro != null &&
+    (intro.allowed?.(account) ?? true) &&
     prefs.dismissals.featureIntroSeen !== feature &&
     // The upgrade's new-look notice goes first (new-look.tsx).
     !(system.legacyInstall && prefs.dismissals.newLookSeenAt == null);
 
   useEffect(() => {
-    if (!due || !onChats) return;
+    if (!due || !onChats || feature == null) return;
+    let live = true;
+    let looking = false;
     const timer = setInterval(() => {
-      if (windowBusy()) return;
-      clearInterval(timer);
-      introStore.setState(() => feature);
+      if (looking || windowBusy()) return;
+      looking = true;
+      void (async () => {
+        const page = intro?.ownPage ? await ownPage() : null;
+        looking = false;
+        if (!live || windowBusy()) return;
+        clearInterval(timer);
+        introStore.setState(() => ({ feature, page }));
+      })();
     }, IDLE_CHECK_MS);
-    return () => clearInterval(timer);
-  }, [due, onChats, feature]);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [due, onChats, feature, intro]);
 
   return null;
 };
 
-/** The short clip and what the feature does, in a popover off the notice. */
-const SeeHow = ({ intro }: { intro: Intro }) => {
-  const { t } = useTranslation();
-  const { media, copy } = intro;
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={<Button variant="ghost" size="sm" className="h-7 px-2" />}
-      >
-        {t("featureIntro.seeHow")}
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        data-slot="feature-intro-clip"
-        className="w-80 gap-2.5 p-2.5 text-sm"
-      >
-        <video
-          aria-hidden
-          autoPlay
-          muted
-          loop
-          playsInline
-          poster={media.poster}
-          className="bg-muted aspect-[16/10] w-full rounded-lg border object-cover motion-reduce:hidden"
-        >
-          <source src={media.webm} type="video/webm" />
-          <source src={media.mp4} type="video/mp4" />
-        </video>
-        <img
-          alt=""
-          src={media.poster}
-          className="bg-muted hidden aspect-[16/10] w-full rounded-lg border object-cover motion-reduce:block"
-        />
-        <p className="text-muted-foreground px-1 pb-0.5 text-xs/[18px]">
-          {t(`featureIntro.${copy}.body`, { button: t("phase5.installApp") })}
-        </p>
-      </PopoverContent>
-    </Popover>
-  );
-};
-
 /**
  * The intro, in the update notice's place and look (update-notice.tsx): one
- * line, Try it and a close. It never sits beside the update notice there
- * (update-notice.css), and stays until Try it or close.
+ * line and one step to take, like the app's other first-time offers. It never
+ * sits beside the update notice there (feature-intro.css), and stays until
+ * its step is taken or it is closed.
  */
 export const FeatureIntroNotice = ({
   placement,
@@ -156,8 +178,9 @@ export const FeatureIntroNotice = ({
   const { t } = useTranslation();
   const { transport } = useAppContext();
   const db = useDb();
+  const collections = useCollections();
   const navigate = useAppNavigate();
-  const open = useSelector(introStore, (feature) => feature);
+  const showing = useSelector(introStore, (open) => open);
   const ref = useRef<HTMLElement>(null);
 
   // Shown once it is actually on screen: the account and this install both stop it.
@@ -171,50 +194,68 @@ export const FeatureIntroNotice = ({
   });
   useEffect(() => {
     const element = ref.current;
-    if (open == null || element == null) return;
+    if (showing == null || element == null) return;
     const seen = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) shown(open);
+      if (entries.some((entry) => entry.isIntersecting)) shown(showing.feature);
     });
     seen.observe(element);
     return () => seen.disconnect();
-  }, [open]);
+  }, [showing]);
 
-  const intro = open == null ? undefined : INTROS[open];
-  if (open == null || intro == null) return null;
+  const intro = showing == null ? undefined : INTROS[showing.feature];
+  if (showing == null || intro == null) return null;
+  const { feature, page } = showing;
   const close = (step: FunnelStep) => {
-    funnel(transport.client, step, open);
+    funnel(transport.client, step, feature);
     introStore.setState(() => null);
   };
+  // Their page's chat, where its Install button is; else a starter, unsent.
+  const tryIt = () => {
+    close("feature_intro_tried");
+    const target =
+      page == null
+        ? null
+        : artifactTarget(
+            sourceFor(
+              page.row,
+              [...collections.sessions.values()],
+              [...collections.routines.values()],
+              [...collections.bots.values()],
+              [...collections.workspaces.values()]
+            ),
+            page.row.sessionId
+          );
+    if (page != null && target != null) {
+      installHighlight.setState(() => page.location);
+      void navigate(target as never);
+      return;
+    }
+    void navigate({
+      to: "/sessions/new",
+      search: {
+        prompt: t(`featureIntro.${intro.copy}.starter`),
+        offer: `feature_intro_${feature}`,
+      },
+    });
+  };
+  const line =
+    page == null
+      ? t(`featureIntro.${intro.copy}.title`)
+      : t(`featureIntro.${intro.copy}.own`, { name: page.title });
   return (
     <section
       ref={ref}
       data-slot={`${placement}-intro`}
+      data-feature={feature}
       className={`${placement === "page" ? "mx-4 mt-3 mb-2 shrink-0" : "mb-2"} animate-in fade-in-0 slide-in-from-bottom-1 duration-200`}
-      aria-label={t(`featureIntro.${intro.copy}.title`)}
+      aria-label={line}
     >
       <div className="bg-card border-border flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
         <Sparkles aria-hidden className="text-primary size-4 shrink-0" />
-        <p className="min-w-0 flex-1 basis-40 font-medium">
-          {t(`featureIntro.${intro.copy}.title`)}
-        </p>
+        <p className="min-w-0 flex-1 basis-40 truncate font-medium">{line}</p>
         <div className="flex items-center gap-1">
-          <SeeHow intro={intro} />
-          <Button
-            size="sm"
-            className="h-7 px-3"
-            onClick={() => {
-              close("feature_intro_tried");
-              // A fresh draft with the starter in its box, not sent.
-              void navigate({
-                to: "/sessions/new",
-                search: {
-                  prompt: t(`featureIntro.${intro.copy}.starter`),
-                  offer: `feature_intro_${open}`,
-                },
-              });
-            }}
-          >
-            {t("featureIntro.tryIt")}
+          <Button size="sm" className="h-7 px-3" onClick={tryIt}>
+            {t(page == null ? "featureIntro.tryIt" : "featureIntro.openIt")}
           </Button>
           <Button
             variant="ghost"

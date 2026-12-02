@@ -6066,11 +6066,15 @@
   },
   "featureIntro": {
     "installApp": {
-      "body": "Demandez un petit outil, puis touchez {{button}}. Il aura sa propre fenêtre et son raccourci, comme n'importe quelle app.",
+      "own": "Nouveau : gardez {{name}} comme app",
       "starter": "Crée-moi un suivi d'habitudes simple que je peux garder comme app",
       "title": "Nouveau : gardez ce que l'agent crée sous forme d'app"
     },
-    "seeHow": "Voir comment",
+    "openIt": "Ouvrir",
+    "servers": {
+      "starter": "Vérifie l'espace disque de mon serveur",
+      "title": "Nouveau : l'agent peut travailler sur votre propre serveur via SSH"
+    },
     "tryIt": "Essayer"
   }
 }
