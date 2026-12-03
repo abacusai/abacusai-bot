@@ -112,6 +112,7 @@ export const sessionDeliverablesCard = (
             target={item.path}
             sessionId={options.sessionId ?? null}
             kind={kinds.get(item.path)}
+            workspaceRoot={options.workspaceRoot}
           />
         ) : (
           <>
@@ -125,6 +126,7 @@ export const sessionDeliverablesCard = (
               target={resolve(item.path)}
               sessionId={options.sessionId ?? null}
               kind={kinds.get(item.path)}
+              workspaceRoot={options.workspaceRoot}
             />
           </>
         )

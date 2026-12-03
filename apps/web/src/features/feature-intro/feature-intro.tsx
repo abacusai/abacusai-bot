@@ -104,12 +104,13 @@ const madeBefore = (madeAt: string, dueSince: number): boolean =>
 
 /**
  * The newest tool or game page the agent made before the update that is not
- * installed yet, if any. Reads the rows when it looks, without keeping the
- * artifacts table live.
+ * installed yet, in a chat Open it can go to, if any. Reads the rows when it
+ * looks, without keeping the artifacts table live.
  */
 const newestOwnPage = async (
   client: AppClient,
-  dueSince: number
+  dueSince: number,
+  inAChat: (row: ArtifactRow) => boolean
 ): Promise<OwnPage | null> => {
   const rows = (await client.db.artifacts.snapshot({}).catch(() => null))?.rows;
   const pages = (rows ?? [])
@@ -117,7 +118,8 @@ const newestOwnPage = async (
       (row) =>
         isPage(row) &&
         row.sessionId !== "" &&
-        madeBefore(row.createdAt, dueSince)
+        madeBefore(row.createdAt, dueSince) &&
+        inAChat(row)
     )
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, PAGES_LOOKED_AT);
@@ -185,9 +187,15 @@ export const FeatureIntroHost = () => {
   const prefs = usePrefs();
   const system = useSystem();
   const account = useAccount().data;
-  const ownPage = useEffectEvent(() =>
-    newestOwnPage(transport.client, system.introDueSince ?? 0)
-  );
+  const { sessions } = useCollections();
+  const ownPage = useEffectEvent(async () => {
+    await sessions.preload();
+    return newestOwnPage(
+      transport.client,
+      system.introDueSince ?? 0,
+      (row) => chatTarget(sessions.get(row.sessionId), row.sessionId) != null
+    );
+  });
   const up = useSelector(introStore, (showing) => showing != null);
   // The bots' home and chats, and the sessions': not settings or a library page.
   const onChats = useRouterState({
@@ -296,14 +304,11 @@ export const FeatureIntroNotice = ({
     close("feature_intro_tried");
     if (page != null) {
       const { sessionId } = page.row;
+      // Only a page in a chat it can open is named; one removed since stays shut.
+      const target = chatTarget(collections.sessions.get(sessionId), sessionId);
+      if (target == null) return;
       pointInstall(page.location);
-      // A chat not loaded here yet opens by its id.
-      void navigate(
-        (chatTarget(collections.sessions.get(sessionId), sessionId) ?? {
-          to: "/sessions/$sessionId",
-          params: { sessionId },
-        }) as never
-      );
+      void navigate(target as never);
       return;
     }
     void navigate({

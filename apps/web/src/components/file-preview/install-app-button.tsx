@@ -39,9 +39,11 @@ interface Props {
   sessionId: string | null;
   /** What the agent said the page is; else the host's guess from the page. */
   kind?: DeliverableKind;
+  /** The chat's workspace root, for a sandbox's /workspace/... path. */
+  workspaceRoot?: string | null;
 }
 
-const InstallApp = ({ target, sessionId, kind }: Props) => {
+const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
   const { t } = useTranslation();
   const { transport } = useAppContext();
   const apps = transport.client.system.artifactApps;
@@ -56,7 +58,7 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
   // A feature intro's Open it: this page's button shows itself, briefly.
   const button = useRef<HTMLButtonElement>(null);
   const pointed = useSelector(installHighlight, (page) =>
-    samePage(page, target)
+    samePage(page, target, workspaceRoot ?? null)
   );
   useEffect(() => {
     if (!pointed || button.current == null) return;

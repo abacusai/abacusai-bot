@@ -19,19 +19,26 @@ export const pointInstall = (page: string) => {
 const GUEST_WORKSPACE = "/workspace/";
 const normal = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "");
 
+/** A sandbox's /workspace/... path as the host's path under its workspace root. */
+const onHost = (path: string, workspaceRoot: string | null): string =>
+  workspaceRoot != null && path.startsWith(GUEST_WORKSPACE)
+    ? normal(workspaceRoot) + path.slice(GUEST_WORKSPACE.length - 1)
+    : path;
+
 /**
  * Whether a button's target is the pointed page: either separator, a Windows
- * drive in any case, and a sandbox's /workspace/... path for the same file
- * under the host's workspace.
+ * drive in any case, and a sandbox's /workspace/... path as that file under
+ * the chat's workspace root.
  */
-export const samePage = (pointed: string | null, target: string): boolean => {
+export const samePage = (
+  pointed: string | null,
+  target: string,
+  workspaceRoot: string | null = null
+): boolean => {
   if (pointed == null) return false;
-  const a = normal(pointed);
-  const b = normal(target);
-  if (a === b) return true;
-  if (/^[a-z]:\//i.test(a) && a.toLowerCase() === b.toLowerCase()) return true;
-  const guest = (sandbox: string, host: string) =>
-    sandbox.startsWith(GUEST_WORKSPACE) &&
-    host.endsWith(sandbox.slice(GUEST_WORKSPACE.length - 1));
-  return guest(a, b) || guest(b, a);
+  const a = onHost(normal(pointed), workspaceRoot);
+  const b = onHost(normal(target), workspaceRoot);
+  return (
+    a === b || (/^[a-z]:\//i.test(a) && a.toLowerCase() === b.toLowerCase())
+  );
 };
