@@ -1,6 +1,7 @@
 import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
 import type { AbacusAccountInfo } from "@abacus-ai/contract/contracts";
 import { funnelDetail, type FunnelStep } from "@abacus-ai/contract/funnel";
+import { useLiveQuery } from "@tanstack/react-db";
 import { useRouterState } from "@tanstack/react-router";
 import { Store, useSelector } from "@tanstack/react-store";
 import { Sparkles, X } from "lucide-react";
@@ -8,7 +9,6 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useCollections, useDb } from "#renderer/data/db";
-import { usePrefs } from "#renderer/data/db/prefs";
 import type { AppClient } from "#renderer/data/transport/types";
 import { pointInstall } from "#renderer/lib/install-highlight";
 import { chatTarget } from "#renderer/lib/navigation/chat-target";
@@ -184,10 +184,12 @@ const funnel = (client: AppClient, step: FunnelStep, feature: string) =>
  */
 export const FeatureIntroHost = () => {
   const { transport } = useAppContext();
-  const prefs = usePrefs();
   const system = useSystem();
   const account = useAccount().data;
-  const { sessions } = useCollections();
+  const { sessions, prefs: prefsTable } = useCollections();
+  // The loaded row only: its defaults while loading would read as not handled
+  // and not seen.
+  const prefs = useLiveQuery(prefsTable).data?.[0];
   const ownPage = useEffectEvent(async () => {
     await sessions.preload();
     return newestOwnPage(
@@ -207,23 +209,27 @@ export const FeatureIntroHost = () => {
   // A new user follows sign-up untouched: their install's first account read
   // marks the feature it names as seen, quietly (nothing reported), so a
   // later update does not introduce it. A feature launched after still is.
+  // Until the row has loaded, a fresh install counts as one.
   const newcomer =
-    system.freshInstall === true && !prefs.dismissals.freshIntroHandled;
+    system.freshInstall === true && !prefs?.dismissals.freshIntroHandled;
   useEffect(() => {
-    if (!newcomer || account == null) return;
+    if (!newcomer || prefs == null || account == null) return;
+    const named = account.feature_intro;
     void db
       .updatePrefs({
         dismissals: {
           freshIntroHandled: true,
-          ...(account.feature_intro == null
-            ? {}
-            : { featureIntroSeen: account.feature_intro }),
+          // Only a feature this build introduces.
+          ...(named != null && INTROS[named] != null
+            ? { featureIntroSeen: named }
+            : {}),
         },
       })
       .catch(() => undefined);
-  }, [newcomer, account, db]);
+  }, [newcomer, prefs, account, db]);
 
   const due =
+    prefs != null &&
     !newcomer &&
     !up &&
     !shownReported &&
