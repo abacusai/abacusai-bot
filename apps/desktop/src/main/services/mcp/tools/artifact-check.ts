@@ -122,6 +122,20 @@ function lookAtPhone(width: number) {
   };
 }
 
+/** Presses up to four visible buttons or checkboxes, as a first visit would; their names. */
+const PRESS_FIRST_CONTROLS = `(async () => {
+  const names = [];
+  const controls = Array.from(document.querySelectorAll("button, [role=button], input[type=checkbox]"))
+    .filter((el) => el.getClientRects().length > 0 && !el.disabled)
+    .slice(0, 4);
+  for (const el of controls) {
+    names.push((el.textContent || el.getAttribute("aria-label") || el.type || "").trim().slice(0, 30));
+    el.click();
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return names;
+})()`;
+
 /** Problems already sent back, by page: each goes back once. */
 const reported = new Map<string, Set<string>>();
 
@@ -183,6 +197,8 @@ export const checkArtifactPage = async (
     if (d.statusCode >= 400) libraryFailed = true;
   });
   const errors: string[] = [];
+  let loaded = 0;
+  let pressed: string[] = [];
   contents.on("console-message", (event) => {
     if (
       event.level === "error" &&
@@ -228,14 +244,29 @@ export const checkArtifactPage = async (
             ", "
           )}, so those parts show as plain text: use the page's parts (.stats > .stat with b and span, .bars, .compare, .card, .table > table.grid).`,
       ]);
+    // A tool's first taps: what a person does first must not throw.
+    loaded = errors.length;
+    pressed = (await contents.executeJavaScript(
+      PRESS_FIRST_CONTROLS
+    )) as string[];
+    await new Promise((r) => setTimeout(r, 300));
   } catch {
     // A page that cannot be opened here is still the model's to present.
   } finally {
+    if (pressed.length === 0) loaded = errors.length;
     clearTimeout(timer);
     if (!win.isDestroyed()) win.destroy();
   }
-  if (errors.length > 0 && !libraryFailed)
-    problems.push(["script", `The page's script fails: ${errors.join(" | ")}`]);
+  if (loaded > 0 && !libraryFailed)
+    problems.push([
+      "script",
+      `The page's script fails: ${errors.slice(0, loaded).join(" | ")}`,
+    ]);
+  if (errors.length > loaded && !libraryFailed)
+    problems.push([
+      "press",
+      `Pressing ${pressed.map((name) => `"${name}"`).join(", ")} makes the page's script fail: ${errors.slice(loaded).join(" | ")}`,
+    ]);
   const sent = once(htmlPath, problems);
   console.info(
     `[artifact-check] ${Date.now() - started}ms: ${problems.map(([kind]) => kind).join(",") || "nothing"} found, ${sent.length} sent`
