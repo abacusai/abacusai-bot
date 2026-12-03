@@ -335,6 +335,7 @@ describe("the router over a MessagePort (A-T2)", () => {
           legacyInstall: () => false,
           updatedFrom: () => null,
           introDueSince: () => null,
+          freshInstall: () => false,
           systemLanguages: () => [],
         },
         host: { sessionHomePath: () => "/Users/ada/AbacusAI" },

@@ -61,6 +61,7 @@ describe("the router over a WebSocket (A-T5)", () => {
           legacyInstall: () => false,
           updatedFrom: () => null,
           introDueSince: () => null,
+          freshInstall: () => false,
         },
         host: { sessionHomePath: () => "/h/AbacusAI" },
         serviceHost: { getMetadata: () => ({ materialIconsBasePath: null }) },

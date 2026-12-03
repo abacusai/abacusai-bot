@@ -258,6 +258,7 @@ export const fixturePrefs = (overrides: Partial<PrefsRow> = {}): PrefsRow => ({
     routeLlmSwitched: false,
     newLookSeenAt: null,
     featureIntroSeen: null,
+    freshIntroHandled: false,
     routinesAlwaysOnToldAt: null,
     routinesAlwaysOnCardAt: null,
     routinesMissedSeenAt: null,

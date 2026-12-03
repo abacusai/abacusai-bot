@@ -252,6 +252,8 @@ export interface PrefsRow {
     routeLlmSwitched: boolean;
     newLookSeenAt: number | null;
     featureIntroSeen: string | null;
+    /** A fresh install's first account read marked its feature seen. */
+    freshIntroHandled: boolean;
     routinesAlwaysOnToldAt: number | null;
     routinesAlwaysOnCardAt: number | null;
     routinesMissedSeenAt: number | null;

@@ -92,6 +92,8 @@ export interface AppOperations {
   updatedFrom(): string | null;
   /** Since when an update's feature intro is due here (14 days); null when it is not. */
   introDueSince(): number | null;
+  /** This install began fresh (no earlier version found at its first launch). */
+  freshInstall(): boolean;
   restartApp(): void;
   /** Desktop only: the quit asked about running work (quit-guard.ts). */
   quitGuard?: {

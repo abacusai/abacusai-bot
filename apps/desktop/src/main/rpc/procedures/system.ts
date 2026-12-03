@@ -69,6 +69,7 @@ export const systemRouter = impl.system.router({
       legacyInstall: app.legacyInstall(),
       updatedFrom: app.updatedFrom(),
       introDueSince: app.introDueSince(),
+      freshInstall: app.freshInstall(),
       platform: process.platform,
       systemLanguages: app.systemLanguages(),
       arch: process.arch,

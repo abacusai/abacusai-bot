@@ -203,8 +203,28 @@ export const FeatureIntroHost = () => {
   });
   const feature = account?.feature_intro ?? null;
   const intro = feature == null ? undefined : INTROS[feature];
+  const db = useDb();
+  // A new user follows sign-up untouched: their install's first account read
+  // marks the feature it names as seen, quietly (nothing reported), so a
+  // later update does not introduce it. A feature launched after still is.
+  const newcomer =
+    system.freshInstall === true && !prefs.dismissals.freshIntroHandled;
+  useEffect(() => {
+    if (!newcomer || account == null) return;
+    void db
+      .updatePrefs({
+        dismissals: {
+          freshIntroHandled: true,
+          ...(account.feature_intro == null
+            ? {}
+            : { featureIntroSeen: account.feature_intro }),
+        },
+      })
+      .catch(() => undefined);
+  }, [newcomer, account, db]);
 
   const due =
+    !newcomer &&
     !up &&
     !shownReported &&
     system.introDueSince != null &&

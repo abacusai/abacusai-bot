@@ -46,6 +46,7 @@ export const DEFAULT_PREFS: Required<PrefsRow> & {
     routeLlmSwitched: false,
     newLookSeenAt: null,
     featureIntroSeen: null,
+    freshIntroHandled: false,
     routinesAlwaysOnToldAt: null,
     routinesAlwaysOnCardAt: null,
     routinesMissedSeenAt: null,

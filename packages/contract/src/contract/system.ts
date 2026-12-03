@@ -24,6 +24,12 @@ export interface SystemInfo {
    * an older main.
    */
   introDueSince?: number | null;
+  /**
+   * This install began fresh: no earlier version was found at its first
+   * launch. A newcomer's first account read marks the feature it names as
+   * seen. Absent from an older main.
+   */
+  freshInstall?: boolean;
   platform: string;
   /**
    * The OS's preferred languages, in order (absent from an older main): what

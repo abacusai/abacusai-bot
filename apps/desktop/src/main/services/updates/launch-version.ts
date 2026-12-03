@@ -6,7 +6,7 @@
  * record, whose applied steps carry the version that applied them; a fresh
  * install has neither, or only this version's.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeFileAtomicSync } from "@abacus-ai/agent/atomic-file";
@@ -36,6 +36,29 @@ const migratedFrom = (home: string, version: string): string | null => {
   } catch {
     return null;
   }
+};
+
+/**
+ * Whether this install began fresh, decided at its first launch: no
+ * `last-version` and no migrations record (any earlier launch leaves both),
+ * then kept as a `fresh-install` marker beside them. In doubt, not fresh.
+ * Call before readUpdatedFrom, which writes `last-version`.
+ */
+export const readFreshInstall = (home: string): boolean => {
+  const marker = join(home, "fresh-install");
+  if (existsSync(marker)) return true;
+  if (
+    existsSync(join(home, "last-version")) ||
+    existsSync(join(home, "migrations.json"))
+  )
+    return false;
+  try {
+    mkdirSync(home, { recursive: true });
+    writeFileAtomicSync(marker, String(Date.now()));
+  } catch {
+    // Unwritable: fresh for this launch only.
+  }
+  return true;
 };
 
 /**

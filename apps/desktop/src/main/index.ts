@@ -205,6 +205,7 @@ import {
 } from "./services/updates/experience/runtime";
 import type { ExperienceRuntime } from "./services/updates/experience/runtime";
 import {
+  readFreshInstall,
   readIntroDueSince,
   readUpdatedFrom,
 } from "./services/updates/launch-version";
@@ -261,7 +262,9 @@ const legacyInstall = detectLegacyInstall(
   app.getPath("userData"),
   abacusBotHome()
 );
-/** Before the migrations too: they stamp this version on a fresh install. */
+/** Before the migrations too: they stamp this version on a fresh install. An
+ * upgrade from the old renderer is never fresh. */
+const freshInstall = !legacyInstall && readFreshInstall(abacusBotHome());
 const updatedFrom = readUpdatedFrom(abacusBotHome(), app.getVersion());
 const introDueSince = readIntroDueSince(abacusBotHome(), updatedFrom);
 
@@ -1627,6 +1630,7 @@ const appOperations: AppOperations = {
   legacyInstall: () => legacyInstall,
   updatedFrom: () => updatedFrom,
   introDueSince: () => introDueSince,
+  freshInstall: () => freshInstall,
 
   // Relaunch after adding skills so new agent processes load them at startup.
   // Asks first like any quit the user starts; relaunches once it goes.
