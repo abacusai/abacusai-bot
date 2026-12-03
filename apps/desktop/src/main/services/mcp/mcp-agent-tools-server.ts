@@ -2334,6 +2334,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         saved = await createArtifact(root, text("title"), String(args.body), {
           theme: text("theme"),
           lang: text("lang"),
+          slug: text("slug"),
         });
       } else if (args.action === "edit") {
         if (!Array.isArray(args.edits) || args.edits.length === 0)

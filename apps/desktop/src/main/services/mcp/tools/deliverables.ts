@@ -125,7 +125,9 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
         "",
         "Actions:",
         '  "create":  a new page (title, body, theme, lang). `body` is what goes inside <body>;',
-        "             the page's head, palette, fonts and rules are added for you.",
+        "             the page's head, palette, fonts and rules are added for you. With the",
+        "             slug of a page made before, it rewrites that page whole (a new look, a",
+        "             shorter page) as its next version instead of making another.",
         '  "edit":    small changes (slug, edits). Each `old` must appear exactly once.',
         '  "restore": go back to a saved version (slug, version).',
         "",
@@ -158,7 +160,8 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
         },
         slug: {
           type: "string",
-          description: "edit, restore: the page's slug, as create returned it.",
+          description:
+            "edit, restore: the page's slug, as create returned it. create: to rewrite that page whole.",
         },
         edits: {
           type: "array",

@@ -309,8 +309,15 @@ export const createArtifact = async (
   root: string,
   title: string,
   body: string,
-  options: { theme?: string; lang?: string } = {}
+  options: { theme?: string; lang?: string; slug?: string } = {}
 ): Promise<ArtifactSaved> => {
+  // A whole rewrite of a page (a new look, a big change) is its next version.
+  if (options.slug) {
+    const same = artifactSlug(options.slug);
+    if (!(await exists(pagePath(root, same))))
+      throw new ArtifactError(`There is no artifact named ${options.slug}.`);
+    return save(root, same, artifactDocument(title, body, options));
+  }
   const base = artifactSlug(title);
   let slug = base;
   for (let n = 2; await exists(pagePath(root, slug)); n += 1)

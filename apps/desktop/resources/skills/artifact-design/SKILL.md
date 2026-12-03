@@ -91,7 +91,9 @@ the stats. Put the number first in each `.stat`, and show each figure once.
 2. Call `present_deliverable` with the path it returns. The page opens beside
    the chat.
 3. For a change, call `artifact` with `action: "edit"` and small replacements,
-   then present it again. Each change saves a version.
+   then present it again. Each change saves a version. For a new look or a
+   change to most of the page, call `create` with the page's `slug`: it rewrites
+   that page as its next version, so the user still has one page.
 4. To go back, use `action: "restore"` with the version number.
 
 Sharing is the user's choice: they press Share. Never tell them a page is
