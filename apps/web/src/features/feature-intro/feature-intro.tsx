@@ -81,13 +81,18 @@ const isPage = (row: ArtifactRow): boolean =>
     ? /\.html?$/i.test(row.location)
     : /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(row.location);
 
-/** A page's file name as a name: "tip-calculator.html" is "Tip calculator". */
+/**
+ * A page's file name or title as a name: "tip-calculator.html" is "Tip
+ * calculator", and so is "Tip calculator (single HTML file)", the agent's
+ * note on what it made dropped.
+ */
 const nameOfFile = (title: string): string => {
   const name = title
     .replace(/\.html?$/i, "")
     .replace(/[-_]+/g, " ")
     .trim();
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  const bare = name.replace(/\s*\([^()]*\)$/, "").trim() || name;
+  return bare.charAt(0).toUpperCase() + bare.slice(1);
 };
 
 /**
