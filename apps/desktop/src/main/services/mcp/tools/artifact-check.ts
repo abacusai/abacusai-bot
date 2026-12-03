@@ -68,7 +68,48 @@ function lookAtPhone(width: number) {
     if (el.children.length > 0) continue;
     empty += 1;
   }
-  return { overflow, hidden, empty };
+  // Classes the model made up (no rule names them) show as plain text.
+  const styled = new Set<string>();
+  let tableRule = false;
+  const walk = (rules: CSSRuleList) => {
+    for (const rule of Array.from(rules)) {
+      if (rule instanceof CSSStyleRule) {
+        for (const m of rule.selectorText.matchAll(/\.([\w-]+)/g))
+          styled.add(m[1]!);
+        // The page's own table rules (the shell's are on .grid).
+        if (
+          !rule.selectorText.includes(".grid") &&
+          /(^|[\s,>+~])(table|td|th)\b/.test(rule.selectorText)
+        )
+          tableRule = true;
+      }
+      if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules);
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      walk(sheet.cssRules);
+    } catch {
+      // A font sheet from another origin cannot be read.
+    }
+  }
+  const used = new Set<string>();
+  for (const el of Array.from(document.body.querySelectorAll("[class]")))
+    for (const c of Array.from(el.classList)) used.add(c);
+  const unstyled = [...used].filter((c) => !styled.has(c));
+  const bareTables = tableRule
+    ? 0
+    : Array.from(document.querySelectorAll("table")).filter(
+        (t) => !Array.from(t.classList).some((c) => styled.has(c))
+      ).length;
+  return {
+    overflow,
+    hidden,
+    empty,
+    unstyled:
+      unstyled.length >= 3 && unstyled.length * 2 >= used.size ? unstyled : [],
+    bareTables,
+  };
 }
 
 export const checkArtifactPage = async (
@@ -119,6 +160,19 @@ export const checkArtifactPage = async (
     if (seen.empty >= 4)
       problems.push(
         `${seen.empty} large empty boxes show before anything is entered, which reads as broken: show one .empty line saying how to start, and draw the boxes once there is data.`
+      );
+    if (seen.unstyled.length > 0)
+      problems.push(
+        `No style names ${seen.unstyled
+          .slice(0, 5)
+          .map((c) => `.${c}`)
+          .join(
+            ", "
+          )}, so those parts show as plain text: use the page's parts (.stats > .stat with b and span, .bars, .compare, .card, .table > table.grid).`
+      );
+    if (seen.bareTables > 0)
+      problems.push(
+        `${seen.bareTables === 1 ? "A table is" : `${seen.bareTables} tables are`} without a style, so it has no lines or spacing: give it class="grid" inside <div class="table">.`
       );
   } catch {
     // A page that cannot be opened here is still the model's to present.
