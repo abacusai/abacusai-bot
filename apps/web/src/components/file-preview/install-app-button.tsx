@@ -7,6 +7,7 @@
  */
 import type { DeliverableKind } from "@abacus-ai/contract/deliverables";
 import { useLiveQuery } from "@tanstack/react-db";
+import { useRouterState } from "@tanstack/react-router";
 import { Store, useSelector } from "@tanstack/react-store";
 import { AppWindow, FileDown, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -37,6 +38,8 @@ const PAGE = /\.html?$/i;
  */
 const SPENT = "\0spent";
 const accentPage = new Store<string | null>(null);
+/** The view (route path) the accent Install showed in. */
+let accentView: string | null = null;
 /**
  * Every row of the same page (its URL and its file) follows an install; an
  * install or uninstall elsewhere (the app's own window) comes from the host,
@@ -90,6 +93,7 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
   const { prefs: prefsTable } = useCollections();
   const prefs = useLiveQuery(prefsTable).data?.[0];
   const accent = useSelector(accentPage, (page) => page === target);
+  const view = useRouterState({ select: (state) => state.location.pathname });
   const offers = installable && asButton && !installed;
   useEffect(() => {
     if (
@@ -102,11 +106,26 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
     )
       return;
     accentPage.setState(() => target);
+    accentView = view;
     void db
       .updatePrefs({ dismissals: { installAccentShown: true } })
       .catch(() => undefined);
-  }, [offers, prefs, system.introDueSince, system.freshInstall, target, db]);
-  // Gone from the screen (the user left the chat): the next one is plain.
+  }, [
+    offers,
+    prefs,
+    system.introDueSince,
+    system.freshInstall,
+    target,
+    db,
+    view,
+  ]);
+  // Plain from the next view on: a chat stays mounted when the user moves
+  // away, so the route says when they left, not an unmount.
+  useEffect(() => {
+    if (accent && accentView != null && view !== accentView)
+      accentPage.setState(() => SPENT);
+  }, [accent, view]);
+  // Gone from the screen: the next one is plain.
   useEffect(() => {
     if (!accent) return;
     return () => accentPage.setState(() => SPENT);
