@@ -1,6 +1,5 @@
 import type { DockviewApi } from "dockview-react";
 import {
-  ArrowDownToLine,
   Check,
   ChevronDown,
   LayoutPanelLeft,
@@ -839,7 +838,7 @@ const RailSegment = ({
                 <ChevronDown className="size-3.5 shrink-0" aria-hidden />
               </>
             ) : (
-              <ArrowDownToLine />
+              <ChevronDown />
             )}
           </PopoverTrigger>
           <PopoverContent
