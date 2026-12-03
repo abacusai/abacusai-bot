@@ -6066,9 +6066,7 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Novità: tieni {{name}} come app",
-      "starter": "Creami un semplice tracker delle abitudini da tenere come app",
-      "title": "Novità: tieni come app ciò che crea l'agente"
+      "own": "Novità: tieni {{name}} come app"
     },
     "openIt": "Apri",
     "servers": {

@@ -24,22 +24,16 @@ interface Intro {
   copy: string;
   /** Whether the account has the feature at all; absent: always. */
   allowed?: (account: AbacusAccountInfo) => boolean;
-  /** It points to the user's own page when they have one (install_app). */
+  /**
+   * It only points to the user's own page (install_app): with none made
+   * before the update it is skipped, never shown.
+   */
   ownPage?: true;
-  /** Whether its line without a page of theirs may show; absent: always. */
-  generic?: (account: AbacusAccountInfo) => boolean;
 }
 
 /** One intro per launched feature, by the id the account names it with. */
 const INTROS: Record<string, Intro> = {
-  install_app: {
-    copy: "installApp",
-    ownPage: true,
-    // Only where they mostly work in chats: a bots-first user is pointed at a
-    // page of theirs, or not at all.
-    generic: (account) =>
-      account.focus === "sessions" || account.focus === "mixed",
-  },
+  install_app: { copy: "installApp", ownPage: true },
   servers: { copy: "servers", allowed: (account) => account.servers === true },
 };
 
@@ -59,11 +53,13 @@ interface Showing {
 const introStore = new Store<Showing | null>(null);
 /** Shown is reported once per launch, from whichever placement is seen first. */
 let shownReported = false;
+/** Skipped likewise, once per launch, before the seen flag has landed. */
+let skippedReported = false;
 
 /** How often a due intro looks again for its place to be free. */
 const IDLE_CHECK_MS = 1500;
-/** With nothing to show yet, how long before it looks for a page again. */
-const NOTHING_YET_MS = 60_000;
+/** When the pages could not be read, how long before it looks again. */
+const LOOK_AGAIN_MS = 60_000;
 /** The newest pages looked at for one to point to. */
 const PAGES_LOOKED_AT = 8;
 
@@ -104,16 +100,21 @@ const madeBefore = (madeAt: string, dueSince: number): boolean =>
 
 /**
  * The newest tool or game page the agent made before the update that is not
- * installed yet, in a chat Open it can go to, if any. Reads the rows when it
- * looks, without keeping the artifacts table live.
+ * installed yet, in a chat Open it can go to: `{ page }`, with `page` null
+ * when there is none. Null when that cannot be told (the rows or a page's
+ * status could not be read). A page from before kinds were recorded (every
+ * page of an update from 1.1.20) is "site" only by default, so it counts;
+ * only a page said to be a site does not. Reads the rows when it looks,
+ * without keeping the artifacts table live.
  */
 const newestOwnPage = async (
   client: AppClient,
   dueSince: number,
   inAChat: (row: ArtifactRow) => boolean
-): Promise<OwnPage | null> => {
+): Promise<{ page: OwnPage | null } | null> => {
   const rows = (await client.db.artifacts.snapshot({}).catch(() => null))?.rows;
-  const pages = (rows ?? [])
+  if (rows == null) return null;
+  const pages = rows
     .filter(
       (row) =>
         isPage(row) &&
@@ -133,9 +134,10 @@ const newestOwnPage = async (
   for (const [index, row] of pages.entries()) {
     const status = statuses[index];
     if (
-      status?.installable !== true ||
+      status == null ||
+      !status.installable ||
       status.installed ||
-      status.kind === "site"
+      (status.kind === "site" && status.kindSaid !== false)
     )
       continue;
     // Its app's name when it is kept (the page's <title>, as its launcher will say).
@@ -146,27 +148,28 @@ const newestOwnPage = async (
             (app) => app.id === status.appId
           );
     return {
-      title: kept?.title || nameOfFile(row.title),
-      location: row.location,
-      row,
+      page: {
+        title: kept?.title || nameOfFile(row.title),
+        location: row.location,
+        row,
+      },
     };
   }
-  return null;
+  // No page, unless one could not be read.
+  return statuses.includes(null) ? null : { page: null };
 };
 
-/** Which line a feature's intro shows: the user's own page, its generic line, or none yet. */
+/** Which line a feature's intro shows: the user's own page, its one line, or none. */
 export const introLine = (
   feature: string,
-  account: AbacusAccountInfo,
   /** When the user's page was made, if they have one. */
   pageMadeAt: string | null,
   dueSince: number
 ): "own" | "generic" | null => {
   const intro = INTROS[feature];
   if (intro == null) return null;
-  if (pageMadeAt != null && intro.ownPage && madeBefore(pageMadeAt, dueSince))
-    return "own";
-  return (intro.generic?.(account) ?? true) ? "generic" : null;
+  if (!intro.ownPage) return "generic";
+  return pageMadeAt != null && madeBefore(pageMadeAt, dueSince) ? "own" : null;
 };
 
 const funnel = (client: AppClient, step: FunnelStep, feature: string) =>
@@ -233,6 +236,7 @@ export const FeatureIntroHost = () => {
     !newcomer &&
     !up &&
     !shownReported &&
+    !skippedReported &&
     system.introDueSince != null &&
     account != null &&
     feature != null &&
@@ -242,8 +246,19 @@ export const FeatureIntroHost = () => {
     // The upgrade's new-look notice goes first (new-look.tsx).
     !(system.legacyInstall && prefs.dismissals.newLookSeenAt == null);
 
+  // Nothing of theirs to point to: counted as seen, on the account too, so
+  // its next feature's intro can come. Never on a read that failed.
+  const skip = useEffectEvent((skipped: string) => {
+    if (skippedReported) return;
+    skippedReported = true;
+    funnel(transport.client, "feature_intro_skipped", skipped);
+    void db
+      .updatePrefs({ dismissals: { featureIntroSeen: skipped } })
+      .catch(() => undefined);
+  });
+
   useEffect(() => {
-    if (!due || !onChats || feature == null || account == null) return;
+    if (!due || !onChats || feature == null || intro == null) return;
     let live = true;
     let looking = false;
     let nextLook = 0;
@@ -251,22 +266,27 @@ export const FeatureIntroHost = () => {
       if (looking || Date.now() < nextLook || windowBusy()) return;
       looking = true;
       void (async () => {
-        const page = intro?.ownPage ? await ownPage() : null;
+        const found = intro.ownPage ? await ownPage() : { page: null };
         looking = false;
-        if (!live || windowBusy()) return;
-        // Nothing to show this user yet (no page of theirs, no generic line):
-        // it stays due and looks again later.
+        if (!live) return;
+        // The pages could not be read: it stays due and looks again later.
+        if (found == null) {
+          nextLook = Date.now() + LOOK_AGAIN_MS;
+          return;
+        }
+        const { page } = found;
         if (
           introLine(
             feature,
-            account,
             page?.row.createdAt ?? null,
             system.introDueSince ?? 0
           ) == null
         ) {
-          nextLook = Date.now() + NOTHING_YET_MS;
+          clearInterval(timer);
+          skip(feature);
           return;
         }
+        if (windowBusy()) return;
         clearInterval(timer);
         introStore.setState(() => ({ feature, page }));
       })();
@@ -275,7 +295,7 @@ export const FeatureIntroHost = () => {
       live = false;
       clearInterval(timer);
     };
-  }, [due, onChats, feature, intro, account, system.introDueSince]);
+  }, [due, onChats, feature, intro, system.introDueSince]);
 
   return null;
 };

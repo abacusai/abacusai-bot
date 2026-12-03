@@ -260,6 +260,11 @@ export const system = {
           installed: boolean;
           /** "app": a tool or game (keeps data, draws, animates); "site": a page to read. */
           kind: "app" | "site";
+          /**
+           * Whether `kind` was said (when the page was presented or kept).
+           * False: a page from before kinds were recorded, "site" by default.
+           */
+          kindSaid?: boolean;
         }>()
       ),
     /** Installs it, or returns the app it already is. */

@@ -6066,9 +6066,7 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Baru: simpan {{name}} sebagai aplikasi",
-      "starter": "Buatkan pelacak kebiasaan sederhana yang bisa kusimpan sebagai aplikasi",
-      "title": "Baru: simpan buatan agen sebagai aplikasi"
+      "own": "Baru: simpan {{name}} sebagai aplikasi"
     },
     "openIt": "Buka",
     "servers": {

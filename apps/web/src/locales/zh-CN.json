@@ -6066,9 +6066,7 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "新功能：把「{{name}}」留作应用",
-      "starter": "帮我做一个简单的习惯打卡工具，我想把它留作应用",
-      "title": "新功能：把智能体做的东西留作应用"
+      "own": "新功能：把「{{name}}」留作应用"
     },
     "openIt": "打开",
     "servers": {

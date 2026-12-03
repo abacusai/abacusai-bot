@@ -6066,9 +6066,7 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Yeni: {{name}} artık uygulama olarak saklanabilir",
-      "starter": "Bana uygulama olarak saklayabileceğim basit bir alışkanlık takipçisi yap",
-      "title": "Yeni: Ajanın yaptığını uygulama olarak saklayın"
+      "own": "Yeni: {{name}} artık uygulama olarak saklanabilir"
     },
     "openIt": "Aç",
     "servers": {

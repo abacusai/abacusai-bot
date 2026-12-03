@@ -6066,9 +6066,7 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Nieuw: bewaar {{name}} als app",
-      "starter": "Maak een eenvoudige gewoontetracker voor me die ik als app kan bewaren",
-      "title": "Nieuw: bewaar wat de agent bouwt als app"
+      "own": "Nieuw: bewaar {{name}} als app"
     },
     "openIt": "Openen",
     "servers": {

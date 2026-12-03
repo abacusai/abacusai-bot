@@ -6066,9 +6066,7 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Neu: {{name}} als App behalten",
-      "starter": "Bau mir einen einfachen Gewohnheits-Tracker, den ich als App behalten kann",
-      "title": "Neu: Was der Agent baut, als App behalten"
+      "own": "Neu: {{name}} als App behalten"
     },
     "openIt": "Öffnen",
     "servers": {

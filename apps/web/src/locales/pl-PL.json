@@ -6274,9 +6274,7 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Nowość: zachowaj {{name}} jako aplikację",
-      "starter": "Zrób mi prosty tracker nawyków, który zachowam jako aplikację",
-      "title": "Nowość: zachowaj jako aplikację to, co zbuduje agent"
+      "own": "Nowość: zachowaj {{name}} jako aplikację"
     },
     "openIt": "Otwórz",
     "servers": {

@@ -6066,9 +6066,7 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Novedad: guarda {{name}} como app",
-      "starter": "Hazme un registro de hábitos sencillo que pueda guardar como app",
-      "title": "Novedad: guarda como app lo que crea el agente"
+      "own": "Novedad: guarda {{name}} como app"
     },
     "openIt": "Abrir",
     "servers": {

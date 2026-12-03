@@ -295,10 +295,13 @@ export const FUNNEL_STEPS = [
   "website_prompt_run",
   "website_prompt_skipped",
   // The one intro to a release's feature, after the update that brought it
-  // (feature-intro.tsx): shown, tried and closed; the detail is the feature.
+  // (feature-intro.tsx): shown, tried and closed, or skipped when it has
+  // nothing to point to (no page made before the update); the detail is the
+  // feature.
   "feature_intro_shown",
   "feature_intro_tried",
   "feature_intro_closed",
+  "feature_intro_skipped",
 ] as const;
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
@@ -352,6 +355,8 @@ const FEATURE_INTRO_ACCOUNT_STEPS = {
   feature_intro_shown: "shown",
   feature_intro_tried: "tried",
   feature_intro_closed: "closed",
+  // Counted as seen, so the account's next intro can come.
+  feature_intro_skipped: "skipped",
 } as const satisfies Partial<Record<FunnelStep, string>>;
 
 export type FeatureIntroAccountStep =

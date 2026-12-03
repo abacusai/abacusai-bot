@@ -186,6 +186,7 @@ export interface AppOperations {
       appId: string | null;
       installed: boolean;
       kind: "app" | "site";
+      kindSaid?: boolean;
     }>;
     install(
       target: string,

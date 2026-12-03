@@ -60,6 +60,11 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
   const pointed = useSelector(installHighlight, (page) =>
     samePage(page, target, workspaceRoot ?? null)
   );
+  // The intro pointed here: the button it named stays, even on a page read as
+  // a site by default (one from before kinds were recorded).
+  const [offered, setOffered] = useState(false);
+  if (pointed && !offered) setOffered(true);
+  const asButton = !(site && !installed) || pointed || offered;
   useEffect(() => {
     if (!pointed || button.current == null) return;
     button.current.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -123,7 +128,7 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
   if (!installable && appId == null) return null;
   return (
     <>
-      {!(site && !installed) && (
+      {asButton && (
         <Button
           variant="outline"
           size="sm"
@@ -154,7 +159,7 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
           <MoreHorizontal aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {site && !installed && (
+          {!asButton && (
             <DropdownMenuItem data-slot="install-app-item" onClick={run}>
               <AppWindow aria-hidden />
               {t("phase5.installApp")}
