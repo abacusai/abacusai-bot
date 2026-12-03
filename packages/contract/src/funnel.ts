@@ -294,6 +294,14 @@ export const FUNNEL_STEPS = [
   // install already had chats or the person had typed their own words.
   "website_prompt_run",
   "website_prompt_skipped",
+  // The one intro to a release's feature, after the update that brought it
+  // (feature-intro.tsx): shown, tried and closed, or skipped when it has
+  // nothing to point to (no page made before the update); the detail is the
+  // feature.
+  "feature_intro_shown",
+  "feature_intro_tried",
+  "feature_intro_closed",
+  "feature_intro_skipped",
 ] as const;
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
@@ -317,6 +325,49 @@ export const onboardingOfferAccountStep = (
   step in ONBOARDING_OFFER_ACCOUNT_STEPS
     ? ONBOARDING_OFFER_ACCOUNT_STEPS[
         step as keyof typeof ONBOARDING_OFFER_ACCOUNT_STEPS
+      ]
+    : null;
+
+/**
+ * A launched feature's use, counted per account too: every funnel step under
+ * the feature's prefix, the rest of the name its step (installed_app_open is
+ * install_app's open). The platform refuses a step it does not list.
+ */
+const FEATURE_STEP_PREFIXES = {
+  install_app: "installed_app_",
+  servers: "server_",
+} as const;
+
+export const featureAccountStep = (
+  step: FunnelStep
+): { feature: keyof typeof FEATURE_STEP_PREFIXES; step: string } | null => {
+  for (const [feature, prefix] of Object.entries(FEATURE_STEP_PREFIXES))
+    if (step.startsWith(prefix))
+      return {
+        feature: feature as keyof typeof FEATURE_STEP_PREFIXES,
+        step: step.slice(prefix.length),
+      };
+  return null;
+};
+
+/** A feature intro's steps the account records too: it is shown once per account. */
+const FEATURE_INTRO_ACCOUNT_STEPS = {
+  feature_intro_shown: "shown",
+  feature_intro_tried: "tried",
+  feature_intro_closed: "closed",
+  // Counted as seen, so the account's next intro can come.
+  feature_intro_skipped: "skipped",
+} as const satisfies Partial<Record<FunnelStep, string>>;
+
+export type FeatureIntroAccountStep =
+  (typeof FEATURE_INTRO_ACCOUNT_STEPS)[keyof typeof FEATURE_INTRO_ACCOUNT_STEPS];
+
+export const featureIntroAccountStep = (
+  step: FunnelStep
+): FeatureIntroAccountStep | null =>
+  step in FEATURE_INTRO_ACCOUNT_STEPS
+    ? FEATURE_INTRO_ACCOUNT_STEPS[
+        step as keyof typeof FEATURE_INTRO_ACCOUNT_STEPS
       ]
     : null;
 

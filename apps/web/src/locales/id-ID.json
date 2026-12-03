@@ -6063,5 +6063,15 @@
       "port": "Port adalah angka dari 1 sampai 65535.",
       "invalid": "Periksa isian lalu coba lagi."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "title": "Baru: kini kamu bisa memasang aplikasi yang kamu buat"
+    },
+    "servers": {
+      "starter": "Cek sisa ruang disk di serverku",
+      "title": "Baru: agen kini bisa bekerja di server milikmu lewat SSH"
+    },
+    "tryIt": "Coba"
   }
 }

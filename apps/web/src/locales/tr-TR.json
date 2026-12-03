@@ -6063,5 +6063,15 @@
       "port": "Bağlantı noktası 1 ile 65535 arasında bir sayıdır.",
       "invalid": "Alanları kontrol edip yeniden deneyin."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "title": "Yeni: Artık oluşturduğunuz uygulamaları yükleyebilirsiniz"
+    },
+    "servers": {
+      "starter": "Sunucumdaki disk alanını kontrol et",
+      "title": "Yeni: Ajan, SSH ile kendi sunucunuzda çalışabilir"
+    },
+    "tryIt": "Dene"
   }
 }

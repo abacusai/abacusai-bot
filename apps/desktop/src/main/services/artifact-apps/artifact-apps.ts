@@ -854,6 +854,8 @@ export interface AppStatus {
   appId: string | null;
   installed: boolean;
   kind: "app" | "site";
+  /** False: no kind was ever said for this page (made before kinds were recorded). */
+  kindSaid: boolean;
 }
 
 export const appStatus = async (
@@ -863,19 +865,31 @@ export const appStatus = async (
 ): Promise<AppStatus> => {
   const source = await sourceOf(target).catch(() => null);
   if (source == null)
-    return { installable: false, appId: null, installed: false, kind: "site" };
+    return {
+      installable: false,
+      appId: null,
+      installed: false,
+      kind: "site",
+      kindSaid: false,
+    };
   // The app this row's chat knows at this page: the live one, or the chat's
   // own older app a newer one replaced (it opens its own last version).
   const entry = knownAppAt(source, sessionId);
   if (entry == null && liveAppAt(source) != null)
-    return { installable: false, appId: null, installed: false, kind: "site" };
+    return {
+      installable: false,
+      appId: null,
+      installed: false,
+      kind: "site",
+      kindSaid: false,
+    };
+  const said = entry ? null : asAppKind(readPresented()[pageKey(source)]?.kind);
   return {
     installable: true,
     appId: entry ? entry.id : null,
     installed: entry != null && hasLauncher(entry),
-    kind: entry
-      ? kindOfApp(entry)
-      : (asAppKind(readPresented()[pageKey(source)]?.kind) ?? "site"),
+    kind: entry ? kindOfApp(entry) : (said ?? "site"),
+    kindSaid: entry != null || said != null,
   };
 };
 

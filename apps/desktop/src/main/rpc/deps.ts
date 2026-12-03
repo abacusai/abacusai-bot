@@ -88,6 +88,12 @@ export interface AppOperations {
   botHome(): string;
   /** Upgraded from the old renderer, as found at launch. */
   legacyInstall(): boolean;
+  /** The version this launch updated from; null unless it is the first after an update. */
+  updatedFrom(): string | null;
+  /** Since when an update's feature intro is due here (14 days); null when it is not. */
+  introDueSince(): number | null;
+  /** This install began fresh (no earlier version found at its first launch). */
+  freshInstall(): boolean;
   restartApp(): void;
   /** Desktop only: the quit asked about running work (quit-guard.ts). */
   quitGuard?: {
@@ -180,6 +186,7 @@ export interface AppOperations {
       appId: string | null;
       installed: boolean;
       kind: "app" | "site";
+      kindSaid?: boolean;
     }>;
     install(
       target: string,

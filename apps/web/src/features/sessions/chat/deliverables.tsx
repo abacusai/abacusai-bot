@@ -11,7 +11,10 @@ import {
   DeliverablesCard,
   resolveWorkspacePath,
 } from "#renderer/components/file-preview";
-import { InstallAppRowButton } from "#renderer/components/file-preview/install-app-button";
+import {
+  type InstallAccent,
+  InstallAppRowButton,
+} from "#renderer/components/file-preview/install-app-button";
 import { LookRowButton } from "#renderer/components/file-preview/look-row-button";
 import {
   SaveAllButton,
@@ -74,6 +77,8 @@ export interface SessionDeliverablesOptions {
   /** "Open in browser": the system browser. */
   onOpenExternal(url: string): void;
   onReveal?(absPath: string): void;
+  /** The once-after-an-update accent Install (useInstallAccent). */
+  installAccent?: InstallAccent;
 }
 
 export const sessionDeliverablesCard = (
@@ -112,6 +117,8 @@ export const sessionDeliverablesCard = (
             target={item.path}
             sessionId={options.sessionId ?? null}
             kind={kinds.get(item.path)}
+            workspaceRoot={options.workspaceRoot}
+            installAccent={options.installAccent}
           />
         ) : (
           <>
@@ -125,6 +132,8 @@ export const sessionDeliverablesCard = (
               target={resolve(item.path)}
               sessionId={options.sessionId ?? null}
               kind={kinds.get(item.path)}
+              workspaceRoot={options.workspaceRoot}
+              installAccent={options.installAccent}
             />
           </>
         )

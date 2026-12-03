@@ -8,6 +8,10 @@ import type {
 
 import { isRpcError } from "#renderer/data/query-client";
 import type { Transport } from "#renderer/data/transport";
+import {
+  chatTarget,
+  type ChatTarget,
+} from "#renderer/lib/navigation/chat-target";
 import { platformSystem } from "#renderer/lib/platform-system";
 import { foldSearch } from "#renderer/lib/use-app-context";
 export interface ArtifactSource {
@@ -150,28 +154,7 @@ export const openArtifact = async (
 export const artifactTarget = (
   source: ArtifactSource,
   sessionId: string
-): {
-  to: string;
-  params: Record<string, string>;
-  search?: Record<string, string>;
-} | null => {
-  const s = source.session;
-  if (!s) return null;
-  if (s.routineId)
-    return {
-      to: "/routines/$routineId",
-      params: { routineId: s.routineId },
-      search: { run: sessionId },
-    };
-  if (s.owner)
-    return s.owner.role === "forever"
-      ? { to: "/bots/$botId", params: { botId: s.owner.botId } }
-      : {
-          to: "/bots/$botId/chats/$sessionId",
-          params: { botId: s.owner.botId, sessionId },
-        };
-  return { to: "/sessions/$sessionId", params: { sessionId } };
-};
+): ChatTarget | null => chatTarget(source.session, sessionId);
 /** Local calendar dates, including daylight-saving boundaries. */
 export const artifactDay = (date: string): string => {
   const value = new Date(date);

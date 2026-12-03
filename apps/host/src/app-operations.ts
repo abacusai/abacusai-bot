@@ -41,6 +41,10 @@ export const createNodeAppOperations = (lease: HostLease): AppOperations => ({
   homeDir: homedir,
   botHome: abacusBotHome,
   legacyInstall: () => false,
+  // The hosted app is never updated in place: no intro after an update.
+  updatedFrom: () => null,
+  introDueSince: () => null,
+  freshInstall: () => false,
   // No desktop OS here: the browser's own languages decide a "system" UI.
   systemLanguages: () => [],
   restartApp: () => shutdown(75),

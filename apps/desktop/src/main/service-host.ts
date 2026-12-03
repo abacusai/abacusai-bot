@@ -3320,7 +3320,8 @@ export class ServiceHost {
 
   /**
    * The one switch for the server_* tools: the account's `servers` as last
-   * read (an older server or no read: off; ABACUSAI_BOT_SERVERS=1 on), decided
+   * read (an older server or no read: off; requestAbacusAccount folds in
+   * ABACUSAI_BOT_SERVERS=1 for local tests), decided
    * once per turn and kept for it, so the server's switch reaches open chats
    * at their next turn and never mid-turn (connectorSync rebuilds their tools
    * then, see toolsKey). Off, saved servers stay as they are.
@@ -3329,9 +3330,7 @@ export class ServiceHost {
     const turn = this.turnLedger.openTurnId(sessionId);
     const kept = this.serversByTurn.get(sessionId);
     if (turn != null && kept?.turn === turn) return kept.on;
-    const on =
-      process.env.ABACUSAI_BOT_SERVERS === "1" ||
-      cachedAbacusAccount()?.servers === true;
+    const on = cachedAbacusAccount()?.servers === true;
     if (turn != null) this.serversByTurn.set(sessionId, { turn, on });
     return on;
   }
@@ -4472,6 +4471,8 @@ export class ServiceHost {
         // Between turns: the next send starts one, and notes held for the
         // session go in now.
         this.connectorSync.turnEnded(snapshot.sessionId);
+        // The next turn decides the servers switch again.
+        this.serversByTurn.delete(snapshot.sessionId);
         // After the state change has settled, not inside it.
         queueMicrotask(() => this.releaseConnectedNotes(snapshot.sessionId));
       }

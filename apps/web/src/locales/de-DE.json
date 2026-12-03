@@ -6063,5 +6063,15 @@
       "port": "Der Port ist eine Zahl von 1 bis 65535.",
       "invalid": "Prüfe die Felder und versuche es erneut."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "title": "Neu: Du kannst jetzt die Apps installieren, die du baust"
+    },
+    "servers": {
+      "starter": "Prüf den freien Speicherplatz auf meinem Server",
+      "title": "Neu: Der Agent kann per SSH auf deinem eigenen Server arbeiten"
+    },
+    "tryIt": "Ausprobieren"
   }
 }

@@ -35,6 +35,7 @@ export const NewLookCard = ({
   return (
     <aside
       role="status"
+      data-notice
       className="bg-muted animate-in fade-in-0 slide-in-from-bottom-2 fixed right-4 bottom-4 z-40 flex max-w-sm flex-col gap-3 rounded-xl border p-3 shadow-sm"
     >
       <p>{t("tour.newLook.message")}</p>

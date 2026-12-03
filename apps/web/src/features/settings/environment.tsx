@@ -179,13 +179,16 @@ export const EnvironmentPage = () => {
           </StatePill>
         </SettingRow>
       </GroupCard>
-      {IS_ELECTRON && account.data?.servers === true && <ServersSettings />}
+      {IS_ELECTRON && <ServersSettings on={account.data?.servers === true} />}
       <GithubSettings />
     </AreaPage>
   );
 };
-/** The servers the agent may work on over SSH; added from a chat's form. */
-const ServersSettings = () => {
+/**
+ * The servers the agent may work on over SSH; added from a chat's form. With
+ * the feature off it shows only while some are saved, so they can be removed.
+ */
+const ServersSettings = ({ on }: { on: boolean }) => {
   const { t } = useTranslation();
   const { transport } = useAppContext();
   const cache = useQueryClient();
@@ -198,6 +201,7 @@ const ServersSettings = () => {
       meta: { errorToast: true },
     })
   );
+  if (!on && !list.data?.length) return null;
   return (
     <GroupCard>
       <SettingRow

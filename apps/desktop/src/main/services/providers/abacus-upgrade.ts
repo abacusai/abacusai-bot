@@ -1,5 +1,8 @@
 import type { BillingPlan, UpgradeSrc } from "@abacus-ai/contract/billing-plan";
-import type { OnboardingOfferAccountStep } from "@abacus-ai/contract/funnel";
+import type {
+  FeatureIntroAccountStep,
+  OnboardingOfferAccountStep,
+} from "@abacus-ai/contract/funnel";
 
 import { credentialFor } from "../config/settings";
 import { abacusApiCall } from "./abacus-connector-service";
@@ -112,6 +115,45 @@ export const reportOnboardingOffer = (
     "_logAbacusbotOnboardingOffer",
     "POST",
     { step },
+    10_000
+  ).catch(() => {});
+};
+
+/**
+ * A feature intro's step on the account: the platform stops offering the
+ * feature once it was shown. Fire and forget, like the offer's.
+ */
+export const reportFeatureIntro = (
+  feature: string,
+  step: FeatureIntroAccountStep
+): void => {
+  if (feature.length === 0) return;
+  void abacusApiCall(
+    "_logAbacusbotFeatureIntro",
+    "POST",
+    { feature, step },
+    10_000
+  ).catch(() => {});
+};
+
+/**
+ * A launched feature's use on the account, counted per user: the step, and
+ * its detail only when it is a short code. Fire and forget.
+ */
+export const reportFeatureStep = (
+  feature: string,
+  step: string,
+  detail: string
+): void => {
+  const code = detail.toLowerCase();
+  void abacusApiCall(
+    "_logAbacusbotFeatureStep",
+    "POST",
+    {
+      feature,
+      step,
+      ...(/^[a-z][a-z0-9_]{0,23}$/.test(code) && { detail: code }),
+    },
     10_000
   ).catch(() => {});
 };

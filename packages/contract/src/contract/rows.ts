@@ -251,6 +251,11 @@ export interface PrefsRow {
     routeLlmNudgeAt: number | null;
     routeLlmSwitched: boolean;
     newLookSeenAt: number | null;
+    featureIntroSeen: string | null;
+    /** A fresh install's first account read marked its feature seen. */
+    freshIntroHandled: boolean;
+    /** After an update, the first Install button was shown in the accent colour. */
+    installAccentShown: boolean;
     routinesAlwaysOnToldAt: number | null;
     routinesAlwaysOnCardAt: number | null;
     routinesMissedSeenAt: number | null;

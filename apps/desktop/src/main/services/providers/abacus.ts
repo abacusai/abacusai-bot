@@ -738,6 +738,11 @@ export const requestAbacusAccount = async (
         // ABACUSAI_BOT_SERVERS=1 turns it on for local tests.
         servers:
           body.servers === true || process.env.ABACUSAI_BOT_SERVERS === "1",
+        feature_intro:
+          typeof body.feature_intro === "string" &&
+          /^[a-z_]{1,40}$/.test(body.feature_intro)
+            ? body.feature_intro
+            : null,
         streak: parseStreak(body.streak),
         // Only a server that has one: an older one sends nothing.
         ...(websitePrompt != null ? { website_prompt: websitePrompt } : {}),

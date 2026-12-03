@@ -233,6 +233,7 @@ export const StatusBannerCard = ({
     <aside
       role="status"
       data-slot="status-banner"
+      data-notice
       className="bg-background fixed right-4 bottom-4 z-40 flex max-w-md items-start gap-3 rounded-xl border p-3 text-sm shadow-sm"
     >
       <StatusDot item={item} className="mt-1.5" />

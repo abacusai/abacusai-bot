@@ -6,10 +6,17 @@
  * Its ⋯ menu has "Send a copy": the page as one html file, without its data.
  */
 import type { DeliverableKind } from "@abacus-ai/contract/deliverables";
+import { useRouterState } from "@tanstack/react-router";
+import { Store, useSelector } from "@tanstack/react-store";
 import { AppWindow, FileDown, MoreHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  clearInstall,
+  installHighlight,
+  samePage,
+} from "#renderer/lib/install-highlight";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showInfo } from "#renderer/lib/toast";
 import { useAppContext } from "#renderer/lib/use-app-context";
@@ -22,6 +29,20 @@ import {
 } from "#renderer/ui/dropdown-menu";
 
 const PAGE = /\.html?$/i;
+/**
+ * After an update, the first Install button the user sees shows in the accent
+ * colour, once per install: the page it is on, while it stays on screen;
+ * SPENT once it has gone, so every Install after it is the plain one.
+ */
+const SPENT = "\0spent";
+/** Whether this install may still show its accent Install, and how it says it did (the feature side keeps it). */
+export interface InstallAccent {
+  due: boolean;
+  shown: () => void;
+}
+const accentPage = new Store<string | null>(null);
+/** The view (route path) the accent Install showed in. */
+let accentView: string | null = null;
 /**
  * Every row of the same page (its URL and its file) follows an install; an
  * install or uninstall elsewhere (the app's own window) comes from the host,
@@ -37,9 +58,19 @@ interface Props {
   sessionId: string | null;
   /** What the agent said the page is; else the host's guess from the page. */
   kind?: DeliverableKind;
+  /** The chat's workspace root, for a sandbox's /workspace/... path. */
+  workspaceRoot?: string | null;
+  /** The once-after-an-update accent Install; absent: never. */
+  installAccent?: InstallAccent;
 }
 
-const InstallApp = ({ target, sessionId, kind }: Props) => {
+const InstallApp = ({
+  target,
+  sessionId,
+  kind,
+  workspaceRoot,
+  installAccent,
+}: Props) => {
   const { t } = useTranslation();
   const { transport } = useAppContext();
   const apps = transport.client.system.artifactApps;
@@ -51,6 +82,43 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
   // and Install waits in its ⋯ menu. A tool or game shows the button.
   const [site, setSite] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A feature intro's Try it: this page's button scrolls into view.
+  const button = useRef<HTMLButtonElement>(null);
+  const pointed = useSelector(installHighlight, (page) =>
+    samePage(page, target, workspaceRoot ?? null)
+  );
+  // The intro pointed here: the button it named stays, even on a page read as
+  // a site by default (one from before kinds were recorded).
+  const [offered, setOffered] = useState(false);
+  if (pointed && !offered) setOffered(true);
+  const asButton = !(site && !installed) || pointed || offered;
+  useEffect(() => {
+    if (!pointed || button.current == null) return;
+    button.current.scrollIntoView({ block: "center", behavior: "smooth" });
+    clearInstall();
+  }, [pointed, installable]);
+  // The accent Install, when the feature side says it is still due (an
+  // existing install after its update), never an installed app's Open.
+  const accent = useSelector(accentPage, (page) => page === target);
+  const view = useRouterState({ select: (state) => state.location.pathname });
+  const offers = installable && asButton && !installed;
+  useEffect(() => {
+    if (!offers || !installAccent?.due || accentPage.state != null) return;
+    accentPage.setState(() => target);
+    accentView = view;
+    installAccent.shown();
+  }, [offers, installAccent, target, view]);
+  // Plain from the next view on: a chat stays mounted when the user moves
+  // away, so the route says when they left, not an unmount.
+  useEffect(() => {
+    if (accent && accentView != null && view !== accentView)
+      accentPage.setState(() => SPENT);
+  }, [accent, view]);
+  // Gone from the screen: the next one is plain.
+  useEffect(() => {
+    if (!accent) return;
+    return () => accentPage.setState(() => SPENT);
+  }, [accent]);
   useEffect(() => {
     let live = true;
     const refresh = () =>
@@ -62,8 +130,9 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
           setAppId(status.appId);
           setInstalled(status.installed);
           // The host's one answer: the kind stored when the page was last
-          // presented, the page's content only when none was said.
-          setSite(status.kind === "site");
+          // presented. A page from before kinds were recorded (none said)
+          // shows the button, as a tool or game does.
+          setSite(status.kind === "site" && status.kindSaid !== false);
         })
         .catch(() => undefined);
     refresh();
@@ -108,11 +177,13 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
   if (!installable && appId == null) return null;
   return (
     <>
-      {!(site && !installed) && (
+      {asButton && (
         <Button
-          variant="outline"
+          variant={accent && !installed ? "default" : "outline"}
           size="sm"
+          ref={button}
           data-slot="install-app-button"
+          data-accent={accent && !installed ? "" : undefined}
           className="ml-0.5 shrink-0"
           disabled={busy}
           onClick={run}
@@ -137,7 +208,7 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
           <MoreHorizontal aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {site && !installed && (
+          {!asButton && (
             <DropdownMenuItem data-slot="install-app-item" onClick={run}>
               <AppWindow aria-hidden />
               {t("phase5.installApp")}

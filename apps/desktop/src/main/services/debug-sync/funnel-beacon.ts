@@ -26,7 +26,8 @@ const TIMEOUT_MS = 10_000;
 // Per install, like the device id: "once" meant once per profile before.
 const onceFile = (): string => path.join(profileBaseDir(), "funnel-once.json");
 
-const enabled = (): boolean => {
+/** The diagnostics toggle, as the beacon reads it (on unless turned off). */
+export const funnelSyncEnabled = (): boolean => {
   if (
     import.meta.env.ABACUS_WEB_HOST === true &&
     !process.env.ABACUSAI_BOT_FUNNEL_SYNC_URL
@@ -56,7 +57,7 @@ export function reportFunnelStep(step: FunnelStep, detail?: string): void {
   const code = funnelDetail(detail);
   // Also in the main log, which syncs with the account after sign-in.
   console.log(`[funnel] ${step}${code ? ` ${code}` : ""}`);
-  if (!enabled()) return;
+  if (!funnelSyncEnabled()) return;
 
   const { version, build } = appFacts();
   const url = new URL(

@@ -6063,5 +6063,15 @@
       "port": "El puerto es un número del 1 al 65535.",
       "invalid": "Revisa los campos e inténtalo de nuevo."
     }
+  },
+  "featureIntro": {
+    "installApp": {
+      "title": "Nuevo: ahora puedes instalar las apps que creas"
+    },
+    "servers": {
+      "starter": "Revisa el espacio en disco de mi servidor",
+      "title": "Nuevo: el agente puede trabajar en tu propio servidor por SSH"
+    },
+    "tryIt": "Probar"
   }
 }

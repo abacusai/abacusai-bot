@@ -13,6 +13,23 @@ export interface SystemInfo {
   legacyComposerDrafts?: Record<string, string>;
   /** Upgraded from the old renderer (1.0.85 or earlier). */
   legacyInstall: boolean;
+  /**
+   * The version this launch updated from: set only on the first launch after
+   * an update, never on a fresh install. Absent from an older main.
+   */
+  updatedFrom?: string | null;
+  /**
+   * Since when an update's feature intro is due on this install (epoch ms):
+   * set for 14 days after an update, never on a fresh install. Absent from
+   * an older main.
+   */
+  introDueSince?: number | null;
+  /**
+   * This install began fresh: no earlier version was found at its first
+   * launch. A newcomer's first account read marks the feature it names as
+   * seen. Absent from an older main.
+   */
+  freshInstall?: boolean;
   platform: string;
   /**
    * The OS's preferred languages, in order (absent from an older main): what
@@ -243,6 +260,11 @@ export const system = {
           installed: boolean;
           /** "app": a tool or game (keeps data, draws, animates); "site": a page to read. */
           kind: "app" | "site";
+          /**
+           * Whether `kind` was said (when the page was presented or kept).
+           * False: a page from before kinds were recorded, "site" by default.
+           */
+          kindSaid?: boolean;
         }>()
       ),
     /** Installs it, or returns the app it already is. */
