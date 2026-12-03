@@ -171,6 +171,7 @@ import {
   readSettings,
 } from "./services/config/settings";
 import {
+  funnelSyncEnabled,
   reportFunnelStep,
   reportFunnelStepOnce,
 } from "./services/debug-sync/funnel-beacon";
@@ -1656,9 +1657,10 @@ const appOperations: AppOperations = {
     // So are a feature intro's: the platform shows each one once per account.
     const introStep = featureIntroAccountStep(step);
     if (introStep != null) reportFeatureIntro(funnelDetail(detail), introStep);
-    // And a launched feature's use, counted per account (counts, no names).
+    // A launched feature's use, counted per account (counts, no names), only
+    // with the diagnostics toggle on, like the beacon.
     const use = featureAccountStep(step);
-    if (use != null)
+    if (use != null && funnelSyncEnabled())
       reportFeatureStep(use.feature, use.step, funnelDetail(detail));
     // The website's prompt was run or passed over: the account lets go of it,
     // whatever the diagnostics toggle, so no other install runs it again.

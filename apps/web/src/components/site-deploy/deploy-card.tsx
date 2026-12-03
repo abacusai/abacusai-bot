@@ -25,7 +25,6 @@ export const SiteDeployCardView = ({
   return (
     <section
       data-slot="site-deploy-card"
-      data-notice
       data-keep={keep ? "" : undefined}
       aria-label={title ?? t("siteDeploy.title")}
       className="bg-background relative my-2 flex w-full max-w-[520px] gap-3 rounded-xl border p-3.5 pr-9 text-sm"

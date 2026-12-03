@@ -51,7 +51,6 @@ export const StreakCard = ({
   return (
     <div
       data-slot="streak-note"
-      data-notice
       data-day={streak.day}
       className="relative my-2 flex w-full max-w-[520px] gap-3 rounded-xl border border-orange-200 bg-orange-50/70 p-3.5 pr-9 text-sm dark:border-orange-900/70 dark:bg-orange-950/30"
     >

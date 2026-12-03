@@ -1,7 +1,6 @@
 import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
 import type { AbacusAccountInfo } from "@abacus-ai/contract/contracts";
 import { funnelDetail, type FunnelStep } from "@abacus-ai/contract/funnel";
-import { useLiveQuery } from "@tanstack/react-db";
 import { useRouterState } from "@tanstack/react-router";
 import { Store, useSelector } from "@tanstack/react-store";
 import { Sparkles, X } from "lucide-react";
@@ -11,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useCollections, useDb } from "#renderer/data/db";
 import { usePrefs } from "#renderer/data/db/prefs";
 import type { AppClient } from "#renderer/data/transport/types";
-import { installHighlight } from "#renderer/lib/install-highlight";
+import { pointInstall } from "#renderer/lib/install-highlight";
 import { chatTarget } from "#renderer/lib/navigation/chat-target";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { useAccount } from "#renderer/lib/use-account";
@@ -63,7 +62,7 @@ let shownReported = false;
 
 /** How often a due intro looks again for its place to be free. */
 const IDLE_CHECK_MS = 1500;
-/** With nothing to show yet, how long before it looks for a page again (a new page looks at once). */
+/** With nothing to show yet, how long before it looks for a page again. */
 const NOTHING_YET_MS = 60_000;
 /** The newest pages looked at for one to point to. */
 const PAGES_LOOKED_AT = 8;
@@ -71,8 +70,9 @@ const PAGES_LOOKED_AT = 8;
 /**
  * Another prompt is up, or the window is hidden: a dialog (a welcome, the
  * upgrade, a confirm), or a notice marked `data-notice` (the update notice in
- * the intro's own place, a corner notice, a card under a reply). The intro
- * waits; it never comes up beside one.
+ * the intro's own place, the new-look notice, a corner banner, a question
+ * from the host). Cards that stay in a chat are not marked. The intro waits;
+ * it never comes up beside one.
  */
 const windowBusy = (): boolean =>
   document.visibilityState !== "visible" ||
@@ -94,7 +94,6 @@ const nameOfFile = (title: string): string => {
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
 
-/** The newest tool or game page the agent made that is not installed yet, if any. */
 /**
  * A page made before the update the intro is due from: one made since got
  * the agent's own offer in the reply that made it (OFFER_APP and its Next
@@ -103,12 +102,17 @@ const nameOfFile = (title: string): string => {
 const madeBefore = (madeAt: string, dueSince: number): boolean =>
   Date.parse(madeAt) < dueSince;
 
+/**
+ * The newest tool or game page the agent made before the update that is not
+ * installed yet, if any. Reads the rows when it looks, without keeping the
+ * artifacts table live.
+ */
 const newestOwnPage = async (
   client: AppClient,
-  rows: readonly ArtifactRow[],
   dueSince: number
 ): Promise<OwnPage | null> => {
-  const pages = rows
+  const rows = (await client.db.artifacts.snapshot({}).catch(() => null))?.rows;
+  const pages = (rows ?? [])
     .filter(
       (row) =>
         isPage(row) &&
@@ -117,10 +121,15 @@ const newestOwnPage = async (
     )
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, PAGES_LOOKED_AT);
-  for (const row of pages) {
-    const status = await client.system.artifactApps
-      .status({ target: row.location, sessionId: row.sessionId })
-      .catch(() => null);
+  const statuses = await Promise.all(
+    pages.map((row) =>
+      client.system.artifactApps
+        .status({ target: row.location, sessionId: row.sessionId })
+        .catch(() => null)
+    )
+  );
+  for (const [index, row] of pages.entries()) {
+    const status = statuses[index];
     if (
       status?.installable !== true ||
       status.installed ||
@@ -176,10 +185,8 @@ export const FeatureIntroHost = () => {
   const prefs = usePrefs();
   const system = useSystem();
   const account = useAccount().data;
-  const artifacts = useLiveQuery(useCollections().artifacts).data;
-  // The latest rows, read when it is time to point to one.
   const ownPage = useEffectEvent(() =>
-    newestOwnPage(transport.client, artifacts ?? [], system.introDueSince ?? 0)
+    newestOwnPage(transport.client, system.introDueSince ?? 0)
   );
   const up = useSelector(introStore, (showing) => showing != null);
   // The bots' home and chats, and the sessions': not settings or a library page.
@@ -188,9 +195,6 @@ export const FeatureIntroHost = () => {
   });
   const feature = account?.feature_intro ?? null;
   const intro = feature == null ? undefined : INTROS[feature];
-  // A page made since it last looked: look again at once.
-  const pages = (artifacts ?? []).filter(isPage);
-  const pagesKey = `${pages.length}:${pages.reduce((newest, row) => (row.updatedAt > newest ? row.updatedAt : newest), "")}`;
 
   const due =
     !up &&
@@ -237,7 +241,7 @@ export const FeatureIntroHost = () => {
       live = false;
       clearInterval(timer);
     };
-  }, [due, onChats, feature, intro, account, pagesKey, system.introDueSince]);
+  }, [due, onChats, feature, intro, account, system.introDueSince]);
 
   return null;
 };
@@ -290,16 +294,16 @@ export const FeatureIntroNotice = ({
   // Their page's chat, where its Install button is; else a starter, unsent.
   const tryIt = () => {
     close("feature_intro_tried");
-    const target =
-      page == null
-        ? null
-        : chatTarget(
-            collections.sessions.get(page.row.sessionId),
-            page.row.sessionId
-          );
-    if (page != null && target != null) {
-      installHighlight.setState(() => page.location);
-      void navigate(target as never);
+    if (page != null) {
+      const { sessionId } = page.row;
+      pointInstall(page.location);
+      // A chat not loaded here yet opens by its id.
+      void navigate(
+        (chatTarget(collections.sessions.get(sessionId), sessionId) ?? {
+          to: "/sessions/$sessionId",
+          params: { sessionId },
+        }) as never
+      );
       return;
     }
     void navigate({

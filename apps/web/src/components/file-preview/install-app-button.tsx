@@ -11,7 +11,7 @@ import { AppWindow, FileDown, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { installHighlight } from "#renderer/lib/install-highlight";
+import { installHighlight, samePage } from "#renderer/lib/install-highlight";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showInfo } from "#renderer/lib/toast";
 import { useAppContext } from "#renderer/lib/use-app-context";
@@ -55,7 +55,9 @@ const InstallApp = ({ target, sessionId, kind }: Props) => {
   const [busy, setBusy] = useState(false);
   // A feature intro's Open it: this page's button shows itself, briefly.
   const button = useRef<HTMLButtonElement>(null);
-  const pointed = useSelector(installHighlight, (page) => page === target);
+  const pointed = useSelector(installHighlight, (page) =>
+    samePage(page, target)
+  );
   useEffect(() => {
     if (!pointed || button.current == null) return;
     button.current.scrollIntoView({ block: "center", behavior: "smooth" });

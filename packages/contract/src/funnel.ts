@@ -326,45 +326,24 @@ export const onboardingOfferAccountStep = (
     : null;
 
 /**
- * A launched feature's use, counted per account too (the platform's
- * allowlist; a step it does not list is refused): the funnel step's prefix
- * names the feature, the rest the step.
+ * A launched feature's use, counted per account too: every funnel step under
+ * the feature's prefix, the rest of the name its step (installed_app_open is
+ * install_app's open). The platform refuses a step it does not list.
  */
-const FEATURE_ACCOUNT_STEPS = {
-  install_app: {
-    prefix: "installed_app_",
-    steps: [
-      "install",
-      "agent_install",
-      "refused",
-      "open",
-      "edit_seen",
-      "undo",
-      "export",
-      "uninstall",
-      "kept",
-      "delete",
-      "copy",
-    ],
-  },
-  servers: {
-    prefix: "server_",
-    steps: ["add", "add_failed", "allow", "work", "removed"],
-  },
+const FEATURE_STEP_PREFIXES = {
+  install_app: "installed_app_",
+  servers: "server_",
 } as const;
 
 export const featureAccountStep = (
   step: FunnelStep
-): { feature: keyof typeof FEATURE_ACCOUNT_STEPS; step: string } | null => {
-  for (const [feature, { prefix, steps }] of Object.entries(
-    FEATURE_ACCOUNT_STEPS
-  )) {
-    if (!step.startsWith(prefix)) continue;
-    const name = step.slice(prefix.length);
-    return (steps as readonly string[]).includes(name)
-      ? { feature: feature as keyof typeof FEATURE_ACCOUNT_STEPS, step: name }
-      : null;
-  }
+): { feature: keyof typeof FEATURE_STEP_PREFIXES; step: string } | null => {
+  for (const [feature, prefix] of Object.entries(FEATURE_STEP_PREFIXES))
+    if (step.startsWith(prefix))
+      return {
+        feature: feature as keyof typeof FEATURE_STEP_PREFIXES,
+        step: step.slice(prefix.length),
+      };
   return null;
 };
 
