@@ -93,7 +93,9 @@ beforeAll(async () => {
       workspacePath: () => null,
       botIdForSession: (session: string) =>
         session === "bot-session" ? "bot-1" : null,
-      mayHandOff: (session: string) => session === "ui-session",
+      mayHandOff: (session: string) =>
+        session === "ui-session" || session === "servers-session",
+      serversEnabled: (session: string) => session === "servers-session",
     } as never),
     "agent-tools"
   );
@@ -124,6 +126,26 @@ describe("the tool listings on the wire", () => {
         bot: await listTools(agentTools, "bot-session"),
       })
     ).toMatchFileSnapshot("./__snapshots__/agent-tools.snap");
+  });
+
+  it("lists the server tools only where the account turns them on", async () => {
+    const names = async (session: string) =>
+      (await listTools(agentTools, session)).map(
+        (tool) => (tool as { name: string }).name
+      );
+    const serverTools = [
+      "server_list",
+      "server_add",
+      "server_run",
+      "server_read_file",
+      "server_write_file",
+    ];
+    expect(await names("servers-session")).toEqual(
+      expect.arrayContaining(serverTools)
+    );
+    expect(
+      (await names("ui-session")).filter((name) => name.startsWith("server_"))
+    ).toEqual([]);
   });
 });
 

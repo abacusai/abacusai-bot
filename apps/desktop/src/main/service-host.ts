@@ -1121,6 +1121,7 @@ export class ServiceHost {
             isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
             ask: (fields, sessionId) =>
               this.builtinToolPermissions.askOnCard(fields, sessionId),
+            funnel: (step, detail) => reportFunnelStep(step, detail),
           });
     const base = platform === "web-host" ? hostPublicBase() : null;
     this.hostedMcp =
@@ -2145,9 +2146,11 @@ export class ServiceHost {
       openInstalledAppWindow(id, "chat");
       return { title };
     },
+    serversEnabled: (sessionId) => this.serversEnabled(sessionId),
     servers: (tool, args, callerSession) =>
-      this.remoteServers?.call(tool, args, callerSession) ??
-      Promise.reject(new Error("Servers are not available here.")),
+      (callerSession != null && this.serversEnabled(callerSession)
+        ? this.remoteServers?.call(tool, args, callerSession)
+        : null) ?? Promise.reject(new Error("Servers are not available here.")),
     githubFix: (eventId, callerSession) =>
       this.githubFix(eventId, callerSession),
     routineDeliversToSelf: (sessionId, platform) =>
@@ -2707,6 +2710,7 @@ export class ServiceHost {
       );
       return phase === "streaming" || phase === "waiting_permission";
     },
+    toolsKey: (sessionId) => (this.serversEnabled(sessionId) ? "servers" : ""),
     refresh: (session, requestId) => {
       this.healConnectorGateway();
       return this.mcpAdminService.refreshSessionMcp(session, requestId);
@@ -3313,6 +3317,30 @@ export class ServiceHost {
     }
     return this.githubWatchView();
   }
+
+  /**
+   * The one switch for the server_* tools: the account's `servers` as last
+   * read (an older server or no read: off; ABACUSAI_BOT_SERVERS=1 on), decided
+   * once per turn and kept for it, so the server's switch reaches open chats
+   * at their next turn and never mid-turn (connectorSync rebuilds their tools
+   * then, see toolsKey). Off, saved servers stay as they are.
+   */
+  private serversEnabled(sessionId: string): boolean {
+    const turn = this.turnLedger.openTurnId(sessionId);
+    const kept = this.serversByTurn.get(sessionId);
+    if (turn != null && kept?.turn === turn) return kept.on;
+    const on =
+      process.env.ABACUSAI_BOT_SERVERS === "1" ||
+      cachedAbacusAccount()?.servers === true;
+    if (turn != null) this.serversByTurn.set(sessionId, { turn, on });
+    return on;
+  }
+
+  /** Per chat: the servers switch as its open turn decided it. */
+  private readonly serversByTurn = new Map<
+    string,
+    { turn: string; on: boolean }
+  >();
 
   /** Phone fixes are on: the fix tool is listed for the user's own chats. */
   private githubFixOffered(): boolean {

@@ -735,6 +735,9 @@ export const requestAbacusAccount = async (
           ABACUS_ACCOUNT_FOCI.find((focus) => focus === body.focus) ?? null,
         onboarding_offer: body.onboarding_offer === true,
         share_artifact: body.share_artifact === true,
+        // ABACUSAI_BOT_SERVERS=1 turns it on for local tests.
+        servers:
+          body.servers === true || process.env.ABACUSAI_BOT_SERVERS === "1",
         streak: parseStreak(body.streak),
         // Only a server that has one: an older one sends nothing.
         ...(websitePrompt != null ? { website_prompt: websitePrompt } : {}),

@@ -24,6 +24,7 @@ describe("a no on a server's card", () => {
       ])
     );
     const ask = vi.fn().mockResolvedValue("deny");
+    const funnel = vi.fn();
     const servers = new RemoteServers({
       file: () => file,
       canSeal: () => true,
@@ -34,6 +35,7 @@ describe("a no on a server's card", () => {
       chatTitle: () => "Chat",
       isUnattended: () => false,
       ask,
+      funnel,
     });
 
     await expect(
@@ -43,6 +45,7 @@ describe("a no on a server's card", () => {
       servers.call("server_run", { server: "shop", command: "id" }, "s1")
     ).rejects.toThrow(/declined/);
     expect(ask).toHaveBeenCalledTimes(1);
+    expect(funnel).toHaveBeenCalledWith("server_allow", "deny");
 
     servers.userSpoke("s1");
     await expect(

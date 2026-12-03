@@ -1740,6 +1740,11 @@ export interface AbacusAccountInfo {
   onboarding_offer?: boolean;
   /** Share on the files card: the platform takes public links. Absent from older servers: never. */
   share_artifact?: boolean;
+  /**
+   * The agent may work on the user's own servers over SSH (the server_*
+   * tools, Settings → Servers). Absent from older servers: off.
+   */
+  servers?: boolean;
   /** The daily streak of a new free account; absent or null when the platform offers none today. */
   streak?: AbacusStreak | null;
   /**

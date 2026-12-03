@@ -80,6 +80,8 @@ export interface HostCapabilities {
   githubFix?: boolean;
   /** The account is on the free plan: billing_plan takes its free-or-cheaper `ask`. */
   freePlan?: boolean;
+  /** The server_* tools are on for this chat's turn (ServiceHost.serversEnabled). */
+  servers?: boolean;
 }
 
 export interface ToolDefinition {

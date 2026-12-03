@@ -384,6 +384,8 @@ export interface McpAgentToolsServerOptions {
   routineDelivery?: () => boolean;
   /** Phone fixes of what the GitHub watcher found are on (`github_fix` is listed). */
   githubFixOffered?: () => boolean;
+  /** ServiceHost.serversEnabled: the one switch for the server_* tools. */
+  serversEnabled?: (sessionId: string) => boolean;
   /**
    * Installs a page (path or local URL) as an app and opens its window, as
    * the row's button does; throws the reason, in the user's words.
@@ -937,6 +939,9 @@ export class McpAgentToolsServer extends McpHttpServer {
       routineDelivery: this.options.routineDelivery?.() === true,
       githubFix: this.options.githubFixOffered?.() === true,
       freePlan: this.planTier() === "free",
+      servers:
+        callerSession != null &&
+        this.options.serversEnabled?.(callerSession) === true,
     };
   }
 
