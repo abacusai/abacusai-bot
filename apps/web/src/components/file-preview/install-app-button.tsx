@@ -6,20 +6,21 @@
  * Its ⋯ menu has "Send a copy": the page as one html file, without its data.
  */
 import type { DeliverableKind } from "@abacus-ai/contract/deliverables";
-import { useSelector } from "@tanstack/react-store";
+import { useLiveQuery } from "@tanstack/react-db";
+import { Store, useSelector } from "@tanstack/react-store";
 import { AppWindow, FileDown, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useCollections, useDb } from "#renderer/data/db";
 import {
-  claimInstall,
   clearInstall,
   installHighlight,
   samePage,
 } from "#renderer/lib/install-highlight";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showInfo } from "#renderer/lib/toast";
-import { useAppContext } from "#renderer/lib/use-app-context";
+import { useAppContext, useSystem } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import {
   DropdownMenu,
@@ -28,9 +29,14 @@ import {
   DropdownMenuTrigger,
 } from "#renderer/ui/dropdown-menu";
 
-import "./install-app-button.css";
-
 const PAGE = /\.html?$/i;
+/**
+ * After an update, the first Install button the user sees shows in the accent
+ * colour, once per install: the page it is on, while it stays on screen;
+ * SPENT once it has gone, so every Install after it is the plain one.
+ */
+const SPENT = "\0spent";
+const accentPage = new Store<string | null>(null);
 /**
  * Every row of the same page (its URL and its file) follows an install; an
  * install or uninstall elsewhere (the app's own window) comes from the host,
@@ -62,7 +68,7 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
   // and Install waits in its ⋯ menu. A tool or game shows the button.
   const [site, setSite] = useState(false);
   const [busy, setBusy] = useState(false);
-  // A feature intro's Open it: this page's button shows itself, briefly.
+  // A feature intro's Try it: this page's button scrolls into view.
   const button = useRef<HTMLButtonElement>(null);
   const pointed = useSelector(installHighlight, (page) =>
     samePage(page, target, workspaceRoot ?? null)
@@ -72,20 +78,39 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
   const [offered, setOffered] = useState(false);
   if (pointed && !offered) setOffered(true);
   const asButton = !(site && !installed) || pointed || offered;
-  // It rings until the user clicks anywhere (Install too) or leaves the chat.
   useEffect(() => {
     if (!pointed || button.current == null) return;
-    claimInstall();
     button.current.scrollIntoView({ block: "center", behavior: "smooth" });
-    document.addEventListener("pointerdown", clearInstall, true);
-    return () =>
-      document.removeEventListener("pointerdown", clearInstall, true);
+    clearInstall();
   }, [pointed, installable]);
-  // Gone while ringing (the user left the chat): the ring goes with it.
+  // The accent Install: only for an existing install after its update (the
+  // update's intro window), never a new one, and never an installed app's Open.
+  const system = useSystem();
+  const db = useDb();
+  const { prefs: prefsTable } = useCollections();
+  const prefs = useLiveQuery(prefsTable).data?.[0];
+  const accent = useSelector(accentPage, (page) => page === target);
+  const offers = installable && asButton && !installed;
   useEffect(() => {
-    if (!pointed) return;
-    return clearInstall;
-  }, [pointed]);
+    if (
+      !offers ||
+      prefs == null ||
+      prefs.dismissals.installAccentShown ||
+      system.introDueSince == null ||
+      system.freshInstall === true ||
+      accentPage.state != null
+    )
+      return;
+    accentPage.setState(() => target);
+    void db
+      .updatePrefs({ dismissals: { installAccentShown: true } })
+      .catch(() => undefined);
+  }, [offers, prefs, system.introDueSince, system.freshInstall, target, db]);
+  // Gone from the screen (the user left the chat): the next one is plain.
+  useEffect(() => {
+    if (!accent) return;
+    return () => accentPage.setState(() => SPENT);
+  }, [accent]);
   useEffect(() => {
     let live = true;
     const refresh = () =>
@@ -145,12 +170,11 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
     <>
       {asButton && (
         <Button
-          variant="outline"
+          variant={accent && !installed ? "default" : "outline"}
           size="sm"
           ref={button}
           data-slot="install-app-button"
-          data-pointed={pointed ? "" : undefined}
-          title={pointed ? t("phase5.installApp") : undefined}
+          data-accent={accent && !installed ? "" : undefined}
           className="ml-0.5 shrink-0"
           disabled={busy}
           onClick={run}

@@ -260,6 +260,7 @@ describe("PrefsStore", () => {
       newLookSeenAt: null,
       featureIntroSeen: null,
       freshIntroHandled: false,
+      installAccentShown: false,
       routinesAlwaysOnToldAt: null,
       routinesAlwaysOnCardAt: null,
       routinesMissedSeenAt: null,

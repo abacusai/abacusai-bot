@@ -5,7 +5,7 @@
  * web. The outcome is said once here, so every surface reads the same.
  */
 import type { SaveCopyResult } from "@abacus-ai/contract/contract/system";
-import { FolderDown } from "lucide-react";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -87,7 +87,7 @@ export const SaveRowButton = ({
       disabled={busy}
       onClick={() => save([path])}
     >
-      <FolderDown />
+      <Download />
     </Button>
   );
 };
@@ -118,7 +118,7 @@ export const SaveAllButton = ({
       disabled={busy}
       onClick={() => save(paths)}
     >
-      <FolderDown aria-hidden />
+      <Download aria-hidden />
       {t("deliverables.downloadAll")}
     </Button>
   );

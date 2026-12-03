@@ -47,6 +47,7 @@ export const DEFAULT_PREFS: Required<PrefsRow> & {
     newLookSeenAt: null,
     featureIntroSeen: null,
     freshIntroHandled: false,
+    installAccentShown: false,
     routinesAlwaysOnToldAt: null,
     routinesAlwaysOnCardAt: null,
     routinesMissedSeenAt: null,

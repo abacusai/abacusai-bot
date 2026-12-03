@@ -82,6 +82,7 @@ const DEFAULTS: PrefsValues = {
     newLookSeenAt: null,
     featureIntroSeen: null,
     freshIntroHandled: false,
+    installAccentShown: false,
     routinesAlwaysOnToldAt: null,
     routinesAlwaysOnCardAt: null,
     routinesMissedSeenAt: null,

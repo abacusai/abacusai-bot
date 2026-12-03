@@ -322,7 +322,7 @@ export const FeatureIntroNotice = ({
     funnel(transport.client, step, feature);
     introStore.setState(() => null);
   };
-  // Their page's chat, where its Install button rings; else a starter, unsent.
+  // Their page's chat, scrolled to its Install button; else a starter, unsent.
   // Never installs or saves anything itself.
   const tryIt = () => {
     close("feature_intro_tried");
