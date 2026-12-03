@@ -169,6 +169,8 @@ img{max-width:100%;height:auto}
 .source{max-width:none;font-size:12.5px;color:var(--soft);border-top:1px solid var(--line);padding-top:12px}
 .table{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
 pre{overflow-x:auto;max-width:100%}
+figure{margin:0}
+img,svg,video,canvas{max-width:100%}
 .grid{width:100%;border-collapse:collapse;font-size:14px}
 .grid th,.grid td{text-align:start;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 .grid th{font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
