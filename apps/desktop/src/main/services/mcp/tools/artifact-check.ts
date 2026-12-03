@@ -139,6 +139,7 @@ export const checkArtifactPage = async (
   htmlPath: string,
   html: string
 ): Promise<string[]> => {
+  const started = Date.now();
   const problems: [string, string][] = [];
   const bg = fixedPageBackground(html);
   if (bg != null)
@@ -235,5 +236,9 @@ export const checkArtifactPage = async (
   }
   if (errors.length > 0 && !libraryFailed)
     problems.push(["script", `The page's script fails: ${errors.join(" | ")}`]);
-  return once(htmlPath, problems);
+  const sent = once(htmlPath, problems);
+  console.info(
+    `[artifact-check] ${Date.now() - started}ms: ${problems.map(([kind]) => kind).join(",") || "nothing"} found, ${sent.length} sent`
+  );
+  return sent;
 };
