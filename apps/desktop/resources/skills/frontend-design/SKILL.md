@@ -1,7 +1,7 @@
 ---
 name: Frontend design
 description: >-
-  Design and build user interfaces that look considered rather than generated: layout, spacing, type, colour, and states. Use when building or restyling any UI, or when a screen works but looks wrong and it is not obvious why.
+  Design and build user interfaces that look considered rather than generated: layout, spacing, type, colour, and states. Use when building or restyling an app's or site's UI, or when a screen works but looks wrong and it is not obvious why. A one-page report, dashboard, tracker, planner, checklist or calculator is made with the artifact tool instead: read artifact-design.
 ---
 
 # Frontend design
