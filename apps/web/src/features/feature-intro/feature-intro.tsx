@@ -233,8 +233,11 @@ export const FeatureIntroHost = () => {
     if (skippedReported) return;
     skippedReported = true;
     funnel(transport.client, "feature_intro_skipped", skipped);
+    // No page of theirs: no accent Install either (useInstallAccent).
     void db
-      .updatePrefs({ dismissals: { featureIntroSeen: skipped } })
+      .updatePrefs({
+        dismissals: { featureIntroSeen: skipped, installAccentShown: true },
+      })
       .catch(() => undefined);
   });
 
@@ -379,8 +382,10 @@ export const FeatureIntroNotice = ({
 };
 
 /**
- * The accent Install, once per install after an update (never a new one): due
- * until the first one shows, kept in prefs from then on.
+ * The accent Install, once per install after an update (never a new one), and
+ * only after install_app's notice was on screen here (shown sets it seen; a
+ * skip, with no page, marks the accent shown instead): due until the first one
+ * shows, kept in prefs from then on.
  */
 export const useInstallAccent = (): InstallAccent => {
   const system = useSystem();
@@ -391,7 +396,8 @@ export const useInstallAccent = (): InstallAccent => {
     prefs != null &&
     !prefs.dismissals.installAccentShown &&
     system.introDueSince != null &&
-    system.freshInstall !== true;
+    system.freshInstall !== true &&
+    prefs.dismissals.featureIntroSeen === "install_app";
   const shown = () =>
     void db
       .updatePrefs({ dismissals: { installAccentShown: true } })
