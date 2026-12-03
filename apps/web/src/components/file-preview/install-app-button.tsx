@@ -141,8 +141,9 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
           setAppId(status.appId);
           setInstalled(status.installed);
           // The host's one answer: the kind stored when the page was last
-          // presented, the page's content only when none was said.
-          setSite(status.kind === "site");
+          // presented. A page from before kinds were recorded (none said)
+          // shows the button, as a tool or game does.
+          setSite(status.kind === "site" && status.kindSaid !== false);
         })
         .catch(() => undefined);
     refresh();
