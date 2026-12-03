@@ -39,7 +39,8 @@ Give `lang` for a page that is not in English.
 Colours come only from these tokens, so the page works in both themes:
 `--bg`, `--paper`, `--ink`, `--soft`, `--line`, `--tint`, `--accent`,
 `--good`, `--warn`, `--bad`, and `--good-tint`, `--warn-tint`, `--bad-tint`.
-Never write a colour (`#c0652b`, `rgb(…)`) of your own, in CSS or SVG.
+Never write a colour (`#c0652b`, `rgb(…)`) of your own for backgrounds or text.
+Only a chart that needs more series than the tokens may add its own.
 
 Ready-made parts. Use them instead of styles of your own:
 

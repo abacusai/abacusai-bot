@@ -168,6 +168,7 @@ img{max-width:100%;height:auto}
 .empty{border:1px dashed var(--line);border-radius:10px;padding:28px 16px;text-align:center;color:var(--soft)}
 .source{max-width:none;font-size:12.5px;color:var(--soft);border-top:1px solid var(--line);padding-top:12px}
 .table{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+pre{overflow-x:auto;max-width:100%}
 .grid{width:100%;border-collapse:collapse;font-size:14px}
 .grid th,.grid td{text-align:start;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 .grid th{font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
@@ -198,6 +199,12 @@ const escapeHtml = (text: string): string =>
     .replaceAll("<", "&lt;")
     .replaceAll('"', "&quot;");
 
+/** A body with the .page column, a <main>, or its own body > header/main/nav rule lays itself out. */
+const hasOwnLayout = (body: string): boolean =>
+  /\bclass\s*=\s*["'](?:[^"']*\s)?page(?:\s[^"']*)?["']/.test(body) ||
+  /<main[\s>]/i.test(body) ||
+  /body\s*>\s*(?:header|main|nav)\b/i.test(body);
+
 export const artifactDocument = (
   title: string,
   body: string,
@@ -226,7 +233,7 @@ export const artifactDocument = (
 <style>${ARTIFACT_STYLE}${faceCss}${script != null ? scriptStyle(script.font) : ""}</style>
 </head>
 <body>
-${/\bclass\s*=\s*["'][^"']*\bpage\b/.test(body) ? body : `<main class="page">\n${body}\n</main>`}
+${hasOwnLayout(body) ? body : `<main class="page">\n${body}\n</main>`}
 </body>
 </html>
 `;
