@@ -1,9 +1,10 @@
 import { Store } from "@tanstack/react-store";
 
 /**
- * A page whose Install button shows itself briefly when it is next on screen
- * (a feature intro's Open it): the page's path or local URL, as its artifact
- * row has it. Cleared once shown, or after POINT_MS when no button took it.
+ * A page whose Install button rings (a feature intro's Try it): the page's
+ * path or local URL, as its artifact row has it. Once its button is on screen
+ * it rings until the user clicks anywhere or the button goes (they left the
+ * chat); unclaimed, it lapses after POINT_MS.
  */
 export const installHighlight = new Store<string | null>(null);
 
@@ -14,6 +15,14 @@ export const pointInstall = (page: string) => {
   clearTimeout(unpoint);
   installHighlight.setState(() => page);
   unpoint = setTimeout(() => installHighlight.setState(() => null), POINT_MS);
+};
+
+/** Its button is on screen: it rings until clearInstall. */
+export const claimInstall = () => clearTimeout(unpoint);
+
+export const clearInstall = () => {
+  clearTimeout(unpoint);
+  installHighlight.setState(() => null);
 };
 
 const GUEST_WORKSPACE = "/workspace/";

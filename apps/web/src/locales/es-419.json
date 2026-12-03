@@ -6066,9 +6066,8 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Nuevo: guarda {{name}} como app"
+      "title": "Nuevo: ahora puedes instalar las apps que creas"
     },
-    "openIt": "Abrir",
     "servers": {
       "starter": "Revisa el espacio en disco de mi servidor",
       "title": "Nuevo: el agente puede trabajar en tu propio servidor por SSH"

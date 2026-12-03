@@ -37,9 +37,8 @@ const INTROS: Record<string, Intro> = {
   servers: { copy: "servers", allowed: (account) => account.servers === true },
 };
 
-/** A page of the user's the intro points to: their newest tool or game not yet installed. */
+/** A page of the user's Try it points to: their newest tool or game not yet installed. */
 interface OwnPage {
-  title: string;
   location: string;
   row: ArtifactRow;
 }
@@ -80,20 +79,6 @@ const isPage = (row: ArtifactRow): boolean =>
   row.kind === "file"
     ? /\.html?$/i.test(row.location)
     : /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(row.location);
-
-/**
- * A page's file name or title as a name: "tip-calculator.html" is "Tip
- * calculator", and so is "Tip calculator (single HTML file)", the agent's
- * note on what it made dropped.
- */
-const nameOfFile = (title: string): string => {
-  const name = title
-    .replace(/\.html?$/i, "")
-    .replace(/[-_]+/g, " ")
-    .trim();
-  const bare = name.replace(/\s*\([^()]*\)$/, "").trim() || name;
-  return bare.charAt(0).toUpperCase() + bare.slice(1);
-};
 
 /**
  * A page made before the update the intro is due from: one made since got
@@ -145,20 +130,7 @@ const newestOwnPage = async (
       (status.kind === "site" && status.kindSaid !== false)
     )
       continue;
-    // Its app's name when it is kept (the page's <title>, as its launcher will say).
-    const kept =
-      status.appId == null
-        ? undefined
-        : (await client.system.artifactApps.list({}).catch(() => [])).find(
-            (app) => app.id === status.appId
-          );
-    return {
-      page: {
-        title: kept?.title || nameOfFile(row.title),
-        location: row.location,
-        row,
-      },
-    };
+    return { page: { location: row.location, row } };
   }
   // No page, unless one could not be read.
   return statuses.includes(null) ? null : { page: null };
@@ -350,7 +322,8 @@ export const FeatureIntroNotice = ({
     funnel(transport.client, step, feature);
     introStore.setState(() => null);
   };
-  // Their page's chat, where its Install button is; else a starter, unsent.
+  // Their page's chat, where its Install button rings; else a starter, unsent.
+  // Never installs or saves anything itself.
   const tryIt = () => {
     close("feature_intro_tried");
     if (page != null) {
@@ -370,10 +343,7 @@ export const FeatureIntroNotice = ({
       },
     });
   };
-  const line =
-    page == null
-      ? t(`featureIntro.${intro.copy}.title`)
-      : t(`featureIntro.${intro.copy}.own`, { name: page.title });
+  const line = t(`featureIntro.${intro.copy}.title`);
   return (
     <section
       ref={ref}
@@ -387,7 +357,7 @@ export const FeatureIntroNotice = ({
         <p className="min-w-0 flex-1 basis-40 truncate font-medium">{line}</p>
         <div className="flex items-center gap-1">
           <Button size="sm" className="h-7 px-3" onClick={tryIt}>
-            {t(page == null ? "featureIntro.tryIt" : "featureIntro.openIt")}
+            {t("featureIntro.tryIt")}
           </Button>
           <Button
             variant="ghost"

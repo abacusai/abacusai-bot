@@ -6066,9 +6066,8 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "新功能：把「{{name}}」留成應用程式"
+      "title": "新功能：現在可以安裝你做的應用程式了"
     },
-    "openIt": "開啟",
     "servers": {
       "starter": "檢查一下我伺服器的磁碟空間",
       "title": "新功能：代理程式可以透過 SSH 在你自己的伺服器上工作"

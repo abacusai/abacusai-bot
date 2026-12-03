@@ -11,7 +11,12 @@ import { AppWindow, FileDown, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { installHighlight, samePage } from "#renderer/lib/install-highlight";
+import {
+  claimInstall,
+  clearInstall,
+  installHighlight,
+  samePage,
+} from "#renderer/lib/install-highlight";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showInfo } from "#renderer/lib/toast";
 import { useAppContext } from "#renderer/lib/use-app-context";
@@ -22,6 +27,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#renderer/ui/dropdown-menu";
+
+import "./install-app-button.css";
 
 const PAGE = /\.html?$/i;
 /**
@@ -65,12 +72,20 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
   const [offered, setOffered] = useState(false);
   if (pointed && !offered) setOffered(true);
   const asButton = !(site && !installed) || pointed || offered;
+  // It rings until the user clicks anywhere (Install too) or leaves the chat.
   useEffect(() => {
     if (!pointed || button.current == null) return;
+    claimInstall();
     button.current.scrollIntoView({ block: "center", behavior: "smooth" });
-    const done = setTimeout(() => installHighlight.setState(() => null), 2400);
-    return () => clearTimeout(done);
+    document.addEventListener("pointerdown", clearInstall, true);
+    return () =>
+      document.removeEventListener("pointerdown", clearInstall, true);
   }, [pointed, installable]);
+  // Gone while ringing (the user left the chat): the ring goes with it.
+  useEffect(() => {
+    if (!pointed) return;
+    return clearInstall;
+  }, [pointed]);
   useEffect(() => {
     let live = true;
     const refresh = () =>
@@ -135,7 +150,8 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
           ref={button}
           data-slot="install-app-button"
           data-pointed={pointed ? "" : undefined}
-          className="data-[pointed]:ring-primary data-[pointed]:ring-offset-background ml-0.5 shrink-0 transition-shadow data-[pointed]:ring-2 data-[pointed]:ring-offset-2"
+          title={pointed ? t("phase5.installApp") : undefined}
+          className="ml-0.5 shrink-0"
           disabled={busy}
           onClick={run}
         >

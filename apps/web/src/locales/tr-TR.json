@@ -6066,9 +6066,8 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Yeni: {{name}} artık uygulama olarak saklanabilir"
+      "title": "Yeni: Artık oluşturduğunuz uygulamaları yükleyebilirsiniz"
     },
-    "openIt": "Aç",
     "servers": {
       "starter": "Sunucumdaki disk alanını kontrol et",
       "title": "Yeni: Ajan, SSH ile kendi sunucunuzda çalışabilir"

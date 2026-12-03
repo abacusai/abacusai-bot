@@ -6066,9 +6066,8 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Nieuw: bewaar {{name}} als app"
+      "title": "Nieuw: je kunt nu de apps installeren die je bouwt"
     },
-    "openIt": "Openen",
     "servers": {
       "starter": "Controleer de schijfruimte op mijn server",
       "title": "Nieuw: de agent kan via SSH op je eigen server werken"

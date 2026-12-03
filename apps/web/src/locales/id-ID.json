@@ -6066,9 +6066,8 @@
   },
   "featureIntro": {
     "installApp": {
-      "own": "Baru: simpan {{name}} sebagai aplikasi"
+      "title": "Baru: kini kamu bisa memasang aplikasi yang kamu buat"
     },
-    "openIt": "Buka",
     "servers": {
       "starter": "Cek sisa ruang disk di serverku",
       "title": "Baru: agen kini bisa bekerja di server milikmu lewat SSH"
