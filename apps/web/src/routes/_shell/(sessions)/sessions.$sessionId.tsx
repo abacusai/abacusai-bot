@@ -23,6 +23,7 @@ import { loadFixtureRuntime } from "#renderer/features/chat/fixture-runtime";
 import { ChatView } from "#renderer/features/chat/kit/lazy-view";
 import { AgentsList } from "#renderer/features/chat/kit/subagents/agents-list";
 import { useSubagents } from "#renderer/features/chat/kit/subagents/use-subagents";
+import { useInstallAccent } from "#renderer/features/feature-intro";
 import {
   AGENT_BROWSER_TAB,
   hasAgentBrowserTab,
@@ -429,6 +430,7 @@ const SessionRoute = () => {
       : []),
   ];
   const prefs = usePrefs();
+  const installAccent = useInstallAccent();
   const incarnation = useSelector(hostCore, (s) => s.incarnation);
   const outcomes = useSelector(hostCore, (s) => s.runs.outcomes);
   const plan = useSelector(hostCore, (s) => s.agent?.plan);
@@ -521,6 +523,7 @@ const SessionRoute = () => {
     onReveal: IS_ELECTRON
       ? (path) => void transport.client.system.showItemInFolder({ path })
       : undefined,
+    installAccent,
   };
   return (
     <>

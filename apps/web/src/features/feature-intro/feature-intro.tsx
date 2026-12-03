@@ -8,6 +8,7 @@ import { Sparkles, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { InstallAccent } from "#renderer/components/file-preview/install-app-button";
 import { useCollections, useDb } from "#renderer/data/db";
 import type { AppClient } from "#renderer/data/transport/types";
 import { pointInstall } from "#renderer/lib/install-highlight";
@@ -172,11 +173,14 @@ export const FeatureIntroHost = () => {
   const prefs = useLiveQuery(prefsTable).data?.[0];
   const ownPage = useEffectEvent(async () => {
     await sessions.preload();
-    return newestOwnPage(
-      transport.client,
-      system.introDueSince ?? 0,
-      (row) => chatTarget(sessions.get(row.sessionId), row.sessionId) != null
-    );
+    return newestOwnPage(transport.client, system.introDueSince ?? 0, (row) => {
+      // A chat whose files card has Install: a session's or a routine run's,
+      // not a bot's (its chats show files without Install).
+      const session = sessions.get(row.sessionId);
+      return (
+        session?.owner == null && chatTarget(session, row.sessionId) != null
+      );
+    });
   });
   const up = useSelector(introStore, (showing) => showing != null);
   // The bots' home and chats, and the sessions': not settings or a library page.
@@ -372,4 +376,25 @@ export const FeatureIntroNotice = ({
       </div>
     </section>
   );
+};
+
+/**
+ * The accent Install, once per install after an update (never a new one): due
+ * until the first one shows, kept in prefs from then on.
+ */
+export const useInstallAccent = (): InstallAccent => {
+  const system = useSystem();
+  const db = useDb();
+  const { prefs: prefsTable } = useCollections();
+  const prefs = useLiveQuery(prefsTable).data?.[0];
+  const due =
+    prefs != null &&
+    !prefs.dismissals.installAccentShown &&
+    system.introDueSince != null &&
+    system.freshInstall !== true;
+  const shown = () =>
+    void db
+      .updatePrefs({ dismissals: { installAccentShown: true } })
+      .catch(() => undefined);
+  return { due, shown };
 };

@@ -6,14 +6,12 @@
  * Its ⋯ menu has "Send a copy": the page as one html file, without its data.
  */
 import type { DeliverableKind } from "@abacus-ai/contract/deliverables";
-import { useLiveQuery } from "@tanstack/react-db";
 import { useRouterState } from "@tanstack/react-router";
 import { Store, useSelector } from "@tanstack/react-store";
 import { AppWindow, FileDown, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useCollections, useDb } from "#renderer/data/db";
 import {
   clearInstall,
   installHighlight,
@@ -21,7 +19,7 @@ import {
 } from "#renderer/lib/install-highlight";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showInfo } from "#renderer/lib/toast";
-import { useAppContext, useSystem } from "#renderer/lib/use-app-context";
+import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import {
   DropdownMenu,
@@ -37,6 +35,11 @@ const PAGE = /\.html?$/i;
  * SPENT once it has gone, so every Install after it is the plain one.
  */
 const SPENT = "\0spent";
+/** Whether this install may still show its accent Install, and how it says it did (the feature side keeps it). */
+export interface InstallAccent {
+  due: boolean;
+  shown: () => void;
+}
 const accentPage = new Store<string | null>(null);
 /** The view (route path) the accent Install showed in. */
 let accentView: string | null = null;
@@ -57,9 +60,17 @@ interface Props {
   kind?: DeliverableKind;
   /** The chat's workspace root, for a sandbox's /workspace/... path. */
   workspaceRoot?: string | null;
+  /** The once-after-an-update accent Install; absent: never. */
+  installAccent?: InstallAccent;
 }
 
-const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
+const InstallApp = ({
+  target,
+  sessionId,
+  kind,
+  workspaceRoot,
+  installAccent,
+}: Props) => {
   const { t } = useTranslation();
   const { transport } = useAppContext();
   const apps = transport.client.system.artifactApps;
@@ -86,39 +97,17 @@ const InstallApp = ({ target, sessionId, kind, workspaceRoot }: Props) => {
     button.current.scrollIntoView({ block: "center", behavior: "smooth" });
     clearInstall();
   }, [pointed, installable]);
-  // The accent Install: only for an existing install after its update (the
-  // update's intro window), never a new one, and never an installed app's Open.
-  const system = useSystem();
-  const db = useDb();
-  const { prefs: prefsTable } = useCollections();
-  const prefs = useLiveQuery(prefsTable).data?.[0];
+  // The accent Install, when the feature side says it is still due (an
+  // existing install after its update), never an installed app's Open.
   const accent = useSelector(accentPage, (page) => page === target);
   const view = useRouterState({ select: (state) => state.location.pathname });
   const offers = installable && asButton && !installed;
   useEffect(() => {
-    if (
-      !offers ||
-      prefs == null ||
-      prefs.dismissals.installAccentShown ||
-      system.introDueSince == null ||
-      system.freshInstall === true ||
-      accentPage.state != null
-    )
-      return;
+    if (!offers || !installAccent?.due || accentPage.state != null) return;
     accentPage.setState(() => target);
     accentView = view;
-    void db
-      .updatePrefs({ dismissals: { installAccentShown: true } })
-      .catch(() => undefined);
-  }, [
-    offers,
-    prefs,
-    system.introDueSince,
-    system.freshInstall,
-    target,
-    db,
-    view,
-  ]);
+    installAccent.shown();
+  }, [offers, installAccent, target, view]);
   // Plain from the next view on: a chat stays mounted when the user moves
   // away, so the route says when they left, not an unmount.
   useEffect(() => {

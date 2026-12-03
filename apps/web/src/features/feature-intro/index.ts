@@ -1,1 +1,5 @@
-export { FeatureIntroHost, FeatureIntroNotice } from "./feature-intro";
+export {
+  FeatureIntroHost,
+  FeatureIntroNotice,
+  useInstallAccent,
+} from "./feature-intro";
