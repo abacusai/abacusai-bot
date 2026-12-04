@@ -124,9 +124,10 @@ function lookAtPhone(width: number) {
         : [],
     // The page's parts with no .page rule left: its stylesheet was cut out.
     lostLook:
-      shellPart &&
       !styled.has("page") &&
-      shellParts.every((c) => !styled.has(c)),
+      shellParts.filter((c) => !styled.has(c)).length * 2 >=
+        shellParts.length &&
+      shellPart,
   };
 }
 
