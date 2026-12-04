@@ -11,12 +11,17 @@
 import fs from "fs";
 import path from "path";
 
-import { funnelDetail, type FunnelStep } from "@abacus-ai/contract/funnel";
+import {
+  featureAccountStep,
+  funnelDetail,
+  type FunnelStep,
+} from "@abacus-ai/contract/funnel";
 import { app } from "electron";
 
 import { profileBaseDir } from "../../profile-home";
 import { readSettings } from "../config/settings";
 import { abacusAppHost, abacusUserAgent } from "../providers/abacus-host";
+import { reportFeatureStep } from "../providers/abacus-upgrade";
 import { deviceId } from "./device-id";
 
 const BEACON_PATH = "/api/v1/_abacusaibotFunnelStep";
@@ -58,6 +63,10 @@ export function reportFunnelStep(step: FunnelStep, detail?: string): void {
   // Also in the main log, which syncs with the account after sign-in.
   console.log(`[funnel] ${step}${code ? ` ${code}` : ""}`);
   if (!funnelSyncEnabled()) return;
+  // A launched feature's use is counted on the account too (counts, no
+  // names), whichever process reached it.
+  const use = featureAccountStep(step);
+  if (use != null) reportFeatureStep(use.feature, use.step, code);
 
   const { version, build } = appFacts();
   const url = new URL(

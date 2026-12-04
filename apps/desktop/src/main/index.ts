@@ -26,7 +26,6 @@ import type {
 import {
   funnelDetail,
   isFunnelStep,
-  featureAccountStep,
   featureIntroAccountStep,
   onboardingOfferAccountStep,
 } from "@abacus-ai/contract/funnel";
@@ -171,7 +170,6 @@ import {
   readSettings,
 } from "./services/config/settings";
 import {
-  funnelSyncEnabled,
   reportFunnelStep,
   reportFunnelStepOnce,
 } from "./services/debug-sync/funnel-beacon";
@@ -186,7 +184,6 @@ import { fetchAbacusAccount } from "./services/providers/abacus";
 import { abacusAppHost } from "./services/providers/abacus-host";
 import {
   reportFeatureIntro,
-  reportFeatureStep,
   reportOnboardingOffer,
 } from "./services/providers/abacus-upgrade";
 import {
@@ -1661,11 +1658,6 @@ const appOperations: AppOperations = {
     // So are a feature intro's: the platform shows each one once per account.
     const introStep = featureIntroAccountStep(step);
     if (introStep != null) reportFeatureIntro(funnelDetail(detail), introStep);
-    // A launched feature's use, counted per account (counts, no names), only
-    // with the diagnostics toggle on, like the beacon.
-    const use = featureAccountStep(step);
-    if (use != null && funnelSyncEnabled())
-      reportFeatureStep(use.feature, use.step, funnelDetail(detail));
     // The website's prompt was run or passed over: the account lets go of it,
     // whatever the diagnostics toggle, so no other install runs it again.
     if (step === "website_prompt_run" || step === "website_prompt_skipped")

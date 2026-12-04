@@ -27,6 +27,8 @@ vi.mock("../../profile-home", () => ({ profileBaseDir: () => home.current }));
 vi.mock("../config/settings", () => ({
   readSettings: () => settings.current,
 }));
+const reportFeatureStep = vi.hoisted(() => vi.fn());
+vi.mock("../providers/abacus-upgrade", () => ({ reportFeatureStep }));
 vi.mock("../providers/abacus-host", () => ({
   abacusAppHost: () => "https://apps.example.test",
   abacusUserAgent: () => "test-agent",
@@ -122,6 +124,19 @@ describe("reportFunnelStep", () => {
     reportFunnelStep("app_opened");
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("counts a launched feature's step on the account, from any process, only with diagnostics on", () => {
+    reportFunnelStep("installed_app_open", "app");
+    expect(reportFeatureStep).toHaveBeenCalledWith(
+      "install_app",
+      "open",
+      "app"
+    );
+    reportFeatureStep.mockClear();
+    settings.current = { serverDebugSync: false };
+    reportFunnelStep("server_add", "key");
+    expect(reportFeatureStep).not.toHaveBeenCalled();
   });
 
   it("survives a failed request", async () => {
