@@ -248,6 +248,23 @@ export const scriptReferences = (script: string): string[] =>
   ].map((match) => match[2] ?? "");
 
 /**
+ * The page without its comments, read as a browser reads them: "<!-->" and
+ * "<!--->" close at once, and one left open runs to the end.
+ */
+const withoutComments = (html: string): string => {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const start = html.indexOf("<!--", at);
+    if (start < 0) return out + html.slice(at);
+    out += html.slice(at, start);
+    const end = html.indexOf("-->", start + 2);
+    if (end < 0) return out;
+    at = end + 3;
+  }
+};
+
+/**
  * What a page uses, as written: src, href, poster and data, every srcset
  * candidate, and url(…) and @import in its style blocks and style attributes.
  * `base` is true when the page sets <base>, which moves every reference.
@@ -262,7 +279,7 @@ export const htmlReferences = (
   /** The page's own <script> blocks, for scriptReferences. */
   scripts: string[];
 } => {
-  const text = html.replace(/<!--[\s\S]*?-->/g, "");
+  const text = withoutComments(html);
   const refs: string[] = [];
   const stylesheets: string[] = [];
   let base = false;
@@ -286,9 +303,11 @@ export const htmlReferences = (
     )
       stylesheets.push(values.get("href")!);
   }
-  for (const block of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi))
+  for (const block of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style\b[^>]*>/gi))
     refs.push(...cssReferences(block[1] ?? ""));
-  const scripts = [...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)]
+  const scripts = [
+    ...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi),
+  ]
     .map((block) => block[1] ?? "")
     .filter((script) => script.trim().length > 0);
   return {

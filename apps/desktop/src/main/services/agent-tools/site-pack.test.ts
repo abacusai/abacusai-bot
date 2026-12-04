@@ -304,6 +304,22 @@ describe("htmlReferences", () => {
     );
   });
 
+  it("reads a script or style block whose end tag has a space", () => {
+    const page = htmlReferences(
+      '<script>fetch("data/a.json")</script ><style>a{background:url(b.png)}</style\n>'
+    );
+    expect(page.scripts.flatMap(scriptReferences)).toEqual(["data/a.json"]);
+    expect(page.refs).toEqual(["b.png"]);
+  });
+
+  it("drops comments as a browser does: nested, abrupt and unclosed", () => {
+    expect(
+      htmlReferences(
+        '<!-- <!-- <img src="a.png"> --> <img src="b.png"> <!--> <img src="c.png"> <!-- <img src="d.png">'
+      ).refs
+    ).toEqual(["b.png", "c.png"]);
+  });
+
   it("says when a page sets <base>", () => {
     expect(htmlReferences('<base href="/x/"><img src="a.png">').base).toBe(
       true
