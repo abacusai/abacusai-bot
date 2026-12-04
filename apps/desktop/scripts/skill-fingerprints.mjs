@@ -1,7 +1,8 @@
 // Writes resources/skills-shipped.json: the sha256 of every version of each
 // bundled skill file that a release shipped (tags v1.*) or this checkout
 // ships, so a copy the user never edited follows the bundle on launch
-// (refreshSeededSkills in skills-service.ts). Run after changing a skill.
+// (refreshSeededSkills in skills-service.ts). After changing a skill, run
+// pnpm run skills:fingerprints.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
