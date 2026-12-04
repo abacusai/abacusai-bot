@@ -567,4 +567,32 @@ describe("an artifact page changed with file tools", () => {
     expect(checkArtifact).toHaveBeenCalledTimes(3);
     fs.rmSync(root, { recursive: true, force: true });
   });
+
+  it("a rewrite with the page's slug keeps the old page as a version", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "artifact-slug-"));
+    const tools = server({
+      workspacePath: () => root,
+    }) as unknown as Executable;
+    const create = (args: Record<string, string>) =>
+      tools.executeTool("artifact", { action: "create", ...args }, "session-1");
+    await create({ title: "Habits", body: "<h1>Old</h1>" });
+    await create({ title: "Habits", body: "<h1>New</h1>", slug: "habits" });
+    const dir = path.join(root, "artifacts", "habits");
+    expect(
+      fs.readFileSync(path.join(dir, "versions", "v1.html"), "utf8")
+    ).toContain("<h1>Old</h1>");
+    expect(fs.readFileSync(path.join(dir, "index.html"), "utf8")).toContain(
+      "<h1>New</h1>"
+    );
+    expect(fs.existsSync(path.join(root, "artifacts", "habits-2"))).toBe(false);
+    const unknown = await create({
+      title: "X",
+      body: "<p>x</p>",
+      slug: "nope",
+    });
+    expect(unknown.content[0]!.text).toContain(
+      "There is no artifact named nope."
+    );
+    fs.rmSync(root, { recursive: true, force: true });
+  });
 });

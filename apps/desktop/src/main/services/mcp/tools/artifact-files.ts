@@ -77,11 +77,8 @@ const SCRIPTS: ReadonlyArray<{
   },
   { test: /\p{Script=Hangul}/gu, lang: "ko", font: "Noto Sans KR" },
   { test: /\p{Script=Han}/gu, lang: "zh", font: "Noto Sans SC" },
-  {
-    test: /[\p{Script=Cyrillic}\p{Script=Greek}]/gu,
-    lang: "ru",
-    font: "Noto Sans",
-  },
+  { test: /\p{Script=Cyrillic}/gu, lang: "ru", font: "Noto Sans" },
+  { test: /\p{Script=Greek}/gu, lang: "el", font: "Noto Sans" },
 ];
 
 const RTL_LANGS = new Set(["ar", "fa", "he", "ur", "ps", "sd", "yi"]);
@@ -141,7 +138,8 @@ img{max-width:100%;height:auto}
 .eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .lede{color:var(--ink);font-size:16.5px}
 .note{font-size:13.5px;color:var(--soft)}
-.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card>*+*{margin-top:8px}
 .card.good{border-top:3px solid var(--good)}
 .card.warn{border-top:3px solid var(--warn)}
 .card.bad{border-top:3px solid var(--bad)}
@@ -201,11 +199,16 @@ const escapeHtml = (text: string): string =>
     .replaceAll("<", "&lt;")
     .replaceAll('"', "&quot;");
 
-/** A body with the .page column, a <main>, or its own body > header/main/nav rule lays itself out. */
+/**
+ * A body with the .page column, a <main>, its own body > header/main/nav
+ * rule, or a full-screen canvas or game (a canvas, or a body that hides its
+ * overflow) lays itself out.
+ */
 const hasOwnLayout = (body: string): boolean =>
   /\bclass\s*=\s*["'](?:[^"']*\s)?page(?:\s[^"']*)?["']/.test(body) ||
-  /<main[\s>]/i.test(body) ||
-  /body\s*>\s*(?:header|main|nav)\b/i.test(body);
+  /<(?:main|canvas)[\s>]/i.test(body) ||
+  /body\s*>\s*(?:header|main|nav)\b/i.test(body) ||
+  /\b(?:html|body)\s*\{[^}]*overflow\s*:\s*hidden/i.test(body);
 
 export const artifactDocument = (
   title: string,

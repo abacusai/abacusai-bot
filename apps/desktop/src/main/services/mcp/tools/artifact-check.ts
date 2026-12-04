@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-
-import { BrowserWindow } from "electron";
+import { BrowserWindow, session, type Session } from "electron";
 
 /**
  * A page the `artifact` tool saved, looked at the way a phone shows it: what
@@ -122,8 +120,10 @@ function lookAtPhone(width: number) {
   };
 }
 
-/** Presses up to four visible buttons or checkboxes, as a first visit would; their names. */
+/** Presses up to four visible buttons or checkboxes, as a first visit would (print does nothing); their names. */
 const PRESS_FIRST_CONTROLS = `(async () => {
+  window.print = () => {};
+  window.close = () => {};
   const names = [];
   const controls = Array.from(document.querySelectorAll("button, [role=button], input[type=checkbox]"))
     .filter((el) => el.getClientRects().length > 0 && !el.disabled)
@@ -149,6 +149,49 @@ const once = (htmlPath: string, problems: [string, string][]): string[] => {
   return fresh.map(([, text]) => text);
 };
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Pages whose library (cdnjs) failed to load: their script errors say nothing. */
+const failedLibraries = new Set<number>();
+
+/**
+ * One in-memory session for every check, sealed once: no remote loads but
+ * the libraries a page may use (cdnjs), no permissions, no downloads.
+ */
+let sealed: Session | null = null;
+const checkSession = (): Session => {
+  if (sealed != null) return sealed;
+  const ses = session.fromPartition("artifact-check");
+  const LIBRARY = /^https:\/\/cdnjs\.cloudflare\.com\//;
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    const local = /^(file|data|blob):/.test(details.url);
+    callback({ cancel: !local && !LIBRARY.test(details.url) });
+  });
+  const failed = (id: number | undefined) => {
+    if (id == null) return;
+    failedLibraries.add(id);
+    if (failedLibraries.size > 50)
+      failedLibraries.delete(failedLibraries.values().next().value!);
+  };
+  ses.webRequest.onErrorOccurred(
+    { urls: ["https://cdnjs.cloudflare.com/*"] },
+    (d) => failed(d.webContentsId)
+  );
+  ses.webRequest.onCompleted(
+    { urls: ["https://cdnjs.cloudflare.com/*"] },
+    (d) => {
+      if (d.statusCode >= 400) failed(d.webContentsId);
+    }
+  );
+  ses.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false)
+  );
+  ses.setPermissionCheckHandler(() => false);
+  ses.on("will-download", (event) => event.preventDefault());
+  sealed = ses;
+  return ses;
+};
+
 export const checkArtifactPage = async (
   htmlPath: string,
   html: string
@@ -161,14 +204,14 @@ export const checkArtifactPage = async (
       "background",
       `The page's own style gives it a fixed background (${bg}), so it stays light in the dark theme: use var(--bg) or var(--paper), and the tokens for its colours.`,
     ]);
+  const ses = checkSession();
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
     width: PHONE_WIDTH,
     height: 844,
     webPreferences: {
-      // A throwaway session: nothing the page stores or loads stays.
-      partition: `artifact-check-${randomUUID()}`,
+      session: ses,
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -177,25 +220,11 @@ export const checkArtifactPage = async (
     },
   });
   const contents = win.webContents;
+  const contentsId = contents.id;
   contents.setAudioMuted(true);
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event) => event.preventDefault());
   contents.on("will-redirect", (event) => event.preventDefault());
-  // Never waits on fonts or other remote files; the libraries the page may
-  // load (cdnjs) still come, and when one fails its script errors say nothing.
-  let libraryFailed = false;
-  const LIBRARY = /^https:\/\/cdnjs\.cloudflare\.com\//;
-  const requests = contents.session.webRequest;
-  requests.onBeforeRequest((details, callback) => {
-    const local = /^(file|data|blob):/.test(details.url);
-    callback({ cancel: !local && !LIBRARY.test(details.url) });
-  });
-  requests.onErrorOccurred({ urls: ["https://cdnjs.cloudflare.com/*"] }, () => {
-    libraryFailed = true;
-  });
-  requests.onCompleted({ urls: ["https://cdnjs.cloudflare.com/*"] }, (d) => {
-    if (d.statusCode >= 400) libraryFailed = true;
-  });
   const errors: string[] = [];
   let loaded = 0;
   let pressed: string[] = [];
@@ -207,15 +236,12 @@ export const checkArtifactPage = async (
     )
       errors.push(event.message.split("\n")[0]!.slice(0, 160));
   });
-  const timer = setTimeout(() => {
-    if (!win.isDestroyed()) win.destroy();
-  }, CHECK_BUDGET_MS);
-  try {
+  const look = async () => {
     await Promise.race([
       win.loadFile(htmlPath).catch(() => undefined),
-      new Promise((r) => setTimeout(r, LOAD_MS)),
+      sleep(LOAD_MS),
     ]);
-    await new Promise((r) => setTimeout(r, 300));
+    await sleep(300);
     const seen = (await contents.executeJavaScript(
       `(${lookAtPhone.toString()})(${PHONE_WIDTH})`
     )) as ReturnType<typeof lookAtPhone>;
@@ -249,14 +275,19 @@ export const checkArtifactPage = async (
     pressed = (await contents.executeJavaScript(
       PRESS_FIRST_CONTROLS
     )) as string[];
-    await new Promise((r) => setTimeout(r, 300));
+    await sleep(300);
+  };
+  try {
+    // A page that blocks its renderer never answers: the budget ends the check.
+    await Promise.race([look(), sleep(CHECK_BUDGET_MS)]);
   } catch {
     // A page that cannot be opened here is still the model's to present.
   } finally {
     if (pressed.length === 0) loaded = errors.length;
-    clearTimeout(timer);
     if (!win.isDestroyed()) win.destroy();
+    void ses.clearStorageData().catch(() => undefined);
   }
+  const libraryFailed = failedLibraries.delete(contentsId);
   if (loaded > 0 && !libraryFailed)
     problems.push([
       "script",
