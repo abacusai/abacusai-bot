@@ -117,6 +117,8 @@ function lookAtPhone(width: number) {
       !shellPart && unstyled.length >= 3 && unstyled.length * 2 >= used.size
         ? unstyled
         : [],
+    // The page's parts with no .page rule left: its stylesheet was cut out.
+    lostLook: shellPart && !styled.has("page"),
   };
 }
 
@@ -269,6 +271,11 @@ export const checkArtifactPage = async (
           .join(
             ", "
           )}, so those parts show as plain text: use the page's parts (.stats > .stat with b and span, .bars, .compare, .card, .table > table.grid).`,
+      ]);
+    if (seen.lostLook)
+      problems.push([
+        "lost-look",
+        "The page's stylesheet is gone (the <style> in its head was removed), so every part shows as plain text. Restore the last version that looked right with artifact restore, then make the change with artifact edit.",
       ]);
     // A tool's first taps: what a person does first must not throw.
     loaded = errors.length;
