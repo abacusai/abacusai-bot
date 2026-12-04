@@ -17,6 +17,12 @@ export interface SiteReadyMark {
   at: number;
   kind?: KeepKind;
   name?: string | null;
+  /**
+   * A site handed over as one HTML file: that file. A folder too broad to
+   * send whole (a workspace root other chats share) sends just this page and
+   * the files it uses.
+   */
+  page?: string | null;
 }
 
 /** The mark's kind; a mark from before kinds is a site. */
@@ -62,8 +68,20 @@ export type SitePack =
       heldBack: string[];
     }
   | { state: "too-big"; name: string }
-  /** The site is not in a folder of its own (a workspace root, the home folder). */
-  | { state: "too-broad" }
+  /**
+   * The site is not in a folder of its own (a workspace root, the home
+   * folder). `problem`, when it went as one page and could not: a file the
+   * page uses (as the page spells it) that is missing, outside its folder,
+   * another chat's, changed since the page was made, or never sent (a key
+   * file, a link, another page).
+   */
+  | {
+      state: "too-broad";
+      problem?: {
+        kind: "missing" | "outside" | "other-chat" | "changed" | "not-sent";
+        file: string;
+      };
+    }
   /** The chat has no site, or its folder is gone. */
   | { state: "none" }
   | { state: "cancelled" }

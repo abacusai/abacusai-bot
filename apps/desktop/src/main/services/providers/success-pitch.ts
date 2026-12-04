@@ -78,6 +78,7 @@ import {
 } from "@abacus-ai/contract/success-pitch";
 
 import { previewDirectory } from "../agent-tools/served-previews";
+import { servedPage } from "../agent-tools/site-pack";
 import { handedOverArtifacts } from "../session/session-artifacts.utils";
 import type { TurnRecord } from "../session/turn-ledger";
 
@@ -94,6 +95,8 @@ interface TurnFacts {
   delivered: Delivered | null;
   /** The folder of the site it built, when known. */
   siteDir: string | null;
+  /** The page it handed over as a file, when that is what set `siteDir`. */
+  sitePage: string | null;
   /** The `artifact` tool made or changed a page this turn. */
   artifact: boolean;
   lead: SuccessPitchLead | null;
@@ -126,6 +129,8 @@ interface Keep {
   /** Its folder; null for a routine. */
   dir: string | null;
   name: string | null;
+  /** A site handed over as one HTML file: that file. */
+  page?: string | null;
 }
 
 /** Chats whose totals are kept: the most recent ones. */
@@ -242,6 +247,7 @@ export class SuccessPitchWatch {
         praise: false,
         delivered: null,
         siteDir: null,
+        sitePage: null,
         artifact: false,
         lead: null,
         tools: 0,
@@ -396,7 +402,10 @@ export class SuccessPitchWatch {
     if (isTool(name, "serve") && input.action === "start") {
       facts.delivered = "site";
       const directory = String(input.directory ?? "").trim();
-      if (directory.length > 0) facts.siteDir = resolve(directory);
+      if (directory.length > 0) {
+        facts.siteDir = resolve(directory);
+        facts.sitePage = null;
+      }
       return;
     }
     for (const draft of handedOverArtifacts(payload, workspace)) {
@@ -405,10 +414,26 @@ export class SuccessPitchWatch {
         HTML_FILE.test(draft.location);
       if (site) {
         facts.delivered = "site";
-        facts.siteDir ??=
+        const dir =
           draft.kind === "link"
             ? previewDirectory(draft.location)
             : path.dirname(draft.location);
+        const page =
+          draft.kind === "link"
+            ? dir == null
+              ? null
+              : servedPage(draft.location, dir)
+            : path.resolve(draft.location);
+        if (facts.siteDir == null) {
+          facts.siteDir = dir;
+          facts.sitePage = page;
+        } else if (
+          // `serve` named the folder; the link it handed over names the page.
+          facts.sitePage == null &&
+          dir != null &&
+          path.resolve(dir) === facts.siteDir
+        )
+          facts.sitePage = page;
       } else facts.delivered ??= "file";
       if (draft.kind === "image") facts.lead = "media";
     }
@@ -526,6 +551,7 @@ export class SuccessPitchWatch {
       kind: "site",
       dir: facts.siteDir,
       name: facts.siteDir != null ? path.basename(facts.siteDir) : null,
+      page: facts.sitePage,
     };
   }
 
@@ -628,6 +654,7 @@ export class SuccessPitchWatch {
           at: this.now(),
           kind: keep.kind,
           name: keep.name,
+          ...(keep.page != null ? { page: keep.page } : {}),
         },
       }),
     });

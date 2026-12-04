@@ -7,8 +7,16 @@ import { SITE_ZIP_CONVERSATION } from "@abacus-ai/contract/site-deploy";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  cssReferences,
+  htmlReferences,
   isSiteExport,
   packSite,
+  pageReference,
+  referencedPath,
+  chatWrites,
+  scriptReferences,
+  servedPage,
+  srcsetUrls,
   siteDirTooBroad,
   siteExportDir,
   siteExportsDir,
@@ -200,6 +208,564 @@ describe("packSite", () => {
     fs.symlinkSync(path.join(home, "Desktop"), link, "junction");
     expect(siteDirTooBroad(link, null, home, path.join(home, ".bot"))).toBe(
       true
+    );
+  });
+});
+
+describe("pageReference", () => {
+  it.each([
+    ["img/logo.png", "img/logo.png"],
+    ["./img/logo.png", "img/logo.png"],
+    ["img/../logo.png", "logo.png"],
+    ["img\\logo.png", "img/logo.png"],
+    [".\\img\\Logo.PNG", "img/Logo.PNG"],
+    ["logo.png?v=2#top", "logo.png"],
+    ["my%20photo.jpg", "my photo.jpg"],
+    ["  css/site.css  ", "css/site.css"],
+  ])("reads %s as a file in the folder", (ref, local) => {
+    expect(pageReference(ref)).toEqual({ kind: "local", path: local });
+  });
+
+  it.each([
+    ["https://fonts.example.com/a.css"],
+    ["//cdn.example.com/x.js"],
+    ["data:image/png;base64,AAAA"],
+    ["mailto:hello@example.com"],
+    ["tel:0"],
+    ["#menu"],
+    [""],
+    ["./"],
+    ["img/"],
+  ])("leaves %s alone", (ref) => {
+    expect(pageReference(ref)).toEqual({ kind: "skip" });
+  });
+
+  it.each([
+    ["../secret.txt"],
+    ["img/../../secret.txt"],
+    ["..\\secret.txt"],
+    ["%2e%2e/secret.txt"],
+    ["..%2Fsecret.txt"],
+    ["..%5Csecret.txt"],
+    ["/etc/passwd"],
+    ["\\Windows\\win.ini"],
+    ["C:\\Users\\me\\secret.txt"],
+    ["c:/Users/me/secret.txt"],
+    ["C:secret.txt"],
+    ["%43:/secret.txt"],
+    ["file:///C:/secret.txt"],
+    ["FILE://server/share/x.png"],
+    ["bad%zzname.png"],
+  ])("refuses %s, which leaves the folder", (ref) => {
+    expect(pageReference(ref)).toEqual({ kind: "outside" });
+  });
+
+  it("reads a stylesheet's references from the stylesheet's folder", () => {
+    expect(pageReference("../img/bg.png", "css")).toEqual({
+      kind: "local",
+      path: "img/bg.png",
+    });
+    expect(pageReference("../../bg.png", "css")).toEqual({ kind: "outside" });
+  });
+});
+
+describe("htmlReferences", () => {
+  it("finds src, href, poster, srcset and CSS urls, not comments", () => {
+    const html = `<!doctype html><html><head><title>Bakery</title>
+      <link rel="stylesheet" href="css/site.css">
+      <link rel=icon href=favicon.ico>
+      <style>body { background: url('img/bg.jpg') } @import "css/print.css";</style>
+      </head><body>
+      <img src="img/cake.png" srcset="img/cake-2x.png 2x, img/cake-3x.png 3x" alt="">
+      <video poster='img/poster.jpg' src="media/clip.mp4"></video>
+      <div style="background-image:url(&quot;img/hero.webp&quot;)"></div>
+      <a href="menu.pdf">Menu</a> <a href="#order">Order</a>
+      <!-- <img src="old.png"> -->
+      <script src="js/app.js"></script>
+      </body></html>`;
+    const { refs, base } = htmlReferences(html);
+    expect(base).toBe(false);
+    expect(refs.sort()).toEqual(
+      [
+        "css/site.css",
+        "favicon.ico",
+        "img/bg.jpg",
+        "css/print.css",
+        "img/cake.png",
+        "img/cake-2x.png",
+        "img/cake-3x.png",
+        "img/poster.jpg",
+        "media/clip.mp4",
+        "img/hero.webp",
+        "menu.pdf",
+        "#order",
+        "js/app.js",
+      ].sort()
+    );
+  });
+
+  it("says when a page sets <base>", () => {
+    expect(htmlReferences('<base href="/x/"><img src="a.png">').base).toBe(
+      true
+    );
+  });
+
+  it("reads url() and @import in a stylesheet", () => {
+    expect(
+      cssReferences(
+        "@import url(\"fonts.css\"); @import 'more.css'; /* url(old.png) */ a { background: url(img/a.png) }"
+      ).sort()
+    ).toEqual(["fonts.css", "img/a.png", "more.css"]);
+  });
+});
+
+describe("referencedPath", () => {
+  it("places a file under a Windows folder, whatever the case or slashes", () => {
+    const folder = "C:\\Users\\me\\.abacusai-bot\\p\\session-home";
+    expect(referencedPath(folder, "img/Logo.PNG", [], path.win32)).toBe(
+      `${folder}\\img\\Logo.PNG`
+    );
+    const other = "c:\\users\\ME\\.abacusai-bot\\P\\SESSION-HOME\\cake-shop";
+    expect(
+      referencedPath(folder, "Cake-Shop/logo.png", [other], path.win32)
+    ).toBeNull();
+    expect(
+      referencedPath(folder, "img/logo.png", [other], path.win32)
+    ).not.toBeNull();
+  });
+
+  it("never takes a name Windows reads as a stream or a drive", () => {
+    const folder = "C:\\site";
+    expect(
+      referencedPath(folder, "logo.png:secret", [], path.win32)
+    ).toBeNull();
+    expect(referencedPath(folder, "a\\b.png", [], path.win32)).toBeNull();
+  });
+
+  it("refuses another chat's folder, keys and what is never sent", () => {
+    const folder = "/home/me/.abacusai-bot/session-home";
+    const others = [folder, `${folder}/bakery`, `${folder}/cafe/index.html`];
+    expect(
+      referencedPath(folder, "bakery/logo.png", others, path.posix)
+    ).toBeNull();
+    expect(
+      referencedPath(folder, "cafe/index.html", others, path.posix)
+    ).toBeNull();
+    expect(referencedPath(folder, ".env", [], path.posix)).toBeNull();
+    expect(referencedPath(folder, ".git/config", [], path.posix)).toBeNull();
+    expect(
+      referencedPath(folder, "node_modules/x.js", [], path.posix)
+    ).toBeNull();
+    expect(referencedPath(folder, "img/logo.png", others, path.posix)).toBe(
+      `${folder}/img/logo.png`
+    );
+  });
+});
+
+describe("packSite, one page in a shared folder", () => {
+  const onePage = (root: string, page = "index.html", others: string[] = []) =>
+    packSite({
+      siteDir: path.join(root, "bakery"),
+      page: {
+        file: path.join(root, "bakery", page),
+        others,
+        handedOverAt: Date.now() + 60_000,
+        cwd: root,
+      },
+      messages: [],
+      outDir: path.join(root, "out"),
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+
+  it("sends the page and what it uses, nothing else in the folder", async () => {
+    const root = tree({
+      "index.html":
+        '<title>Sweet Crumbs</title><link rel="stylesheet" href="css/site.css"><img src="img/cake.png"><img src="https://example.com/x.png">',
+      "css/site.css":
+        "body{background:url(../img/bg.png)} @import 'fonts.css';",
+      "css/fonts.css": "x",
+      "img/cake.png": "png",
+      "img/bg.png": "png",
+      "other-chat.html": "<h1>Not this</h1>",
+      "notes.txt": "private",
+    });
+    const result = await onePage(root);
+    expect(result).toMatchObject({
+      state: "ready",
+      name: "Sweet-Crumbs",
+      files: 5,
+    });
+    if (result.state !== "ready") return;
+    expect(path.basename(result.path)).toBe("Sweet-Crumbs.zip");
+    expect(entries(fs.readFileSync(result.path)).sort()).toEqual(
+      [
+        "Sweet-Crumbs/index.html",
+        "Sweet-Crumbs/css/site.css",
+        "Sweet-Crumbs/css/fonts.css",
+        "Sweet-Crumbs/img/cake.png",
+        "Sweet-Crumbs/img/bg.png",
+        SITE_ZIP_CONVERSATION,
+      ].sort()
+    );
+  });
+
+  it.each([
+    ["a file outside the folder", '<img src="../secret.txt">'],
+    ["a missing image", '<img src="img/missing.png">'],
+    ["another page", '<a href="about.html">About</a>'],
+    ["an absolute path", '<img src="/img/cake.png">'],
+    ["a key file", '<script src=".env"></script>'],
+  ])("refuses a page that uses %s", async (_name, html) => {
+    const root = tree({
+      "index.html": html,
+      "img/cake.png": "png",
+      "about.html": "x",
+      ".env": "K=1",
+    });
+    fs.writeFileSync(path.join(root, "secret.txt"), "secret");
+    expect(await onePage(root)).toMatchObject({ state: "too-broad" });
+  });
+
+  it("refuses a file from another chat's folder", async () => {
+    const root = tree({
+      "index.html": '<img src="cafe/logo.png">',
+      "cafe/logo.png": "png",
+    });
+    expect(
+      await onePage(root, "index.html", [path.join(root, "bakery", "cafe")])
+    ).toMatchObject({ state: "too-broad" });
+  });
+
+  it("refuses a link that points out of the folder", async () => {
+    const root = tree({ "index.html": '<img src="logo.png">' });
+    fs.writeFileSync(path.join(root, "logo.png"), "png");
+    fs.symlinkSync(
+      path.join(root, "logo.png"),
+      path.join(root, "bakery", "logo.png")
+    );
+    expect(await onePage(root)).toMatchObject({ state: "too-broad" });
+  });
+});
+
+describe("review follow-ups", () => {
+  it("never takes a name Windows reads as a key file or a device", () => {
+    const folder = "C:\\site";
+    for (const name of [
+      ".env.",
+      ".env ",
+      "id_rsa.",
+      "ENV~1",
+      "con.png",
+      "NUL",
+      ".GIT/config",
+      "Node_Modules/x.js",
+      ".ENV",
+    ])
+      expect(referencedPath(folder, name, [], path.win32), name).toBeNull();
+  });
+
+  it("keeps a data: URL in a srcset whole", () => {
+    expect(srcsetUrls("data:image/png;base64,AAAA 1x, img/b.png 2x")).toEqual([
+      "data:image/png;base64,AAAA",
+      "img/b.png",
+    ]);
+    expect(srcsetUrls("a.png 1x,b.png 2x")).toEqual(["a.png", "b.png"]);
+  });
+
+  it("reads xlink:href, image-set strings and a stylesheet without .css", () => {
+    const page = htmlReferences(
+      '<svg><use xlink:href="icons.svg#cake"/></svg><link rel="stylesheet" href="theme"><script>fetch("data/menu.json")</script>'
+    );
+    expect(page.refs).toEqual(
+      expect.arrayContaining(["icons.svg#cake", "theme"])
+    );
+    expect(page.stylesheets).toEqual(["theme"]);
+    expect(page.scripts.flatMap(scriptReferences)).toEqual(["data/menu.json"]);
+    expect(
+      cssReferences('a { background: image-set("a.png" 1x, "b.png" 2x) }')
+    ).toEqual(["a.png", "b.png"]);
+  });
+
+  it("reads a numeric entity past Unicode as a browser does, not as a failure", () => {
+    expect(htmlReferences('<img src="a&#x110000;.png">').refs).toEqual([
+      "a\uFFFD.png",
+    ]);
+  });
+});
+
+describe("packSite, one page: what its scripts load", () => {
+  const onePage = (root: string, others: string[] = []) =>
+    packSite({
+      siteDir: path.join(root, "bakery"),
+      page: {
+        file: path.join(root, "bakery", "index.html"),
+        others,
+        handedOverAt: Date.now() + 60_000,
+        cwd: root,
+      },
+      messages: [],
+      outDir: path.join(root, "out"),
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+
+  it("sends the files its scripts load, and leaves a guess that is not there", async () => {
+    const root = tree({
+      "index.html":
+        '<title>CON</title><link rel="stylesheet" href="theme"><script type="module" src="js/app.js"></script><script>const tip = "see notes.txt";</script>',
+      theme: "body{background:url(img/bg.png)}",
+      "img/bg.png": "png",
+      "js/app.js":
+        'import "./util.js"; fetch("data/menu.json"); const x = "img/none.png";',
+      "js/util.js": "export {}",
+      "data/menu.json": "[]",
+      "notes.txt": "private",
+    });
+    const result = await onePage(root);
+    expect(result).toMatchObject({ state: "ready", name: "site-CON" });
+    if (result.state !== "ready") return;
+    expect(entries(fs.readFileSync(result.path)).sort()).toEqual(
+      [
+        "site-CON/index.html",
+        "site-CON/theme",
+        "site-CON/img/bg.png",
+        "site-CON/js/app.js",
+        "site-CON/js/util.js",
+        "site-CON/data/menu.json",
+        SITE_ZIP_CONVERSATION,
+      ].sort()
+    );
+  });
+
+  it("refuses another chat's file reached through a linked folder", async () => {
+    const root = tree({
+      "index.html": '<img src="link/logo.png">',
+      "cafe/logo.png": "png",
+    });
+    fs.symlinkSync(
+      path.join(root, "bakery", "cafe"),
+      path.join(root, "bakery", "link"),
+      "junction"
+    );
+    expect(
+      await onePage(root, [path.join(root, "bakery", "cafe")])
+    ).toMatchObject({ state: "too-broad" });
+  });
+});
+
+describe("packSite, one page changed since it was handed over", () => {
+  it("refuses a page or file written after the chat handed it over", async () => {
+    const root = tree({
+      "index.html": '<img src="logo.png">',
+      "logo.png": "png",
+    });
+    const options = (handedOverAt: number) => ({
+      siteDir: path.join(root, "bakery"),
+      page: {
+        file: path.join(root, "bakery", "index.html"),
+        others: [],
+        handedOverAt,
+        cwd: root,
+      },
+      messages: [],
+      outDir: path.join(root, "out"),
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+    expect((await packSite(options(Date.now()))).state).toBe("ready");
+    const later = new Date(Date.now() + 10 * 60_000);
+    fs.utimesSync(path.join(root, "bakery", "logo.png"), later, later);
+    expect(await packSite(options(Date.now()))).toMatchObject({
+      state: "too-broad",
+    });
+  });
+});
+
+describe("servedPage", () => {
+  it("reads the page a preview link opens in the served folder", () => {
+    const dir = "/home/me/.abacusai-bot/session-home";
+    expect(servedPage("http://127.0.0.1:45653", dir, path.posix)).toBe(
+      `${dir}/index.html`
+    );
+    expect(servedPage("http://127.0.0.1:45653/menu/", dir, path.posix)).toBe(
+      `${dir}/menu/index.html`
+    );
+    expect(
+      servedPage(
+        "http://localhost:8080/My%20Page.html?x=1#top",
+        dir,
+        path.posix
+      )
+    ).toBe(`${dir}/My Page.html`);
+    expect(servedPage("http://127.0.0.1:1/app.js", dir, path.posix)).toBeNull();
+    // The URL parser folds an encoded ".." at the root, as the server does.
+    expect(
+      servedPage("http://127.0.0.1:1/%2e%2e/x.html", dir, path.posix)
+    ).toBe(`${dir}/x.html`);
+    expect(
+      servedPage("http://127.0.0.1:1/..%2Fx.html", dir, path.posix)
+    ).toBeNull();
+    expect(servedPage("not a url", dir, path.posix)).toBeNull();
+  });
+
+  it("places it under a Windows folder", () => {
+    expect(
+      servedPage(
+        "http://127.0.0.1:1/",
+        "C:\\Users\\me\\session-home",
+        path.win32
+      )
+    ).toBe("C:\\Users\\me\\session-home\\index.html");
+  });
+});
+
+describe("one page: why it was refused, and the chat's own files", () => {
+  const writeCall = (file: string) => ({
+    id: file,
+    role: "assistant",
+    parts: [
+      {
+        type: "tool-call",
+        id: file,
+        name: "write",
+        arguments: JSON.stringify({ path: file, content: "" }),
+      },
+    ],
+  });
+  const onePage = (root: string, messages: unknown[] = []) =>
+    packSite({
+      siteDir: path.join(root, "bakery"),
+      page: {
+        file: path.join(root, "bakery", "index.html"),
+        others: [],
+        handedOverAt: Date.now() + 60_000,
+        cwd: path.join(root, "bakery"),
+      },
+      messages: messages as never,
+      outDir: path.join(root, "out"),
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+
+  it("leaves out a write that failed or was refused", () => {
+    const messages = [
+      {
+        id: "1",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-call",
+            id: "c1",
+            name: "write",
+            arguments: JSON.stringify({ path: "a.css" }),
+            state: "error",
+          },
+          {
+            type: "tool-call",
+            id: "c2",
+            name: "write",
+            arguments: JSON.stringify({ path: "b.css" }),
+            approval: { id: "x", needsApproval: true, approved: false },
+          },
+          {
+            type: "tool-call",
+            id: "c3",
+            name: "edit",
+            arguments: JSON.stringify({ path: "c.css" }),
+          },
+          {
+            type: "tool-result",
+            id: "c3#result",
+            toolCallId: "c3",
+            error: "no such file",
+          },
+          {
+            type: "tool-call",
+            id: "c4",
+            name: "write",
+            arguments: JSON.stringify({ path: "d.css" }),
+            state: "complete",
+          },
+        ],
+      },
+    ];
+    expect(chatWrites(messages as never, "/work", path.posix)).toEqual([
+      "/work/d.css",
+    ]);
+  });
+
+  it("leaves out one of the chat's own files over the limits, not the whole zip", async () => {
+    const root = tree({ "index.html": "<h1>Hi</h1>", "data/big.bin": "" });
+    fs.writeFileSync(
+      path.join(root, "bakery", "data", "big.bin"),
+      Buffer.alloc(26 * 1024 * 1024)
+    );
+    const result = await onePage(root, [writeCall("data/big.bin")]);
+    expect(result).toMatchObject({ state: "ready", files: 1 });
+  });
+
+  it("reads the files a chat wrote with its file tools, from its folder when relative", () => {
+    const messages = [
+      writeCall("css/a.css"),
+      writeCall("/abs/b.js"),
+      {
+        id: "x",
+        role: "assistant",
+        parts: [{ type: "tool-call", id: "y", name: "bash", arguments: "{}" }],
+      },
+    ];
+    expect(chatWrites(messages as never, "/work", path.posix)).toEqual([
+      "/work/css/a.css",
+      "/abs/b.js",
+    ]);
+  });
+
+  it("names the file and what is wrong with it", async () => {
+    const cases: [string, string, string][] = [
+      ['<img src="img/gone.png">', "missing", "img/gone.png"],
+      ['<img src="../secret.txt">', "outside", "../secret.txt"],
+      ['<script src=".env"></script>', "not-sent", ".env"],
+      ['<a href="about.html">About</a>', "not-sent", "about.html"],
+    ];
+    for (const [html, kind, file] of cases) {
+      const root = tree({
+        "index.html": html,
+        ".env": "K=1",
+        "about.html": "x",
+      });
+      expect(await onePage(root), html).toEqual({
+        state: "too-broad",
+        problem: { kind, file },
+      });
+    }
+  });
+
+  it("adds what the chat wrote beside the page that its references missed, never another chat's", async () => {
+    const root = tree({
+      "index.html":
+        '<a href="about.html">About</a><script src="app.js"></script>',
+      "about.html": "<h1>About</h1>",
+      "app.js": "const page = 'menu';",
+      "data/menu-items.txt": "bread",
+      "other-chat.txt": "not ours",
+    });
+    const result = await onePage(root, [
+      writeCall(path.join(root, "bakery", "index.html")),
+      writeCall("about.html"),
+      writeCall("app.js"),
+      writeCall("data/menu-items.txt"),
+      writeCall(path.join(root, "elsewhere.txt")),
+    ]);
+    if (result.state !== "ready") throw new Error(JSON.stringify(result));
+    expect(entries(fs.readFileSync(result.path)).sort()).toEqual(
+      [
+        "site/index.html",
+        "site/about.html",
+        "site/app.js",
+        "site/data/menu-items.txt",
+        SITE_ZIP_CONVERSATION,
+      ].sort()
     );
   });
 });

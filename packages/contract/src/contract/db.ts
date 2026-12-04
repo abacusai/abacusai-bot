@@ -472,6 +472,7 @@ export const PREFS_SCALAR_ENTRIES = {
       at: v.number(),
       kind: v.optional(v.picklist(KEEP_KINDS)),
       name: v.optional(v.nullable(v.string())),
+      page: v.optional(v.nullable(v.string())),
     })
   ),
   browserHomepage: v.nullable(v.string()),

@@ -130,6 +130,492 @@ export const conversationMarkdown = (
   return `${blocks.join("\n\n")}\n`;
 };
 
+/**
+ * One reference in a page or its CSS, read as a path from the referring
+ * file's folder: `local` (forward slashes, no `.` or `..` left), `skip` for
+ * what is not a file of the site (a remote URL, data:, an in-page anchor, the
+ * folder itself), or `outside` for what leaves the folder (`..` past it, an
+ * absolute path, a drive letter, file:) and so cannot be sent alone.
+ * Backslashes count as slashes: a browser on Windows reads them so.
+ */
+export type PageReference =
+  | { kind: "local"; path: string }
+  | { kind: "skip" }
+  | { kind: "outside" };
+
+export const pageReference = (reference: string, from = ""): PageReference => {
+  let ref = reference.trim().replace(/\\/g, "/");
+  if (ref === "" || ref.startsWith("#")) return { kind: "skip" };
+  if (/^[a-z]:/i.test(ref)) return { kind: "outside" };
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(ref)?.[1];
+  if (scheme != null)
+    return scheme.toLowerCase() === "file"
+      ? { kind: "outside" }
+      : { kind: "skip" };
+  if (ref.startsWith("//")) return { kind: "skip" };
+  if (ref.startsWith("/")) return { kind: "outside" };
+  ref = ref.replace(/[?#].*$/s, "");
+  try {
+    ref = decodeURIComponent(ref);
+  } catch {
+    return { kind: "outside" };
+  }
+  // Decoding can spell a slash, a drive or a NUL again.
+  ref = ref.replace(/\\/g, "/");
+  if (ref.includes("\0") || ref.startsWith("/") || /^[a-z]:/i.test(ref))
+    return { kind: "outside" };
+  const parts: string[] = [];
+  for (const part of [...from.split("/"), ...ref.split("/")]) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (parts.length === 0) return { kind: "outside" };
+      parts.pop();
+    } else parts.push(part);
+  }
+  if (parts.length === 0 || ref.endsWith("/")) return { kind: "skip" };
+  return { kind: "local", path: parts.join("/") };
+};
+
+const ATTRIBUTE =
+  /<[a-z][^\s/>]*((?:\s+[^\s=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/gi;
+const NAMED = /([^\s=>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+const URL_ATTRIBUTES = new Set(["src", "href", "xlink:href", "poster", "data"]);
+const SRCSET_ATTRIBUTES = new Set(["srcset", "imagesrcset"]);
+
+/** A numeric entity's character; one past Unicode reads as U+FFFD, as a browser reads it. */
+const codePoint = (code: number): string =>
+  Number.isSafeInteger(code) && code > 0 && code <= 0x10ffff
+    ? String.fromCodePoint(code)
+    : "\uFFFD";
+
+const decodeEntities = (value: string): string =>
+  value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) =>
+      codePoint(Number.parseInt(hex, 16))
+    )
+    .replace(/&#(\d+);/g, (_, dec: string) =>
+      codePoint(Number.parseInt(dec, 10))
+    )
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+
+/** What a stylesheet uses: url(…) and @import, as written. */
+export const cssReferences = (css: string): string[] => {
+  const out: string[] = [];
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const match of text.matchAll(
+    /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/gi
+  ))
+    out.push(match[1] ?? match[2] ?? match[3] ?? "");
+  for (const match of text.matchAll(/@import\s+(?:"([^"]*)"|'([^']*)')/gi))
+    out.push(match[1] ?? match[2] ?? "");
+  // image-set() also takes bare strings.
+  for (const set of text.matchAll(/image-set\(([^;{}]*)\)/gi))
+    for (const match of (set[1] ?? "").matchAll(/"([^"]*)"|'([^']*)'/g))
+      out.push(match[1] ?? match[2] ?? "");
+  return out.filter((ref) => ref.trim().length > 0);
+};
+
+/** A srcset's URLs: a candidate's URL runs to whitespace, so a data: URL keeps its comma. */
+export const srcsetUrls = (srcset: string): string[] => {
+  const out: string[] = [];
+  let at = 0;
+  while (at < srcset.length) {
+    while (at < srcset.length && /[\s,]/.test(srcset[at]!)) at += 1;
+    const start = at;
+    while (at < srcset.length && !/\s/.test(srcset[at]!)) at += 1;
+    let url = srcset.slice(start, at);
+    if (url.endsWith(",")) url = url.replace(/,+$/, "");
+    else while (at < srcset.length && srcset[at] !== ",") at += 1; // descriptors
+    if (url.length > 0) out.push(url);
+  }
+  return out;
+};
+
+/**
+ * What a script may load, as written: quoted relative paths that end in a
+ * file type a page loads (fetch("data.json"), import "./util.js", "img/a.png").
+ * A guess, so a miss is left alone rather than refused.
+ */
+export const scriptReferences = (script: string): string[] =>
+  [
+    ...script.matchAll(
+      /(["'`])((?:\.{1,2}\/)?[\w\-./]+\.(?:json|m?js|css|png|jpe?g|gif|svg|webp|avif|ico|mp3|mp4|webm|ogg|wav|woff2?|ttf|otf|csv|txt|xml|glb|gltf))\1/gi
+    ),
+  ].map((match) => match[2] ?? "");
+
+/**
+ * What a page uses, as written: src, href, poster and data, every srcset
+ * candidate, and url(…) and @import in its style blocks and style attributes.
+ * `base` is true when the page sets <base>, which moves every reference.
+ */
+export const htmlReferences = (
+  html: string
+): {
+  refs: string[];
+  base: boolean;
+  /** Hrefs of <link rel="stylesheet">: read as CSS whatever their extension. */
+  stylesheets: string[];
+  /** The page's own <script> blocks, for scriptReferences. */
+  scripts: string[];
+} => {
+  const text = html.replace(/<!--[\s\S]*?-->/g, "");
+  const refs: string[] = [];
+  const stylesheets: string[] = [];
+  let base = false;
+  for (const tag of text.matchAll(ATTRIBUTE)) {
+    if (/^<base[\s/>]/i.test(tag[0])) base = true;
+    const values = new Map<string, string>();
+    for (const attribute of (tag[1] ?? "").matchAll(NAMED)) {
+      const key = (attribute[1] ?? "").toLowerCase();
+      const raw = attribute[2] ?? attribute[3] ?? attribute[4];
+      if (raw == null) continue;
+      const value = decodeEntities(raw);
+      values.set(key, value);
+      if (URL_ATTRIBUTES.has(key)) refs.push(value);
+      else if (SRCSET_ATTRIBUTES.has(key)) refs.push(...srcsetUrls(value));
+      else if (key === "style") refs.push(...cssReferences(value));
+    }
+    if (
+      /^<link[\s/>]/i.test(tag[0]) &&
+      /(?:^|\s)stylesheet(?:\s|$)/i.test(values.get("rel") ?? "") &&
+      values.has("href")
+    )
+      stylesheets.push(values.get("href")!);
+  }
+  for (const block of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi))
+    refs.push(...cssReferences(block[1] ?? ""));
+  const scripts = [...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((block) => block[1] ?? "")
+    .filter((script) => script.trim().length > 0);
+  return {
+    refs: refs.filter((ref) => ref.trim().length > 0),
+    base,
+    stylesheets,
+    scripts,
+  };
+};
+
+const LEFT_OUT_LOWER = new Set(
+  [...LEFT_OUT_DIRS, ...LEFT_OUT_FILES].map((name) => name.toLowerCase())
+);
+
+/**
+ * A name Windows would read as another: a trailing dot or space (dropped, so
+ * ".env." opens ".env"), an 8.3 short name ("ENV~1"), a stream (":"), a
+ * device (CON, NUL, COM1…).
+ */
+const WINDOWS_ALIAS =
+  /[. ]$|~\d|[\\:]|^(?:con|prn|aux|nul|conin\$|conout\$|com[\d¹²³]|lpt[\d¹²³])(?:\.|$)/i;
+
+/**
+ * Where `relative` (a `local` reference) is under `folder`, or null when it
+ * may not be sent: a name that holds keys or is never sent (.git,
+ * node_modules…), or a place inside another chat's folder (`others`). `p`
+ * is the path flavour, so Windows' drive letters, backslashes and case are
+ * read as Windows reads them.
+ */
+export const referencedPath = (
+  folder: string,
+  relative: string,
+  others: readonly string[],
+  p: typeof path.posix = path
+): string | null => {
+  const parts = relative.split("/");
+  if (
+    parts.some(
+      (part) =>
+        isSecretFileName(part) ||
+        isSecretFileName(part.toLowerCase()) ||
+        LEFT_OUT_LOWER.has(part.toLowerCase()) ||
+        WINDOWS_ALIAS.test(part)
+    )
+  )
+    return null;
+  const file = p.join(folder, ...parts);
+  const inside = (child: string, parent: string): boolean => {
+    const between = p.relative(parent, child);
+    return (
+      between === "" || (!between.startsWith("..") && !p.isAbsolute(between))
+    );
+  };
+  if (!inside(file, folder) || file === p.resolve(folder)) return null;
+  if (
+    others.some(
+      (other) =>
+        inside(other, folder) && !inside(folder, other) && inside(file, other)
+    )
+  )
+    return null;
+  return file;
+};
+
+const PAGE_FILE = /\.html?$/i;
+
+/**
+ * The page a preview link of a served folder opens: its path under `dir`,
+ * index.html for a folder. Null for anything but an HTML page in `dir`.
+ */
+export const servedPage = (
+  url: string,
+  dir: string,
+  p: typeof path.posix = path
+): string | null => {
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(new URL(url).pathname);
+  } catch {
+    return null;
+  }
+  if (pathname.endsWith("/")) pathname += "index.html";
+  const reference = pageReference(`.${pathname}`);
+  if (reference.kind !== "local" || !PAGE_FILE.test(reference.path))
+    return null;
+  return referencedPath(dir, reference.path, [], p);
+};
+
+/** File times are coarse on some disks (2 s on FAT). */
+const CHANGED_SLACK_MS = 2000;
+
+/** Tools whose `path` argument is a file the chat wrote. */
+const WRITE_TOOLS = new Set(["write", "edit", "batch_edit", "artifact"]);
+
+/**
+ * The files a chat wrote with its file tools, read off its saved messages:
+ * each tool call's `path` (or `file_path`), from `cwd` when relative. Files
+ * written through a shell are not known.
+ */
+export const chatWrites = (
+  messages: readonly UIMessage[],
+  cwd: string,
+  p: typeof path.posix = path
+): string[] => {
+  type Part = {
+    type: string;
+    id?: string;
+    name?: string;
+    arguments?: string;
+    state?: string;
+    approval?: { approved?: boolean };
+    toolCallId?: string;
+    error?: string;
+  };
+  const parts = messages.flatMap((message) => message.parts as readonly Part[]);
+  // A write that failed or was refused wrote nothing.
+  const failed = new Set(
+    parts.flatMap((part) =>
+      part.type === "tool-result" &&
+      part.error != null &&
+      part.toolCallId != null
+        ? [part.toolCallId]
+        : []
+    )
+  );
+  const out = new Set<string>();
+  for (const part of parts) {
+    if (part.type !== "tool-call" || !WRITE_TOOLS.has(part.name ?? ""))
+      continue;
+    if (
+      part.state === "error" ||
+      part.approval?.approved === false ||
+      (part.id != null && failed.has(part.id))
+    )
+      continue;
+    let args: Record<string, unknown>;
+    try {
+      args = JSON.parse(part.arguments ?? "{}") as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const file = args.path ?? args.file_path;
+    if (typeof file === "string" && file.trim().length > 0)
+      out.add(p.resolve(cwd, file.trim()));
+  }
+  return [...out];
+};
+
+/** Why one page could not go alone, and the file, as the page spells it. */
+export type PageProblem = NonNullable<
+  Extract<SitePack, { state: "too-broad" }>["problem"]
+>;
+
+export interface PageWalk {
+  walked: Walked;
+  /** Files found through the page's references, and through the chat's own writes. */
+  fromReferences: number;
+  fromWrites: number;
+}
+
+/**
+ * A site handed over as one page in a folder too broad to send whole: the
+ * page and the local files it uses (its CSS read for theirs, its scripts for
+ * what they load), each as the page spells it, then the files this chat
+ * wrote (`writes`) beside the page or below it that the references missed.
+ * A problem when the page uses a file that is missing, outside its folder,
+ * another chat's (`others`), changed since the page was handed over, or not
+ * to be sent (a key file, a link, a page this chat did not write).
+ */
+const walkPage = async (
+  page: string,
+  others: readonly string[],
+  writes: readonly string[],
+  handedOverAt: number,
+  signal: AbortSignal,
+  progress: (files: number) => void
+): Promise<PageWalk | { problem: PageProblem }> => {
+  const folder = realDir(path.dirname(page));
+  const elsewhere = others.map(realDir);
+  const own = path.basename(page);
+  const out: Walked = { files: [], leftOut: new Set(), heldBack: [] };
+  const seen = new Set<string>();
+  // This chat's writes in the page's folder, as paths from it.
+  const written = new Set(
+    writes.flatMap((file) => {
+      const relative = path.relative(folder, realDir(file));
+      return relative === "" ||
+        relative.startsWith("..") ||
+        path.isAbsolute(relative)
+        ? []
+        : [relative.split(path.sep).join("/")];
+    })
+  );
+  let total = 0;
+  const add = async (
+    relative: string,
+    others: readonly string[],
+    /** One of the chat's own files: over the limits, it is left out, not the whole zip. */
+    optional = false
+  ): Promise<string | PageProblem["kind"]> => {
+    if (referencedPath(folder, relative, []) == null) return "not-sent";
+    const absolute = referencedPath(folder, relative, others);
+    if (absolute == null) return "other-chat";
+    const stat = await fs.lstat(absolute).catch(() => null);
+    if (stat == null) return "missing";
+    if (!stat.isFile()) return "not-sent";
+    // Changed since the chat handed the page over: another chat (or anyone) wrote it since.
+    if (stat.mtimeMs > handedOverAt + CHANGED_SLACK_MS) return "changed";
+    // Where it really is: inside the folder, and not in another chat's through a linked folder.
+    const real = realDir(absolute);
+    if (!within(real, folder)) return "outside";
+    if (
+      others.some(
+        (other) =>
+          within(other, folder) && !within(folder, other) && within(real, other)
+      )
+    )
+      return "other-chat";
+    if (
+      stat.size > SITE_ZIP_LIMITS.fileBytes ||
+      total + stat.size > SITE_ZIP_LIMITS.totalBytes ||
+      out.files.length >= SITE_ZIP_LIMITS.files
+    ) {
+      if (optional) return "not-sent";
+      throw new SiteTooBigError();
+    }
+    total += stat.size;
+    out.files.push({
+      relative,
+      absolute,
+      size: stat.size,
+      modified: stat.mtime,
+    });
+    progress(out.files.length);
+    return absolute;
+  };
+  const problem = (kind: PageProblem["kind"], file: string) => ({
+    problem: { kind, file },
+  });
+  // The page is this chat's, even when another chat wrote the same name since.
+  const pageFile = await add(own, []);
+  if (!path.isAbsolute(pageFile))
+    return problem(pageFile as PageProblem["kind"], own);
+  seen.add(own);
+  const html = await fs.readFile(pageFile, "utf8");
+  const { refs, base, stylesheets, scripts } = htmlReferences(html);
+  if (base) return problem("not-sent", own);
+  const css = new Set(
+    stylesheets.flatMap((ref) => {
+      const reference = pageReference(ref);
+      return reference.kind === "local" ? [reference.path] : [];
+    })
+  );
+  // `guess`: read out of a script, so a miss is left alone, never refused.
+  const queue = [
+    ...refs.map((ref) => ({ ref, from: "", guess: false })),
+    ...scripts
+      .flatMap(scriptReferences)
+      .map((ref) => ({ ref, from: "", guess: true })),
+  ];
+  const folderOf = (relative: string): string => {
+    const dir = path.posix.dirname(relative);
+    return dir === "." ? "" : dir;
+  };
+  for (let next = queue.shift(); next != null; next = queue.shift()) {
+    signal.throwIfAborted();
+    const reference = pageReference(next.ref, next.from);
+    if (reference.kind === "skip") continue;
+    if (reference.kind === "outside") {
+      if (next.guess) continue;
+      return problem("outside", next.ref.trim());
+    }
+    if (reference.path === own) continue;
+    if (seen.has(reference.path)) continue;
+    // Another page goes only when this chat wrote it.
+    if (PAGE_FILE.test(reference.path) && !written.has(reference.path)) {
+      if (next.guess) continue;
+      return problem("not-sent", reference.path);
+    }
+    const file = await add(reference.path, elsewhere, next.guess);
+    if (!path.isAbsolute(file)) {
+      if (next.guess) continue;
+      return problem(file as PageProblem["kind"], reference.path);
+    }
+    seen.add(reference.path);
+    if (/\.css$/i.test(reference.path) || css.has(reference.path))
+      for (const ref of cssReferences(await fs.readFile(file, "utf8")))
+        queue.push({ ref, from: folderOf(reference.path), guess: false });
+    if (/\.m?js$/i.test(reference.path))
+      for (const ref of scriptReferences(await fs.readFile(file, "utf8")))
+        // An import is the module's; a fetch is the page's: either may be meant.
+        queue.push(
+          { ref, from: folderOf(reference.path), guess: true },
+          { ref, from: "", guess: true }
+        );
+  }
+  const fromReferences = out.files.length;
+  // What the references missed: this chat's own files beside the page or below it.
+  for (const relative of [...written].sort()) {
+    signal.throwIfAborted();
+    if (seen.has(relative)) continue;
+    seen.add(relative);
+    await add(relative, elsewhere, true);
+  }
+  return {
+    walked: out,
+    fromReferences,
+    fromWrites: out.files.length - fromReferences,
+  };
+};
+
+/** A name for one page's zip: its <title> in letters, digits and dashes, else its file's. */
+const pageName = async (page: string): Promise<string> => {
+  const html = await fs.readFile(page, "utf8").catch(() => "");
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "";
+  const stem = path.basename(page).replace(PAGE_FILE, "");
+  for (const candidate of [
+    decodeEntities(title),
+    /^index$/i.test(stem) ? "" : stem,
+  ]) {
+    const name = zipName(candidate.slice(0, 60)).replace(/^[.-]+|[.-]+$/g, "");
+    if (/[A-Za-z0-9]/.test(name))
+      return WINDOWS_ALIAS.test(name) ? `site-${name}` : name;
+  }
+  return "site";
+};
+
 interface Walked {
   files: { relative: string; absolute: string; size: number; modified: Date }[];
   leftOut: Set<string>;
@@ -197,6 +683,19 @@ const zipName = (name: string): string =>
 
 export interface PackSiteOptions {
   siteDir: string;
+  /**
+   * Set when `siteDir` is too broad to send whole: the one page to send
+   * instead, with the files it uses. `others` are other chats' folders,
+   * never sent from; a file changed after `handedOverAt` (the mark's time)
+   * is no longer what the chat handed over.
+   */
+  page?: {
+    file: string;
+    others: readonly string[];
+    handedOverAt: number;
+    /** The chat's folder, for the relative paths its file tools wrote. */
+    cwd: string;
+  };
   /** The chat that built it, written into the zip. */
   messages: readonly UIMessage[];
   /** Where the zip is written. */
@@ -208,15 +707,35 @@ export interface PackSiteOptions {
 /** Packs `siteDir`; never throws for an expected outcome, only says which it was. */
 export const packSite = async (options: PackSiteOptions): Promise<SitePack> => {
   const root = path.resolve(options.siteDir);
-  const name = path.basename(root);
-  const { signal } = options;
+  const { signal, page } = options;
+  let name = path.basename(root);
   try {
     const stat = await fs.stat(root).catch(() => null);
     if (stat?.isDirectory() !== true) return { state: "none" };
     let bytes = 0;
-    const walked = await walk(root, signal, (files) =>
-      options.onProgress({ files, bytes })
-    );
+    const progress = (files: number) => options.onProgress({ files, bytes });
+    let walked: Walked;
+    if (page == null) walked = await walk(root, signal, progress);
+    else {
+      const file = path.resolve(page.file);
+      if (realDir(path.dirname(file)) !== realDir(root))
+        return { state: "too-broad" };
+      const alone = await walkPage(
+        file,
+        page.others,
+        chatWrites(options.messages, page.cwd),
+        page.handedOverAt,
+        signal,
+        progress
+      );
+      if ("problem" in alone)
+        return { state: "too-broad", problem: alone.problem };
+      walked = alone.walked;
+      console.log(
+        `[site-pack] one page: ${alone.fromReferences} files from its references, ${alone.fromWrites} from the chat's own writes`
+      );
+      name = await pageName(file);
+    }
     const entries: ZipFile[] = [];
     let zipped = 0;
     for (const file of walked.files) {
