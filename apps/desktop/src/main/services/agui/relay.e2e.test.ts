@@ -395,10 +395,15 @@ describe("main's AG-UI relay with a spawned agent", () => {
       runId: "run-1",
       permissionId: "perm-1",
     });
-    // A second window opened now sees the card in the snapshot.
-    expect(
-      (await client.ai.hydrate({ threadId: THREAD })).abacus.permissions
-    ).toHaveLength(1);
+    // A second window opened now sees the card in the snapshot, once the
+    // agent's permission.pending (a separate event after the request) is in.
+    await vi.waitFor(
+      async () =>
+        expect(
+          (await client.ai.hydrate({ threadId: THREAD })).abacus.permissions
+        ).toHaveLength(1),
+      WAIT
+    );
 
     await client.ai.respondPermission({
       threadId: THREAD,
