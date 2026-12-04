@@ -33,6 +33,7 @@ import {
   renameSync,
   rmdirSync,
   rmSync,
+  lstatSync,
   statSync,
   watch,
   writeFileSync,
@@ -628,13 +629,17 @@ const listFiles = (
   if (onlyPage != null)
     for (const rel of [onlyPage, ...pageFiles]) {
       const at = join(dir, rel);
-      // The page must be there; a file it uses may have gone.
+      // The page must be there; a file it uses may have gone, and a link
+      // put in its place is never followed.
       const stat =
         rel === onlyPage
           ? statSync(at)
-          : statSync(at, { throwIfNoEntry: false });
-      if (stat?.isFile())
-        files.push({ rel, size: stat.size, mtimeMs: stat.mtimeMs });
+          : lstatSync(at, { throwIfNoEntry: false });
+      if (!stat?.isFile()) continue;
+      bytes += stat.size;
+      files.push({ rel, size: stat.size, mtimeMs: stat.mtimeMs });
+      if (bytes > MAX_BYTES || files.length > MAX_FILES)
+        throw new AppInstallError(nativeT("installedAppTooBig"));
     }
   if (onlyPage != null) return files;
   const walk = (at: string): void => {
@@ -1101,7 +1106,12 @@ const registerApp = async (
     const used = await filesOfPage(source.dir, source.entry);
     if (typeof used === "string") refuse(used);
     pageFiles = used as string[];
-    files = listFiles(source.dir, source.artifact, source.entry, pageFiles);
+    try {
+      files = listFiles(source.dir, source.artifact, source.entry, pageFiles);
+    } catch (error) {
+      if (error instanceof AppInstallError) refuse("too_big");
+      throw error;
+    }
   }
   copyVersion(id, 1, source.dir, files);
 
@@ -1161,7 +1171,11 @@ const registerApp = async (
   return id;
 };
 
-const updateFromSource = (id: string): boolean => {
+const updateFromSource = (
+  id: string,
+  /** The turn the change was made in, when read before a wait. */
+  turn = editingTurn()
+): boolean => {
   const entry = readRegistry()[id];
   if (!entry || entry.detached || entry.sourceGoneAt != null) return false;
   if (!existsSync(join(entry.dir, entry.entry))) {
@@ -1185,7 +1199,6 @@ const updateFromSource = (id: string): boolean => {
   // Versions). One change: the same chat turn, and only while the newest is
   // current: after switching to another version an edit makes a new newest.
   const newest = Math.max(...entry.versions);
-  const turn = editingTurn();
   const sameChange =
     entry.versions.length > 1 &&
     entry.current === newest &&
@@ -1233,8 +1246,12 @@ const writeBack = (
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(versionDir(entry.id, from), rel), to);
   }
-  for (const file of listFiles(versionDir(entry.id, dropped), false))
-    if (!kept.has(file.rel)) rmSync(join(entry.dir, file.rel), { force: true });
+  // A page copied with its files: those may be the user's own (a photo the
+  // page shows), never removed.
+  if (entry.pageFiles == null)
+    for (const file of listFiles(versionDir(entry.id, dropped), false))
+      if (!kept.has(file.rel))
+        rmSync(join(entry.dir, file.rel), { force: true });
   entry.sourceSig = signature(sourceFiles(entry));
 };
 
@@ -1487,21 +1504,22 @@ const runUpdate = (id: string): void => {
   pendingUpdates.delete(id);
   // A page copied with its files: the files it uses now, first.
   const entry = readRegistry()[id];
+  const turn = editingTurn();
   if (entry?.pageFiles != null && !entry.detached) {
     void filesOfPage(entry.dir, entry.entry)
       .then((used) => {
         if (typeof used !== "string") entry.pageFiles = used;
       })
       .catch(() => undefined)
-      .finally(() => updateNow(id));
+      .finally(() => updateNow(id, turn));
     return;
   }
-  updateNow(id);
+  updateNow(id, turn);
 };
 
-const updateNow = (id: string): void => {
+const updateNow = (id: string, turn: string | null): void => {
   try {
-    updateFromSource(id);
+    updateFromSource(id, turn);
   } catch (error) {
     console.warn("[installed-app] update failed", id, error);
   }
