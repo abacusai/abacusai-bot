@@ -27,6 +27,9 @@ export default defineConfig({
       "ffi-rs",
       "conf",
       "ws",
+      // ssh2 is CommonJS that reads __dirname (its poly1305 helper): it runs from
+      // node_modules, not inside the ESM bundle.
+      "ssh2",
       // ssh2's optional native speed-up (never built here): ssh2 requires it
       // in a try/catch and runs without it.
       "cpu-features",
