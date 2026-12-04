@@ -104,11 +104,16 @@ function lookAtPhone(width: number) {
       if (!scripts.includes(c)) used.add(c);
   }
   const unstyled = [...used].filter((c) => !styled.has(c));
-  const shellPart = all.some((el) =>
-    ["stats", "stat", "card", "grid", "bars", "compare", "cols"].some((c) =>
-      el.classList.contains(c)
-    )
-  );
+  const shellParts = [
+    "stats",
+    "stat",
+    "card",
+    "grid",
+    "bars",
+    "compare",
+    "cols",
+  ].filter((c) => all.some((el) => el.classList.contains(c)));
+  const shellPart = shellParts.length > 0;
   return {
     overflow: overflow.map(name),
     hidden,
@@ -118,7 +123,10 @@ function lookAtPhone(width: number) {
         ? unstyled
         : [],
     // The page's parts with no .page rule left: its stylesheet was cut out.
-    lostLook: shellPart && !styled.has("page"),
+    lostLook:
+      shellPart &&
+      !styled.has("page") &&
+      shellParts.every((c) => !styled.has(c)),
   };
 }
 
@@ -275,7 +283,7 @@ export const checkArtifactPage = async (
     if (seen.lostLook)
       problems.push([
         "lost-look",
-        "The page's stylesheet is gone (the <style> in its head was removed), so every part shows as plain text. Restore the last version that looked right with artifact restore, then make the change with artifact edit.",
+        "The page's stylesheet is gone (the <style> in its head was removed), so every part shows as plain text. Restore the last version that looked right (artifact restore with its version number), then make the change with artifact edit.",
       ]);
     // A tool's first taps: what a person does first must not throw.
     loaded = errors.length;
