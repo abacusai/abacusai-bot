@@ -2,6 +2,7 @@
  * openFile is "double-click this file": it must only reach paths inside a
  * skills directory, the same boundary remove() enforces.
  */
+import { createHash } from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -106,5 +107,62 @@ describe("SkillsService.openFile", () => {
     });
     expect(res.success).toBe(false);
     expect(openPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("refreshSeededSkills", () => {
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+  it("brings an unedited copy up to date, keeps an edited one and never restores a deleted one", async () => {
+    const { refreshSeededSkills } = await import("./skills-service");
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "skills-refresh-"));
+    const write = (file: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    };
+    for (const id of ["plain", "edited", "deleted"])
+      write(`bundle/${id}/SKILL.md`, "new");
+    write("mine/plain/SKILL.md", "old\r\n");
+    write("mine/edited/SKILL.md", "old, with my notes");
+    const shipped = Object.fromEntries(
+      ["plain", "edited", "deleted"].map((id) => [
+        id,
+        { "SKILL.md": [sha("old\n"), sha("new")] },
+      ])
+    );
+
+    refreshSeededSkills(
+      path.join(root, "bundle"),
+      path.join(root, "mine"),
+      new Set(["plain", "edited", "deleted"]),
+      shipped
+    );
+
+    const read = (id: string) =>
+      fs.readFileSync(path.join(root, "mine", id, "SKILL.md"), "utf8");
+    expect(read("plain")).toBe("new");
+    expect(read("edited")).toBe("old, with my notes");
+    expect(fs.existsSync(path.join(root, "mine", "deleted"))).toBe(false);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("knows the version of every bundled skill file this build ships", () => {
+    // A skill changed without rerunning scripts/skill-fingerprints.mjs would
+    // leave this release's copies behind at the next update.
+    const resources = path.join(__dirname, "../../../../resources");
+    const shipped = JSON.parse(
+      fs.readFileSync(path.join(resources, "skills-shipped.json"), "utf8")
+    ) as Record<string, Record<string, string[]>>;
+    const skills = path.join(resources, "skills");
+    for (const id of fs.readdirSync(skills))
+      for (const file of fs.readdirSync(path.join(skills, id), {
+        recursive: true,
+      }) as string[]) {
+        if (!fs.statSync(path.join(skills, id, file)).isFile()) continue;
+        const text = fs.readFileSync(path.join(skills, id, file), "utf8");
+        expect(shipped[id]?.[file.split(path.sep).join("/")]).toContain(
+          sha(text.replace(/\r\n/g, "\n"))
+        );
+      }
   });
 });

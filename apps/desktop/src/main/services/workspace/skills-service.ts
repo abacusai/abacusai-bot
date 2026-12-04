@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import fs from "fs";
 import https from "https";
 import path from "path";
@@ -54,9 +55,8 @@ const bundledSkillsDir = (): string | null => {
 /**
  * Bundled skills are seeded at most once each, tracked in this ledger rather
  * than by folder presence: a presence check would restore a skill the user
- * deleted on every launch. The cost is that improvements to an already-seeded
- * skill do not reach someone with the old copy; silently overwriting an edited
- * skill would be worse.
+ * deleted on every launch. A seeded copy the user never edited still follows
+ * the bundle (refreshSeededSkills); an edited one is theirs.
  */
 const SEED_LEDGER = path.join(DESKTOP_DIR, ".seeded-skills.json");
 
@@ -120,6 +120,58 @@ const seedBundledSkills = (targetDir: string): void => {
   }
 
   if (changed) writeSeedLedger(seeded);
+  refreshSeededSkills(source, targetDir, seeded, readShippedSkills());
+};
+
+/** skill → file → sha256 of each version we shipped (scripts/skill-fingerprints.mjs). */
+type ShippedSkills = Record<string, Record<string, string[]>>;
+
+const readShippedSkills = (): ShippedSkills => {
+  try {
+    return JSON.parse(
+      fs.readFileSync(resourcePath("skills-shipped.json"), "utf8")
+    ) as ShippedSkills;
+  } catch {
+    return {};
+  }
+};
+
+const fingerprint = (bytes: Buffer): string =>
+  createHash("sha256")
+    .update(bytes.toString("utf8").replace(/\r\n/g, "\n"))
+    .digest("hex");
+
+/**
+ * Each file of a seeded skill that is still exactly a version we shipped
+ * becomes the bundled one. An edited file stays as it is, and a deleted skill
+ * stays deleted.
+ */
+export const refreshSeededSkills = (
+  source: string,
+  targetDir: string,
+  seeded: ReadonlySet<string>,
+  shipped: ShippedSkills
+): void => {
+  for (const [id, files] of Object.entries(shipped)) {
+    const destination = path.join(targetDir, id);
+    if (!seeded.has(id) || !fs.existsSync(destination)) continue;
+    const replaced = Object.entries(files).filter(([file, versions]) => {
+      try {
+        const bundled = fs.readFileSync(path.join(source, id, file));
+        const mine = fingerprint(fs.readFileSync(path.join(destination, file)));
+        if (mine === fingerprint(bundled) || !versions.includes(mine))
+          return false;
+        fs.writeFileSync(path.join(destination, file), bundled);
+        return true;
+      } catch {
+        return false; // gone on either side: nothing to bring up to date
+      }
+    });
+    if (replaced.length > 0)
+      console.info(
+        `[skills] ${id}: ${replaced.map(([file]) => file).join(", ")} updated to the bundled version`
+      );
+  }
 };
 
 const SKILLS_SH_SEARCH = (query: string): string =>
