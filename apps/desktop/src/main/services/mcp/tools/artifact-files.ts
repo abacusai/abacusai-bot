@@ -345,6 +345,37 @@ export const editArtifact = async (
   return save(root, artifactSlug(slug), html);
 };
 
+/**
+ * A page another tool changed (edit, a bash rewrite) is saved as its next
+ * version, so it can be restored like one the artifact tool wrote. Null when
+ * the file is not an artifact page.
+ */
+export const versionIfChanged = async (
+  root: string,
+  target: string
+): Promise<{
+  path: string;
+  html: string;
+  saved: ArtifactSaved | null;
+} | null> => {
+  const slug = path.basename(path.dirname(target));
+  const real = (file: string) => fs.realpath(file).catch(() => null);
+  const page = await real(pagePath(root, slug));
+  if (page == null || page !== (await real(target))) return null;
+  const html = await fs.readFile(page, "utf8");
+  const last = await fs
+    .readFile(
+      path.join(
+        versionsDir(root, slug),
+        `v${await latestVersion(root, slug)}.html`
+      ),
+      "utf8"
+    )
+    .catch(() => null);
+  const saved = last === html ? null : await save(root, slug, html);
+  return { path: pagePath(root, slug), html, saved };
+};
+
 export const restoreArtifact = async (
   root: string,
   slug: string,

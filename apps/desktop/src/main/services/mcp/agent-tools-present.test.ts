@@ -515,3 +515,56 @@ describe("offer_session", () => {
     expect(refused.isError).toBe(true);
   });
 });
+
+describe("an artifact page changed with file tools", () => {
+  it("is saved as its next version and checked when presented, once", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "artifact-present-"));
+    const checkArtifact = vi.fn(async () => ["It scrolls sideways."]);
+    const tools = server({
+      workspacePath: () => root,
+      checkArtifact,
+    }) as unknown as Executable;
+    await tools.executeTool(
+      "artifact",
+      { action: "create", title: "Habits", body: "<h1>Habits</h1>" },
+      "session-1"
+    );
+    const page = path.join(root, "artifacts", "habits", "index.html");
+    fs.writeFileSync(page, "<h1>Habits, with a streak</h1>");
+    const items = [{ path: page }];
+    const first = await tools.executeTool(
+      "present_deliverable",
+      { items },
+      "session-1"
+    );
+    expect(first.content[0]!.text).toContain("Saved habits as version 2.");
+    expect(first.content[0]!.text).toContain("- It scrolls sideways.");
+    expect(
+      fs.readFileSync(
+        path.join(root, "artifacts", "habits", "versions", "v2.html"),
+        "utf8"
+      )
+    ).toBe("<h1>Habits, with a streak</h1>");
+    const again = await tools.executeTool(
+      "present_deliverable",
+      { items },
+      "session-1"
+    );
+    expect(again.content[0]!.text).not.toContain("Saved habits");
+    expect(checkArtifact).toHaveBeenCalledTimes(2);
+    // A bash rewrite that also copies itself into versions/ is still checked.
+    fs.writeFileSync(page, "<h1>Habits, week from Monday</h1>");
+    fs.copyFileSync(
+      page,
+      path.join(root, "artifacts", "habits", "versions", "v3.html")
+    );
+    const copied = await tools.executeTool(
+      "present_deliverable",
+      { items },
+      "session-1"
+    );
+    expect(copied.content[0]!.text).toContain("- It scrolls sideways.");
+    expect(checkArtifact).toHaveBeenCalledTimes(3);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+});

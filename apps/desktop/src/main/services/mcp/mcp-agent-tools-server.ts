@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
@@ -176,6 +177,7 @@ import {
   createArtifact,
   editArtifact,
   restoreArtifact,
+  versionIfChanged,
   type ArtifactSaved,
 } from "./tools/artifact-files";
 import { withUpgradeNudge } from "./tools/billing";
@@ -886,6 +888,8 @@ export class McpAgentToolsServer extends McpHttpServer {
   private readonly servedOrigins = new Map<string, Set<string>>();
   /** The problems each set of files was last presented with: a fix round that changed nothing shows. */
   private readonly lastDeliverableProblems = new Map<string, string>();
+  /** Each artifact page's content as last checked: a page is checked once per change. */
+  private readonly checkedArtifacts = new Map<string, string>();
 
   private readonly routineSends: RoutineSendLedger;
 
@@ -2347,13 +2351,10 @@ export class McpAgentToolsServer extends McpHttpServer {
       } else if (args.action === "restore")
         saved = await restoreArtifact(root, text("slug"), Number(args.version));
       else return this.err('action must be "create", "edit" or "restore".');
-      const problems =
-        (await this.options
-          .checkArtifact?.(
-            saved.path,
-            await fs.promises.readFile(saved.path, "utf8")
-          )
-          .catch(() => [])) ?? [];
+      const problems = await this.checkArtifactOnce(
+        saved.path,
+        await fs.promises.readFile(saved.path, "utf8")
+      );
       return this.ok(
         problems.length > 0
           ? [
@@ -2367,6 +2368,22 @@ export class McpAgentToolsServer extends McpHttpServer {
       if (error instanceof ArtifactError) return this.err(error.message);
       throw error;
     }
+  }
+
+  /** The phone check of an artifact page, skipped when this content was checked already. */
+  private async checkArtifactOnce(
+    htmlPath: string,
+    html: string
+  ): Promise<string[]> {
+    const hash = createHash("sha256").update(html).digest("hex");
+    if (this.checkedArtifacts.get(htmlPath) === hash) return [];
+    this.checkedArtifacts.delete(htmlPath);
+    this.checkedArtifacts.set(htmlPath, hash);
+    if (this.checkedArtifacts.size > 200)
+      this.checkedArtifacts.delete(this.checkedArtifacts.keys().next().value!);
+    return (
+      (await this.options.checkArtifact?.(htmlPath, html).catch(() => [])) ?? []
+    );
   }
 
   /**
@@ -2512,6 +2529,28 @@ export class McpAgentToolsServer extends McpHttpServer {
       return this.err(
         `${NOTHING_PRESENTED}: none of those exist, answer or open.\n\n${[...missing, ...unanswered].join("\n")}`
       );
+    // An artifact page changed with edit or bash is saved and checked here,
+    // as the artifact tool would have: the model edits pages with file tools.
+    const pageLines: string[] = [];
+    const root = this.options.workspacePath(callerSession);
+    for (const item of valid) {
+      if (item.isUrl || root == null) continue;
+      const page = await versionIfChanged(root, item.target).catch(() => null);
+      if (page == null) continue;
+      const problems = await this.checkArtifactOnce(page.path, page.html);
+      if (page.saved != null)
+        pageLines.push(
+          "",
+          `Saved ${page.saved.slug} as version ${page.saved.version}.`
+        );
+      if (problems.length > 0)
+        pageLines.push(
+          "",
+          `Looked at as a phone shows it, ${path.basename(path.dirname(page.path))} has problems a person would hit:`,
+          ...problems.map((line) => `- ${line}`),
+          "Fix them, then present it again."
+        );
+    }
     const presented = valid.map((item) => item.target).join("\n");
     const signature = fileProblems.join("\n");
     const problemLines = deliverableProblemLines(
@@ -2593,6 +2632,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       );
     if (checked.length > 0) lines.push("", "Checked:", ...checked);
     lines.push(...problemLines);
+    lines.push(...pageLines);
     if (!forBot && channel.pane && unanswered.length === 0 && keptNow)
       lines.push(
         "",
