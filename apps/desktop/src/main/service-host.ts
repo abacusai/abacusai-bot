@@ -1777,21 +1777,39 @@ export class ServiceHost {
 
   /**
    * The chat's latest site as a zip for Abacus AI Agent on the web. A site
-   * whose folder is unknown or not its own (siteDirTooBroad) is refused.
+   * whose folder is unknown is refused; one whose folder is not its own
+   * (siteDirTooBroad) goes as its one page and the files that page uses, when
+   * it was handed over as a page, and is refused otherwise.
    */
   async packSite(sessionId: string, packId: string): Promise<SitePack> {
-    const mark = this.prefs?.()?.get().siteReady?.[sessionId];
+    const marks = this.prefs?.()?.get().siteReady ?? {};
+    const mark = marks[sessionId];
     if (mark == null) return { state: "none" };
-    if (
-      mark.siteDir == null ||
-      siteDirTooBroad(mark.siteDir, this.sessionDirectory(sessionId))
-    )
-      return { state: "too-broad" };
+    if (mark.siteDir == null) return { state: "too-broad" };
+    const broad = siteDirTooBroad(
+      mark.siteDir,
+      this.sessionDirectory(sessionId)
+    );
+    if (broad && mark.page == null) return { state: "too-broad" };
+    // Other chats' folders and pages: a page alone never takes their files.
+    const others = Object.entries(marks).flatMap(([id, other]) =>
+      id === sessionId ? [] : [other.siteDir, other.page ?? null]
+    );
     const messages = await this.threadStore
       .readCurrent(sessionId)
       .catch(() => []);
     return this.sitePacker.pack(packId, {
       siteDir: mark.siteDir,
+      ...(broad && mark.page != null
+        ? {
+            page: {
+              file: mark.page,
+              others: others.filter((dir): dir is string => dir != null),
+              handedOverAt: mark.at,
+              cwd: this.sessionDirectory(sessionId) ?? mark.siteDir,
+            },
+          }
+        : {}),
       messages,
       outDir: siteExportDir(sessionId),
     });

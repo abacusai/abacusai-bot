@@ -13,6 +13,7 @@ import type {
   SitePackProgress,
 } from "@abacus-ai/contract/site-deploy";
 import { useQuery } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import {
   ArrowUpRight,
   Check,
@@ -29,6 +30,27 @@ import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 
 /** Where the steps are shown, as the funnel's detail. */
+/** Why a site could not go as one page, in plain words: the file and what is wrong with it. */
+const tooBroadText = (
+  t: TFunction,
+  problem: Extract<SitePack, { state: "too-broad" }>["problem"]
+): string => {
+  if (problem == null) return t("siteDeploy.tooBroad");
+  const file = problem.file;
+  switch (problem.kind) {
+    case "missing":
+      return t("siteDeploy.tooBroadMissing", { file });
+    case "outside":
+      return t("siteDeploy.tooBroadOutside", { file });
+    case "other-chat":
+      return t("siteDeploy.tooBroadOtherChat", { file });
+    case "changed":
+      return t("siteDeploy.tooBroadChanged", { file });
+    case "not-sent":
+      return t("siteDeploy.tooBroadNotSent", { file });
+  }
+};
+
 export type DeploySurface = "welcome" | "card" | "keep_running";
 
 /** The zip's size, in the reader's units. */
@@ -178,7 +200,7 @@ export const DeployStepsView = ({
           {pack.state === "too-big"
             ? t("siteDeploy.tooBig", { name: pack.name })
             : pack.state === "too-broad"
-              ? t("siteDeploy.tooBroad")
+              ? tooBroadText(t, pack.problem)
               : pack.state === "none"
                 ? t("siteDeploy.none")
                 : pack.state === "cancelled"
