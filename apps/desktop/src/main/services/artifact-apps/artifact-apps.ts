@@ -38,7 +38,6 @@ import {
   writeFileSync,
   type FSWatcher,
 } from "node:fs";
-import { homedir } from "node:os";
 import {
   basename,
   dirname,
@@ -77,6 +76,11 @@ import {
   servedDirectoryNow,
   servedUrlOf,
 } from "../agent-tools/served-previews";
+import {
+  SiteTooBigError,
+  siteDirTooBroad,
+  walkPage,
+} from "../agent-tools/site-pack";
 import { htmlPagesIn } from "../agent-tools/static-server";
 import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
@@ -119,6 +123,11 @@ export interface InstalledApp {
   artifact: boolean;
   /** "page": a page with no files of its own beside it, copied alone. */
   copies?: "page" | "folder";
+  /**
+   * A page in a folder too broad to copy (home, a shared workspace): the
+   * files it uses, copied with it, as paths from its folder.
+   */
+  pageFiles?: string[];
   sessionId: string | null;
   installedAt: string;
   versions: number[];
@@ -325,8 +334,11 @@ export const appFolders = (): string[] => [
     installedApps()
       .filter((a) => !a.detached)
       .flatMap((a) => {
-        const at = a.copies === "page" ? join(a.dir, a.entry) : a.dir;
-        return [resolve(at), realDir(at)];
+        const at =
+          a.copies === "page"
+            ? [a.entry, ...(a.pageFiles ?? [])].map((f) => join(a.dir, f))
+            : [a.dir];
+        return at.flatMap((p) => [resolve(p), realDir(p)]);
       })
   ),
 ];
@@ -354,7 +366,8 @@ const restoreSource = (entry: InstalledApp): void => {
   const files = listFiles(
     from,
     false,
-    entry.copies === "page" ? entry.entry : null
+    entry.copies === "page" ? entry.entry : null,
+    entry.pageFiles
   );
   for (const file of files) {
     const to = join(entry.dir, file.rel);
@@ -570,20 +583,60 @@ const sourceFiles = (entry: InstalledApp): SourceFile[] =>
   listFiles(
     entry.dir,
     entry.artifact,
-    entry.copies === "page" ? entry.entry : null
+    entry.copies === "page" ? entry.entry : null,
+    entry.pageFiles
   );
+
+/**
+ * The files a page uses, for a page whose folder is too broad to copy:
+ * deploy's walk (site-pack.ts), where only a file outside the folder stops
+ * it; a file missing or never sent is left out.
+ */
+const filesOfPage = async (
+  dir: string,
+  entry: string
+): Promise<string[] | "too_broad" | "too_big"> => {
+  try {
+    const walked = await walkPage(
+      join(dir, entry),
+      [],
+      [],
+      Infinity,
+      new AbortController().signal,
+      () => undefined,
+      false
+    );
+    if ("problem" in walked) return "too_broad";
+    return walked.walked.files
+      .map((f) => f.relative)
+      .filter((rel) => rel !== entry);
+  } catch (error) {
+    if (error instanceof SiteTooBigError) return "too_big";
+    throw error;
+  }
+};
 
 const listFiles = (
   dir: string,
   artifact: boolean,
-  onlyPage: string | null = null
+  onlyPage: string | null = null,
+  /** With `onlyPage`: the files it uses, those still there. */
+  pageFiles: readonly string[] = []
 ): SourceFile[] => {
   const files: SourceFile[] = [];
   let bytes = 0;
-  if (onlyPage != null) {
-    const stat = statSync(join(dir, onlyPage));
-    return [{ rel: onlyPage, size: stat.size, mtimeMs: stat.mtimeMs }];
-  }
+  if (onlyPage != null)
+    for (const rel of [onlyPage, ...pageFiles]) {
+      const at = join(dir, rel);
+      // The page must be there; a file it uses may have gone.
+      const stat =
+        rel === onlyPage
+          ? statSync(at)
+          : statSync(at, { throwIfNoEntry: false });
+      if (stat?.isFile())
+        files.push({ rel, size: stat.size, mtimeMs: stat.mtimeMs });
+    }
+  if (onlyPage != null) return files;
   const walk = (at: string): void => {
     for (const item of readdirSync(at, { withFileTypes: true })) {
       if (item.name.startsWith(".") || item.name === "node_modules") continue;
@@ -1011,35 +1064,44 @@ const registerApp = async (
   const id = hash16(`${pageKey(source)}\0${Date.now()}\0${Math.random()}`);
   const registry = readRegistry();
 
-  const copies = usesFilesBeside(join(source.dir, source.entry))
+  let copies: "page" | "folder" = usesFilesBeside(
+    join(source.dir, source.entry)
+  )
     ? "folder"
     : "page";
-  // Only what the chat made: never the home folder (or above it) copied
-  // whole, nor anything outside the chat's own folder.
+  const refuse = (reason: "too_broad" | "too_big"): never => {
+    deps.funnel("installed_app_refused", launcher ? reason : `keep_${reason}`);
+    throw new AppInstallError(
+      nativeT(
+        reason === "too_big" ? "installedAppTooBig" : "installedAppTooBroad"
+      )
+    );
+  };
+  // Only what the chat made: never anything outside the chat's own folder.
   const workspace = sessionId == null ? null : deps.workspaceOf(sessionId);
-  const real = realDir(source.dir);
-  const home = realDir(homedir());
-  if (
-    workspace == null ||
-    !within(realDir(workspace), real) ||
-    (copies === "folder" && (real === parse(real).root || within(real, home)))
-  ) {
-    deps.funnel(
-      "installed_app_refused",
-      launcher ? "too_broad" : "keep_too_broad"
-    );
-    throw new AppInstallError(nativeT("installedAppTooBroad"));
-  }
-  let files: SourceFile[];
+  if (workspace == null || !within(realDir(workspace), realDir(source.dir)))
+    refuse("too_broad");
+  // Its folder whole when it is the page's own and not too big; else (home,
+  // a shared workspace, a full folder) the page and the files it uses.
+  let files: SourceFile[] | null = null;
   try {
-    files = listFiles(
-      source.dir,
-      source.artifact,
-      copies === "page" ? source.entry : null
-    );
+    if (copies === "page" || !siteDirTooBroad(source.dir, workspace))
+      files = listFiles(
+        source.dir,
+        source.artifact,
+        copies === "page" ? source.entry : null
+      );
   } catch (error) {
-    deps.funnel("installed_app_refused", launcher ? "too_big" : "keep_too_big");
-    throw error;
+    // Too big to copy whole: the page and its files, below.
+    if (!(error instanceof AppInstallError)) throw error;
+  }
+  let pageFiles: string[] | undefined;
+  if (files == null) {
+    copies = "page";
+    const used = await filesOfPage(source.dir, source.entry);
+    if (typeof used === "string") refuse(used);
+    pageFiles = used as string[];
+    files = listFiles(source.dir, source.artifact, source.entry, pageFiles);
   }
   copyVersion(id, 1, source.dir, files);
 
@@ -1064,6 +1126,7 @@ const registerApp = async (
     entry: source.entry,
     artifact: source.artifact,
     copies,
+    ...(pageFiles != null && { pageFiles }),
     sessionId,
     installedAt: new Date().toISOString(),
     versions: [1],
@@ -1422,6 +1485,21 @@ const pendingUpdates = new Map<string, NodeJS.Timeout>();
 const runUpdate = (id: string): void => {
   clearTimeout(pendingUpdates.get(id));
   pendingUpdates.delete(id);
+  // A page copied with its files: the files it uses now, first.
+  const entry = readRegistry()[id];
+  if (entry?.pageFiles != null && !entry.detached) {
+    void filesOfPage(entry.dir, entry.entry)
+      .then((used) => {
+        if (typeof used !== "string") entry.pageFiles = used;
+      })
+      .catch(() => undefined)
+      .finally(() => updateNow(id));
+    return;
+  }
+  updateNow(id);
+};
+
+const updateNow = (id: string): void => {
   try {
     updateFromSource(id);
   } catch (error) {

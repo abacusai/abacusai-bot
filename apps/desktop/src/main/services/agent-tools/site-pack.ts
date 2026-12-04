@@ -477,13 +477,15 @@ export interface PageWalk {
  * another chat's (`others`), changed since the page was handed over, or not
  * to be sent (a key file, a link, a page this chat did not write).
  */
-const walkPage = async (
+export const walkPage = async (
   page: string,
   others: readonly string[],
   writes: readonly string[],
   handedOverAt: number,
   signal: AbortSignal,
-  progress: (files: number) => void
+  progress: (files: number) => void,
+  /** False: only a file outside the folder stops it; any other file in trouble is left out. */
+  strict = true
 ): Promise<PageWalk | { problem: PageProblem }> => {
   const folder = realDir(path.dirname(page));
   const elsewhere = others.map(realDir);
@@ -554,7 +556,7 @@ const walkPage = async (
   seen.add(own);
   const html = await fs.readFile(pageFile, "utf8");
   const { refs, base, stylesheets, scripts } = htmlReferences(html);
-  if (base) return problem("not-sent", own);
+  if (base && strict) return problem("not-sent", own);
   const css = new Set(
     stylesheets.flatMap((ref) => {
       const reference = pageReference(ref);
@@ -584,12 +586,12 @@ const walkPage = async (
     if (seen.has(reference.path)) continue;
     // Another page goes only when this chat wrote it.
     if (PAGE_FILE.test(reference.path) && !written.has(reference.path)) {
-      if (next.guess) continue;
+      if (next.guess || !strict) continue;
       return problem("not-sent", reference.path);
     }
     const file = await add(reference.path, elsewhere, next.guess);
     if (!path.isAbsolute(file)) {
-      if (next.guess) continue;
+      if (next.guess || (!strict && file !== "outside")) continue;
       return problem(file as PageProblem["kind"], reference.path);
     }
     seen.add(reference.path);
