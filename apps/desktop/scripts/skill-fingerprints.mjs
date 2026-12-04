@@ -38,7 +38,10 @@ const add = (file, text) => {
 };
 
 const prefix = "apps/desktop/resources/skills/";
-for (const tag of git("tag", "-l", "v1.*").split("\n").filter(Boolean))
+const tags = git("tag", "-l", "v1.*").split("\n").filter(Boolean);
+// A clone without the release tags would forget every version users have.
+if (tags.length === 0) throw new Error("no v1.* tags: fetch them first");
+for (const tag of tags)
   for (const file of git("ls-tree", "-r", "--full-name", "--name-only", tag)
     .split("\n")
     .filter((name) => name.startsWith(prefix)))

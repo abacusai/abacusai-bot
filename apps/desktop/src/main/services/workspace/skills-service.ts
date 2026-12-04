@@ -158,6 +158,9 @@ export const refreshSeededSkills = (
     const replaced = Object.entries(files).filter(([file, versions]) => {
       try {
         const bundled = fs.readFileSync(path.join(source, id, file));
+        // A link the user made (to their dotfiles, say) is theirs.
+        if (!fs.lstatSync(path.join(destination, file)).isFile()) return false;
+        if (fs.lstatSync(destination).isSymbolicLink()) return false;
         const mine = fingerprint(fs.readFileSync(path.join(destination, file)));
         if (mine === fingerprint(bundled) || !versions.includes(mine))
           return false;
