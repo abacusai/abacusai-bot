@@ -1247,8 +1247,14 @@ const writeBack = (
     copyFileSync(join(versionDir(entry.id, from), rel), to);
   }
   // A page copied with its files: those may be the user's own (a photo the
-  // page shows), never removed.
-  if (entry.pageFiles == null)
+  // page shows), never removed. It uses that version's files again, so the
+  // folder reads as that version and no new one is made from it. In the
+  // page walk's form: "/" between folders, on Windows too.
+  if (entry.pageFiles != null)
+    entry.pageFiles = [...kept]
+      .map((rel) => (sep === "\\" ? rel.replaceAll("\\", "/") : rel))
+      .filter((rel) => rel !== entry.entry);
+  else
     for (const file of listFiles(versionDir(entry.id, dropped), false))
       if (!kept.has(file.rel))
         rmSync(join(entry.dir, file.rel), { force: true });
