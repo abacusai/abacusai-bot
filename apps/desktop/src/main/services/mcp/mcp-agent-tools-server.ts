@@ -879,36 +879,40 @@ const printedSourceOf = async (file: string): Promise<string | null> => {
 
 /**
  * The html file behind a presented page: the path itself, or for a URL that
- * `serve` gave, the file it serves (index.html for a folder).
+ * `serve` gave, the file it serves (a folder's index, else its only page, as
+ * the server picks).
  */
-const servedPageFile = (item: {
+const servedPageFile = async (item: {
   target: string;
   isUrl: boolean;
-}): string | null => {
+}): Promise<string | null> => {
   if (!item.isUrl) return /\.html?$/i.test(item.target) ? item.target : null;
-  let url: URL;
-  try {
-    url = new URL(item.target);
-  } catch {
-    return null;
-  }
   // localhost and 127.0.0.1 are the same server: matched by port.
   if (loopbackOrigin(item.target) == null) return null;
+  const url = new URL(item.target);
   const entry = listServed().find((served) => served.port === Number(url.port));
   if (entry == null) return null;
-  let rel: string;
+  let file: string;
   try {
-    rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    file = path.resolve(
+      entry.directory,
+      decodeURIComponent(url.pathname).replace(/^\/+/, "")
+    );
   } catch {
     return null;
   }
-  const file = path.resolve(
-    entry.directory,
-    rel === "" || rel.endsWith("/") ? path.join(rel, "index.html") : rel
-  );
-  return isWithin(file, entry.directory) && /\.html?$/i.test(file)
-    ? file
-    : null;
+  if (!isWithin(file, entry.directory)) return null;
+  const isDir = await fs.promises
+    .stat(file)
+    .then((stat) => stat.isDirectory())
+    .catch(() => false);
+  if (isDir) {
+    const pages = await htmlPagesIn(file).catch(() => []);
+    return pages[0] === "index.html" || pages.length === 1
+      ? path.join(file, pages[0]!)
+      : null;
+  }
+  return /\.html?$/i.test(file) ? file : null;
 };
 
 const isPageItem = (item: { target: string; isUrl: boolean }): boolean =>
@@ -2578,7 +2582,7 @@ export class McpAgentToolsServer extends McpHttpServer {
     // the same look at a phone: the Mac run's spilled out and ran to the edge.
     const ownPages = new Set<string>();
     for (const item of valid) {
-      const file = servedPageFile(item);
+      const file = await servedPageFile(item);
       const page =
         root == null || file == null
           ? null

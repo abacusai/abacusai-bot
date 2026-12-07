@@ -817,7 +817,9 @@ export const makeDocument = async (opts: {
               // A résumé is one page unless more were asked for.
               onePage:
                 opts.ask.onePage ||
-                (isCv && !/\b(two|2)[- ]pages?\b/i.test(opts.brief)),
+                (isCv &&
+                  (opts.ask.pagesAsked ?? 1) <= 1 &&
+                  !/\b(two|2)[- ]pages?\b/i.test(opts.brief)),
               pagesAsked: opts.ask.pagesAsked,
               usedHeight: (heights = await pdfUsedHeights(pdfPath)),
               forcedStarts: prepared.forcedStarts,

@@ -38,4 +38,12 @@ describe("pages asked for", () => {
       }).some((i) => i.kind === "over-pages")
     ).toBe(false);
   });
+
+  it("a spill of a few lines asks to shorten, not to drop sections", () => {
+    const text = describeIssues(
+      judgePages([full, "a b"], { onePage: true, usedHeight: [1, 0.1] })
+    ).join(" ");
+    expect(text).toContain("by a few lines: shorten to fit");
+    expect(text).not.toContain("whole sections");
+  });
 });

@@ -157,7 +157,7 @@ export const describeIssues = (issues: PageIssue[]): string[] =>
           ? `Page ${issue.page} is only ${Math.round(issue.used * 100)}% full.`
           : issue.kind === "chart-alone"
             ? `Page ${issue.page} holds only a chart; keep it with its text.`
-            : `It printed on ${issue.pages} pages; ${issue.asked === 1 ? "one was" : `${issue.asked} were`} asked for${issue.over != null ? `, and about ${Math.max(10, Math.round((issue.over / (1 + issue.over)) * 100))}% of the content must go to fit: drop or merge whole sections, not just words` : ""}.`
+            : `It printed on ${issue.pages} pages; ${issue.asked === 1 ? "one was" : `${issue.asked} were`} asked for${issue.over == null ? "" : issue.over < 0.15 ? ", by a few lines: shorten to fit" : `, and about ${Math.round((issue.over / (1 + issue.over)) * 100)}% of the content must go to fit: drop or merge whole sections, not just words`}.`
   );
 
 /**

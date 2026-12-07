@@ -224,7 +224,7 @@ export const pageAsk = (
   if (/\b(flyer|poster|notice)\b/i.test(brief))
     return 'a one-page poster (<body class="doc bleed">)';
   if (/\b(cv|resume|résumé)\b/i.test(brief))
-    return 'a CV (<body class="doc">, the .cv-head and .cv-body layout)';
+    return `a CV (<body class="doc">, the .cv-head and .cv-body layout)${pages != null && pages > 1 ? ` on ${pages} pages` : ""}`;
   if (
     (pages === 1 || /\bone[- ]page\b/i.test(brief)) &&
     /\b(report|summary|dashboard|update)\b/i.test(brief)
@@ -469,7 +469,9 @@ export async function runDocsSystemTask(
         (sampleFigures === false && previous == null)
           ? { sampleFigures }
           : {}),
-        ...(pages != null ? { pages } : {}),
+        // 0 is the model's "none asked"; on a change it may just not repeat
+        // the count, so the original brief's words stand.
+        ...(pages != null && (pages > 0 || previous == null) ? { pages } : {}),
       },
       RENDER_DOCS_TIMEOUT_MS
     )) as MadeFile;
@@ -621,7 +623,7 @@ export async function runDocsSystemTask(
     },
   };
 
-  const what = pageAsk(brief, kind, slides, pages);
+  const what = pageAsk(brief, kind, slides, pages || undefined);
   const task =
     previous != null
       ? [

@@ -72,6 +72,10 @@ function lookAtPhone(width: number) {
     ) {
       const el = node.parentElement;
       if (el == null || (node.textContent ?? "").trim() === "") continue;
+      // Chart labels, and text kept for screen readers (.sr-only, 1px).
+      if (el.closest("svg") != null) continue;
+      const box = el.getBoundingClientRect();
+      if (box.width <= 2 || box.height <= 2) continue;
       if (inScrollBox(el) || edge.some((e) => e.contains(el))) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
@@ -80,6 +84,8 @@ function lookAtPhone(width: number) {
           r.width > 0 &&
           r.right > 0 &&
           r.left < width &&
+          // A skip link waits above the page until it is focused.
+          r.bottom > 0 &&
           (r.left < 6 || r.right > width - 6)
       );
       if (touches) edge.push(el);
@@ -142,9 +148,17 @@ function lookAtPhone(width: number) {
     "cols",
   ].filter((c) => all.some((el) => el.classList.contains(c)));
   const shellPart = shellParts.length > 0;
+  // The page's own background: a dark-only page needs no dark theme.
+  const backdrop = [document.body, document.documentElement]
+    .map((el) => getComputedStyle(el).backgroundColor)
+    .find((c) => !/^(transparent|rgba\([^)]*,\s*0\))$/.test(c));
+  const rgb = (backdrop ?? "rgb(255, 255, 255)").match(/[\d.]+/g)?.map(Number);
+  const light =
+    rgb == null || 0.299 * rgb[0]! + 0.587 * rgb[1]! + 0.114 * rgb[2]! > 128;
   return {
     overflow: overflow.map(name),
     edge: edge.map(name),
+    light,
     hidden,
     empty,
     unstyled:
@@ -238,9 +252,26 @@ const checkSession = (): Session => {
  * stayed cream in dark mode.
  */
 export const noDarkTheme = (html: string): boolean =>
-  !/prefers-color-scheme\s*:\s*dark/i.test(html) &&
+  !/prefers-color-scheme/i.test(html) &&
+  !/data-(?:bs-)?theme|\.dark\b|\bdark:|["']dark["']/i.test(html) &&
+  !/<link[^>]+stylesheet/i.test(html) &&
+  !/<canvas\b/i.test(html) &&
   !/color-scheme\s*:[^;}"]*\bdark\b/i.test(html) &&
   !/<meta[^>]+name=["']color-scheme["'][^>]+dark/i.test(html);
+
+/**
+ * A page that loads only from its own file: no network, no root-absolute
+ * paths, no module scripts or fetch. Only such a page looks the same opened
+ * here from disk as when it is served (a CDN's styles would be missing).
+ */
+export const selfContained = (html: string): boolean =>
+  !/<script[^>]*type\s*=\s*["']?module/i.test(html) &&
+  // Web fonts change little of the layout; any other remote file can.
+  !/\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\/(?!fonts\.(?:googleapis|gstatic)\.com\/)/i.test(
+    html
+  ) &&
+  !/\b(?:src|href)\s*=\s*["']?\/(?!\/)/i.test(html) &&
+  !/@import\b|\bfetch\s*\(|XMLHttpRequest|\bimport\s*\(/i.test(html);
 
 /**
  * `made`: the artifact tool made it, in the shell (its parts and palette).
@@ -254,11 +285,9 @@ export const checkArtifactPage = async (
 ): Promise<string[]> => {
   const started = Date.now();
   const problems: [string, string][] = [];
-  if (!made && noDarkTheme(html))
-    problems.push([
-      "dark",
-      "The page has no dark theme, so it stays light when the computer is in dark mode. If you made this page, keep its colours in variables and give them dark values in @media (prefers-color-scheme: dark).",
-    ]);
+  // A page written whole is looked at only when it looks here as it does
+  // served (no CDN styles missing); its scripts are the served check's.
+  if (!made && !selfContained(html)) return [];
   const bg = made ? fixedPageBackground(html) : null;
   if (bg != null)
     problems.push([
@@ -306,6 +335,12 @@ export const checkArtifactPage = async (
     const seen = (await contents.executeJavaScript(
       `(${lookAtPhone.toString()})(${PHONE_WIDTH})`
     )) as ReturnType<typeof lookAtPhone>;
+    // A light page with no dark theme of its own (a dark-only page is fine).
+    if (!made && seen.light && noDarkTheme(html))
+      problems.push([
+        "dark",
+        "The page has no dark theme, so it stays light when the computer is in dark mode. If you made this page, keep its colours in variables and give them dark values in @media (prefers-color-scheme: dark).",
+      ]);
     if (seen.overflow.length > 0)
       problems.push([
         "overflow",
@@ -341,8 +376,10 @@ export const checkArtifactPage = async (
         "lost-look",
         "The page's stylesheet is gone (the <style> in its head was removed), so every part shows as plain text. Restore the last version that looked right (artifact restore with its version number), then make the change with artifact edit.",
       ]);
-    // A tool's first taps: what a person does first must not throw.
+    // A tool's first taps: what a person does first must not throw. Not on
+    // a page written whole: it may be the user's own site.
     loaded = errors.length;
+    if (!made) return;
     pressed = (await contents.executeJavaScript(
       PRESS_FIRST_CONTROLS
     )) as string[];
@@ -359,12 +396,12 @@ export const checkArtifactPage = async (
     void ses.clearStorageData().catch(() => undefined);
   }
   const libraryFailed = failedLibraries.delete(contentsId);
-  if (loaded > 0 && !libraryFailed)
+  if (made && loaded > 0 && !libraryFailed)
     problems.push([
       "script",
       `The page's script fails: ${errors.slice(0, loaded).join(" | ")}`,
     ]);
-  if (errors.length > loaded && !libraryFailed)
+  if (made && errors.length > loaded && !libraryFailed)
     problems.push([
       "press",
       `Pressing ${pressed.map((name) => `"${name}"`).join(", ")} makes the page's script fail: ${errors.slice(loaded).join(" | ")}`,

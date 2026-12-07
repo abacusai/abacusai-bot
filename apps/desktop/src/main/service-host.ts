@@ -4597,10 +4597,13 @@ export class ServiceHost {
           pages?: number;
         };
         const ask = readAsk(p.brief);
-        // The model's reading of the ask, in any language, over the brief's words.
-        if (p.pages != null && p.pages >= 1) {
-          ask.pagesAsked = p.pages;
-          ask.onePage = p.pages === 1;
+        // The model's reading of the ask, in any language, over the brief's
+        // words (0: none asked; a flyer or notice is still one page).
+        if (p.pages != null && p.pages >= 0) {
+          ask.pagesAsked = p.pages >= 1 ? p.pages : null;
+          ask.onePage =
+            p.pages === 1 ||
+            (p.pages === 0 && /\b(flyer|poster|notice)\b/i.test(p.brief));
         }
         if (p.slides != null) ask.slides = p.slides;
         ask.howTo = p.howTo === true;
