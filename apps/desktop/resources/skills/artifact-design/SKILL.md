@@ -53,6 +53,8 @@ Ready-made parts. Use them instead of styles of your own:
 | Options side by side | `.compare` > one `.card` each (`.card.pick` for the one to choose), facts in a `dl` |
 | Good / to watch | `.cols` > `.card.good` and `.card.warn` |
 | Cards in a row | `.cols` > `.card` |
+| Priced list (menu, price list, catalogue) | `.items` > `.item` with the name in `b`, a line about it in `span`, the price in `em` |
+| Schedule (one day's times, steps, an agenda) | `.items.when` > `.item` with the time in `em`, then `b` and `span` |
 | Table | `.table` around `table.grid` (`.n` on number columns), few columns |
 | Status | `.pill` with `.good`, `.warn` or `.bad`; `.bar` for progress |
 | Nothing yet | `.empty`: one line saying how to start |
@@ -82,6 +84,15 @@ the stats. Put the number first in each `.stat`, and show each figure once.
 - Never add a password field. Never ask for a card number or a login.
 - Lay out with the parts above. Nothing may scroll sideways at phone width:
   options people compare are `.compare` cards, not a wide table.
+- Keep content in its natural form. Things that each have one price (a menu,
+  price list, catalogue) or one time (a day's schedule) are a list under
+  headings; an invitation is a page. Figures people read across rows and
+  columns stay a table: sales by month (a chart may sit beside the table, never
+  in its place), a quote's quantity × price, a timetable by day or room.
+- A control that is on or off (a tick box, a day in a tracker) is a `button`
+  with `aria-pressed`: the shell draws it empty when off; give the on state its
+  own look. Size controls to fit a phone: seven day boxes and a name fit in
+  390 px.
 - Each save looks at the page as a phone shows it and names what a person
   would hit. Fix that with `edit` before you present it.
 
