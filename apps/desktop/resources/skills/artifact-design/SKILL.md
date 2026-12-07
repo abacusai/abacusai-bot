@@ -94,8 +94,8 @@ the stats. Put the number first in each `.stat`, and show each figure once.
   columns stay a table: sales by month (a chart may sit beside the table, never
   in its place), a quote's quantity × price, a timetable by day or room.
 - A control that is on or off (a tick box, a day in a tracker) is a `button`
-  with `aria-pressed`: the shell draws it empty when off; give the on state its
-  own look. Size controls to fit a phone: seven day boxes and a name fit in
+  with `aria-pressed`: the shell draws it empty when off, so put no mark in it
+  then (a ✓ shows only once it is on); give the on state its own look. Size controls to fit a phone: seven day boxes and a name fit in
   390 px.
 - Each save looks at the page as a phone shows it and names what a person
   would hit. Fix that with `edit` before you present it.

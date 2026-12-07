@@ -827,11 +827,22 @@ export const makeDocument = async (opts: {
             })
           : [];
     };
-    let best: { count: number; fit: number; relief: number } | null = null;
+    let best: {
+      count: number;
+      pages: number;
+      fit: number;
+      relief: number;
+    } | null = null;
     for (;;) {
       await printOnce();
-      if (best == null || issues.length < best.count)
-        best = { count: issues.length, fit, relief };
+      // Fewest problems, then fewest pages: every try of a one-page ask that
+      // still spills has the same one problem, and the first (largest) won.
+      if (
+        best == null ||
+        issues.length < best.count ||
+        (issues.length === best.count && pages.length < best.pages)
+      )
+        best = { count: issues.length, pages: pages.length, fit, relief };
       // Over the pages asked for ("a one page report" printed 2): shrink
       // to fit, as a résumé does.
       const overAsked =
@@ -860,11 +871,19 @@ export const makeDocument = async (opts: {
         // Down to 0.88: below that the 9 pt labels would print under 8 pt; a
         // résumé to 0.74, as its smallest type is larger.
         fit = Math.round((fit - (isCv || overAsked ? 0.06 : 0.04)) * 100) / 100;
+      } else if (overAsked && !isCv && relief < 2) {
+        // At the smallest type and still over the pages asked: shorter charts,
+        // and big blocks may break (a chart panel left a third of page 1 empty).
+        relief = 2;
       } else break;
       prepared = await again();
     }
     // A later attempt can come out worse; print the best one again.
-    if (best != null && issues.length > best.count) {
+    if (
+      best != null &&
+      (issues.length > best.count ||
+        (issues.length === best.count && pages.length > best.pages))
+    ) {
       fit = best.fit;
       relief = best.relief;
       prepared = await again();
