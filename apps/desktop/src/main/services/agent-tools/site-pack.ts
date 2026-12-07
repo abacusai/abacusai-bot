@@ -574,7 +574,13 @@ export const walkPage = async (
     const dir = path.posix.dirname(relative);
     return dir === "." ? "" : dir;
   };
-  for (let next = queue.shift(); next != null; next = queue.shift()) {
+  // What the page itself needs before any guess, so a file both reach is
+  // checked as the page's.
+  const take = () => {
+    const sure = queue.findIndex((item) => !item.guess);
+    return queue.splice(sure === -1 ? 0 : sure, 1)[0];
+  };
+  for (let next = take(); next != null; next = take()) {
     signal.throwIfAborted();
     const reference = pageReference(next.ref, next.from);
     if (reference.kind === "skip") continue;
@@ -608,7 +614,8 @@ export const walkPage = async (
     }
     if (/\.css$/i.test(reference.path) || css.has(reference.path))
       for (const ref of cssReferences(await fs.readFile(file, "utf8")))
-        queue.push({ ref, from: folderOf(reference.path), guess: false });
+        // A guessed sheet's own refs are guesses too: a miss there is left alone.
+        queue.push({ ref, from: folderOf(reference.path), guess: next.guess });
     if (/\.m?js$/i.test(reference.path))
       for (const ref of scriptReferences(await fs.readFile(file, "utf8")))
         // An import is the module's; a fetch is the page's: either may be meant.
