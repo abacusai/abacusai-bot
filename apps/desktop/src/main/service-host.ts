@@ -2164,9 +2164,9 @@ export class ServiceHost {
       openInstalledAppWindow(id, "chat");
       return { title };
     },
-    serversEnabled: (sessionId) => this.serversEnabled(sessionId),
+    serversEnabled: () => this.remoteServers != null,
     servers: (tool, args, callerSession) =>
-      (callerSession != null && this.serversEnabled(callerSession)
+      (callerSession != null
         ? this.remoteServers?.call(tool, args, callerSession)
         : null) ?? Promise.reject(new Error("Servers are not available here.")),
     githubFix: (eventId, callerSession) =>
@@ -2728,7 +2728,6 @@ export class ServiceHost {
       );
       return phase === "streaming" || phase === "waiting_permission";
     },
-    toolsKey: (sessionId) => (this.serversEnabled(sessionId) ? "servers" : ""),
     refresh: (session, requestId) => {
       this.healConnectorGateway();
       return this.mcpAdminService.refreshSessionMcp(session, requestId);
@@ -3335,29 +3334,6 @@ export class ServiceHost {
     }
     return this.githubWatchView();
   }
-
-  /**
-   * The one switch for the server_* tools: the account's `servers` as last
-   * read (an older server or no read: off; requestAbacusAccount folds in
-   * ABACUSAI_BOT_SERVERS=1 for local tests), decided
-   * once per turn and kept for it, so the server's switch reaches open chats
-   * at their next turn and never mid-turn (connectorSync rebuilds their tools
-   * then, see toolsKey). Off, saved servers stay as they are.
-   */
-  private serversEnabled(sessionId: string): boolean {
-    const turn = this.turnLedger.openTurnId(sessionId);
-    const kept = this.serversByTurn.get(sessionId);
-    if (turn != null && kept?.turn === turn) return kept.on;
-    const on = cachedAbacusAccount()?.servers === true;
-    if (turn != null) this.serversByTurn.set(sessionId, { turn, on });
-    return on;
-  }
-
-  /** Per chat: the servers switch as its open turn decided it. */
-  private readonly serversByTurn = new Map<
-    string,
-    { turn: string; on: boolean }
-  >();
 
   /** Phone fixes are on: the fix tool is listed for the user's own chats. */
   private githubFixOffered(): boolean {
@@ -4489,8 +4465,6 @@ export class ServiceHost {
         // Between turns: the next send starts one, and notes held for the
         // session go in now.
         this.connectorSync.turnEnded(snapshot.sessionId);
-        // The next turn decides the servers switch again.
-        this.serversByTurn.delete(snapshot.sessionId);
         // After the state change has settled, not inside it.
         queueMicrotask(() => this.releaseConnectedNotes(snapshot.sessionId));
       }

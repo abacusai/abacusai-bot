@@ -48,7 +48,7 @@ const NOT_IN_REGISTRY = new Set([
   // Its switch is the GitHub watcher's own "fixes from my phone".
   "github_fix",
   "hand_off_session",
-  // The user's servers: the account's `servers` turns them on; none saved, none reached.
+  // The user's servers over SSH, in the desktop app; none saved, none reached.
   "server_list",
   "server_add",
   "server_run",
