@@ -1,0 +1,71 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("electron", () => ({ BrowserWindow: class {}, session: {} }));
+
+const { pageToDraw, thumbnailKey } = await import("./thumbnails");
+
+const dirs: string[] = [];
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await fs.rm(dir, { recursive: true });
+});
+const folder = async (files: string[]): Promise<string> => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "thumbs-"));
+  dirs.push(dir);
+  for (const file of files) {
+    await fs.mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+    await fs.writeFile(path.join(dir, file), "x");
+  }
+  return dir;
+};
+
+describe("the card picture's cache key", () => {
+  it("changes with the file's time or size, not otherwise", () => {
+    const key = thumbnailKey("/w/menu.html", 1000, 50);
+    expect(thumbnailKey("/w/menu.html", 1000, 50)).toBe(key);
+    expect(thumbnailKey("/w/menu.html", 2000, 50)).not.toBe(key);
+    expect(thumbnailKey("/w/menu.html", 1000, 51)).not.toBe(key);
+    expect(thumbnailKey("/w/other.html", 1000, 50)).not.toBe(key);
+  });
+});
+
+describe("what is drawn for a card", () => {
+  it("draws a web page itself", async () => {
+    const dir = await folder(["tracker/index.html"]);
+    expect(
+      await pageToDraw(path.join(dir, "tracker", "index.html"))
+    ).toMatchObject({ page: path.join(dir, "tracker", "index.html") });
+  });
+
+  it("draws a printed PDF or Word file from its kept source", async () => {
+    const dir = await folder([
+      "report.pdf",
+      "report.docx",
+      "report-source/report.print.html",
+      "report-source/report.html",
+    ]);
+    const want = path.join(dir, "report-source", "report.print.html");
+    expect(await pageToDraw(path.join(dir, "report.pdf"))).toMatchObject({
+      page: want,
+    });
+    expect(await pageToDraw(path.join(dir, "report.docx"))).toMatchObject({
+      page: want,
+    });
+  });
+
+  it("draws a deck from its deck page", async () => {
+    const dir = await folder(["pitch.pptx", "pitch-deck/deck.html"]);
+    expect(await pageToDraw(path.join(dir, "pitch.pptx"))).toMatchObject({
+      page: path.join(dir, "pitch-deck", "deck.html"),
+    });
+  });
+
+  it("has no picture for a PDF the app did not print, or another kind", async () => {
+    const dir = await folder(["scan.pdf", "notes.md", "sheet.xlsx"]);
+    for (const name of ["scan.pdf", "notes.md", "sheet.xlsx"])
+      expect(await pageToDraw(path.join(dir, name))).toBeNull();
+  });
+});
