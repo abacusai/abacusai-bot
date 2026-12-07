@@ -32,3 +32,11 @@ export const resolveLanguage = (
   pref: "system" | SupportedLanguage,
   languages: readonly string[] = systemLanguages()
 ): SupportedLanguage => resolveAppLanguage(pref, languages).ui;
+
+/**
+ * The language the "System" choice stands for: the OS's languages resolved,
+ * whatever is picked now (the UI shows the picked one, not the OS's).
+ */
+export const systemLanguage = (
+  languages: readonly string[] = systemLanguages()
+): SupportedLanguage => resolveLanguage("system", languages);
