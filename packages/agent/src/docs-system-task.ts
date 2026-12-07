@@ -355,6 +355,8 @@ export type DocsSystemOptions = {
   word?: boolean;
   /** The bot wrote it from general knowledge: its general numbers stay. */
   howTo?: boolean;
+  /** The user asked for invented figures: they stay, marked as samples. */
+  sampleFigures?: boolean;
   chat?: string;
 };
 
@@ -366,7 +368,7 @@ export async function runDocsSystemTask(
   emit: (event: AgentEvent) => void,
   options: DocsSystemOptions = {}
 ): Promise<DocsSystemResult> {
-  const { signal, slides, word, howTo, chat } = options;
+  const { signal, slides, word, howTo, sampleFigures, chat } = options;
   const sourcePath = sourceFor(outputPath);
   const outBase = outputPath.replace(/\.(pdf|pptx|docx)$/i, "");
   // A change starts from the source as it was last printed: after a refused
@@ -456,6 +458,12 @@ export async function runDocsSystemTask(
         ...(slides != null ? { slides } : {}),
         ...(word === true ? { word: true } : {}),
         howTo: howTo === true,
+        // Only a yes changes a kept document: an edit or a deck that says
+        // nothing leaves what the first make decided (its marker).
+        ...(sampleFigures === true ||
+        (sampleFigures === false && previous == null)
+          ? { sampleFigures }
+          : {}),
       },
       RENDER_DOCS_TIMEOUT_MS
     )) as MadeFile;
@@ -627,6 +635,12 @@ export async function runDocsSystemTask(
           "",
           `The request:\n${brief}`,
           "",
+          ...(sampleFigures === true
+            ? [
+                "The user asked you to make up the figures: write realistic sample figures wherever the document needs them. The app marks them as sample figures on the page.",
+                "",
+              ]
+            : []),
           `Make ${what}. Call print with the complete HTML file.`,
         ].join("\n");
 
@@ -762,6 +776,7 @@ export async function runDocsSystemTool(
     slides?: number;
     word?: boolean;
     howTo?: boolean;
+    sampleFigures?: boolean;
   },
   ev: {
     emit: (event: AgentEvent) => void;
@@ -809,6 +824,7 @@ export async function runDocsSystemTool(
         ...(o.slides != null ? { slides: o.slides } : {}),
         ...(o.word != null ? { word: o.word } : {}),
         ...(o.howTo != null ? { howTo: o.howTo } : {}),
+        ...(o.sampleFigures != null ? { sampleFigures: o.sampleFigures } : {}),
         ...(chat != null ? { chat } : {}),
       }
     );

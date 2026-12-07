@@ -56,6 +56,7 @@ import {
 } from "./layout";
 import { pageFor } from "./page";
 import { readBack } from "./readback";
+import { addSampleLabel, SAMPLE_LABELS } from "./sample-label";
 import { applySums, type SumsReport } from "./sums";
 import { correctWeekdays } from "./weekdays";
 
@@ -266,6 +267,8 @@ const prepare = async (
     inlineBlanks?: boolean;
     /** Today, for the weekdays of dates without a year. */
     today?: string;
+    /** Invented figures: a line on the page says so, in its language. */
+    sampleLabel?: boolean;
   }
 ): Promise<Prepared> => {
   const { fit, wantBlocks } = o;
@@ -289,6 +292,8 @@ const prepare = async (
       win.webContents.executeJavaScript(
         `(${fn.toString()})(${["document", ...args.map((a) => JSON.stringify(a))].join(", ")})`
       ) as Promise<T>;
+    if (o.sampleLabel === true)
+      await run(addSampleLabel as never, SAMPLE_LABELS);
     // Forms (quotes, letters, minutes) keep the smaller body size, so they fit
     // their page; reports and teaching material get the larger one.
     await win.webContents.executeJavaScript(
@@ -657,6 +662,11 @@ export const makeDocument = async (opts: {
   today: string;
   /** The last attempt: leave out blocks holding numbers nobody gave. */
   dropUnsupported?: boolean;
+  /**
+   * The model says the user asked for invented figures (sample_figures);
+   * undefined on a relook, which keeps what the last make said.
+   */
+  sampleFigures?: boolean;
 }): Promise<MakeResult> => {
   const dir = path.dirname(opts.htmlPath);
   await placeSystem(dir);
@@ -680,7 +690,23 @@ export const makeDocument = async (opts: {
     opts.ask.howTo &&
     briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
       .length === 0;
-  const checkFacts = opts.ask.genre !== "teaching" && !general;
+  // Figures the user asked the bot to invent: no number check, and the app
+  // marks them on the page. Kept beside the source for "Try another look".
+  const sampleMark = opts.htmlPath.replace(/\.html$/, ".sample.txt");
+  const sampleFigures =
+    opts.sampleFigures ??
+    (await fs.access(sampleMark).then(
+      () => true,
+      () => false
+    ));
+  if (opts.sampleFigures != null)
+    await (
+      opts.sampleFigures
+        ? fs.writeFile(sampleMark, "The user asked for invented figures.\n")
+        : fs.rm(sampleMark, { force: true })
+    ).catch(() => {});
+  const checkFacts =
+    opts.ask.genre !== "teaching" && !general && !sampleFigures;
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);
@@ -740,6 +766,7 @@ export const makeDocument = async (opts: {
         pageType
       ),
       today: opts.today,
+      sampleLabel: sampleFigures,
     });
   let prepared = await again();
   // The last attempt leaves out what still holds a number nobody gave.
@@ -929,10 +956,9 @@ export const makeDocument = async (opts: {
       : []),
     ...prepared.charts.failed.map((f) => `A chart could not be drawn: ${f}.`),
     ...(() => {
-      const notGiven = sharesNotGiven(
-        prepared.charts.shares,
-        opts.facts ?? opts.brief
-      );
+      const notGiven = sampleFigures
+        ? []
+        : sharesNotGiven(prepared.charts.shares, opts.facts ?? opts.brief);
       return notGiven.length > 0
         ? [
             `A share chart shows ${notGiven.join(", ")} as a percentage, but the request does not give ${notGiven.length === 1 ? "it" : "them"} as one. Show counts as tiles or a bar chart, not a share.`,

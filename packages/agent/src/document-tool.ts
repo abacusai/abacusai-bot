@@ -111,6 +111,10 @@ export function buildDocumentTool(
               description:
                 "True when the user asked for a guide, how-to or explainer you write from general knowledge, in any language: its general numbers (an address, a setting) stay. False for anything else, such as a document built on the user's own figures, a flyer, a letter or a report.",
             }),
+            sample_figures: Type.Boolean({
+              description:
+                'True only when the user asked you to make up the figures or use sample numbers, in any language ("make up realistic numbers", "inventa los números"): the figures you write stay, and a small line on the page says they are sample figures. False when the user gave the figures, and for a document about fake or fictional things. When unsure, ask the user before calling document. Set it again when changing such a document.',
+            }),
           }
         : {}),
       template: Type.Optional(
@@ -236,6 +240,7 @@ export function buildDocumentTool(
             kind: "doc",
             word: params.word === true || /\.docx$/i.test(outputPath),
             howTo: params.how_to === true,
+            sampleFigures: params.sample_figures === true,
           },
           { emit, childEmit, subtaskId, signal }
         );
@@ -339,6 +344,13 @@ const DOCS_SYSTEM_DESCRIPTION = [
   "client) go in the brief as blanks like [Your name]: they print as fill-in lines. Never",
   "invent a person. With no length asked, keep a report to about 6 pages. For Word, set word: true (or give an output_path ending in",
   ".docx).",
+  "",
+  "Figures: when the user gave them, use exactly those. When the user asked you to make them up",
+  "(sample or invented numbers, in any language), make them up and set sample_figures: true. When",
+  "a report, budget or plan needs figures (sales, results, costs) the user neither gave nor asked",
+  "you to invent, ask the user one short question first (their figures, or sample ones?) and call",
+  "document after they answer. A how-to keeps its general numbers (how_to), and a detail a flyer or",
+  "letter is missing is a blank, as above: neither needs the question.",
   "",
   "Use this instead of writing HTML, a docx script or a PDF yourself. To change something it",
   "made, call it again with the same output_path and the change; it edits the kept source.",

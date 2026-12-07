@@ -4591,6 +4591,7 @@ export class ServiceHost {
           slides?: number;
           word?: boolean;
           howTo?: boolean;
+          sampleFigures?: boolean;
         };
         const ask = readAsk(p.brief);
         if (p.slides != null) ask.slides = p.slides;
@@ -4609,6 +4610,9 @@ export class ServiceHost {
           ...(p.request != null ? { request: p.request } : {}),
           today: p.today,
           dropUnsupported: p.last,
+          ...(p.sampleFigures != null
+            ? { sampleFigures: p.sampleFigures }
+            : {}),
         });
         return {
           pdfPath: made.pdfPath,
