@@ -69,3 +69,23 @@ describe("what is drawn for a card", () => {
       expect(await pageToDraw(path.join(dir, name))).toBeNull();
   });
 });
+
+const { drawRequestAllowed } = await import("./thumbnails");
+describe("what a page being drawn may load", () => {
+  it("its own folder, inline data and a few font and library hosts only", () => {
+    const root = "/w/tip";
+    expect(drawRequestAllowed(root, "file:///w/tip/index.html")).toBe(true);
+    expect(drawRequestAllowed(root, "file:///w/tip/css/app.css")).toBe(true);
+    expect(drawRequestAllowed(root, "data:image/png;base64,AA")).toBe(true);
+    expect(
+      drawRequestAllowed(root, "https://fonts.gstatic.com/s/inter.woff2")
+    ).toBe(true);
+    expect(drawRequestAllowed(root, "file:///w/notes.txt")).toBe(false);
+    expect(drawRequestAllowed(root, "file:///home/me/.ssh/id_rsa")).toBe(false);
+    expect(
+      drawRequestAllowed(root, "file://attacker.example/share/a.png")
+    ).toBe(false);
+    expect(drawRequestAllowed(root, "https://example.com/x.js")).toBe(false);
+    expect(drawRequestAllowed(null, "file:///w/tip/index.html")).toBe(false);
+  });
+});

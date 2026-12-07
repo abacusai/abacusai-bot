@@ -152,8 +152,13 @@ export const listedArtifacts = (
       .map((a) => a.sessionId)
   );
   const othersBy = new Map<string, number>();
+  // Only what All would show counts as "something else": a link it found
+  // does not make the chat's script a helper.
   for (const a of rows)
-    if (!(a.kind === "file" && SCRIPT.test(a.location)))
+    if (
+      (a.kind === "file" || a.kind === "image") &&
+      !(a.kind === "file" && SCRIPT.test(a.location))
+    )
       othersBy.set(a.sessionId, (othersBy.get(a.sessionId) ?? 0) + 1);
   return rows.filter((a) => {
     if (a.kind === "link" && LOOPBACK.test(a.location))
@@ -272,7 +277,9 @@ export const chatsWithArtifacts = (
   >();
   for (const a of rows) {
     if (a.sessionId === "") continue;
-    const label = sources.get(a.id)?.label ?? "";
+    // The chat's own title: a bot's or a routine's chats are told apart.
+    const source = sources.get(a.id);
+    const label = source?.sessionLabel || source?.label || "";
     const chat = chats.get(a.sessionId) ?? {
       sessionId: a.sessionId,
       label,
