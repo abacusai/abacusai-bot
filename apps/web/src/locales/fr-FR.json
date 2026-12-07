@@ -71,6 +71,33 @@
         "bots": "From bots",
         "sessions": "From sessions"
       }
+    },
+    "gallery": {
+      "search": "Rechercher par nom ou discussion",
+      "everything": "Tout",
+      "byChat": "Par discussion",
+      "open": "Ouvrir",
+      "goChat": "Aller à sa discussion",
+      "share": "Partager une copie",
+      "save": "Enregistrer une copie…",
+      "showInFolder": "Afficher dans le dossier",
+      "more": "Plus pour {{title}}",
+      "opened": "Ouvert {{when}}",
+      "found_one": "{{count}} résultat pour « {{q}} »",
+      "found_other": "{{count}} résultats pour « {{q}} »",
+      "chips": {
+        "all": "Tout",
+        "pages": "Pages et apps",
+        "documents": "Documents",
+        "images": "Images",
+        "links": "Liens"
+      },
+      "sections": {
+        "today": "Aujourd’hui",
+        "yesterday": "Hier",
+        "thisWeek": "Plus tôt cette semaine",
+        "lastWeek": "La semaine dernière"
+      }
     }
   },
   "bots": {
@@ -4314,7 +4341,6 @@
     "approve": "Approuver",
     "artifactGone": "This file is no longer on disk.",
     "artifactPreview": "Artifact preview",
-    "artifactView": "Artifact view",
     "auto": "Auto",
     "category": "Category",
     "closePreview": "Close preview",
@@ -4347,18 +4373,13 @@
     "followWorkspace": "Follow workspace",
     "fullAccess": "Full access",
     "global": "Global",
-    "goSession": "Open as a session",
-    "grid": "Grid",
-    "items": "{{count}} éléments",
     "linkQr": "Code QR pour associer votre compte",
-    "list": "List",
     "marketplace": "Marketplace",
     "messagingDescription": "Choisissez où vos bots reçoivent et envoient des messages.",
     "messagingEnabled": "Messagerie activée",
     "noBot": "No bot",
     "nothingMatches": "Aucun résultat",
     "openBrowser": "Open browser",
-    "openFile": "Open file",
     "planned": "Planned",
     "poweredSkills": "Parcourir skills.sh",
     "reject": "Refuser",
@@ -4384,7 +4405,6 @@
     "autoReplyConfirmDescription": "Your bot will answer these chats as you. Every reply reads as if you typed it.",
     "autoReplyTurnOn": "Turn on",
     "restartSkills": "Redémarrez l'application pour charger les compétences mises à jour.",
-    "reveal": "Reveal",
     "installApp": "Installer comme app",
     "uninstallApp": "Désinstaller l'app",
     "installedApp": "Installée. Elle est maintenant dans ton menu d'apps.",
@@ -4397,12 +4417,10 @@
     "yourApps": "Vos apps",
     "olderApps": "Plus anciennes ({{count}})",
     "appInstalled": "Installée",
-    "searchArtifacts": "Search artifacts",
     "searchConnectors": "Search connecteurs",
     "searchSkills": "Search skills",
     "searchTools": "Search tools",
     "skillsDescription": "Installez des instructions réutilisables pour votre agent, globalement ou pour un espace de travail.",
-    "sort": "Sort",
     "toolsDescription": "Choisissez les outils que l'agent peut utiliser.",
     "uninstall": "Uninstall",
     "uninstallSkill": "Désinstaller la compétence",
@@ -4470,12 +4488,8 @@
       "video": "Video",
       "code": "Code",
       "image": "Image",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "name": "Nom"
+      "web": "Web",
+      "page": "Page web"
     },
     "skillImport": {
       "folder": "Import folder",

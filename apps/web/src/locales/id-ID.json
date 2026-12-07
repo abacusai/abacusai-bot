@@ -71,6 +71,33 @@
         "bots": "From bots",
         "sessions": "From sessions"
       }
+    },
+    "gallery": {
+      "search": "Cari menurut nama atau obrolan",
+      "everything": "Semuanya",
+      "byChat": "Menurut obrolan",
+      "open": "Buka",
+      "goChat": "Ke obrolannya",
+      "share": "Bagikan salinan",
+      "save": "Simpan salinan…",
+      "showInFolder": "Tampilkan di folder",
+      "more": "Lainnya untuk {{title}}",
+      "opened": "Dibuka {{when}}",
+      "found_one": "{{count}} hasil untuk “{{q}}”",
+      "found_other": "{{count}} hasil untuk “{{q}}”",
+      "chips": {
+        "all": "Semua",
+        "pages": "Halaman & aplikasi",
+        "documents": "Dokumen",
+        "images": "Gambar",
+        "links": "Tautan"
+      },
+      "sections": {
+        "today": "Hari ini",
+        "yesterday": "Kemarin",
+        "thisWeek": "Awal minggu ini",
+        "lastWeek": "Minggu lalu"
+      }
     }
   },
   "bots": {
@@ -4314,7 +4341,6 @@
     "approve": "Setujui",
     "artifactGone": "This file is no longer on disk.",
     "artifactPreview": "Artifact preview",
-    "artifactView": "Artifact view",
     "auto": "Auto",
     "category": "Category",
     "closePreview": "Close preview",
@@ -4347,18 +4373,13 @@
     "followWorkspace": "Follow workspace",
     "fullAccess": "Full access",
     "global": "Global",
-    "goSession": "Open as a session",
-    "grid": "Grid",
-    "items": "{{count}} item",
     "linkQr": "Kode QR untuk menautkan akun Anda",
-    "list": "List",
     "marketplace": "Marketplace",
     "messagingDescription": "Pilih tempat bot Anda menerima dan mengirim pesan.",
     "messagingEnabled": "Perpesanan aktif",
     "noBot": "No bot",
     "nothingMatches": "Tidak ada yang cocok",
     "openBrowser": "Open browser",
-    "openFile": "Open file",
     "planned": "Planned",
     "poweredSkills": "Jelajahi skills.sh",
     "reject": "Tolak",
@@ -4384,7 +4405,6 @@
     "autoReplyConfirmDescription": "Your bot will answer these chats as you. Every reply reads as if you typed it.",
     "autoReplyTurnOn": "Turn on",
     "restartSkills": "Mulai ulang aplikasi untuk memuat keterampilan yang diperbarui.",
-    "reveal": "Reveal",
     "installApp": "Pasang sebagai aplikasi",
     "uninstallApp": "Copot aplikasi",
     "installedApp": "Terpasang. Sekarang ada di menu aplikasimu.",
@@ -4397,12 +4417,10 @@
     "yourApps": "Aplikasi Anda",
     "olderApps": "Lebih lama ({{count}})",
     "appInstalled": "Terpasang",
-    "searchArtifacts": "Search artifacts",
     "searchConnectors": "Search konektor",
     "searchSkills": "Search skills",
     "searchTools": "Search tools",
     "skillsDescription": "Pasang instruksi yang dapat digunakan ulang oleh agen, secara global atau untuk ruang kerja tertentu.",
-    "sort": "Sort",
     "toolsDescription": "Pilih alat yang dapat digunakan agen.",
     "uninstall": "Uninstall",
     "uninstallSkill": "Copot pemasangan skill",
@@ -4470,12 +4488,8 @@
       "video": "Video",
       "code": "Code",
       "image": "Image",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "name": "Nama"
+      "web": "Web",
+      "page": "Halaman web"
     },
     "skillImport": {
       "folder": "Import folder",

@@ -71,6 +71,33 @@
         "bots": "From bots",
         "sessions": "From sessions"
       }
+    },
+    "gallery": {
+      "search": "이름이나 채팅으로 검색",
+      "everything": "전체",
+      "byChat": "채팅별",
+      "open": "열기",
+      "goChat": "해당 채팅으로 이동",
+      "share": "사본 공유",
+      "save": "사본 저장…",
+      "showInFolder": "폴더에서 보기",
+      "more": "{{title}} 더 보기",
+      "opened": "{{when}} 열람",
+      "found_one": "“{{q}}” 검색 결과 {{count}}개",
+      "found_other": "“{{q}}” 검색 결과 {{count}}개",
+      "chips": {
+        "all": "전체",
+        "pages": "페이지 및 앱",
+        "documents": "문서",
+        "images": "이미지",
+        "links": "링크"
+      },
+      "sections": {
+        "today": "오늘",
+        "yesterday": "어제",
+        "thisWeek": "이번 주 초",
+        "lastWeek": "지난주"
+      }
     }
   },
   "bots": {
@@ -4314,7 +4341,6 @@
     "approve": "승인",
     "artifactGone": "This file is no longer on disk.",
     "artifactPreview": "Artifact preview",
-    "artifactView": "Artifact view",
     "auto": "Auto",
     "category": "Category",
     "closePreview": "Close preview",
@@ -4347,18 +4373,13 @@
     "followWorkspace": "Follow workspace",
     "fullAccess": "Full access",
     "global": "전역",
-    "goSession": "Open as a session",
-    "grid": "Grid",
-    "items": "{{count}}개 항목",
     "linkQr": "계정 연결용 QR 코드",
-    "list": "List",
     "marketplace": "Marketplace",
     "messagingDescription": "봇이 메시지를 주고받을 곳을 선택하세요.",
     "messagingEnabled": "메시징 사용",
     "noBot": "No bot",
     "nothingMatches": "일치하는 항목 없음",
     "openBrowser": "Open browser",
-    "openFile": "Open file",
     "planned": "Planned",
     "poweredSkills": "skills.sh 둘러보기",
     "reject": "거부",
@@ -4384,7 +4405,6 @@
     "autoReplyConfirmDescription": "Your bot will answer these chats as you. Every reply reads as if you typed it.",
     "autoReplyTurnOn": "Turn on",
     "restartSkills": "업데이트된 스킬을 불러오려면 앱을 다시 시작하세요.",
-    "reveal": "Reveal",
     "installApp": "앱으로 설치",
     "uninstallApp": "앱 제거",
     "installedApp": "설치했어요. 이제 앱 메뉴에 있어요.",
@@ -4397,12 +4417,10 @@
     "yourApps": "내 앱",
     "olderApps": "오래된 앱 ({{count}})",
     "appInstalled": "설치됨",
-    "searchArtifacts": "Search artifacts",
     "searchConnectors": "Search 커넥터",
     "searchSkills": "Search skills",
     "searchTools": "Search tools",
     "skillsDescription": "에이전트가 재사용할 지침을 전체 또는 특정 작업 공간에 설치하세요.",
-    "sort": "Sort",
     "toolsDescription": "에이전트가 사용할 수 있는 도구를 선택하세요.",
     "uninstall": "Uninstall",
     "uninstallSkill": "스킬 제거",
@@ -4470,12 +4488,8 @@
       "video": "Video",
       "code": "Code",
       "image": "Image",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "name": "이름"
+      "web": "Web",
+      "page": "웹 페이지"
     },
     "skillImport": {
       "folder": "Import folder",

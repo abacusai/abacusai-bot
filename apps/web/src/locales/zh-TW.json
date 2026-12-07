@@ -71,6 +71,33 @@
         "bots": "來自機器人",
         "sessions": "來自工作階段"
       }
+    },
+    "gallery": {
+      "search": "依名稱或對話搜尋",
+      "everything": "全部",
+      "byChat": "依對話",
+      "open": "開啟",
+      "goChat": "前往其對話",
+      "share": "分享副本",
+      "save": "儲存副本…",
+      "showInFolder": "在資料夾中顯示",
+      "more": "{{title}} 的更多操作",
+      "opened": "{{when}}開啟過",
+      "found_one": "找到 {{count}} 項「{{q}}」",
+      "found_other": "找到 {{count}} 項「{{q}}」",
+      "chips": {
+        "all": "全部",
+        "pages": "頁面和應用程式",
+        "documents": "文件",
+        "images": "圖片",
+        "links": "連結"
+      },
+      "sections": {
+        "today": "今天",
+        "yesterday": "昨天",
+        "thisWeek": "本週稍早",
+        "lastWeek": "上週"
+      }
     }
   },
   "bots": {
@@ -4314,7 +4341,6 @@
     "approve": "核准",
     "artifactGone": "這個檔案已不在磁碟上。",
     "artifactPreview": "成果預覽",
-    "artifactView": "成果檢視",
     "auto": "自動",
     "category": "類別",
     "closePreview": "關閉預覽",
@@ -4347,18 +4373,13 @@
     "followWorkspace": "跟隨工作區",
     "fullAccess": "完整存取",
     "global": "全域",
-    "goSession": "以工作階段開啟",
-    "grid": "格狀",
-    "items": "{{count}} 個項目",
     "linkQr": "用來連結帳號的 QR 碼",
-    "list": "清單",
     "marketplace": "市集",
     "messagingDescription": "選擇你的機器人要在哪裡接收和傳送訊息。",
     "messagingEnabled": "已啟用訊息功能",
     "noBot": "沒有機器人",
     "nothingMatches": "沒有符合的項目",
     "openBrowser": "開啟瀏覽器",
-    "openFile": "開啟檔案",
     "planned": "規劃中",
     "poweredSkills": "瀏覽 skills.sh",
     "reject": "拒絕",
@@ -4384,7 +4405,6 @@
     "autoReplyConfirmDescription": "Your bot will answer these chats as you. Every reply reads as if you typed it.",
     "autoReplyTurnOn": "Turn on",
     "restartSkills": "重新啟動應用程式以載入更新後的技能。",
-    "reveal": "顯示位置",
     "installApp": "安裝為應用程式",
     "uninstallApp": "解除安裝應用程式",
     "installedApp": "已安裝，現在可以在應用程式選單中找到它。",
@@ -4397,12 +4417,10 @@
     "yourApps": "你的應用程式",
     "olderApps": "較早的 ({{count}})",
     "appInstalled": "已安裝",
-    "searchArtifacts": "搜尋成果",
     "searchConnectors": "搜尋連接器",
     "searchSkills": "搜尋技能",
     "searchTools": "搜尋工具",
     "skillsDescription": "為你的 AI 代理安裝可重複使用的指示，可全域安裝，也可依工作區安裝。",
-    "sort": "排序",
     "toolsDescription": "選擇 AI 代理可以使用哪些工具。",
     "uninstall": "解除安裝",
     "uninstallSkill": "解除安裝技能",
@@ -4470,12 +4488,8 @@
       "video": "影片",
       "code": "程式碼",
       "image": "圖片",
-      "web": "網頁"
-    },
-    "sorts": {
-      "newest": "最新優先",
-      "oldest": "最舊優先",
-      "name": "名稱"
+      "web": "網頁",
+      "page": "網頁"
     },
     "skillImport": {
       "folder": "匯入資料夾",

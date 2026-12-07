@@ -757,9 +757,10 @@
       "video",
       "code",
       "image",
-      "web"
+      "web",
+      "page"
     ],
-    "sources": ["features/artifacts/index.tsx"]
+    "sources": ["features/artifacts/thumbnail.tsx"]
   },
   {
     "prefix": "phase5.imports.",
@@ -815,6 +816,16 @@
     "sources": ["features/artifacts/index.tsx"]
   },
   {
+    "prefix": "artifacts.gallery.chips.",
+    "values": ["all", "pages", "documents", "images", "links"],
+    "sources": ["features/artifacts/index.tsx"]
+  },
+  {
+    "prefix": "artifacts.gallery.sections.",
+    "values": ["today", "yesterday", "thisWeek", "lastWeek"],
+    "sources": ["features/artifacts/index.tsx"]
+  },
+  {
     "prefix": "phase5.outcomes.",
     "values": [
       "running",
@@ -854,11 +865,6 @@
     "prefix": "phase5.skillImport.",
     "values": ["folder", "file", "zip", "github", "url"],
     "sources": ["features/library/skills-tools.tsx"]
-  },
-  {
-    "prefix": "phase5.sorts.",
-    "values": ["newest", "oldest", "name"],
-    "sources": ["features/artifacts/index.tsx"]
   },
   {
     "prefix": "phase5.start",
@@ -1417,9 +1423,6 @@
       "skillImport.zip",
       "skillImport.github",
       "skillImport.url",
-      "sorts.newest",
-      "sorts.oldest",
-      "sorts.name",
       "start",
       "states.needs-you",
       "states.running",

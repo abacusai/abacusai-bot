@@ -71,6 +71,33 @@
         "bots": "From bots",
         "sessions": "From sessions"
       }
+    },
+    "gallery": {
+      "search": "Search by name or chat",
+      "everything": "Everything",
+      "byChat": "By chat",
+      "open": "Open",
+      "goChat": "Go to its chat",
+      "share": "Share a copy",
+      "save": "Save a copy…",
+      "showInFolder": "Show in folder",
+      "more": "More for {{title}}",
+      "opened": "Opened {{when}}",
+      "found_one": "{{count}} found for “{{q}}”",
+      "found_other": "{{count}} found for “{{q}}”",
+      "chips": {
+        "all": "All",
+        "pages": "Pages & apps",
+        "documents": "Documents",
+        "images": "Images",
+        "links": "Links"
+      },
+      "sections": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "thisWeek": "Earlier this week",
+        "lastWeek": "Last week"
+      }
     }
   },
   "bots": {
@@ -4314,7 +4341,6 @@
     "approve": "Approve",
     "artifactGone": "This file is no longer on disk.",
     "artifactPreview": "Artifact preview",
-    "artifactView": "Artifact view",
     "auto": "Auto",
     "category": "Category",
     "closePreview": "Close preview",
@@ -4347,18 +4373,13 @@
     "followWorkspace": "Follow workspace",
     "fullAccess": "Full access",
     "global": "Global",
-    "goSession": "Open as a session",
-    "grid": "Grid",
-    "items": "{{count}} items",
     "linkQr": "QR code to link your account",
-    "list": "List",
     "marketplace": "Marketplace",
     "messagingDescription": "Choose where your bots receive and send messages.",
     "messagingEnabled": "Messaging enabled",
     "noBot": "No bot",
     "nothingMatches": "Nothing matches",
     "openBrowser": "Open browser",
-    "openFile": "Open file",
     "planned": "Planned",
     "poweredSkills": "Browse skills.sh",
     "reject": "Reject",
@@ -4384,7 +4405,6 @@
     "autoReplyConfirmDescription": "Your bot will answer these chats as you. Every reply reads as if you typed it.",
     "autoReplyTurnOn": "Turn on",
     "restartSkills": "Restart the app to load the updated skills.",
-    "reveal": "Reveal",
     "installApp": "Install as app",
     "uninstallApp": "Uninstall app",
     "installedApp": "Installed. It is in your apps menu now.",
@@ -4397,12 +4417,10 @@
     "yourApps": "Your apps",
     "olderApps": "Older ({{count}})",
     "appInstalled": "Installed",
-    "searchArtifacts": "Search artifacts",
     "searchConnectors": "Search connectors",
     "searchSkills": "Search skills",
     "searchTools": "Search tools",
     "skillsDescription": "Install reusable instructions for your agent, globally or for a workspace.",
-    "sort": "Sort",
     "toolsDescription": "Choose which tools the agent can use.",
     "uninstall": "Uninstall",
     "uninstallSkill": "Uninstall skill",
@@ -4470,12 +4488,8 @@
       "video": "Video",
       "code": "Code",
       "image": "Image",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "name": "Name"
+      "web": "Web",
+      "page": "Web page"
     },
     "skillImport": {
       "folder": "Import folder",

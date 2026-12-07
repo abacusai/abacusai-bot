@@ -73,6 +73,33 @@
         "bots": "Z botów",
         "sessions": "Z sesji"
       }
+    },
+    "gallery": {
+      "search": "Szukaj po nazwie lub czacie",
+      "everything": "Wszystko",
+      "byChat": "Według czatu",
+      "open": "Otwórz",
+      "goChat": "Przejdź do czatu",
+      "share": "Udostępnij kopię",
+      "save": "Zapisz kopię…",
+      "showInFolder": "Pokaż w folderze",
+      "more": "Więcej dla {{title}}",
+      "opened": "Otwarto {{when}}",
+      "found_one": "{{count}} wynik dla „{{q}}”",
+      "found_other": "Wyniki dla „{{q}}”: {{count}}",
+      "chips": {
+        "all": "Wszystko",
+        "pages": "Strony i aplikacje",
+        "documents": "Dokumenty",
+        "images": "Obrazy",
+        "links": "Linki"
+      },
+      "sections": {
+        "today": "Dzisiaj",
+        "yesterday": "Wczoraj",
+        "thisWeek": "Wcześniej w tym tygodniu",
+        "lastWeek": "W zeszłym tygodniu"
+      }
     }
   },
   "bots": {
@@ -4458,7 +4485,6 @@
     "approve": "Zatwierdź",
     "artifactGone": "Tego pliku nie ma już na dysku.",
     "artifactPreview": "Podgląd artefaktu",
-    "artifactView": "Widok artefaktu",
     "auto": "Auto",
     "category": "Kategoria",
     "closePreview": "Zamknij podgląd",
@@ -4491,18 +4517,13 @@
     "followWorkspace": "Zgodnie z obszarem roboczym",
     "fullAccess": "Pełny dostęp",
     "global": "Globalnie",
-    "goSession": "Otwórz jako sesję",
-    "grid": "Siatka",
-    "items": "Elementy: {{count}}",
     "linkQr": "Kod QR do połączenia konta",
-    "list": "Lista",
     "marketplace": "Marketplace",
     "messagingDescription": "Wybierz, gdzie twoje boty odbierają i wysyłają wiadomości.",
     "messagingEnabled": "Wiadomości włączone",
     "noBot": "Brak bota",
     "nothingMatches": "Brak wyników",
     "openBrowser": "Otwórz przeglądarkę",
-    "openFile": "Otwórz plik",
     "planned": "Planowane",
     "poweredSkills": "Przeglądaj skills.sh",
     "reject": "Odrzuć",
@@ -4532,7 +4553,6 @@
     "autoReplyConfirmDescription": "Twój bot będzie odpowiadać na te czaty w twoim imieniu. Każda odpowiedź będzie wyglądać, jakbyś napisał ją sam.",
     "autoReplyTurnOn": "Włącz",
     "restartSkills": "Uruchom aplikację ponownie, aby wczytać zaktualizowane umiejętności.",
-    "reveal": "Pokaż",
     "installApp": "Zainstaluj jako aplikację",
     "uninstallApp": "Odinstaluj aplikację",
     "installedApp": "Zainstalowano. Jest teraz w menu aplikacji.",
@@ -4545,12 +4565,10 @@
     "yourApps": "Twoje aplikacje",
     "olderApps": "Starsze ({{count}})",
     "appInstalled": "Zainstalowana",
-    "searchArtifacts": "Szukaj artefaktów",
     "searchConnectors": "Szukaj konektorów",
     "searchSkills": "Szukaj umiejętności",
     "searchTools": "Szukaj narzędzi",
     "skillsDescription": "Instaluj instrukcje wielokrotnego użytku dla agenta – globalnie lub dla obszaru roboczego.",
-    "sort": "Sortuj",
     "toolsDescription": "Wybierz, z których narzędzi może korzystać agent.",
     "uninstall": "Odinstaluj",
     "uninstallSkill": "Odinstaluj umiejętność",
@@ -4618,12 +4636,8 @@
       "video": "Wideo",
       "code": "Kod",
       "image": "Obraz",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Od najnowszych",
-      "oldest": "Od najstarszych",
-      "name": "Nazwa"
+      "web": "Web",
+      "page": "Strona internetowa"
     },
     "skillImport": {
       "folder": "Importuj folder",

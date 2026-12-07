@@ -71,6 +71,33 @@
         "bots": "From bots",
         "sessions": "From sessions"
       }
+    },
+    "gallery": {
+      "search": "名前またはチャットで検索",
+      "everything": "すべて",
+      "byChat": "チャット別",
+      "open": "開く",
+      "goChat": "チャットへ移動",
+      "share": "コピーを共有",
+      "save": "コピーを保存…",
+      "showInFolder": "フォルダで表示",
+      "more": "{{title}} のその他の操作",
+      "opened": "{{when}}に開きました",
+      "found_one": "「{{q}}」の検索結果 {{count}} 件",
+      "found_other": "「{{q}}」の検索結果 {{count}} 件",
+      "chips": {
+        "all": "すべて",
+        "pages": "ページとアプリ",
+        "documents": "ドキュメント",
+        "images": "画像",
+        "links": "リンク"
+      },
+      "sections": {
+        "today": "今日",
+        "yesterday": "昨日",
+        "thisWeek": "今週の前半",
+        "lastWeek": "先週"
+      }
     }
   },
   "bots": {
@@ -4314,7 +4341,6 @@
     "approve": "承認",
     "artifactGone": "This file is no longer on disk.",
     "artifactPreview": "Artifact preview",
-    "artifactView": "Artifact view",
     "auto": "Auto",
     "category": "Category",
     "closePreview": "Close preview",
@@ -4347,18 +4373,13 @@
     "followWorkspace": "Follow workspace",
     "fullAccess": "Full access",
     "global": "グローバル",
-    "goSession": "Open as a session",
-    "grid": "Grid",
-    "items": "{{count}} 件",
     "linkQr": "アカウント連携用QRコード",
-    "list": "List",
     "marketplace": "Marketplace",
     "messagingDescription": "ボットがメッセージを送受信する場所を選びます。",
     "messagingEnabled": "メッセージングを有効にする",
     "noBot": "No bot",
     "nothingMatches": "一致するものがありません",
     "openBrowser": "Open browser",
-    "openFile": "Open file",
     "planned": "Planned",
     "poweredSkills": "skills.shを見る",
     "reject": "拒否",
@@ -4384,7 +4405,6 @@
     "autoReplyConfirmDescription": "Your bot will answer these chats as you. Every reply reads as if you typed it.",
     "autoReplyTurnOn": "Turn on",
     "restartSkills": "更新されたスキルを読み込むにはアプリを再起動してください。",
-    "reveal": "Reveal",
     "installApp": "アプリとしてインストール",
     "uninstallApp": "アプリをアンインストール",
     "installedApp": "インストールしました。アプリメニューから開けます。",
@@ -4397,12 +4417,10 @@
     "yourApps": "あなたのアプリ",
     "olderApps": "古いもの ({{count}})",
     "appInstalled": "インストール済み",
-    "searchArtifacts": "Search artifacts",
     "searchConnectors": "Search コネクタ",
     "searchSkills": "Search skills",
     "searchTools": "Search tools",
     "skillsDescription": "エージェントが再利用できる指示を、全体またはワークスペースにインストールします。",
-    "sort": "Sort",
     "toolsDescription": "エージェントが使用できるツールを選びます。",
     "uninstall": "Uninstall",
     "uninstallSkill": "スキルをアンインストール",
@@ -4470,12 +4488,8 @@
       "video": "Video",
       "code": "Code",
       "image": "Image",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "name": "名前"
+      "web": "Web",
+      "page": "ウェブページ"
     },
     "skillImport": {
       "folder": "Import folder",

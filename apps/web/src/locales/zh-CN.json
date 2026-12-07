@@ -71,6 +71,33 @@
         "bots": "来自机器人",
         "sessions": "来自会话"
       }
+    },
+    "gallery": {
+      "search": "按名称或对话搜索",
+      "everything": "全部",
+      "byChat": "按对话",
+      "open": "打开",
+      "goChat": "前往其对话",
+      "share": "分享副本",
+      "save": "保存副本…",
+      "showInFolder": "在文件夹中显示",
+      "more": "{{title}} 的更多操作",
+      "opened": "{{when}}打开过",
+      "found_one": "找到 {{count}} 项“{{q}}”",
+      "found_other": "找到 {{count}} 项“{{q}}”",
+      "chips": {
+        "all": "全部",
+        "pages": "页面和应用",
+        "documents": "文档",
+        "images": "图片",
+        "links": "链接"
+      },
+      "sections": {
+        "today": "今天",
+        "yesterday": "昨天",
+        "thisWeek": "本周早些时候",
+        "lastWeek": "上周"
+      }
     }
   },
   "bots": {
@@ -4314,7 +4341,6 @@
     "approve": "批准",
     "artifactGone": "此文件已不在磁盘上。",
     "artifactPreview": "成果预览",
-    "artifactView": "成果视图",
     "auto": "自动",
     "category": "类别",
     "closePreview": "关闭预览",
@@ -4347,18 +4373,13 @@
     "followWorkspace": "跟随工作区",
     "fullAccess": "完全访问",
     "global": "全局",
-    "goSession": "作为会话打开",
-    "grid": "网格",
-    "items": "{{count}} 项",
     "linkQr": "用于关联你账号的 QR 码",
-    "list": "列表",
     "marketplace": "市场",
     "messagingDescription": "选择你的机器人在哪里接收和发送消息。",
     "messagingEnabled": "已启用消息功能",
     "noBot": "无机器人",
     "nothingMatches": "没有匹配项",
     "openBrowser": "打开浏览器",
-    "openFile": "打开文件",
     "planned": "计划中",
     "poweredSkills": "浏览 skills.sh",
     "reject": "拒绝",
@@ -4384,7 +4405,6 @@
     "autoReplyConfirmDescription": "Your bot will answer these chats as you. Every reply reads as if you typed it.",
     "autoReplyTurnOn": "Turn on",
     "restartSkills": "重启应用以加载更新后的技能。",
-    "reveal": "显示位置",
     "installApp": "安装为应用",
     "uninstallApp": "卸载应用",
     "installedApp": "已安装，现在可以在应用菜单中找到它。",
@@ -4397,12 +4417,10 @@
     "yourApps": "你的应用",
     "olderApps": "较早的 ({{count}})",
     "appInstalled": "已安装",
-    "searchArtifacts": "搜索成果",
     "searchConnectors": "搜索连接器",
     "searchSkills": "搜索技能",
     "searchTools": "搜索工具",
     "skillsDescription": "为你的智能体安装可复用的指令，可全局安装，也可按工作区安装。",
-    "sort": "排序",
     "toolsDescription": "选择智能体可以使用哪些工具。",
     "uninstall": "卸载",
     "uninstallSkill": "卸载技能",
@@ -4470,12 +4488,8 @@
       "video": "视频",
       "code": "代码",
       "image": "图片",
-      "web": "网页"
-    },
-    "sorts": {
-      "newest": "最新优先",
-      "oldest": "最早优先",
-      "name": "名称"
+      "web": "网页",
+      "page": "网页"
     },
     "skillImport": {
       "folder": "导入文件夹",

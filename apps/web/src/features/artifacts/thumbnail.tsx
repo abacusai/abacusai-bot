@@ -1,18 +1,77 @@
 import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
 import { useQuery } from "@tanstack/react-query";
-import { Image, File, Link } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  AppWindow,
+  File,
+  FileSpreadsheet,
+  FileText,
+  Image,
+  Link,
+  Presentation,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useTranslation } from "react-i18next";
 
+import { IS_ELECTRON } from "#renderer/lib/platform";
 import { useAppContext } from "#renderer/lib/use-app-context";
 
-import { dirname } from "./data";
-export const ArtifactThumbnail = ({ artifact }: { artifact: ArtifactRow }) => {
+import { dirname, formatForArtifact } from "./data";
+
+/** A format's glyph and tint, for the badge and for a card with no picture. */
+const LOOK: Record<string, { Icon: ComponentType; tint: string }> = {
+  page: { Icon: AppWindow, tint: "oklch(0.55 0.15 250)" },
+  pdf: { Icon: FileText, tint: "oklch(0.55 0.19 25)" },
+  word: { Icon: FileText, tint: "oklch(0.5 0.15 260)" },
+  slides: { Icon: Presentation, tint: "oklch(0.6 0.16 55)" },
+  spreadsheet: { Icon: FileSpreadsheet, tint: "oklch(0.55 0.14 150)" },
+  image: { Icon: Image, tint: "oklch(0.55 0.15 300)" },
+  web: { Icon: Link, tint: "oklch(0.5 0.02 260)" },
+};
+const lookOf = (format: string) =>
+  LOOK[format] ?? { Icon: File, tint: "oklch(0.55 0.02 260)" };
+
+/** What main can draw: a web page, or a document or deck the app printed. */
+const DRAWN = /\.(html?|pdf|pptx|docx)$/i;
+
+/** The small type badge: a tinted glyph and a plain word. */
+export const ArtifactBadge = ({ artifact }: { artifact: ArtifactRow }) => {
+  const { t } = useTranslation();
+  const format = formatForArtifact(artifact);
+  const { Icon, tint } = lookOf(format);
+  return (
+    <span
+      data-slot="artifact-badge"
+      className="bg-background/95 text-foreground inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium shadow-xs"
+    >
+      <span aria-hidden style={{ color: tint }} className="[&_svg]:size-3.5">
+        <Icon />
+      </span>
+      {t(`phase5.formats.${format}`)}
+    </span>
+  );
+};
+
+/**
+ * A card's picture (16:10): an image as it is, a page or a printed document
+ * as main draws it (files.thumbnail), else its tinted glyph. Asked for only
+ * once the card is near the screen.
+ */
+export const ArtifactThumbnail = ({
+  artifact,
+  className = "aspect-[16/10] w-full",
+}: {
+  artifact: ArtifactRow;
+  className?: string;
+}) => {
   const { transport } = useAppContext();
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
+  const isImage = artifact.kind === "image";
+  const drawn =
+    IS_ELECTRON && artifact.kind === "file" && DRAWN.test(artifact.location);
   useEffect(() => {
     const element = ref.current;
-    if (!element || artifact.kind !== "image") return;
+    if (!element || (!isImage && !drawn)) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -24,38 +83,50 @@ export const ArtifactThumbnail = ({ artifact }: { artifact: ArtifactRow }) => {
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [artifact.kind]);
+  }, [isImage, drawn]);
+  const input = {
+    filePath: artifact.location,
+    hostRoot: dirname(artifact.location),
+  };
   const image = useQuery({
-    ...transport.orpc.files.readImageAsDataUrl.queryOptions({
-      input: {
-        filePath: artifact.location,
-        hostRoot: dirname(artifact.location),
-      },
-    }),
-    enabled: near && artifact.kind === "image",
+    ...transport.orpc.files.readImageAsDataUrl.queryOptions({ input }),
+    enabled: near && isImage,
     staleTime: 300000,
     retry: false,
   });
+  const picture = useQuery({
+    // A changed file is a new picture: its time is in the key.
+    ...transport.orpc.files.thumbnail.queryOptions({ input }),
+    queryKey: ["artifact-thumbnail", artifact.location, artifact.updatedAt],
+    enabled: near && drawn,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const src = isImage ? image.data?.dataUrl : picture.data?.dataUrl;
+  const { Icon, tint } = lookOf(formatForArtifact(artifact));
   return (
     <div
       ref={ref}
       data-artifact-thumbnail={artifact.kind}
       data-requested={near ? "true" : "false"}
-      className="bg-muted flex h-24 w-full items-center justify-center overflow-hidden"
+      className={`bg-muted flex items-center justify-center overflow-hidden ${className}`}
+      style={
+        src
+          ? undefined
+          : { background: `color-mix(in oklch, ${tint} 12%, var(--muted))` }
+      }
     >
-      {image.data ? (
+      {src ? (
         <img
-          src={image.data.dataUrl}
+          src={src}
           alt=""
           loading="lazy"
-          className="size-full object-cover"
+          className="size-full object-cover object-top"
         />
-      ) : artifact.kind === "image" ? (
-        <Image aria-hidden />
-      ) : artifact.kind === "link" ? (
-        <Link aria-hidden />
       ) : (
-        <File aria-hidden />
+        <span aria-hidden style={{ color: tint }} className="[&_svg]:size-7">
+          <Icon />
+        </span>
       )}
     </div>
   );
