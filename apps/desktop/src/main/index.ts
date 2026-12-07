@@ -1472,6 +1472,23 @@ const openLocalPath = async (filePath: string): Promise<OpenFilePathResult> => {
  */
 const appOperations: AppOperations = {
   ...nodeFileOperations,
+  async artifactThumbnail(args) {
+    if (!args?.filePath || !args?.hostRoot)
+      return { success: false, error: "filePath and hostRoot are required" };
+    try {
+      const { artifactThumbnail } =
+        await import("./services/artifact-apps/thumbnails");
+      return {
+        success: true,
+        dataUrl: await artifactThumbnail(args.filePath, args.hostRoot),
+      };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  },
   async relookDocument(path, look, design) {
     const { relookDocument } =
       await import("./services/agent-tools/docs-system/relook");
