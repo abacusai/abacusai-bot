@@ -49,46 +49,6 @@ export const sourceFor = (
     ...(session ? { session } : {}),
   };
 };
-export interface ArtifactFilter {
-  q?: string;
-  type?: string;
-  from?: string;
-  sort?: string;
-}
-export const filterArtifacts = (
-  rows: readonly ArtifactRow[],
-  sources: ReadonlyMap<string, ArtifactSource>,
-  search: ArtifactFilter
-): ArtifactRow[] =>
-  rows
-    .filter((a) => {
-      const s = sources.get(a.id);
-      if (search.type && a.kind !== search.type) return false;
-      if (search.from === "routines" && s?.routine == null) return false;
-      if (
-        search.from?.startsWith("bot:") &&
-        !s?.botIds.includes(search.from.slice(4))
-      )
-        return false;
-      if (
-        search.from?.startsWith("workspace:") &&
-        a.workspaceId !== search.from.slice(10)
-      )
-        return false;
-      return (
-        !search.q ||
-        foldSearch(
-          [a.title, a.location, s?.sessionLabel, s?.label].join(" ")
-        ).includes(foldSearch(search.q))
-      );
-    })
-    .toSorted((a, b) =>
-      search.sort === "name"
-        ? a.title.localeCompare(b.title, undefined, { numeric: true })
-        : search.sort === "oldest"
-          ? a.updatedAt.localeCompare(b.updatedAt)
-          : b.updatedAt.localeCompare(a.updatedAt)
-    );
 export const dirname = (path: string): string => {
   const index = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return index <= 0 ? path.slice(0, 1) : path.slice(0, index);
@@ -157,28 +117,6 @@ export const artifactTarget = (
   source: ArtifactSource,
   sessionId: string
 ): ChatTarget | null => chatTarget(source.session, sessionId);
-/** Local calendar dates, including daylight-saving boundaries. */
-export const artifactDay = (date: string): string => {
-  const value = new Date(date);
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-};
-export type ArtifactListEntry =
-  | { artifact: ArtifactRow }
-  | { day: string; date: string };
-export const artifactListEntries = (
-  rows: readonly ArtifactRow[],
-  grouped: boolean
-): ArtifactListEntry[] => {
-  let previous: string | undefined;
-  return rows.flatMap((artifact) => {
-    const day = artifactDay(artifact.updatedAt);
-    const heading =
-      grouped && day !== previous ? [{ day, date: artifact.updatedAt }] : [];
-    previous = day;
-    return [...heading, { artifact }];
-  });
-};
-
 /** The chips above the grid; links (found, not made) are never in All. */
 export type ArtifactShow = "pages" | "documents" | "images" | "links";
 
