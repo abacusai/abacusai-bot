@@ -50,7 +50,7 @@ const TIMEOUT_GUIDANCE = [
   "",
   "A call with no timeout gets 120 seconds, and is killed at it. Set timeout (in seconds, up to",
   "600) for anything that legitimately takes longer. Installs and scaffolds (npm/pnpm/yarn",
-  "install, npx, create-next-app, pip install, cargo build, git clone, docker build, winget,",
+  "install, npx create-…, create-next-app, pip install, cargo build, git clone, docker build, winget,",
   "composer, apt) are given 1800 automatically; you do not need to ask for it, and you should",
   "not background them: the next step needs the files they write.",
 ].join("\n");

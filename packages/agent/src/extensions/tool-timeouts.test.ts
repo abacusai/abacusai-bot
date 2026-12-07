@@ -57,6 +57,44 @@ describe("stamping a deadline", () => {
     }
   });
 
+  // A builder's `npx playwright screenshot` that never returned sat for
+  // minutes: anything run through npx had the install budget.
+  it("gives a package runner the install budget only when it installs or scaffolds", async () => {
+    const pi = withTimeouts();
+    const budgets: Record<string, number> = {
+      "npx -y create-vite@latest site -- --template vanilla": 1800,
+      "pnpm dlx create-astro my-site": 1800,
+      "bunx @vue/create-app": 1800,
+      "npx degit user/template site": 1800,
+      "npx playwright install chromium": 1800,
+      "yarn dlx puppeteer browsers install chrome": 1800,
+      "npm create vite@latest site": 1800,
+      "npx sv create app": 1800,
+      "npx nuxi@latest init app": 1800,
+      "npx -p @angular/cli ng new app": 1800,
+      "npx shadcn@latest add button": 1800,
+      "npx giget gh:owner/template app": 1800,
+      "npx.cmd create-vite app": 1800,
+      "bun x create-vite app": 1800,
+      "npm init vite app": 1800,
+      "npx playwright screenshot http://localhost:3000 shot.png": 120,
+      "npx --yes serve -l 4000 site": 120,
+      "pnpm dlx http-server dist": 120,
+      "npx tsc --noEmit": 120,
+      "npm exec eslint .": 120,
+      "bunx prettier --check .": 120,
+      "npx serve -l 4000 site > install.log": 120,
+      "npx tsx install.ts": 120,
+      "npm init -y": 120,
+      "node -e \"require('puppeteer').launch()\"": 120,
+    };
+    for (const [command, seconds] of Object.entries(budgets)) {
+      const event = bashCall({ command });
+      await pi.fire("tool_call", event);
+      expect([command, event.input.timeout]).toEqual([command, seconds]);
+    }
+  });
+
   it("lets an explicit budget on an install reach the install ceiling, and no further", async () => {
     const pi = withTimeouts();
     const event = bashCall({ command: "pip install torch", timeout: 9_999 });

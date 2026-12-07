@@ -89,13 +89,32 @@ const MAX_STAMPED_SECONDS = 600;
 const INSTALL_SECONDS = 1_800;
 
 /**
+ * A package runner, fetching the package first if it must (`npx.cmd` on
+ * Windows), and its flags, up to the package's name.
+ */
+const RUNNER = String.raw`\b(?:npx|pnpx|bunx|bun\s+x|(?:pnpm|yarn)\s+dlx|npm\s+exec)(?:\.cmd|\.exe)?(?:\s+-\S+)*\s+(?:@[\w.-]+\/)?`;
+/** A word that ends there: `install`, never `install.ts` or `install.log`. */
+const WORD_END = String.raw`(?=\s|$|[;&|)])`;
+
+/**
  * Commands that fetch a dependency tree or run an installer: for these, slow
  * IS the normal outcome, and they can go quiet for minutes while they work,
  * so neither their output nor its absence says whether they are stuck. Not
- * backgrounded, because the next step needs their files.
+ * backgrounded, because the next step needs their files. A package runner
+ * counts by what it is asked to do, not by being a runner: a scaffolder
+ * (`create-*`, a template cloner) or a subcommand that makes, adds or
+ * installs (`sv create`, `ng new`, `shadcn add`, `playwright install`). A
+ * tool run through it (a screenshot, a server, a linter) is an ordinary
+ * command, and one that never ends is stopped at the ordinary budget.
  */
-const SLOW_COMMAND_PATTERN =
-  /\b(?:npm|pnpm|yarn|bun)\s+(?:i|add|install|ci|dlx|create)\b|\bnpx\b|\bcreate-(?:next|react|vite|expo|remix|t3)-app\b|\bpip3?\s+install\b|\buv\s+(?:pip\s+)?(?:install|sync)\b|\bpoetry\s+(?:install|add)\b|\bcargo\s+(?:build|install|fetch)\b|\bgo\s+(?:get|mod\s+download)\b|\bbundle\s+install\b|\bbrew\s+install\b|\bgit\s+clone\b|\bdocker\s+(?:build|pull)\b|\bwinget\s+(?:install|upgrade)\b|\bchoco\s+(?:install|upgrade)\b|\bscoop\s+install\b|\bcomposer\s+(?:install|require|create-project|update)\b|\b(?:apt|apt-get|dnf|yum)\s+install\b/;
+const SLOW_COMMAND_PATTERN = new RegExp(
+  String.raw`\b(?:npm|pnpm|yarn|bun)\s+(?:i|add|install|ci|create)${WORD_END}|` +
+    String.raw`\b(?:npm|pnpm|yarn|bun)\s+init\s+(?!-)\S|` +
+    String.raw`${RUNNER}(?:create(?:-[\w.-]+)?|degit|giget|tiged)(?:@\S+)?${WORD_END}|` +
+    String.raw`${RUNNER}[\w.-]+(?:@\S+)?(?:\s+(?!-)\S+)?\s+(?:create|init|new|add|install)${WORD_END}|` +
+    String.raw`\bcreate-(?:next|react|vite|expo|remix|t3)-app\b|` +
+    String.raw`\bpip3?\s+install\b|\buv\s+(?:pip\s+)?(?:install|sync)\b|\bpoetry\s+(?:install|add)\b|\bcargo\s+(?:build|install|fetch)\b|\bgo\s+(?:get|mod\s+download)\b|\bbundle\s+install\b|\bbrew\s+install\b|\bgit\s+clone\b|\bdocker\s+(?:build|pull)\b|\bwinget\s+(?:install|upgrade)\b|\bchoco\s+(?:install|upgrade)\b|\bscoop\s+install\b|\bcomposer\s+(?:install|require|create-project|update)\b|\b(?:apt|apt-get|dnf|yum)\s+install\b`
+);
 
 /** What a bash call gets when it names no timeout, and the most it may ask for. */
 function bashBudget(command: string): { seconds: number; ceiling: number } {
