@@ -214,7 +214,7 @@ const briefFileFor = (sourcePath: string): string =>
  * table and a summary printed on two even at the smallest type (live, 7 Dec).
  */
 const pageBudget = (pages: number): string =>
-  `Plan the content for ${pages === 1 ? "that one A4 page" : `those ${pages} A4 pages`} before writing: a page holds about 450 words of plain text, and each table, chart or row of tiles takes the room of about 120 of them.`;
+  `Plan the content for ${pages === 1 ? "that one A4 page" : `those ${pages} A4 pages`} before writing: a page holds about 450 words of plain text, and each table, chart or row of tiles takes the room of about 120 of them`;
 
 export const pageAsk = (
   brief: string,

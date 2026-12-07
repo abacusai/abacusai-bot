@@ -827,22 +827,30 @@ export const makeDocument = async (opts: {
             })
           : [];
     };
+    // Pages over the count asked (0 with none asked): of equal tries, the one
+    // nearest the ask wins; an under-count try is not preferred.
+    const overBy = (): number =>
+      opts.kind === "doc" && opts.ask.pagesAsked != null
+        ? Math.max(0, pages.length - opts.ask.pagesAsked)
+        : 0;
     let best: {
       count: number;
+      /** Pages over the count asked. */
       pages: number;
       fit: number;
       relief: number;
     } | null = null;
     for (;;) {
       await printOnce();
-      // Fewest problems, then fewest pages: every try of a one-page ask that
-      // still spills has the same one problem, and the first (largest) won.
+      // Fewest problems, then fewest pages over the ask: every try of a
+      // one-page ask that still spills has the same one problem, and the
+      // first (largest) won.
       if (
         best == null ||
         issues.length < best.count ||
-        (issues.length === best.count && pages.length < best.pages)
+        (issues.length === best.count && overBy() < best.pages)
       )
-        best = { count: issues.length, pages: pages.length, fit, relief };
+        best = { count: issues.length, pages: overBy(), fit, relief };
       // Over the pages asked for ("a one page report" printed 2): shrink
       // to fit, as a résumé does.
       const overAsked =
@@ -882,7 +890,7 @@ export const makeDocument = async (opts: {
     if (
       best != null &&
       (issues.length > best.count ||
-        (issues.length === best.count && pages.length > best.pages))
+        (issues.length === best.count && overBy() > best.pages))
     ) {
       fit = best.fit;
       relief = best.relief;
