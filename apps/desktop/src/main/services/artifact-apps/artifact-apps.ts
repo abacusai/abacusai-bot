@@ -2155,5 +2155,10 @@ export const openInstalledAppWindow = (
     flushAllStores();
     if (windows.size === 0) deps.onAllClosed();
   });
+  // The page closed itself (window.close()): its window goes too, else it
+  // stays empty and opening the app again shows that blank window.
+  contents.once("destroyed", () => {
+    if (!window.isDestroyed()) window.close();
+  });
   return true;
 };
