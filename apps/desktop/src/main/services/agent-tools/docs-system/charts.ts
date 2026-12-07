@@ -79,6 +79,7 @@ export function drawCharts(doc: Document): {
     rulerText.setAttribute("font-weight", String(weight));
     rulerText.textContent = text;
     const w = rulerText.getComputedTextLength();
+    rulerText.textContent = "";
     return w > 0 || text === "" ? w * 1.02 : text.length * size * 0.62;
   };
   const SUBS = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₙₜ";
@@ -357,12 +358,14 @@ export function drawCharts(doc: Document): {
           throw new Error(
             "every value in data-values must be one of the brief's numbers, not a word; leave the chart out if there are no numbers"
           );
-        const suffix = fig.getAttribute("data-suffix") || "";
-        // The same unit given before and after ("€3400 €"): written once,
-        // after the number.
+        // The same unit given before and after ("€3400 €"): once. A unit
+        // set apart after the number (" €") is the language's way; else it
+        // stays in front ("£171,900").
         const given = fig.getAttribute("data-prefix") || "";
-        const prefix =
-          given.trim() !== "" && given.trim() === suffix.trim() ? "" : given;
+        const after = fig.getAttribute("data-suffix") || "";
+        const twice = given.trim() !== "" && given.trim() === after.trim();
+        const prefix = twice && /^\s/.test(after) ? "" : given;
+        const suffix = twice && prefix !== "" ? "" : after;
         if (values.length < 3) {
           asNumbers(
             fig,
@@ -415,7 +418,11 @@ export function drawCharts(doc: Document): {
         const rows = stagger ? rows0 * 2 : rows0;
         // Label lines past the first add to the chart, not to the bars' room
         // (live hi: four-line labels left the bars a few pixels tall).
-        H += (rows - 1) * font * 1.2;
+        // Up to the height a printed chart may take (system.css: 95 mm ×
+        // --chart-fit): past it the whole chart would print shrunk.
+        H = onSlide
+          ? H + (rows - 1) * font * 1.2
+          : Math.min(H + (rows - 1) * font * 1.2, Math.max(H, 355 * chartFit));
         const bottom = font * (1 + 1.2 * rows);
         const max = Math.max(...values.map((v) => Number(v[1])), 0) || 1;
         const band = W / values.length;
@@ -774,12 +781,14 @@ export function drawCharts(doc: Document): {
             "growth needs data-start, data-rate (per cent a period) and data-periods (1 to 60)"
           );
         const unit = fig.getAttribute("data-period") || "month";
-        const suffix = fig.getAttribute("data-suffix") || "";
-        // The same unit given before and after ("€3400 €"): written once,
-        // after the number.
+        // The same unit given before and after ("€3400 €"): once. A unit
+        // set apart after the number (" €") is the language's way; else it
+        // stays in front ("£171,900").
         const given = fig.getAttribute("data-prefix") || "";
-        const prefix =
-          given.trim() !== "" && given.trim() === suffix.trim() ? "" : given;
+        const after = fig.getAttribute("data-suffix") || "";
+        const twice = given.trim() !== "" && given.trim() === after.trim();
+        const prefix = twice && /^\s/.test(after) ? "" : given;
+        const suffix = twice && prefix !== "" ? "" : after;
         const series = Array.from(
           { length: periods + 1 },
           (_, i) => start * (1 + rate / 100) ** i
