@@ -6070,10 +6070,6 @@
     }
   },
   "featureIntro": {
-    "servers": {
-      "starter": "Cek sisa ruang disk di serverku",
-      "title": "Baru: agen kini bisa bekerja di server milikmu lewat SSH"
-    },
     "tryIt": "Coba"
   }
 }
