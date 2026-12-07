@@ -876,7 +876,16 @@ export async function runDocsSystemTool(
       : `${path.basename(o.outputPath)} already belongs to another chat and was not changed: this is a new file, ${path.basename(outputPath)}.\n`;
   return {
     content: [
-      { type: "text", text: renamed + docsSystemResultText(made, o.kind) },
+      {
+        type: "text",
+        text:
+          renamed +
+          docsSystemResultText(
+            made,
+            o.kind,
+            (context.requestSources?.().user ?? []).join("\n")
+          ),
+      },
     ],
     details: {
       turns: made.turns,
@@ -894,9 +903,20 @@ export async function runDocsSystemTool(
  */
 export const docsSystemResultText = (
   r: DocsSystemResult,
-  kind: "doc" | "deck"
+  kind: "doc" | "deck",
+  /** The user's own messages: a wrong weekday they wrote is theirs to settle. */
+  userWords = ""
 ): string => {
   const m = r.made!;
+  const flat = (text: string) => text.toLowerCase().replace(/\s+/g, " ");
+  const said = flat(userWords);
+  // "Saturday 20 December → Sunday": the left side as the user wrote it.
+  const theirs = (fix: string) => {
+    const wrote = fix.split(" → ")[0]?.trim() ?? "";
+    return wrote.length > 0 && said.includes(flat(wrote));
+  };
+  const userWeekdays = (m.weekdaysFixed ?? []).filter(theirs);
+  const appWeekdays = (m.weekdaysFixed ?? []).filter((fix) => !theirs(fix));
   const unit = kind === "deck" ? "slides" : "pages";
   const lines = [
     `${r.edited ? "Changed and printed again" : "Made"}: ${m.pages} ${unit}.`,
@@ -913,9 +933,15 @@ export const docsSystemResultText = (
       : []),
     // Weekdays are the app's to get right: corrected, and said, so the reply
     // does not repeat the wrong ones (a rota printed 2025's calendar).
-    ...((m.weekdaysFixed ?? []).length > 0
+    ...(appWeekdays.length > 0
       ? [
-          `Weekdays corrected by the app from their dates: ${m.weekdaysFixed!.slice(0, 12).join("; ")}. Use these weekdays in your reply.`,
+          `Weekdays corrected by the app from their dates: ${appWeekdays.slice(0, 12).join("; ")}. Use these weekdays in your reply.`,
+        ]
+      : []),
+    // The user's own day and date disagree: only they know which is meant.
+    ...(userWeekdays.length > 0
+      ? [
+          `The user's own day and date do not match: ${userWeekdays.slice(0, 6).join("; ")} (the weekday after the arrow is the date's real one, and the page shows it for now). Ask the user in one short question which is right, the day or the date, and change the document after they answer. Do not say the date is right or that you kept their day.`,
         ]
       : []),
     // A chart of two values is not drawn (it only repeats them): said, so a
