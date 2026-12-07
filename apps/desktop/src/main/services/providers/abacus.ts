@@ -735,9 +735,6 @@ export const requestAbacusAccount = async (
           ABACUS_ACCOUNT_FOCI.find((focus) => focus === body.focus) ?? null,
         onboarding_offer: body.onboarding_offer === true,
         share_artifact: body.share_artifact === true,
-        // ABACUSAI_BOT_SERVERS=1 turns it on for local tests.
-        servers:
-          body.servers === true || process.env.ABACUSAI_BOT_SERVERS === "1",
         feature_intro:
           typeof body.feature_intro === "string" &&
           /^[a-z_]{1,40}$/.test(body.feature_intro)

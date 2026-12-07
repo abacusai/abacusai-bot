@@ -384,7 +384,7 @@ export interface McpAgentToolsServerOptions {
   routineDelivery?: () => boolean;
   /** Phone fixes of what the GitHub watcher found are on (`github_fix` is listed). */
   githubFixOffered?: () => boolean;
-  /** ServiceHost.serversEnabled: the one switch for the server_* tools. */
+  /** The server_* tools are listed: on in the desktop app, off on the hosted computer. */
   serversEnabled?: (sessionId: string) => boolean;
   /**
    * Installs a page (path or local URL) as an app and opens its window, as

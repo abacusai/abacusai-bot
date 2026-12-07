@@ -20,7 +20,6 @@ import { usePrefs, useUpdatePrefs } from "#renderer/data/db/prefs";
 import { optimistic, useMutation } from "#renderer/data/query-client";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showFailure, showInfo } from "#renderer/lib/toast";
-import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import { Input } from "#renderer/ui/input";
@@ -29,7 +28,6 @@ import { NativeSelect, NativeSelectOption } from "#renderer/ui/native-select";
 import { GithubSettings } from "./github";
 export const EnvironmentPage = () => {
   const { t } = useTranslation();
-  const account = useAccount();
   const { transport } = useAppContext();
   const cache = useQueryClient();
   const query = useQuery(
@@ -179,16 +177,15 @@ export const EnvironmentPage = () => {
           </StatePill>
         </SettingRow>
       </GroupCard>
-      {IS_ELECTRON && <ServersSettings on={account.data?.servers === true} />}
+      {IS_ELECTRON && <ServersSettings />}
       <GithubSettings />
     </AreaPage>
   );
 };
 /**
- * The servers the agent may work on over SSH; added from a chat's form. With
- * the feature off it shows only while some are saved, so they can be removed.
+ * The servers the agent may work on over SSH; added from a chat's form.
  */
-const ServersSettings = ({ on }: { on: boolean }) => {
+const ServersSettings = () => {
   const { t } = useTranslation();
   const { transport } = useAppContext();
   const cache = useQueryClient();
@@ -201,7 +198,6 @@ const ServersSettings = ({ on }: { on: boolean }) => {
       meta: { errorToast: true },
     })
   );
-  if (!on && !list.data?.length) return null;
   return (
     <GroupCard>
       <SettingRow
