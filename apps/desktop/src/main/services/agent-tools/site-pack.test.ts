@@ -804,6 +804,50 @@ describe("one page: why it was refused, and the chat's own files", () => {
     );
   });
 
+  it("leaves out what a linked page's stylesheet misses, not refusing the site", async () => {
+    const root = tree({
+      "index.html": '<a href="about.html">About</a>',
+      "about.html": '<link rel="stylesheet" href="about.css">',
+      "about.css":
+        "body { background: url(../shared/bg.png) } @font-face { src: url(fonts/gone.woff2) } h1 { background: url(img/ok.png) }",
+      "img/ok.png": "png",
+    });
+    const result = await onePage(root, [
+      writeCall("index.html"),
+      writeCall("about.html"),
+      writeCall("about.css"),
+    ]);
+    if (result.state !== "ready") throw new Error(JSON.stringify(result));
+    expect(entries(fs.readFileSync(result.path)).sort()).toEqual(
+      [
+        "site/index.html",
+        "site/about.html",
+        "site/about.css",
+        "site/img/ok.png",
+        SITE_ZIP_CONVERSATION,
+      ].sort()
+    );
+    // The same sheet imported by the page's own is the page's: still refused.
+    const shared = tree({
+      "index.html":
+        '<a href="about.html">About</a><link rel="stylesheet" href="main.css">',
+      "about.html": '<link rel="stylesheet" href="about.css">',
+      "about.css": "body { background: url(../shared/bg.png) }",
+      "main.css": '@import "about.css";',
+    });
+    expect(
+      await onePage(shared, [
+        writeCall("index.html"),
+        writeCall("about.html"),
+        writeCall("about.css"),
+        writeCall("main.css"),
+      ])
+    ).toEqual({
+      state: "too-broad",
+      problem: { kind: "outside", file: "../shared/bg.png" },
+    });
+  });
+
   it("names the zip in plain letters, whatever the title's alphabet", async () => {
     for (const [title, name] of [
       ["Panadería Ñandú", "Panaderia-Nandu"],
