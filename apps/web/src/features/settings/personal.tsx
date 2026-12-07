@@ -4,7 +4,6 @@ import {
   SUPPORTED_LANGUAGES,
   type MemoryRow,
   type PrefsRow,
-  type SupportedLanguage,
 } from "@abacus-ai/contract/contract/rows";
 import type {
   MemoryChangeView,
@@ -41,6 +40,7 @@ import {
 import { resolveLook } from "#renderer/lib/bots/avatar";
 import { cn } from "#renderer/lib/cn";
 import { formatDayAgo, formatWhen } from "#renderer/lib/format-time";
+import { systemLanguage } from "#renderer/lib/i18n/languages";
 import { AppLink } from "#renderer/lib/navigation/app-link";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import type { Cue } from "#renderer/lib/sound";
@@ -221,7 +221,7 @@ const LanguageRow = () => {
             label: t("phase5.systemLanguage", {
               language: new Intl.DisplayNames([i18n.language], {
                 type: "language",
-              }).of(languageNameTag(i18n.language as SupportedLanguage)),
+              }).of(languageNameTag(systemLanguage())),
             }),
           },
           ...SUPPORTED_LANGUAGES.map((x) => ({
