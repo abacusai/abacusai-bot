@@ -243,7 +243,7 @@ export const srcsetUrls = (srcset: string): string[] => {
 export const scriptReferences = (script: string): string[] =>
   [
     ...script.matchAll(
-      /(["'`])((?:\.{1,2}\/)?[\w\-./]+\.(?:json|m?js|css|png|jpe?g|gif|svg|webp|avif|ico|mp3|mp4|webm|ogg|wav|woff2?|ttf|otf|csv|txt|xml|glb|gltf))\1/gi
+      /(["'`])((?:\.{1,2}\/)?[\w\-./]+\.(?:json|m?js|css|png|jpe?g|gif|svg|webp|avif|ico|mp3|mp4|webm|ogg|wav|woff2?|ttf|otf|csv|txt|xml|glb|gltf|html?))\1/gi
     ),
   ].map((match) => match[2] ?? "");
 
@@ -593,6 +593,17 @@ const walkPage = async (
       return problem(file as PageProblem["kind"], reference.path);
     }
     seen.add(reference.path);
+    // Another page of this chat's: what it links to goes too, as a guess (a
+    // miss there is left alone, as the chat's own files were before).
+    if (PAGE_FILE.test(reference.path)) {
+      const linked = htmlReferences(await fs.readFile(file, "utf8"));
+      const from = folderOf(reference.path);
+      for (const ref of [
+        ...linked.refs,
+        ...linked.scripts.flatMap(scriptReferences),
+      ])
+        queue.push({ ref, from, guess: true });
+    }
     if (/\.css$/i.test(reference.path) || css.has(reference.path))
       for (const ref of cssReferences(await fs.readFile(file, "utf8")))
         queue.push({ ref, from: folderOf(reference.path), guess: false });
@@ -606,9 +617,10 @@ const walkPage = async (
   }
   const fromReferences = out.files.length;
   // What the references missed: this chat's own files beside the page or below it.
+  // Not its other pages: one the site does not link to is another thing it made.
   for (const relative of [...written].sort()) {
     signal.throwIfAborted();
-    if (seen.has(relative)) continue;
+    if (seen.has(relative) || PAGE_FILE.test(relative)) continue;
     seen.add(relative);
     await add(relative, elsewhere, true);
   }
@@ -696,9 +708,30 @@ const holdsKey = (content: Buffer): boolean =>
   !content.includes(0) &&
   hasKey(content.toString("utf8"));
 
-/** A file name from the folder's: letters, digits and dashes. */
+/** Letters with no accent to drop, as their plain Latin form. */
+const LATIN: Record<string, string> = {
+  ı: "i",
+  ł: "l",
+  Ł: "L",
+  ø: "o",
+  Ø: "O",
+  đ: "d",
+  Đ: "D",
+  ß: "ss",
+  æ: "ae",
+  Æ: "AE",
+  œ: "oe",
+  Œ: "OE",
+};
+
+/** A file name from the folder's: letters, digits and dashes ("Kırtasiye Ñu" → "Kirtasiye-Nu"). */
 const zipName = (name: string): string =>
-  name.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "site";
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[ıłŁøØđĐßæÆœŒ]/g, (letter) => LATIN[letter] ?? letter)
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "site";
 
 export interface PackSiteOptions {
   siteDir: string;
@@ -786,7 +819,11 @@ export const packSite = async (options: PackSiteOptions): Promise<SitePack> => {
     if (zip.length > SITE_ZIP_LIMITS.zipBytes)
       return { state: "too-big", name };
     await fs.mkdir(options.outDir, { recursive: true });
-    const target = path.join(options.outDir, `${zipName(name)}.zip`);
+    const file = zipName(name);
+    const target = path.join(
+      options.outDir,
+      `${WINDOWS_ALIAS.test(file) ? `site-${file}` : file}.zip`
+    );
     await fs.writeFile(target, zip);
     return {
       state: "ready",

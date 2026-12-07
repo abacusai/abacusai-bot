@@ -95,6 +95,19 @@ describe("siteExportDir", () => {
 });
 
 describe("packSite", () => {
+  it("never names a folder's zip after a Windows device", async () => {
+    const root = tree({ "Çon/index.html": "<h1>Hi</h1>" });
+    const result = await packSite({
+      siteDir: path.join(root, "bakery", "Çon"),
+      messages: [],
+      outDir: path.join(root, "out"),
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+    });
+    if (result.state !== "ready") throw new Error(JSON.stringify(result));
+    expect(path.basename(result.path)).toBe("site-Con.zip");
+  });
+
   it("sends the project and the conversation, never dependencies, history or keys", async () => {
     const root = tree({
       "index.html": "<h1>Bakery</h1>",
@@ -735,6 +748,73 @@ describe("one page: why it was refused, and the chat's own files", () => {
       "/work/css/a.css",
       "/abs/b.js",
     ]);
+  });
+
+  it("leaves out another page the chat wrote beside the site when the site does not link to it", async () => {
+    const root = tree({
+      "index.html":
+        '<title>Kalem Kutusu Kırtasiye</title><img src="img/logo.svg">',
+      "img/logo.svg": "<svg/>",
+      "stok.html": "<h1>Stock</h1>",
+      "img/extra.png": "png",
+    });
+    const result = await onePage(root, [
+      writeCall("index.html"),
+      writeCall("img/logo.svg"),
+      writeCall("stok.html"),
+      writeCall("img/extra.png"),
+    ]);
+    if (result.state !== "ready") throw new Error(JSON.stringify(result));
+    expect(path.basename(result.path)).toBe("Kalem-Kutusu-Kirtasiye.zip");
+    expect(entries(fs.readFileSync(result.path)).sort()).toEqual(
+      [
+        "Kalem-Kutusu-Kirtasiye/index.html",
+        "Kalem-Kutusu-Kirtasiye/img/logo.svg",
+        "Kalem-Kutusu-Kirtasiye/img/extra.png",
+        SITE_ZIP_CONVERSATION,
+      ].sort()
+    );
+  });
+
+  it("follows the links of the chat's other pages the site links to, and pages a script opens", async () => {
+    const root = tree({
+      "index.html":
+        '<a href="about.html">About</a><script>location.href = "menu.html"</script>',
+      "about.html": '<a href="team/contact.html">Contact</a>',
+      "team/contact.html": '<img src="../img/map.png">',
+      "img/map.png": "png",
+      "menu.html": "<h1>Menu</h1>",
+    });
+    const result = await onePage(root, [
+      writeCall("index.html"),
+      writeCall("about.html"),
+      writeCall("team/contact.html"),
+      writeCall("menu.html"),
+    ]);
+    if (result.state !== "ready") throw new Error(JSON.stringify(result));
+    expect(entries(fs.readFileSync(result.path)).sort()).toEqual(
+      [
+        "site/index.html",
+        "site/about.html",
+        "site/team/contact.html",
+        "site/img/map.png",
+        "site/menu.html",
+        SITE_ZIP_CONVERSATION,
+      ].sort()
+    );
+  });
+
+  it("names the zip in plain letters, whatever the title's alphabet", async () => {
+    for (const [title, name] of [
+      ["Panadería Ñandú", "Panaderia-Nandu"],
+      ["Çiçekçi Şükrü ığdır", "Cicekci-Sukru-igdir"],
+      ["Straße Øre Łódź", "Strasse-Ore-Lodz"],
+      ["मेरी दुकान", "site"],
+    ]) {
+      const root = tree({ "index.html": `<title>${title}</title>` });
+      const result = await onePage(root);
+      expect(result, title).toMatchObject({ state: "ready", name });
+    }
   });
 
   it("names the file and what is wrong with it", async () => {
