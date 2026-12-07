@@ -6070,10 +6070,6 @@
     }
   },
   "featureIntro": {
-    "servers": {
-      "starter": "Controlla lo spazio su disco del mio server",
-      "title": "Novità: l'agente può lavorare sul tuo server via SSH"
-    },
     "tryIt": "Prova"
   }
 }

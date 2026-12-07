@@ -6070,10 +6070,6 @@
     }
   },
   "featureIntro": {
-    "servers": {
-      "starter": "Prüf den freien Speicherplatz auf meinem Server",
-      "title": "Neu: Der Agent kann per SSH auf deinem eigenen Server arbeiten"
-    },
     "tryIt": "Ausprobieren"
   }
 }

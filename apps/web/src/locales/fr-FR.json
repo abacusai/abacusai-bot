@@ -6070,10 +6070,6 @@
     }
   },
   "featureIntro": {
-    "servers": {
-      "starter": "Vérifie l'espace disque de mon serveur",
-      "title": "Nouveau : l'agent peut travailler sur votre propre serveur via SSH"
-    },
     "tryIt": "Essayer"
   }
 }

@@ -6070,10 +6070,6 @@
     }
   },
   "featureIntro": {
-    "servers": {
-      "starter": "Sunucumdaki disk alanını kontrol et",
-      "title": "Yeni: Ajan, SSH ile kendi sunucunuzda çalışabilir"
-    },
     "tryIt": "Dene"
   }
 }

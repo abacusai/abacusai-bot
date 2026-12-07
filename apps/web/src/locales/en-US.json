@@ -6070,10 +6070,6 @@
     }
   },
   "featureIntro": {
-    "servers": {
-      "starter": "Check the disk space on my server",
-      "title": "New: the agent can work on your own server over SSH"
-    },
     "tryIt": "Try it"
   }
 }

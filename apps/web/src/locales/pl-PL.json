@@ -6278,10 +6278,6 @@
     }
   },
   "featureIntro": {
-    "servers": {
-      "starter": "Sprawdź wolne miejsce na dysku mojego serwera",
-      "title": "Nowość: agent może pracować na Twoim serwerze przez SSH"
-    },
     "tryIt": "Wypróbuj"
   }
 }

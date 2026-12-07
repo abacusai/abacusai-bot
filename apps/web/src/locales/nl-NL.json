@@ -6070,10 +6070,6 @@
     }
   },
   "featureIntro": {
-    "servers": {
-      "starter": "Controleer de schijfruimte op mijn server",
-      "title": "Nieuw: de agent kan via SSH op je eigen server werken"
-    },
     "tryIt": "Probeer het"
   }
 }
