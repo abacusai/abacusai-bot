@@ -78,6 +78,7 @@ import {
   servedUrlOf,
 } from "../agent-tools/served-previews";
 import {
+  type PageProblem,
   SiteTooBigError,
   siteDirTooBroad,
   walkPage,
@@ -613,7 +614,7 @@ const sourceFiles = (entry: InstalledApp): SourceFile[] =>
 const filesOfPage = async (
   dir: string,
   entry: string
-): Promise<string[] | "too_broad" | "too_big"> => {
+): Promise<string[] | PageProblem | "too_big"> => {
   try {
     const walked = await walkPage(
       join(dir, entry),
@@ -624,7 +625,7 @@ const filesOfPage = async (
       () => undefined,
       false
     );
-    if ("problem" in walked) return "too_broad";
+    if ("problem" in walked) return walked.problem;
     return walked.walked.files
       .map((f) => f.relative)
       .filter((rel) => rel !== entry);
@@ -633,6 +634,9 @@ const filesOfPage = async (
     throw error;
   }
 };
+
+/** The page itself is a link out of its folder: never read in. */
+class PageLinkedOutError extends Error {}
 
 const listFiles = (
   dir: string,
@@ -656,7 +660,8 @@ const listFiles = (
           : lstatSync(at, { throwIfNoEntry: false });
       if (!staysIn(dir, at)) {
         // The page itself a link out: never read in, like a missing page.
-        if (rel === onlyPage) throw new Error("The page is outside its folder");
+        if (rel === onlyPage)
+          throw new PageLinkedOutError("The page is outside its folder");
         continue;
       }
       if (!stat?.isFile()) continue;
@@ -1099,18 +1104,23 @@ const registerApp = async (
   )
     ? "folder"
     : "page";
-  const refuse = (reason: "too_broad" | "too_big"): never => {
+  // The message says what was found, not a guess at it.
+  const refuse = (
+    reason: "too_broad" | "too_big",
+    key: string,
+    values?: Record<string, string>
+  ): never => {
     deps.funnel("installed_app_refused", launcher ? reason : `keep_${reason}`);
-    throw new AppInstallError(
-      nativeT(
-        reason === "too_big" ? "installedAppTooBig" : "installedAppTooBroad"
-      )
-    );
+    throw new AppInstallError(nativeT(key, values));
+  };
+  const linkedOut = (error: unknown): void => {
+    if (error instanceof PageLinkedOutError)
+      refuse("too_broad", "installedAppPageLinked");
   };
   // Only what the chat made: never anything outside the chat's own folder.
   const workspace = sessionId == null ? null : deps.workspaceOf(sessionId);
   if (workspace == null || !within(realDir(workspace), realDir(source.dir)))
-    refuse("too_broad");
+    refuse("too_broad", "installedAppOutsideChat");
   // Its folder whole when it is the page's own and not too big; else (home,
   // a shared workspace, a full folder) the page and the files it uses.
   let files: SourceFile[] | null = null;
@@ -1122,6 +1132,7 @@ const registerApp = async (
         copies === "page" ? source.entry : null
       );
   } catch (error) {
+    linkedOut(error);
     // Too big to copy whole: the page and its files, below.
     if (!(error instanceof AppInstallError)) throw error;
   }
@@ -1129,12 +1140,26 @@ const registerApp = async (
   if (files == null) {
     copies = "page";
     const used = await filesOfPage(source.dir, source.entry);
-    if (typeof used === "string") refuse(used);
-    pageFiles = used as string[];
+    // Only the page's own check is strict: a link (not a file) or gone.
+    if (!Array.isArray(used))
+      return used === "too_big"
+        ? refuse("too_big", "installedAppTooBig")
+        : refuse(
+            "too_broad",
+            used.kind === "outside"
+              ? "installedAppUsesOutside"
+              : used.kind === "not-sent"
+                ? "installedAppPageLinked"
+                : "installedAppCannotInstall",
+            { file: used.file }
+          );
+    pageFiles = used;
     try {
       files = listFiles(source.dir, source.artifact, source.entry, pageFiles);
     } catch (error) {
-      if (error instanceof AppInstallError) refuse("too_big");
+      linkedOut(error);
+      if (error instanceof AppInstallError)
+        refuse("too_big", "installedAppTooBig");
       throw error;
     }
   }
