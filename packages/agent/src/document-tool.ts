@@ -113,7 +113,7 @@ export function buildDocumentTool(
             }),
             sample_figures: Type.Boolean({
               description:
-                'True only when the user asked you to make up the figures or use sample numbers, in any language ("make up realistic numbers", "inventa los números"): the figures you write stay, and a small line on the page says they are sample figures. False when the user gave the figures, and for a document about fake or fictional things. When unsure, ask the user before calling document. Set it again when changing such a document.',
+                'True only when the user asked you to make up the figures or use sample numbers, in any language ("make up realistic numbers", "inventa los números"): the figures you write stay, and the app adds the one small line that says they are sample figures (do not ask for one in the brief). False when the user gave the figures, and for a document about fake or fictional things. When unsure, ask the user before calling document. Set it again when changing such a document.',
             }),
           }
         : {}),

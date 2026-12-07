@@ -637,7 +637,7 @@ export async function runDocsSystemTask(
           "",
           ...(sampleFigures === true
             ? [
-                "The user asked you to make up the figures: write realistic sample figures wherever the document needs them. The app marks them as sample figures on the page.",
+                'The user asked you to make up the figures: write realistic sample figures wherever the document needs them. The app adds the one line that says they are sample figures: do not say it anywhere yourself (no "sample data" in a heading, label, note or footer).',
                 "",
               ]
             : []),
