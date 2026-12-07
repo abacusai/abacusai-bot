@@ -4031,7 +4031,7 @@
     "compact": "Compact",
     "system": "Sistema",
     "off": "Off",
-    "systemLanguage": "System ({{language}})",
+    "systemLanguage": "Sistema ({{language}})",
     "forget": "Forget this",
     "clearAll": "Clear all",
     "forgetDescription": "Forget everything here?",
