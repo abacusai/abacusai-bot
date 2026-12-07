@@ -4031,7 +4031,7 @@
     "compact": "Compact",
     "system": "システム",
     "off": "Off",
-    "systemLanguage": "System ({{language}})",
+    "systemLanguage": "システム（{{language}}）",
     "forget": "Forget this",
     "clearAll": "Clear all",
     "forgetDescription": "Forget everything here?",
