@@ -83,7 +83,33 @@ beforeEach(() => {
     fs.mkdtempSync(path.join(os.tmpdir(), "handoff-"))
   );
 });
-afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+/**
+ * The host's git calls still running. Deleting a chat releases its checkout
+ * without waiting, so a test can end with git still at work in its repo; on
+ * Windows that git holds the folder and the folder cannot be deleted.
+ */
+const gitCalls = new Set<Promise<unknown>>();
+const trackedGit = () =>
+  new Proxy(new GitService(), {
+    get: (target, key) => {
+      const value: unknown = Reflect.get(target, key);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        const result: unknown = value.apply(target, args);
+        if (result instanceof Promise) {
+          gitCalls.add(result);
+          void result
+            .catch(() => undefined)
+            .finally(() => gitCalls.delete(result));
+        }
+        return result;
+      };
+    },
+  });
+afterEach(async () => {
+  while (gitCalls.size > 0) await Promise.allSettled(gitCalls);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
@@ -95,6 +121,9 @@ const project = (kind: "git" | "plain"): string => {
   fs.writeFileSync(path.join(dir, "README.md"), "hello\n");
   if (kind === "git") {
     git(dir, "init", "-q", "-b", "main");
+    // No background upkeep after a commit: git can run it detached, still in
+    // the folder when the test deletes it.
+    git(dir, "config", "maintenance.auto", "false");
     git(dir, "-c", "user.email=t@example.com", "-c", "user.name=t", "add", ".");
     git(
       dir,
@@ -139,7 +168,7 @@ const makeHost = (
     handOffsReserved: new Map(),
     handOffTurns: new Map(),
     hostedRunSessions: new Set<string>(),
-    gitService: new GitService(),
+    gitService: trackedGit(),
     workspaceService: {
       getWorkspaces: () => [
         {
