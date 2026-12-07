@@ -1741,11 +1741,6 @@ export interface AbacusAccountInfo {
   /** Share on the files card: the platform takes public links. Absent from older servers: never. */
   share_artifact?: boolean;
   /**
-   * The agent may work on the user's own servers over SSH (the server_*
-   * tools, Settings → Servers). Absent from older servers: off.
-   */
-  servers?: boolean;
-  /**
    * The feature whose intro to show this user now ("install_app"), until it
    * was shown once; null when none. Absent from older servers: none.
    */

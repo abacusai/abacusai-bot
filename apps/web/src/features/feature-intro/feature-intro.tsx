@@ -33,7 +33,7 @@ interface Intro {
 
 /** One intro per launched feature, by the id the account names it with. */
 const INTROS: Record<string, Intro> = {
-  servers: { copy: "servers", allowed: (account) => account.servers === true },
+  servers: { copy: "servers" },
 };
 
 /** A page of the user's Try it points to: their newest tool or game not yet installed. */

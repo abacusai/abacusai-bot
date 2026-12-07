@@ -54,11 +54,6 @@ interface ConnectorSyncDeps {
   refresh: (session: SessionRef, requestId: string) => Promise<boolean>;
   /** The listing moved: the renderer re-reads, once per change. */
   changed: () => void;
-  /**
-   * What else a session's tools depend on (a server flag that adds tools),
-   * read at its turn's start: a change rebuilds them like a connector does.
-   */
-  toolsKey?: (sessionId: string) => string;
   /** Whose listing it is (the signed-in key); a last listing is only kept for them. */
   owner?: () => string;
   log?: (line: string) => void;
@@ -200,10 +195,7 @@ export class ConnectorSync {
       this.cached.snapshot.reason == null &&
       this.cached.snapshot.stale !== true
     ) {
-      this.built.set(
-        sessionId,
-        this.signatureFor(sessionId, this.cached.snapshot)
-      );
+      this.built.set(sessionId, signatureOf(this.cached.snapshot));
       return;
     }
     const seed = this.platform()
@@ -213,19 +205,11 @@ export class ConnectorSync {
           snapshot.stale !== true &&
           !this.built.has(sessionId)
         )
-          this.built.set(sessionId, this.signatureFor(sessionId, snapshot));
+          this.built.set(sessionId, signatureOf(snapshot));
       })
       .catch(() => undefined)
       .finally(() => this.seeding.delete(sessionId));
     this.seeding.set(sessionId, seed);
-  }
-
-  /** What a session's tools were (or would be) built with. */
-  private signatureFor(sessionId: string, snapshot: PlatformSnapshot): string {
-    const extra = this.deps.toolsKey?.(sessionId) ?? "";
-    return extra === ""
-      ? signatureOf(snapshot)
-      : `${signatureOf(snapshot)}|${extra}`;
   }
 
   /** The agent's answer to a refresh asked for under `requestId`. */
@@ -276,7 +260,7 @@ export class ConnectorSync {
     // Not running: its agent builds its tools from the platform when it starts.
     if (!live) return;
     await this.seeding.get(session.sessionId);
-    const signature = this.signatureFor(session.sessionId, snapshot);
+    const signature = signatureOf(snapshot);
     if (this.built.get(session.sessionId) === signature) return;
     await this.refreshSession(session, signature);
   }
