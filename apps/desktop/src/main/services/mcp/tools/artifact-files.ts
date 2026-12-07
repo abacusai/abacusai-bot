@@ -193,6 +193,7 @@ button,input,select,textarea{font:14px var(--body);color:var(--ink);min-width:0}
 button.pill{font-family:var(--body)}
 button[aria-pressed=false]{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
 input[type=checkbox],input[type=radio]{flex-shrink:0}
+:where(:has(>input:not([type=checkbox],[type=radio]),>select,>textarea)){min-width:0}
 button{background:var(--accent);color:var(--paper);border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
 input,select,textarea{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:7px 10px;max-width:100%}
 input[type=range]{accent-color:var(--accent);width:100%;padding:0}

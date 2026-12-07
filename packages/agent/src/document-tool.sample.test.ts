@@ -57,4 +57,42 @@ describe("document's sample_figures", () => {
     await call(false);
     expect(run.mock.calls[0]![1]).toMatchObject({ sampleFigures: false });
   });
+
+  it("passes on the page count the model read, in any language", async () => {
+    await tool().execute("call-p", {
+      brief: "Informe de ventas de noviembre.",
+      output_path: "noviembre.pdf",
+      how_to: false,
+      sample_figures: false,
+      pages: 1,
+    });
+    expect(run.mock.calls[0]![1]).toMatchObject({ pages: 1 });
+  });
+
+  it("asks once to confirm after reading an earlier sample document's note", async () => {
+    const reader = buildDocumentTool(
+      {
+        cwd: os.tmpdir(),
+        requestSources: () => ({
+          user: ["Make a sales report for my shop."],
+          read: [
+            "This document's figures are invented samples, not anyone's data.",
+          ],
+        }),
+      } as never,
+      () => {}
+    );
+    const args = {
+      brief: "A sales report for a small shop, November.",
+      output_path: "sales.pdf",
+      how_to: false,
+      sample_figures: true,
+    };
+    const first = await reader.execute("call-2", args);
+    expect(first.isError).toBe(true);
+    expect(first.content[0]!.text).toContain("no ask from this user");
+    expect(run).not.toHaveBeenCalled();
+    await reader.execute("call-3", args);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
 });

@@ -498,7 +498,11 @@ export interface McpAgentToolsServerOptions {
     signal: AbortSignal
   ) => Promise<ServedPageCheck | null>;
   /** Looks at a page the `artifact` tool saved as a phone shows it: what a person would hit, in words. */
-  checkArtifact?: (htmlPath: string, html: string) => Promise<string[]>;
+  checkArtifact?: (
+    htmlPath: string,
+    html: string,
+    made?: boolean
+  ) => Promise<string[]>;
   /** Set for the turn behind a routine page's composer; it sees only cron. */
   routineEditorFor?: (sessionId: string) => string | null;
   /** ServiceHost.handOffSession: a new chat, beside this one, on the task. */
@@ -870,6 +874,40 @@ const printedSourceOf = async (file: string): Promise<string | null> => {
     .then((stat) => stat.isFile())
     .catch(() => false))
     ? pdf
+    : null;
+};
+
+/**
+ * The html file behind a presented page: the path itself, or for a URL that
+ * `serve` gave, the file it serves (index.html for a folder).
+ */
+const servedPageFile = (item: {
+  target: string;
+  isUrl: boolean;
+}): string | null => {
+  if (!item.isUrl) return /\.html?$/i.test(item.target) ? item.target : null;
+  let url: URL;
+  try {
+    url = new URL(item.target);
+  } catch {
+    return null;
+  }
+  // localhost and 127.0.0.1 are the same server: matched by port.
+  if (loopbackOrigin(item.target) == null) return null;
+  const entry = listServed().find((served) => served.port === Number(url.port));
+  if (entry == null) return null;
+  let rel: string;
+  try {
+    rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+  } catch {
+    return null;
+  }
+  const file = path.resolve(
+    entry.directory,
+    rel === "" || rel.endsWith("/") ? path.join(rel, "index.html") : rel
+  );
+  return isWithin(file, entry.directory) && /\.html?$/i.test(file)
+    ? file
     : null;
 };
 
@@ -2373,7 +2411,8 @@ export class McpAgentToolsServer extends McpHttpServer {
   /** The phone check of an artifact page, skipped when this content was checked already. */
   private async checkArtifactOnce(
     htmlPath: string,
-    html: string
+    html: string,
+    made = true
   ): Promise<string[]> {
     const hash = createHash("sha256").update(html).digest("hex");
     if (this.checkedArtifacts.get(htmlPath) === hash) return [];
@@ -2382,7 +2421,9 @@ export class McpAgentToolsServer extends McpHttpServer {
     if (this.checkedArtifacts.size > 200)
       this.checkedArtifacts.delete(this.checkedArtifacts.keys().next().value!);
     return (
-      (await this.options.checkArtifact?.(htmlPath, html).catch(() => [])) ?? []
+      (await this.options
+        .checkArtifact?.(htmlPath, html, made)
+        .catch(() => [])) ?? []
     );
   }
 
@@ -2533,10 +2574,19 @@ export class McpAgentToolsServer extends McpHttpServer {
     // as the artifact tool would have: the model edits pages with file tools.
     const pageLines: string[] = [];
     const root = this.options.workspacePath(callerSession);
+    // A page the bot wrote whole and served (a tip calculator, a menu) gets
+    // the same look at a phone: the Mac run's spilled out and ran to the edge.
+    const ownPages = new Set<string>();
     for (const item of valid) {
-      if (item.isUrl || root == null) continue;
-      const page = await versionIfChanged(root, item.target).catch(() => null);
-      if (page == null) continue;
+      const file = servedPageFile(item);
+      const page =
+        root == null || file == null
+          ? null
+          : await versionIfChanged(root, file).catch(() => null);
+      if (page == null) {
+        if (file != null) ownPages.add(file);
+        continue;
+      }
       const problems = await this.checkArtifactOnce(page.path, page.html);
       if (page.saved != null)
         pageLines.push(
@@ -2547,6 +2597,25 @@ export class McpAgentToolsServer extends McpHttpServer {
         pageLines.push(
           "",
           `Looked at as a phone shows it, ${path.basename(path.dirname(page.path))} has problems a person would hit:`,
+          ...problems.map((line) => `- ${line}`),
+          "Fix them, then present it again."
+        );
+    }
+    for (const file of ownPages) {
+      const html = await fs.promises
+        .stat(file)
+        .then((stat) =>
+          stat.isFile() && stat.size <= 2 * 1024 * 1024
+            ? fs.promises.readFile(file, "utf8")
+            : null
+        )
+        .catch(() => null);
+      if (html == null) continue;
+      const problems = await this.checkArtifactOnce(file, html, false);
+      if (problems.length > 0)
+        pageLines.push(
+          "",
+          `Looked at as a phone shows it, ${path.basename(file)} has problems a person would hit:`,
           ...problems.map((line) => `- ${line}`),
           "Fix them, then present it again."
         );

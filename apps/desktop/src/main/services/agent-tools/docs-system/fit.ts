@@ -13,7 +13,7 @@
 export type PageIssue =
   | { kind: "blank"; page: number }
   | { kind: "spill"; page: number; chars: number }
-  | { kind: "over-one-page"; pages: number }
+  | { kind: "over-pages"; pages: number; asked: number; over: number | null }
   | { kind: "underfilled"; page: number; used: number }
   | { kind: "chart-alone"; page: number };
 
@@ -27,12 +27,14 @@ export const pageBody = (text: string): string =>
 /**
  * What is wrong with the printed pages: a page with nothing on it; a last page
  * holding only a few lines (a spill: a sign-off, a total row, one closing
- * bullet); more than one page when one was asked for.
+ * bullet); more pages than were asked for.
  */
 export const judgePages = (
   pages: string[],
   opts: {
     onePage: boolean;
+    /** More than one page asked for ("a 2-page plan"): more than that is over. */
+    pagesAsked?: number | null;
     usedHeight?: number[];
     /**
      * Each element the author put after a forced page break, in order: its
@@ -129,8 +131,18 @@ export const judgePages = (
       if (had && rest.replace(/\s+/g, "").length < 60)
         issues.push({ kind: "chart-alone", page: index + 1 });
     });
-  if (opts.onePage && pages.length > 1)
-    issues.push({ kind: "over-one-page", pages: pages.length });
+  const asked = opts.onePage ? 1 : (opts.pagesAsked ?? null);
+  if (asked != null && pages.length > asked)
+    issues.push({
+      kind: "over-pages",
+      pages: pages.length,
+      asked,
+      // How much is past the asked pages, as a share of them: what to cut.
+      over:
+        opts.usedHeight != null && opts.usedHeight.length === pages.length
+          ? opts.usedHeight.slice(asked).reduce((a, b) => a + b, 0) / asked
+          : null,
+    });
   return issues;
 };
 
@@ -145,7 +157,7 @@ export const describeIssues = (issues: PageIssue[]): string[] =>
           ? `Page ${issue.page} is only ${Math.round(issue.used * 100)}% full.`
           : issue.kind === "chart-alone"
             ? `Page ${issue.page} holds only a chart; keep it with its text.`
-            : `It printed on ${issue.pages} pages; one was asked for.`
+            : `It printed on ${issue.pages} pages; ${issue.asked === 1 ? "one was" : `${issue.asked} were`} asked for${issue.over != null ? `, and about ${Math.max(10, Math.round((issue.over / (1 + issue.over)) * 100))}% of the content must go to fit: drop or merge whole sections, not just words` : ""}.`
   );
 
 /**

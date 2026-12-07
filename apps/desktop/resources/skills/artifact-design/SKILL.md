@@ -80,6 +80,10 @@ the stats. Put the number first in each `.stat`, and show each figure once.
   computer, the same in the preview and in the installed app. It starts with
   no rows: no sample, example or demo entries, not even ones dated today. The
   empty state says how to add the first; only a form's date may start as today.
+  Counts over days (streaks, misses, rates) look only at days that are over
+  and on or after the day each item was added: save that date with it (items
+  the page starts with were added the day it is first opened). Today is not a
+  miss until it ends, so on day one nothing is missed.
 - Give the page a real name: a short noun phrase, not a sentence.
 - Never add a password field. Never ask for a card number or a login.
 - Lay out with the parts above. Nothing may scroll sideways at phone width:

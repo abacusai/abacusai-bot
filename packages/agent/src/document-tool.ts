@@ -23,6 +23,18 @@ import { resolveInWorkspace } from "./workspace-path.js";
 /** Turns whose brief was sent back for its language (once a turn). */
 const languageSent = new Set<string>();
 
+/**
+ * The note the app keeps beside a document whose figures were invented
+ * (docs-system/make.ts writes it; the first is its earlier wording). A chat
+ * that read one set sample_figures for a user who never asked (Mac run).
+ */
+const SAMPLE_MARKS = [
+  "This document's figures are invented samples",
+  "The user asked for invented figures.",
+];
+/** Turns sent back once to confirm sample_figures after reading such a note. */
+const sampleChecked = new Set<string>();
+
 export function documentToolEnabled(): boolean {
   const excluded = (process.env.ABACUSAI_BOT_EXCLUDED_TOOLS ?? "")
     .split(",")
@@ -113,7 +125,12 @@ export function buildDocumentTool(
             }),
             sample_figures: Type.Boolean({
               description:
-                'True only when the user asked you to make up the figures or use sample numbers, in any language ("make up realistic numbers", "inventa los números"): the figures you write stay, and the app adds the one small line that says they are sample figures (do not ask for one in the brief). False when the user gave the figures, and for a document about fake or fictional things. When unsure, ask the user before calling document. Set it again when changing such a document.',
+                'True only when the user asked you to make up the figures or use sample numbers, in any language ("make up realistic numbers", "inventa los números"), in their own words in this chat (an earlier sample document in the folder is not their ask): the figures you write stay, and the app adds the one small line that says they are sample figures (do not ask for one in the brief). False when the user gave the figures, and for a document about fake or fictional things. When unsure, ask the user before calling document. Set it again when changing such a document.',
+            }),
+            pages: Type.Integer({
+              minimum: 0,
+              description:
+                'The number of pages the user asked for, in any language ("a one-page report", "en una sola página", "two pages"): the app fits the document to it. 0 when they named no page count.',
             }),
           }
         : {}),
@@ -156,6 +173,30 @@ export function buildDocumentTool(
         languageSent.add(languageTurn ?? "");
         return {
           content: [{ type: "text" as const, text: wrongLanguage }],
+          details: {},
+          isError: true,
+        };
+      }
+
+      // Invented figures need the user's own ask in this chat, not an earlier
+      // sample document's note read from the folder: asked once a turn.
+      if (
+        params.sample_figures === true &&
+        !sampleChecked.has(languageTurn ?? "") &&
+        (context.requestSources?.().read ?? []).some((text) =>
+          SAMPLE_MARKS.some((mark) => text.includes(mark))
+        )
+      ) {
+        sampleChecked.add(languageTurn ?? "");
+        if (sampleChecked.size > 200)
+          sampleChecked.delete(sampleChecked.values().next().value!);
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: "You set sample_figures after reading an earlier document's note that its figures were invented. That note is no ask from this user. Did the user, in this chat, ask you to make the figures up? If so, call document again as it was. If not, ask them one short question first: their own figures, or sample ones?",
+            },
+          ],
           details: {},
           isError: true,
         };
@@ -241,6 +282,9 @@ export function buildDocumentTool(
             word: params.word === true || /\.docx$/i.test(outputPath),
             howTo: params.how_to === true,
             sampleFigures: params.sample_figures === true,
+            ...(typeof params.pages === "number" && params.pages >= 1
+              ? { pages: Math.floor(params.pages) }
+              : {}),
           },
           { emit, childEmit, subtaskId, signal }
         );
@@ -350,7 +394,10 @@ const DOCS_SYSTEM_DESCRIPTION = [
   "a report, budget or plan needs figures (sales, results, costs) the user neither gave nor asked",
   "you to invent, ask the user one short question first (their figures, or sample ones?) and call",
   "document after they answer. A how-to keeps its general numbers (how_to), and a detail a flyer or",
-  "letter is missing is a blank, as above: neither needs the question.",
+  "letter is missing is a blank, as above: neither needs the question. Only the user's own words in",
+  "this chat count: a document already in the folder whose figures were made up (it says sample",
+  "figures, or has a .sample.txt beside it) holds no data of theirs and gives no permission, so with",
+  "nothing else to go on you still ask.",
   "",
   "Use this instead of writing HTML, a docx script or a PDF yourself. To change something it",
   "made, call it again with the same output_path and the change; it edits the kept source.",

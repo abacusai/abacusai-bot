@@ -212,7 +212,8 @@ const briefFileFor = (sourcePath: string): string =>
 export const pageAsk = (
   brief: string,
   kind: "doc" | "deck",
-  slides?: number
+  slides?: number,
+  pages?: number
 ): string => {
   if (kind === "deck")
     return `a slide deck (<body class="deck">)${slides != null ? ` of ${slides} slides` : ""}`;
@@ -225,10 +226,12 @@ export const pageAsk = (
   if (/\b(cv|resume|résumé)\b/i.test(brief))
     return 'a CV (<body class="doc">, the .cv-head and .cv-body layout)';
   if (
-    /\bone[- ]page\b/i.test(brief) &&
+    (pages === 1 || /\bone[- ]page\b/i.test(brief)) &&
     /\b(report|summary|dashboard|update)\b/i.test(brief)
   )
     return 'a one-page report (<body class="doc">, a summary band and .dash panels for the charts)';
+  if (pages != null)
+    return `a document (<body class="doc">) that fits on ${pages === 1 ? "one page" : `${pages} pages`}`;
   return 'a document (<body class="doc">)';
 };
 
@@ -357,6 +360,8 @@ export type DocsSystemOptions = {
   howTo?: boolean;
   /** The user asked for invented figures: they stay, marked as samples. */
   sampleFigures?: boolean;
+  /** The page count the user asked for, read by the model in any language. */
+  pages?: number;
   chat?: string;
 };
 
@@ -368,7 +373,7 @@ export async function runDocsSystemTask(
   emit: (event: AgentEvent) => void,
   options: DocsSystemOptions = {}
 ): Promise<DocsSystemResult> {
-  const { signal, slides, word, howTo, sampleFigures, chat } = options;
+  const { signal, slides, word, howTo, sampleFigures, pages, chat } = options;
   const sourcePath = sourceFor(outputPath);
   const outBase = outputPath.replace(/\.(pdf|pptx|docx)$/i, "");
   // A change starts from the source as it was last printed: after a refused
@@ -464,6 +469,7 @@ export async function runDocsSystemTask(
         (sampleFigures === false && previous == null)
           ? { sampleFigures }
           : {}),
+        ...(pages != null ? { pages } : {}),
       },
       RENDER_DOCS_TIMEOUT_MS
     )) as MadeFile;
@@ -615,7 +621,7 @@ export async function runDocsSystemTask(
     },
   };
 
-  const what = pageAsk(brief, kind, slides);
+  const what = pageAsk(brief, kind, slides, pages);
   const task =
     previous != null
       ? [
@@ -777,6 +783,7 @@ export async function runDocsSystemTool(
     word?: boolean;
     howTo?: boolean;
     sampleFigures?: boolean;
+    pages?: number;
   },
   ev: {
     emit: (event: AgentEvent) => void;
@@ -825,6 +832,7 @@ export async function runDocsSystemTool(
         ...(o.word != null ? { word: o.word } : {}),
         ...(o.howTo != null ? { howTo: o.howTo } : {}),
         ...(o.sampleFigures != null ? { sampleFigures: o.sampleFigures } : {}),
+        ...(o.pages != null ? { pages: o.pages } : {}),
         ...(chat != null ? { chat } : {}),
       }
     );

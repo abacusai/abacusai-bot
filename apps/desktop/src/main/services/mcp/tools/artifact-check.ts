@@ -57,6 +57,34 @@ function lookAtPhone(width: number) {
       if (overflow.length >= 3) break;
     }
   }
+  // Text that runs to the screen's edge: no side margin (a later padding
+  // shorthand zeroed the page's own, Mac menu). Only when nothing overflows.
+  const edge: Element[] = [];
+  if (overflow.length === 0) {
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT
+    );
+    for (
+      let node = walker.nextNode();
+      node != null && edge.length < 3;
+      node = walker.nextNode()
+    ) {
+      const el = node.parentElement;
+      if (el == null || (node.textContent ?? "").trim() === "") continue;
+      if (inScrollBox(el) || edge.some((e) => e.contains(el))) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const touches = Array.from(range.getClientRects()).some(
+        (r) =>
+          r.width > 0 &&
+          r.right > 0 &&
+          r.left < width &&
+          (r.left < 6 || r.right > width - 6)
+      );
+      if (touches) edge.push(el);
+    }
+  }
   const hidden: string[] = [];
   for (const el of all) {
     // A table or code scrolling inside its own box is what .table is for.
@@ -116,6 +144,7 @@ function lookAtPhone(width: number) {
   const shellPart = shellParts.length > 0;
   return {
     overflow: overflow.map(name),
+    edge: edge.map(name),
     hidden,
     empty,
     unstyled:
@@ -203,13 +232,34 @@ const checkSession = (): Session => {
   return ses;
 };
 
+/**
+ * A page with no dark theme of its own: one the bot wrote whole (write and
+ * serve) instead of through the artifact shell, which has one. The Mac menu
+ * stayed cream in dark mode.
+ */
+export const noDarkTheme = (html: string): boolean =>
+  !/prefers-color-scheme\s*:\s*dark/i.test(html) &&
+  !/color-scheme\s*:[^;}"]*\bdark\b/i.test(html) &&
+  !/<meta[^>]+name=["']color-scheme["'][^>]+dark/i.test(html);
+
+/**
+ * `made`: the artifact tool made it, in the shell (its parts and palette).
+ * Otherwise a page the bot wrote whole and presented: the same look at a
+ * phone, in words that do not name the shell's parts.
+ */
 export const checkArtifactPage = async (
   htmlPath: string,
-  html: string
+  html: string,
+  made = true
 ): Promise<string[]> => {
   const started = Date.now();
   const problems: [string, string][] = [];
-  const bg = fixedPageBackground(html);
+  if (!made && noDarkTheme(html))
+    problems.push([
+      "dark",
+      "The page has no dark theme, so it stays light when the computer is in dark mode. If you made this page, keep its colours in variables and give them dark values in @media (prefers-color-scheme: dark).",
+    ]);
+  const bg = made ? fixedPageBackground(html) : null;
   if (bg != null)
     problems.push([
       "background",
@@ -259,7 +309,12 @@ export const checkArtifactPage = async (
     if (seen.overflow.length > 0)
       problems.push([
         "overflow",
-        `On a phone the page scrolls sideways: ${seen.overflow.join(", ")} ${seen.overflow.length === 1 ? "is" : "are"} wider than the screen. Let it wrap, use .cols or .compare, or put a table in .table.`,
+        `On a phone the page scrolls sideways: ${seen.overflow.join(", ")} ${seen.overflow.length === 1 ? "is" : "are"} wider than the screen. Let it wrap${made ? ", use .cols or .compare, or put a table in .table" : ""}; a flex or grid item holding an input needs min-width: 0 to shrink.`,
+      ]);
+    if (seen.edge.length > 0)
+      problems.push([
+        "edge",
+        `On a phone, ${seen.edge.join(", ")} ${seen.edge.length === 1 ? "runs" : "run"} to the edge of the screen with no margin: give the page's content side padding (at least 16px), and check that a later padding rule does not set it back to 0.`,
       ]);
     if (seen.hidden.length > 0)
       problems.push([
@@ -271,7 +326,7 @@ export const checkArtifactPage = async (
         "empty",
         `${seen.empty} large empty boxes show before anything is entered, which reads as broken: show one .empty line saying how to start, and draw the boxes once there is data.`,
       ]);
-    if (seen.unstyled.length > 0)
+    if (made && seen.unstyled.length > 0)
       problems.push([
         "unstyled",
         `No style names ${seen.unstyled
@@ -281,7 +336,7 @@ export const checkArtifactPage = async (
             ", "
           )}, so those parts show as plain text: use the page's parts (.stats > .stat with b and span, .bars, .compare, .card, .table > table.grid).`,
       ]);
-    if (seen.lostLook)
+    if (made && seen.lostLook)
       problems.push([
         "lost-look",
         "The page's stylesheet is gone (the <style> in its head was removed), so every part shows as plain text. Restore the last version that looked right (artifact restore with its version number), then make the change with artifact edit.",

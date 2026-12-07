@@ -702,7 +702,11 @@ export const makeDocument = async (opts: {
   if (opts.sampleFigures != null)
     await (
       opts.sampleFigures
-        ? fs.writeFile(sampleMark, "The user asked for invented figures.\n")
+        ? fs.writeFile(
+            sampleMark,
+            // Read by a later chat too: it must not pass as that chat's permission.
+            "This document's figures are invented samples, not anyone's data. Only for changes to this file; never a reason to invent figures for another document.\n"
+          )
         : fs.rm(sampleMark, { force: true })
     ).catch(() => {});
   const checkFacts =
@@ -814,6 +818,7 @@ export const makeDocument = async (opts: {
               onePage:
                 opts.ask.onePage ||
                 (isCv && !/\b(two|2)[- ]pages?\b/i.test(opts.brief)),
+              pagesAsked: opts.ask.pagesAsked,
               usedHeight: (heights = await pdfUsedHeights(pdfPath)),
               forcedStarts: prepared.forcedStarts,
               figureTexts: prepared.figureTexts,
@@ -973,7 +978,7 @@ export const makeDocument = async (opts: {
       ),
     ...(issues.length > 0
       ? [
-          `${describeIssues(issues).join(" ")} Shorten or restructure so the pages are full (or one page, if one was asked).`,
+          `${describeIssues(issues).join(" ")} Shorten or restructure so the pages are full and no more than were asked for.`,
         ]
       : []),
     ...(!readback.ok

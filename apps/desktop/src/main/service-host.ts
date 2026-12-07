@@ -2234,8 +2234,10 @@ export class ServiceHost {
         ? await this.mcpBrowserServer.checkServedPage(url, sessionId, signal)
         : ((await this.browserRuntime?.checkServedPage(url, signal)) ?? null),
     // A hosted computer has no window to look at a page in.
-    checkArtifact: async (htmlPath, html) =>
-      this.platform === "web-host" ? [] : checkArtifactPage(htmlPath, html),
+    checkArtifact: async (htmlPath, html, made) =>
+      this.platform === "web-host"
+        ? []
+        : checkArtifactPage(htmlPath, html, made),
     routineEditorFor: (sessionId) =>
       this.agentSessionManagerService.get(sessionId)?.editorFor ?? null,
     handOffSession: (fromSessionId, task) =>
@@ -4592,8 +4594,14 @@ export class ServiceHost {
           word?: boolean;
           howTo?: boolean;
           sampleFigures?: boolean;
+          pages?: number;
         };
         const ask = readAsk(p.brief);
+        // The model's reading of the ask, in any language, over the brief's words.
+        if (p.pages != null && p.pages >= 1) {
+          ask.pagesAsked = p.pages;
+          ask.onePage = p.pages === 1;
+        }
         if (p.slides != null) ask.slides = p.slides;
         ask.howTo = p.howTo === true;
         if (p.word === true && !ask.formats.includes("docx"))
