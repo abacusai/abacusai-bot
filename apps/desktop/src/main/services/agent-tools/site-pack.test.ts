@@ -20,6 +20,7 @@ import {
   siteDirTooBroad,
   siteExportDir,
   siteExportsDir,
+  walkPage,
 } from "./site-pack";
 
 const roots: string[] = [];
@@ -863,5 +864,41 @@ describe("one page: why it was refused, and the chat's own files", () => {
         SITE_ZIP_CONVERSATION,
       ].sort()
     );
+  });
+});
+
+describe("walkPage for an installed app (not strict)", () => {
+  const walk = (root: string) =>
+    walkPage(
+      path.join(root, "bakery", "index.html"),
+      [],
+      [],
+      Infinity,
+      new AbortController().signal,
+      () => undefined,
+      false
+    );
+
+  it("takes the page's files, leaves out the rest of the folder and what is missing or never sent", async () => {
+    const root = tree({
+      "index.html":
+        '<link href="style.css" rel="stylesheet"><img src="logo.png"><img src="gone.png"><a href="other.html">x</a><img src=".env">',
+      "style.css": "body { background: url(bg.jpg) }",
+      "logo.png": "png",
+      "bg.jpg": "jpg",
+      "other.html": "<p>another chat's page</p>",
+      ".env": "KEY=1",
+      "notes.txt": "private",
+    });
+    const walked = await walk(root);
+    expect(
+      "walked" in walked && walked.walked.files.map((f) => f.relative).sort()
+    ).toEqual(["bg.jpg", "index.html", "logo.png", "style.css"]);
+  });
+
+  it("stops at a file outside the page's folder", async () => {
+    const root = tree({ "index.html": '<img src="../secret.png">' });
+    fs.writeFileSync(path.join(root, "secret.png"), "png");
+    expect(await walk(root)).toMatchObject({ problem: { kind: "outside" } });
   });
 });

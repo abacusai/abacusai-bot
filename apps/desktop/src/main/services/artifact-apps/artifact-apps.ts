@@ -33,12 +33,12 @@ import {
   renameSync,
   rmdirSync,
   rmSync,
+  lstatSync,
   statSync,
   watch,
   writeFileSync,
   type FSWatcher,
 } from "node:fs";
-import { homedir } from "node:os";
 import {
   basename,
   dirname,
@@ -77,6 +77,11 @@ import {
   servedDirectoryNow,
   servedUrlOf,
 } from "../agent-tools/served-previews";
+import {
+  SiteTooBigError,
+  siteDirTooBroad,
+  walkPage,
+} from "../agent-tools/site-pack";
 import { htmlPagesIn } from "../agent-tools/static-server";
 import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
@@ -119,6 +124,11 @@ export interface InstalledApp {
   artifact: boolean;
   /** "page": a page with no files of its own beside it, copied alone. */
   copies?: "page" | "folder";
+  /**
+   * A page in a folder too broad to copy (home, a shared workspace): the
+   * files it uses, copied with it, as paths from its folder.
+   */
+  pageFiles?: string[];
   sessionId: string | null;
   installedAt: string;
   versions: number[];
@@ -215,6 +225,20 @@ const within = (outer: string, inner: string): boolean => {
     fold(inner) === fold(outer) ||
     fold(inner).startsWith(`${fold(outer)}${sep}`)
   );
+};
+
+/**
+ * Whether `at`, links resolved, is still in `dir`: a folder of the page may
+ * since have become a link out of it. A link to nowhere is never in it.
+ */
+const staysIn = (dir: string, at: string): boolean => {
+  let probe = at;
+  while (!existsSync(probe)) {
+    if (lstatSync(probe, { throwIfNoEntry: false }) != null) return false;
+    if (dirname(probe) === probe) return false;
+    probe = dirname(probe);
+  }
+  return within(realDir(dir), realDir(probe));
 };
 
 const hash16 = (text: string): string =>
@@ -325,8 +349,11 @@ export const appFolders = (): string[] => [
     installedApps()
       .filter((a) => !a.detached)
       .flatMap((a) => {
-        const at = a.copies === "page" ? join(a.dir, a.entry) : a.dir;
-        return [resolve(at), realDir(at)];
+        const at =
+          a.copies === "page"
+            ? [a.entry, ...(a.pageFiles ?? [])].map((f) => join(a.dir, f))
+            : [a.dir];
+        return at.flatMap((p) => [resolve(p), realDir(p)]);
       })
   ),
 ];
@@ -354,10 +381,14 @@ const restoreSource = (entry: InstalledApp): void => {
   const files = listFiles(
     from,
     false,
-    entry.copies === "page" ? entry.entry : null
+    entry.copies === "page" ? entry.entry : null,
+    entry.pageFiles
   );
+  // A deleted folder first, so its files check against it, not its parent.
+  mkdirSync(entry.dir, { recursive: true });
   for (const file of files) {
     const to = join(entry.dir, file.rel);
+    if (!staysIn(entry.dir, to)) continue;
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(from, file.rel), to);
   }
@@ -570,23 +601,75 @@ const sourceFiles = (entry: InstalledApp): SourceFile[] =>
   listFiles(
     entry.dir,
     entry.artifact,
-    entry.copies === "page" ? entry.entry : null
+    entry.copies === "page" ? entry.entry : null,
+    entry.pageFiles
   );
+
+/**
+ * The files a page uses, for a page whose folder is too broad to copy:
+ * deploy's walk (site-pack.ts), where only a file outside the folder stops
+ * it; a file missing or never sent is left out.
+ */
+const filesOfPage = async (
+  dir: string,
+  entry: string
+): Promise<string[] | "too_broad" | "too_big"> => {
+  try {
+    const walked = await walkPage(
+      join(dir, entry),
+      [],
+      [],
+      Infinity,
+      new AbortController().signal,
+      () => undefined,
+      false
+    );
+    if ("problem" in walked) return "too_broad";
+    return walked.walked.files
+      .map((f) => f.relative)
+      .filter((rel) => rel !== entry);
+  } catch (error) {
+    if (error instanceof SiteTooBigError) return "too_big";
+    throw error;
+  }
+};
 
 const listFiles = (
   dir: string,
   artifact: boolean,
-  onlyPage: string | null = null
+  onlyPage: string | null = null,
+  /** With `onlyPage`: the files it uses, those still there. */
+  pageFiles: readonly string[] = [],
+  /** A kept version: every file in it, hidden ones a page uses too. */
+  all = false
 ): SourceFile[] => {
   const files: SourceFile[] = [];
   let bytes = 0;
-  if (onlyPage != null) {
-    const stat = statSync(join(dir, onlyPage));
-    return [{ rel: onlyPage, size: stat.size, mtimeMs: stat.mtimeMs }];
-  }
+  if (onlyPage != null)
+    for (const rel of [onlyPage, ...pageFiles]) {
+      const at = join(dir, rel);
+      // The page must be there; a file it uses may have gone, and a link
+      // put in its place is never followed.
+      const stat =
+        rel === onlyPage
+          ? statSync(at)
+          : lstatSync(at, { throwIfNoEntry: false });
+      if (!staysIn(dir, at)) {
+        // The page itself a link out: never read in, like a missing page.
+        if (rel === onlyPage) throw new Error("The page is outside its folder");
+        continue;
+      }
+      if (!stat?.isFile()) continue;
+      bytes += stat.size;
+      files.push({ rel, size: stat.size, mtimeMs: stat.mtimeMs });
+      if (bytes > MAX_BYTES || files.length > MAX_FILES)
+        throw new AppInstallError(nativeT("installedAppTooBig"));
+    }
+  if (onlyPage != null) return files;
   const walk = (at: string): void => {
     for (const item of readdirSync(at, { withFileTypes: true })) {
-      if (item.name.startsWith(".") || item.name === "node_modules") continue;
+      if (!all && (item.name.startsWith(".") || item.name === "node_modules"))
+        continue;
       const full = join(at, item.name);
       const rel = relative(dir, full);
       if (artifact && rel === "versions") continue;
@@ -1011,35 +1094,49 @@ const registerApp = async (
   const id = hash16(`${pageKey(source)}\0${Date.now()}\0${Math.random()}`);
   const registry = readRegistry();
 
-  const copies = usesFilesBeside(join(source.dir, source.entry))
+  let copies: "page" | "folder" = usesFilesBeside(
+    join(source.dir, source.entry)
+  )
     ? "folder"
     : "page";
-  // Only what the chat made: never the home folder (or above it) copied
-  // whole, nor anything outside the chat's own folder.
+  const refuse = (reason: "too_broad" | "too_big"): never => {
+    deps.funnel("installed_app_refused", launcher ? reason : `keep_${reason}`);
+    throw new AppInstallError(
+      nativeT(
+        reason === "too_big" ? "installedAppTooBig" : "installedAppTooBroad"
+      )
+    );
+  };
+  // Only what the chat made: never anything outside the chat's own folder.
   const workspace = sessionId == null ? null : deps.workspaceOf(sessionId);
-  const real = realDir(source.dir);
-  const home = realDir(homedir());
-  if (
-    workspace == null ||
-    !within(realDir(workspace), real) ||
-    (copies === "folder" && (real === parse(real).root || within(real, home)))
-  ) {
-    deps.funnel(
-      "installed_app_refused",
-      launcher ? "too_broad" : "keep_too_broad"
-    );
-    throw new AppInstallError(nativeT("installedAppTooBroad"));
-  }
-  let files: SourceFile[];
+  if (workspace == null || !within(realDir(workspace), realDir(source.dir)))
+    refuse("too_broad");
+  // Its folder whole when it is the page's own and not too big; else (home,
+  // a shared workspace, a full folder) the page and the files it uses.
+  let files: SourceFile[] | null = null;
   try {
-    files = listFiles(
-      source.dir,
-      source.artifact,
-      copies === "page" ? source.entry : null
-    );
+    if (copies === "page" || !siteDirTooBroad(source.dir, workspace))
+      files = listFiles(
+        source.dir,
+        source.artifact,
+        copies === "page" ? source.entry : null
+      );
   } catch (error) {
-    deps.funnel("installed_app_refused", launcher ? "too_big" : "keep_too_big");
-    throw error;
+    // Too big to copy whole: the page and its files, below.
+    if (!(error instanceof AppInstallError)) throw error;
+  }
+  let pageFiles: string[] | undefined;
+  if (files == null) {
+    copies = "page";
+    const used = await filesOfPage(source.dir, source.entry);
+    if (typeof used === "string") refuse(used);
+    pageFiles = used as string[];
+    try {
+      files = listFiles(source.dir, source.artifact, source.entry, pageFiles);
+    } catch (error) {
+      if (error instanceof AppInstallError) refuse("too_big");
+      throw error;
+    }
   }
   copyVersion(id, 1, source.dir, files);
 
@@ -1064,6 +1161,7 @@ const registerApp = async (
     entry: source.entry,
     artifact: source.artifact,
     copies,
+    ...(pageFiles != null && { pageFiles }),
     sessionId,
     installedAt: new Date().toISOString(),
     versions: [1],
@@ -1098,7 +1196,11 @@ const registerApp = async (
   return id;
 };
 
-const updateFromSource = (id: string): boolean => {
+const updateFromSource = (
+  id: string,
+  /** The turn the change was made in, when read before a wait. */
+  turn = editingTurn()
+): boolean => {
   const entry = readRegistry()[id];
   if (!entry || entry.detached || entry.sourceGoneAt != null) return false;
   if (!existsSync(join(entry.dir, entry.entry))) {
@@ -1122,7 +1224,6 @@ const updateFromSource = (id: string): boolean => {
   // Versions). One change: the same chat turn, and only while the newest is
   // current: after switching to another version an edit makes a new newest.
   const newest = Math.max(...entry.versions);
-  const turn = editingTurn();
   const sameChange =
     entry.versions.length > 1 &&
     entry.current === newest &&
@@ -1156,22 +1257,47 @@ const updateFromSource = (id: string): boolean => {
  * reinstall start from it: its files written over, and files only the undone
  * version had removed. Not a change of the agent's: no new version.
  */
+/** Each app's version switches: a page walk begun before one is out of date. */
+const switches = new Map<string, number>();
+
 const writeBack = (
   entry: InstalledApp,
   from: number,
   dropped: number
 ): void => {
   if (!existsSync(entry.dir)) return;
+  switches.set(entry.id, (switches.get(entry.id) ?? 0) + 1);
   const kept = new Set(
-    listFiles(versionDir(entry.id, from), false).map((f) => f.rel)
+    listFiles(versionDir(entry.id, from), false, null, [], true).map(
+      (f) => f.rel
+    )
   );
   for (const rel of kept) {
     const to = join(entry.dir, rel);
+    // Never through a folder that has become a link out of the page's.
+    if (!staysIn(entry.dir, to)) continue;
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(versionDir(entry.id, from), rel), to);
   }
-  for (const file of listFiles(versionDir(entry.id, dropped), false))
-    if (!kept.has(file.rel)) rmSync(join(entry.dir, file.rel), { force: true });
+  // A page copied with its files: those may be the user's own (a photo the
+  // page shows), never removed. It uses that version's files again, so the
+  // folder reads as that version and no new one is made from it. In the
+  // page walk's form: "/" between folders, on Windows too.
+  if (entry.pageFiles != null)
+    entry.pageFiles = [...kept]
+      .map((rel) => (sep === "\\" ? rel.replaceAll("\\", "/") : rel))
+      .filter((rel) => rel !== entry.entry);
+  else
+    for (const file of listFiles(
+      versionDir(entry.id, dropped),
+      false,
+      null,
+      [],
+      true
+    ))
+      if (!kept.has(file.rel))
+        if (staysIn(entry.dir, join(entry.dir, file.rel)))
+          rmSync(join(entry.dir, file.rel), { force: true });
   entry.sourceSig = signature(sourceFiles(entry));
 };
 
@@ -1422,8 +1548,26 @@ const pendingUpdates = new Map<string, NodeJS.Timeout>();
 const runUpdate = (id: string): void => {
   clearTimeout(pendingUpdates.get(id));
   pendingUpdates.delete(id);
+  // A page copied with its files: the files it uses now, first.
+  const entry = readRegistry()[id];
+  const turn = editingTurn();
+  if (entry?.pageFiles != null && !entry.detached) {
+    const began = switches.get(id);
+    void filesOfPage(entry.dir, entry.entry)
+      .then((used) => {
+        if (typeof used !== "string" && began === switches.get(id))
+          entry.pageFiles = used;
+      })
+      .catch(() => undefined)
+      .finally(() => updateNow(id, turn));
+    return;
+  }
+  updateNow(id, turn);
+};
+
+const updateNow = (id: string, turn: string | null): void => {
   try {
-    updateFromSource(id);
+    updateFromSource(id, turn);
   } catch (error) {
     console.warn("[installed-app] update failed", id, error);
   }
