@@ -58,6 +58,15 @@ export function drawCharts(doc: Document): {
   // In SVG, sub- and superscript characters become shifted digits in the
   // chart's own font: no bundled face has them, and "D₁" printed in
   // LiberationSans-Bold (R5b live). Self-contained, like the rest.
+  // A label's width in the chart's own font, measured, not guessed from its
+  // letters (Windows: a share legend's "30.1%" ran into "Cakes & pastries").
+  const pen = doc.createElement("canvas").getContext("2d");
+  const textW = (text: string, size: number, weight = 400): number => {
+    if (pen == null) return text.length * size * 0.62;
+    pen.font = `${weight} ${size}px Inter, "Noto Sans Math", "Noto Sans Symbols 2", sans-serif`;
+    // A little over: SVG text and canvas round differently.
+    return pen.measureText(text).width * 1.04;
+  };
   const SUBS = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₙₜ";
   const SUBP = "0123456789+\u2212=()aeoxnt";
   const SUPS = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ";
@@ -352,25 +361,34 @@ export function drawCharts(doc: Document): {
         // Each label in lines that fit its own band (R5 live: "Ash bookcase"
         // ran into "Hale dining table" in a half-width chart).
         const room = W / values.length - 6;
-        const wrap = (text: string): { lines: string[]; size: number } => {
+        const wrap = (
+          text: string,
+          room: number
+        ): { lines: string[]; size: number } => {
           for (let size = font; size >= font * 0.8 - 0.01; size -= 0.5) {
             const lines: string[] = [];
             for (const word of text.split(/\s+/)) {
               const last = lines[lines.length - 1];
-              if (
-                last != null &&
-                (last + " " + word).length * size * 0.58 <= room
-              )
+              if (last != null && textW(last + " " + word, size) <= room)
                 lines[lines.length - 1] = last + " " + word;
               else lines.push(word);
             }
-            if (lines.every((l) => l.length * size * 0.58 <= room))
+            if (lines.every((l) => textW(l, size) <= room))
               return { lines, size };
           }
           return { lines: [text], size: font * 0.8 };
         };
-        const labels = values.map(([label]) => wrap(String(label)));
-        const rows = Math.max(1, ...labels.map((l) => l.lines.length));
+        let labels = values.map(([label]) => wrap(String(label), room));
+        // A word wider than its band even at the smallest size: labels go on
+        // two alternating rows, each as wide as two bands (a half-width
+        // chart's "Hale dining table" ran into its neighbours).
+        const stagger =
+          values.length > 2 &&
+          labels.some((l) => l.lines.some((x) => textW(x, l.size) > room));
+        if (stagger)
+          labels = values.map(([label]) => wrap(String(label), 2 * room));
+        const rows0 = Math.max(1, ...labels.map((l) => l.lines.length));
+        const rows = stagger ? rows0 * 2 : rows0;
         const bottom = font * (1 + 1.2 * rows);
         const max = Math.max(...values.map((v) => Number(v[1])), 0) || 1;
         const band = W / values.length;
@@ -384,7 +402,12 @@ export function drawCharts(doc: Document): {
           svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${i === values.length - 1 ? accent : "#9fb8b6"}"/>`;
           svg += `<text x="${x + bw / 2}" y="${y - font * 0.5}" text-anchor="middle" font-size="${font}" font-weight="700" fill="${ink}">${esc(prefix + fmt(v) + suffix)}</text>`;
           const lab = labels[i]!;
-          svg += `<text x="${x + bw / 2}" y="${H - bottom + font * 1.5}" text-anchor="middle" font-size="${lab.size}" fill="${muted}">${lab.lines.map((l, k) => `<tspan x="${x + bw / 2}" dy="${k === 0 ? 0 : lab.size * 1.2}">${esc(l)}</tspan>`).join("")}</text>`;
+          const drop = stagger && i % 2 === 1 ? rows0 * font * 1.2 : 0;
+          // Centred under its bar, but kept inside the chart's edges.
+          const half =
+            Math.max(...lab.lines.map((l) => textW(l, lab.size))) / 2;
+          const cx = Math.min(Math.max(x + bw / 2, half), W - half);
+          svg += `<text x="${cx}" y="${H - bottom + font * 1.5 + drop}" text-anchor="middle" font-size="${lab.size}" fill="${muted}">${lab.lines.map((l, k) => `<tspan x="${cx}" dy="${k === 0 ? 0 : lab.size * 1.2}">${esc(l)}</tspan>`).join("")}</text>`;
         });
         svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans Math, Noto Sans Symbols 2">${svg}</svg>`;
       } else if (kind === "lines") {
@@ -530,7 +553,7 @@ export function drawCharts(doc: Document): {
           attrs: string,
           mark?: string
         ): string => {
-          const w = text.length * font * 0.62;
+          const w = textW(text, font, 600);
           const boxOf = ([x, y, a]: [number, number, string]) => {
             const l = a === "end" ? x - w : a === "middle" ? x - w / 2 : x;
             return {
@@ -795,15 +818,41 @@ export function drawCharts(doc: Document): {
         const shown = parts
           .map((p, i) => ({ label: String(p[0]), i }))
           .filter(({ i }) => parts[i]![1] !== "rest");
+        const pctOf = (i: number): string =>
+          `${fmt(Math.round((vals[i]! / total) * 1000) / 10)}%`;
+        // A label or its share wider than its part goes to the legend.
         const legend = shown.some(
           ({ label, i }) =>
-            label.length * font * 0.6 > (W * vals[i]!) / total - 4
+            Math.max(textW(label, font), textW(pctOf(i), font * 1.2, 700)) >
+            (W * vals[i]!) / total - 14
         );
         if (legend) {
+          // Legend entries flow in rows, each as wide as it measures: none
+          // runs into the next (a fixed column per entry overlapped).
           const rowH = font * 1.9;
-          const perRow = W >= 420 ? 3 : 2;
-          const rows = Math.ceil(shown.length / perRow);
-          const H2 = bh + font * 1.2 + rows * rowH;
+          const gap = font * 1.6;
+          const entries: Array<{
+            label: string;
+            i: number;
+            x: number;
+            row: number;
+          }> = [];
+          let ex = 0;
+          let row = 0;
+          for (const { label, i } of shown) {
+            const w =
+              font * 1.2 +
+              textW(label, font) +
+              font * 0.4 +
+              textW(pctOf(i), font, 700);
+            if (ex > 0 && ex + w > W) {
+              ex = 0;
+              row += 1;
+            }
+            entries.push({ label, i, x: ex, row });
+            ex += w + gap;
+          }
+          const H2 = bh + font * 1.2 + (row + 1) * rowH;
           let x2 = 0;
           vals.forEach((v, i) => {
             const w = (W * v) / total;
@@ -812,19 +861,17 @@ export function drawCharts(doc: Document): {
             svg += `<rect x="${x2}" y="0" width="${w}" height="${bh}" fill="${colour(i)}" opacity="${i === 0 || rest ? 1 : 0.35}"/>`;
             if (!rest) {
               computed.push(pct, v);
-              if (`${fmt(pct)}%`.length * font * 1.2 * 0.62 < w - 8)
+              if (textW(`${fmt(pct)}%`, font * 1.1, 700) < w - 12)
                 svg += `<text x="${x2 + 8}" y="${bh / 2 + font * 0.4}" font-size="${font * 1.1}" font-weight="700" fill="${i === 0 ? "#fff" : ink}">${esc(fmt(pct))}%</text>`;
             }
             x2 += w;
           });
-          shown.forEach(({ label, i }, k) => {
-            const cx = (k % perRow) * (W / perRow);
-            const cy = bh + font * 1.2 + Math.floor(k / perRow) * rowH;
-            const pct = Math.round((vals[i]! / total) * 1000) / 10;
+          for (const { label, i, x: cx, row: r } of entries) {
+            const cy = bh + font * 1.2 + r * rowH;
             svg += `<rect x="${cx}" y="${cy}" width="${font * 0.8}" height="${font * 0.8}" fill="${colour(i)}" opacity="${i === 0 ? 1 : 0.35}"/>`;
             svg += `<text x="${cx + font * 1.2}" y="${cy + font * 0.75}" font-size="${font}" fill="${ink}">${esc(label)}</text>`;
-            svg += `<text x="${cx + font * 1.2 + label.length * font * 0.58 + font * 0.4}" y="${cy + font * 0.75}" font-size="${font}" font-weight="700" fill="${muted}">${esc(fmt(pct))}%</text>`;
-          });
+            svg += `<text x="${cx + font * 1.2 + textW(label, font) + font * 0.4}" y="${cy + font * 0.75}" font-size="${font}" font-weight="700" fill="${muted}">${esc(pctOf(i))}</text>`;
+          }
           svg = `<svg viewBox="0 0 ${W} ${H2}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans Math, Noto Sans Symbols 2">${svg}</svg>`;
         } else {
           const H = onSlide ? 200 : 110;
