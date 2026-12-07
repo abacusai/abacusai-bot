@@ -25,7 +25,10 @@ export function dropNumbers(doc: Document, numbers: string[]): string[] {
       dropped.push(
         (block.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80)
       );
-      block.remove();
+      // A table cell is emptied, not removed: the cells after it would move
+      // under the wrong headings (revenue printed as "Units sold", 7 Dec).
+      if (block.tagName === "TD") block.textContent = "";
+      else block.remove();
     }
   }
   // A heading left with nothing under it goes too: a CV printed "Profile"
