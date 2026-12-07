@@ -1548,10 +1548,12 @@ const pendingUpdates = new Map<string, NodeJS.Timeout>();
 const runUpdate = (id: string): void => {
   clearTimeout(pendingUpdates.get(id));
   pendingUpdates.delete(id);
-  // A page copied with its files: the files it uses now, first.
+  // A page kept by itself: the files it uses now, first. Also one kept
+  // when it used none yet: a stylesheet or a picture it links later comes
+  // with it, or the app would show the page bare.
   const entry = readRegistry()[id];
   const turn = editingTurn();
-  if (entry?.pageFiles != null && !entry.detached) {
+  if (entry?.copies === "page" && !entry.detached) {
     const began = switches.get(id);
     void filesOfPage(entry.dir, entry.entry)
       .then((used) => {
