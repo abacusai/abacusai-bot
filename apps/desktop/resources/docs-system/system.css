@@ -160,6 +160,8 @@ body.doc .timeline .when { font-weight: 700; color: var(--accent); font-size: ca
 body.bleed .poster { width: 210mm; height: 297mm; overflow: hidden; display: flex; flex-direction: column; font-size: calc(14pt * var(--fit)); line-height: 1.35; }
 body.bleed .poster .band { background: var(--accent); color: #fff; padding: 16mm 16mm 12mm; }
 body.bleed .poster .band .kicker { color: #fff; opacity: 0.85; font-size: calc(12pt * var(--fit)); }
+/* Muted text on the band takes the band's own colour: a .lead stayed grey on the accent (live tr flyer). */
+body.bleed .poster .band :is(.lead, .note, small, .small) { color: inherit; opacity: 0.9; }
 body.bleed .poster h1 { font-size: calc(54pt * var(--fit)); line-height: 1.02; margin: 0 0 4mm; font-weight: 800; letter-spacing: -0.02em; }
 body.bleed .poster .when { font-size: calc(22pt * var(--fit)); font-weight: 700; }
 body.bleed .poster .body { padding: 10mm 16mm; flex: 1; display: flex; flex-direction: column; gap: 6mm; }
