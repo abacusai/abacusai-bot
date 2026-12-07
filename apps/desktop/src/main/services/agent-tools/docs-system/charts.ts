@@ -356,7 +356,7 @@ export function drawCharts(doc: Document): {
           continue;
         }
         const W = seriesW;
-        const H = seriesH;
+        let H = seriesH;
         const top = font * 2;
         // Each label in lines that fit its own band (R5 live: "Ash bookcase"
         // ran into "Hale dining table" in a half-width chart).
@@ -385,10 +385,18 @@ export function drawCharts(doc: Document): {
         const stagger =
           values.length > 2 &&
           labels.some((l) => l.lines.some((x) => textW(x, l.size) > room));
+        // An end label has the chart's edge on one side: one and a half bands.
         if (stagger)
-          labels = values.map(([label]) => wrap(String(label), 2 * room));
+          labels = values.map(([label], i) =>
+            wrap(
+              String(label),
+              i === 0 || i === values.length - 1 ? 1.5 * room : 2 * room
+            )
+          );
         const rows0 = Math.max(1, ...labels.map((l) => l.lines.length));
         const rows = stagger ? rows0 * 2 : rows0;
+        // The second row of labels adds to the chart, not to the bars' room.
+        if (stagger) H += rows0 * font * 1.2;
         const bottom = font * (1 + 1.2 * rows);
         const max = Math.max(...values.map((v) => Number(v[1])), 0) || 1;
         const band = W / values.length;
@@ -406,7 +414,10 @@ export function drawCharts(doc: Document): {
           // Centred under its bar, but kept inside the chart's edges.
           const half =
             Math.max(...lab.lines.map((l) => textW(l, lab.size))) / 2;
-          const cx = Math.min(Math.max(x + bw / 2, half), W - half);
+          const cx =
+            half * 2 >= W
+              ? W / 2
+              : Math.min(Math.max(x + bw / 2, half), W - half);
           svg += `<text x="${cx}" y="${H - bottom + font * 1.5 + drop}" text-anchor="middle" font-size="${lab.size}" fill="${muted}">${lab.lines.map((l, k) => `<tspan x="${cx}" dy="${k === 0 ? 0 : lab.size * 1.2}">${esc(l)}</tspan>`).join("")}</text>`;
         });
         svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans Math, Noto Sans Symbols 2">${svg}</svg>`;

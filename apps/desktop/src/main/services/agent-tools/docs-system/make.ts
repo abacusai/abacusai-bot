@@ -505,6 +505,13 @@ const prepare = async (
       totalMarks: ask.totalMarks,
       briefNumbers: o.briefNumbers,
     });
+    // Charts measure their labels: every weight of the chart font is loaded
+    // first, or a weight the page has not used yet measures as a fallback.
+    await win.webContents
+      .executeJavaScript(
+        `Promise.all(["400","600","700"].map((w) => document.fonts.load(w + " 14px Inter"))).then(() => true, () => true)`
+      )
+      .catch(() => undefined);
     const charts = await run<ChartsReport>(drawCharts as never);
     const weekdaysFixed =
       o.today != null
