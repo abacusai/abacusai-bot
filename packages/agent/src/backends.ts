@@ -219,6 +219,46 @@ function dockerOperations(image: string): BashOperations {
 }
 
 /**
+ * Process groups whose command ended with something still running in them,
+ * by group id, with their shutdown registration. A group that has since
+ * emptied is dropped soon after, so its id is not signalled once the system
+ * reuses it.
+ */
+const lingeringGroups = new Map<number, () => void>();
+const LINGERING_SWEEP_MS = 10_000;
+let lingeringSweep: NodeJS.Timeout | undefined;
+
+function keepLingeringGroup(pgid: number, unregister: () => void): void {
+  lingeringGroups.get(pgid)?.();
+  lingeringGroups.set(pgid, unregister);
+  lingeringSweep ??= setInterval(forgetEndedGroups, LINGERING_SWEEP_MS);
+  lingeringSweep.unref?.();
+}
+
+function groupAlive(pgid: number): boolean {
+  if (process.platform === "win32") return false;
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch {
+    // ESRCH: empty. EPERM: another user's, so never ours to keep.
+    return false;
+  }
+}
+
+function forgetEndedGroups(): void {
+  for (const [pgid, unregister] of lingeringGroups)
+    if (!groupAlive(pgid)) {
+      unregister();
+      lingeringGroups.delete(pgid);
+    }
+  if (lingeringGroups.size === 0 && lingeringSweep != null) {
+    clearInterval(lingeringSweep);
+    lingeringSweep = undefined;
+  }
+}
+
+/**
  * Run commands on this machine, confined by the OS where it can be. Exists
  * only because pi's local path has no seam for wrapping the argv. A refusal is
  * output plus a non-zero exit, not a throw, so the model reads why and adapts.
@@ -397,7 +437,12 @@ function localSandboxedOperations(
       settleOnExit(child, (code) => {
         if (timer != null) clearTimeout(timer);
         options.signal?.removeEventListener("abort", onAbort);
-        unregister();
+        // What the command left running in its group (`nohup server &`)
+        // stays registered, so the agent's stop takes it down too.
+        forgetEndedGroups();
+        if (child.pid != null && groupAlive(child.pid))
+          keepLingeringGroup(child.pid, unregister);
+        else unregister();
         resolve({ exitCode: code ?? 1 });
       });
     });
