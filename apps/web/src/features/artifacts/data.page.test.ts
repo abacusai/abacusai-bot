@@ -7,6 +7,7 @@ import {
   chatsWithArtifacts,
   dateBucket,
   listedArtifacts,
+  mergeFormats,
   showOf,
   shownChips,
   viewArtifacts,
@@ -144,5 +145,22 @@ describe("date sections and card times", () => {
     expect(cardTime(at(0), now, "en-US")).toMatch(/10:30/);
     expect(cardTime(at(3), now, "en-US")).toBe("Fri");
     expect(cardTime(at(20), now, "en-US")).toBe("Nov 17");
+  });
+});
+
+describe("one card per thing", () => {
+  it("makes a PDF and its Word file one card, with the Word file as its twin", () => {
+    const pdf = row("/w/report.pdf", { sessionId: "s5" });
+    const docx = row("/w/report.docx", { sessionId: "s5" });
+    const other = row("/w/other.pdf", { sessionId: "s5" });
+    const { rows, twins } = mergeFormats([docx, pdf, other]);
+    expect(rows).toEqual([pdf, other]);
+    expect(twins.get(pdf.id)).toEqual([docx]);
+  });
+
+  it("keeps the same name from two chats as two cards", () => {
+    const a = row("/w/report.pdf", { sessionId: "s6" });
+    const b = row("/w/report.docx", { sessionId: "s7" });
+    expect(mergeFormats([a, b]).rows).toEqual([a, b]);
   });
 });

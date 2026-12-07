@@ -77,6 +77,7 @@
       "everything": "Semuanya",
       "byChat": "Menurut obrolan",
       "open": "Buka",
+      "openAs": "Buka sebagai {{format}}",
       "goChat": "Ke obrolannya",
       "share": "Bagikan salinan",
       "save": "Simpan salinan…",

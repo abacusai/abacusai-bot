@@ -77,6 +77,7 @@
       "everything": "全部",
       "byChat": "按对话",
       "open": "打开",
+      "openAs": "以 {{format}} 打开",
       "goChat": "前往其对话",
       "share": "分享副本",
       "save": "保存副本…",

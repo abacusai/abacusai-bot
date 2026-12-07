@@ -77,6 +77,7 @@
       "everything": "전체",
       "byChat": "채팅별",
       "open": "열기",
+      "openAs": "{{format}}(으)로 열기",
       "goChat": "해당 채팅으로 이동",
       "share": "사본 공유",
       "save": "사본 저장…",
