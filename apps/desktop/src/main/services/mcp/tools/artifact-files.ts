@@ -174,6 +174,7 @@ img,svg,video,canvas{max-width:100%}
 .grid th{font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
 .grid tr:last-child td{border-bottom:0}
 .grid .n{text-align:end;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.grid td.n{white-space:nowrap}
 .items{display:flex;flex-direction:column}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 0;border-bottom:1px dotted var(--line)}
 .item:last-child{border-bottom:0}
