@@ -8,6 +8,7 @@
 import { writeSync } from "node:fs";
 import type { Readable } from "node:stream";
 
+import { lingeringGroupCount } from "../backends.js";
 import {
   liveBackgroundJobCount,
   onBackgroundActivity,
@@ -403,7 +404,8 @@ export class AguiHost {
   private reportBackgroundActivity(): () => void {
     let reported = 0;
     return onBackgroundActivity(() => {
-      const live = liveBackgroundJobCount() + listServed().length;
+      const live =
+        liveBackgroundJobCount() + listServed().length + lingeringGroupCount();
       if (live === reported) return;
       reported = live;
       this.sink.emit({ type: "background_activity", live });
