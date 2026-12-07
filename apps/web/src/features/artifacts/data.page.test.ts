@@ -1,0 +1,140 @@
+import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
+import { describe, expect, it } from "vitest";
+
+import {
+  artifactSections,
+  cardTime,
+  chatsWithArtifacts,
+  dateBucket,
+  listedArtifacts,
+  showOf,
+  shownChips,
+  viewArtifacts,
+  type ArtifactSource,
+} from "./data";
+
+let n = 0;
+const row = (location: string, extra: Partial<ArtifactRow> = {}): ArtifactRow =>
+  ({
+    id: `a${++n}`,
+    sessionId: "s1",
+    workspaceId: "w",
+    kind: /^https?:/.test(location)
+      ? "link"
+      : /\.(png|jpg)$/.test(location)
+        ? "image"
+        : "file",
+    title: location.split("/").at(-1),
+    location,
+    toolName: "present_deliverable",
+    createdAt: "2026-12-07T10:00:00Z",
+    updatedAt: "2026-12-07T10:00:00Z",
+    ...extra,
+  }) as ArtifactRow;
+const sourceOf = (label: string) =>
+  ({ label, sessionLabel: label }) as ArtifactSource;
+
+describe("which chip a thing is under", () => {
+  it("puts pages, documents, images and links each under their own", () => {
+    expect(showOf(row("/w/tip/index.html"))).toBe("pages");
+    for (const file of ["r.pdf", "r.docx", "d.pptx", "s.xlsx", "n.md", "t.txt"])
+      expect(showOf(row(`/w/${file}`))).toBe("documents");
+    expect(showOf(row("/w/logo.png"))).toBe("images");
+    expect(showOf(row("https://example.com"))).toBe("links");
+    expect(showOf(row("/w/song.mp3"))).toBeNull();
+  });
+});
+
+describe("what the page lists", () => {
+  it("drops a page's local preview link and a helper script beside what the chat made", () => {
+    const page = row("/w/card/index.html");
+    const preview = row("http://127.0.0.1:41234/");
+    const helper = row("/w/make_images.py");
+    const found = row("https://example.com/guide");
+    expect(listedArtifacts([page, preview, helper, found])).toEqual([
+      page,
+      found,
+    ]);
+  });
+
+  it("keeps a script a chat made on its own, and a preview with no page", () => {
+    const script = row("/w/backup.sh", { sessionId: "s2" });
+    const preview = row("http://localhost:3000/", { sessionId: "s3" });
+    expect(listedArtifacts([script, preview])).toEqual([script, preview]);
+  });
+});
+
+describe("the page's view", () => {
+  const page = row("/w/menu.html", {
+    sessionId: "s1",
+    updatedAt: "2026-12-07T09:00:00Z",
+  });
+  const pdf = row("/w/rota.pdf", {
+    sessionId: "s2",
+    updatedAt: "2026-12-07T10:00:00Z",
+  });
+  const link = row("https://example.com", { sessionId: "s1" });
+  const sources = new Map([
+    [page.id, sourceOf("Web menu for my café")],
+    [pdf.id, sourceOf("Weekly staff rota")],
+    [link.id, sourceOf("Web menu for my café")],
+  ]);
+
+  it("All shows what was made, newest first, never links", () => {
+    expect(viewArtifacts([page, pdf, link], sources, {})).toEqual([pdf, page]);
+  });
+
+  it("a chip, one chat, and words narrow it", () => {
+    expect(
+      viewArtifacts([page, pdf, link], sources, { show: "links" })
+    ).toEqual([link]);
+    expect(
+      viewArtifacts([page, pdf, link], sources, { from: "session:s2" })
+    ).toEqual([pdf]);
+    expect(viewArtifacts([page, pdf, link], sources, { q: "cafe" })).toEqual([
+      page,
+    ]);
+  });
+
+  it("shows a chip only when it has something", () => {
+    expect(shownChips([page, pdf])).toEqual(["pages", "documents"]);
+  });
+
+  it("lists the chats that made something, newest first, with counts", () => {
+    expect(
+      chatsWithArtifacts(
+        [page, pdf, row("/w/b.html", { updatedAt: "2026-12-07T08:00:00Z" })],
+        sources
+      ).map((c) => `${c.label}:${c.count}`)
+    ).toEqual(["Weekly staff rota:1", "Web menu for my café:2"]);
+  });
+});
+
+describe("date sections and card times", () => {
+  const now = new Date(2026, 11, 7, 15, 0);
+  const at = (days: number, hour = 10) =>
+    new Date(2026, 11, 7 - days, hour, 30).toISOString();
+
+  it("cuts into today, yesterday, this week, last week, then months", () => {
+    expect(dateBucket(at(0), now)).toBe("today");
+    expect(dateBucket(at(1), now)).toBe("yesterday");
+    expect(dateBucket(at(3), now)).toBe("thisWeek");
+    expect(dateBucket(at(6), now)).toBe("thisWeek");
+    expect(dateBucket(at(7), now)).toBe("lastWeek");
+    expect(dateBucket(at(13), now)).toBe("lastWeek");
+    expect(dateBucket(at(40), now)).toBe("2026-10");
+  });
+
+  it("groups rows that are already newest first", () => {
+    const rows = [0, 0, 1, 9].map((d) => row("/w/x.pdf", { updatedAt: at(d) }));
+    expect(
+      artifactSections(rows, now).map((s) => `${s.bucket}:${s.rows.length}`)
+    ).toEqual(["today:2", "yesterday:1", "lastWeek:1"]);
+  });
+
+  it("says a time today, a weekday this week, a date after", () => {
+    expect(cardTime(at(0), now, "en-US")).toMatch(/10:30/);
+    expect(cardTime(at(3), now, "en-US")).toBe("Fri");
+    expect(cardTime(at(20), now, "en-US")).toBe("Nov 17");
+  });
+});
