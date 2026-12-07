@@ -110,6 +110,58 @@ export const drawRequestAllowed = (
   return isInsideRoot(root, file);
 };
 
+const ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+};
+
+/**
+ * What a page calls itself: its <title>, else its first heading. A card is
+ * named by what the thing is ("La Cocina de Rosa"), not by the label it was
+ * handed over with ("Designed PDF") or its file name.
+ */
+export const titleOfPage = (html: string): string | null => {
+  const clean = (raw: string): string =>
+    raw
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (all, code: string) =>
+        code.startsWith("#")
+          ? String.fromCodePoint(
+              code[1]?.toLowerCase() === "x"
+                ? Number.parseInt(code.slice(2), 16)
+                : Number(code.slice(1))
+            )
+          : (ENTITIES[code.toLowerCase()] ?? all)
+      )
+      .replace(/\s+/g, " ")
+      .trim();
+  for (const pattern of [
+    /<title[^>]*>([\s\S]*?)<\/title>/i,
+    /<h1[^>]*>([\s\S]*?)<\/h1>/i,
+  ]) {
+    const found = pattern.exec(html)?.[1];
+    const title = found == null ? "" : clean(found);
+    if (title !== "") return title.slice(0, 120);
+  }
+  return null;
+};
+
+const readTitle = async (page: string): Promise<string | null> => {
+  const handle = await fs.open(page, "r").catch(() => null);
+  if (handle == null) return null;
+  try {
+    const buffer = Buffer.alloc(256 * 1024);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    return titleOfPage(buffer.subarray(0, bytesRead).toString("utf8"));
+  } finally {
+    await handle.close();
+  }
+};
+
 /** One sealed session for every picture: see drawRequestAllowed. */
 let sealed: Session | null = null;
 const drawSession = (): Session => {
@@ -217,12 +269,23 @@ const inFlight = new Map<string, Promise<string | null>>();
 export const artifactThumbnail = async (
   filePath: string,
   hostRoot: string
-): Promise<string | null> => {
+): Promise<{ dataUrl: string | null; title: string | null }> => {
   const file = await openHostFile(filePath, hostRoot);
   if (file.ok === false) throw new Error(file.error);
-  const { realFile, stat } = file;
-  const target = await pageToDraw(realFile);
-  if (target == null) return null;
+  const target = await pageToDraw(file.realFile);
+  if (target == null) return { dataUrl: null, title: null };
+  const [dataUrl, title] = await Promise.all([
+    picture(file.realFile, file.stat, target),
+    readTitle(target.page).catch(() => null),
+  ]);
+  return { dataUrl, title };
+};
+
+const picture = async (
+  realFile: string,
+  stat: { mtimeMs: number; size: number },
+  target: { page: string; width: number; height: number }
+): Promise<string | null> => {
   // The source can change without the file (a "Try another look"): both count.
   const sourceStat =
     target.page === realFile ? stat : await fs.stat(target.page);

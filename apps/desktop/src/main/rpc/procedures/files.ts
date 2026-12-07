@@ -112,7 +112,7 @@ export const filesRouter = impl.files.router({
       await context.deps.app.artifactThumbnail(input),
       hostFileError(input.filePath)
     );
-    return { dataUrl: result.dataUrl ?? null };
+    return { dataUrl: result.dataUrl ?? null, title: result.title ?? null };
   }),
   readText: impl.files.readText.handler(async ({ input, context }) => {
     const result = unwrapResult(

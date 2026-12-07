@@ -160,11 +160,12 @@ export const files = {
     .output(type<{ dataUrl: string; mimeType: string; sizeBytes: number }>()),
   /**
    * A card picture of an artifact: a web page, or a document or deck the app
-   * printed (from its kept source). `null` for a kind with no page to draw.
+   * printed (from its kept source), and what that page calls itself (its
+   * title, else its first heading). `null` for a kind with no page to draw.
    */
   thumbnail: query
     .input(HostFileInput)
-    .output(type<{ dataUrl: string | null }>()),
+    .output(type<{ dataUrl: string | null; title: string | null }>()),
   readText: query
     .input(
       v.object({

@@ -1480,7 +1480,7 @@ const appOperations: AppOperations = {
         await import("./services/artifact-apps/thumbnails");
       return {
         success: true,
-        dataUrl: await artifactThumbnail(args.filePath, args.hostRoot),
+        ...(await artifactThumbnail(args.filePath, args.hostRoot)),
       };
     } catch (err) {
       return {
