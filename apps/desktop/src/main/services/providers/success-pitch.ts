@@ -97,6 +97,11 @@ interface TurnFacts {
   siteDir: string | null;
   /** The page it handed over as a file, when that is what set `siteDir`. */
   sitePage: string | null;
+  /**
+   * A site to deploy: one it served, or a page handed over and not said to be
+   * a tool or game (those are kept as apps, with Install, not deployed).
+   */
+  deployable: boolean;
   /** The `artifact` tool made or changed a page this turn. */
   artifact: boolean;
   lead: SuccessPitchLead | null;
@@ -213,6 +218,41 @@ const firstWorkTask = (tasks: unknown): string | null => {
 const isTool = (name: string, tool: string): boolean =>
   name === tool || name.endsWith(`_${tool}`);
 
+/** Whether a page is a tool or game, kept as an app. */
+const APP_KINDS = new Set<unknown>(["tool", "game"]);
+/** Every kind a presented page can be said to be. */
+const KINDS = new Set<unknown>(["tool", "game", "site", "document"]);
+
+/**
+ * The pages a `present_deliverable` call said are a tool or game (an item's
+ * own kind, else the call's), by where they are: a URL as given, a file by
+ * its full path. Any other tool presents none.
+ */
+const presentedApps = (
+  name: string,
+  input: Record<string, unknown>,
+  resolve: (where: string) => string | null
+): ((location: string) => boolean) => {
+  if (!isTool(name, "present_deliverable")) return () => false;
+  const where = (location: string): string | null =>
+    isDeliverableUrl(location) ? location : resolve(location);
+  const apps = new Set<string>();
+  const items = Array.isArray(input.items) ? input.items : [];
+  for (const item of items) {
+    if (typeof item !== "object" || item == null) continue;
+    const { path: at, kind } = item as Record<string, unknown>;
+    if (typeof at !== "string" || at.trim().length === 0) continue;
+    const key = where(at.trim());
+    // A kind the server does not know falls back to the call's, as it does.
+    const said = KINDS.has(kind) ? kind : input.kind;
+    if (key != null && APP_KINDS.has(said)) apps.add(key);
+  }
+  return (location) => {
+    const key = where(location);
+    return key != null && apps.has(key);
+  };
+};
+
 /** Mail work: the user's inbox, drafts, sends. */
 const MAIL_TOOL = /gmail|outlook|e-?mail|inbox|mail_/i;
 /** Image and video work. */
@@ -248,6 +288,7 @@ export class SuccessPitchWatch {
         delivered: null,
         siteDir: null,
         sitePage: null,
+        deployable: false,
         artifact: false,
         lead: null,
         tools: 0,
@@ -401,13 +442,17 @@ export class SuccessPitchWatch {
     if (isTool(name, "artifact")) facts.artifact = true;
     if (isTool(name, "serve") && input.action === "start") {
       facts.delivered = "site";
+      facts.deployable = true;
       const directory = String(input.directory ?? "").trim();
       if (directory.length > 0) {
-        facts.siteDir = resolve(directory);
+        // As the server keeps it, so a page presented from it compares equal.
+        const dir = resolve(directory);
+        facts.siteDir = dir == null ? null : path.resolve(dir);
         facts.sitePage = null;
       }
       return;
     }
+    const appAt = presentedApps(name, input, resolve);
     for (const draft of handedOverArtifacts(payload, workspace)) {
       const site =
         (draft.kind === "link" && isDeliverableUrl(draft.location)) ||
@@ -418,6 +463,21 @@ export class SuccessPitchWatch {
           draft.kind === "link"
             ? previewDirectory(draft.location)
             : path.dirname(draft.location);
+        if (appAt(draft.location)) {
+          // A tool or game: kept as an app, not deployed, even when the
+          // folder served for it has no site page of its own yet.
+          if (
+            facts.sitePage == null &&
+            dir != null &&
+            path.resolve(dir) === facts.siteDir
+          ) {
+            facts.deployable = false;
+            facts.siteDir = null;
+            facts.sitePage = null;
+          }
+          continue;
+        }
+        facts.deployable = true;
         const page =
           draft.kind === "link"
             ? dir == null
@@ -546,7 +606,7 @@ export class SuccessPitchWatch {
   /** What a turn left on, for the deploy steps: a server or routine it started, else the site it served. */
   private keepOf(facts: TurnFacts): Keep | null {
     if (facts.keep != null) return facts.keep;
-    if (facts.delivered !== "site") return null;
+    if (!facts.deployable) return null;
     return {
       kind: "site",
       dir: facts.siteDir,
