@@ -227,6 +227,20 @@ const within = (outer: string, inner: string): boolean => {
   );
 };
 
+/**
+ * Whether `at`, links resolved, is still in `dir`: a folder of the page may
+ * since have become a link out of it. A link to nowhere is never in it.
+ */
+const staysIn = (dir: string, at: string): boolean => {
+  let probe = at;
+  while (!existsSync(probe)) {
+    if (lstatSync(probe, { throwIfNoEntry: false }) != null) return false;
+    if (dirname(probe) === probe) return false;
+    probe = dirname(probe);
+  }
+  return within(realDir(dir), realDir(probe));
+};
+
 const hash16 = (text: string): string =>
   createHash("sha256").update(text).digest("hex").slice(0, 16);
 
@@ -370,8 +384,11 @@ const restoreSource = (entry: InstalledApp): void => {
     entry.copies === "page" ? entry.entry : null,
     entry.pageFiles
   );
+  // A deleted folder first, so its files check against it, not its parent.
+  mkdirSync(entry.dir, { recursive: true });
   for (const file of files) {
     const to = join(entry.dir, file.rel);
+    if (!staysIn(entry.dir, to)) continue;
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(from, file.rel), to);
   }
@@ -622,7 +639,9 @@ const listFiles = (
   artifact: boolean,
   onlyPage: string | null = null,
   /** With `onlyPage`: the files it uses, those still there. */
-  pageFiles: readonly string[] = []
+  pageFiles: readonly string[] = [],
+  /** A kept version: every file in it, hidden ones a page uses too. */
+  all = false
 ): SourceFile[] => {
   const files: SourceFile[] = [];
   let bytes = 0;
@@ -635,6 +654,11 @@ const listFiles = (
         rel === onlyPage
           ? statSync(at)
           : lstatSync(at, { throwIfNoEntry: false });
+      if (!staysIn(dir, at)) {
+        // The page itself a link out: never read in, like a missing page.
+        if (rel === onlyPage) throw new Error("The page is outside its folder");
+        continue;
+      }
       if (!stat?.isFile()) continue;
       bytes += stat.size;
       files.push({ rel, size: stat.size, mtimeMs: stat.mtimeMs });
@@ -644,7 +668,8 @@ const listFiles = (
   if (onlyPage != null) return files;
   const walk = (at: string): void => {
     for (const item of readdirSync(at, { withFileTypes: true })) {
-      if (item.name.startsWith(".") || item.name === "node_modules") continue;
+      if (!all && (item.name.startsWith(".") || item.name === "node_modules"))
+        continue;
       const full = join(at, item.name);
       const rel = relative(dir, full);
       if (artifact && rel === "versions") continue;
@@ -1232,17 +1257,25 @@ const updateFromSource = (
  * reinstall start from it: its files written over, and files only the undone
  * version had removed. Not a change of the agent's: no new version.
  */
+/** Each app's version switches: a page walk begun before one is out of date. */
+const switches = new Map<string, number>();
+
 const writeBack = (
   entry: InstalledApp,
   from: number,
   dropped: number
 ): void => {
   if (!existsSync(entry.dir)) return;
+  switches.set(entry.id, (switches.get(entry.id) ?? 0) + 1);
   const kept = new Set(
-    listFiles(versionDir(entry.id, from), false).map((f) => f.rel)
+    listFiles(versionDir(entry.id, from), false, null, [], true).map(
+      (f) => f.rel
+    )
   );
   for (const rel of kept) {
     const to = join(entry.dir, rel);
+    // Never through a folder that has become a link out of the page's.
+    if (!staysIn(entry.dir, to)) continue;
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(versionDir(entry.id, from), rel), to);
   }
@@ -1255,9 +1288,16 @@ const writeBack = (
       .map((rel) => (sep === "\\" ? rel.replaceAll("\\", "/") : rel))
       .filter((rel) => rel !== entry.entry);
   else
-    for (const file of listFiles(versionDir(entry.id, dropped), false))
+    for (const file of listFiles(
+      versionDir(entry.id, dropped),
+      false,
+      null,
+      [],
+      true
+    ))
       if (!kept.has(file.rel))
-        rmSync(join(entry.dir, file.rel), { force: true });
+        if (staysIn(entry.dir, join(entry.dir, file.rel)))
+          rmSync(join(entry.dir, file.rel), { force: true });
   entry.sourceSig = signature(sourceFiles(entry));
 };
 
@@ -1512,9 +1552,11 @@ const runUpdate = (id: string): void => {
   const entry = readRegistry()[id];
   const turn = editingTurn();
   if (entry?.pageFiles != null && !entry.detached) {
+    const began = switches.get(id);
     void filesOfPage(entry.dir, entry.entry)
       .then((used) => {
-        if (typeof used !== "string") entry.pageFiles = used;
+        if (typeof used !== "string" && began === switches.get(id))
+          entry.pageFiles = used;
       })
       .catch(() => undefined)
       .finally(() => updateNow(id, turn));
