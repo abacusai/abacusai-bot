@@ -6070,9 +6070,6 @@
     }
   },
   "featureIntro": {
-    "installApp": {
-      "title": "Baru: kini kamu bisa memasang aplikasi yang kamu buat"
-    },
     "servers": {
       "starter": "Cek sisa ruang disk di serverku",
       "title": "Baru: agen kini bisa bekerja di server milikmu lewat SSH"

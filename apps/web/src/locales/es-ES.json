@@ -6070,9 +6070,6 @@
     }
   },
   "featureIntro": {
-    "installApp": {
-      "title": "Novedad: ahora puedes instalar las apps que creas"
-    },
     "servers": {
       "starter": "Revisa el espacio en disco de mi servidor",
       "title": "Novedad: el agente puede trabajar en tu propio servidor por SSH"

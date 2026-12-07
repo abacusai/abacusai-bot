@@ -6070,9 +6070,6 @@
     }
   },
   "featureIntro": {
-    "installApp": {
-      "title": "새 기능: 이제 직접 만든 앱을 설치할 수 있어요"
-    },
     "servers": {
       "starter": "내 서버의 디스크 공간을 확인해 줘",
       "title": "새 기능: 에이전트가 SSH로 내 서버에서 작업할 수 있어요"
