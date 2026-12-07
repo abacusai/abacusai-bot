@@ -372,6 +372,12 @@ export class RemoteServers {
       throw new ServerError(
         `${server.name} has no checked identity (host key) saved. Nothing was run. Ask the user to remove it in Settings and add it again.`
       );
+    const said = String(args.path ?? "");
+    // A Windows-style absolute path (C:\var\www, C:/var/www or \var\www): its Linux form to use.
+    if (tool !== "server_run" && /^([A-Za-z]:[\\/]|\\(?!\\))/.test(said))
+      throw new ServerError(
+        `${said} is a Windows-style path, but ${server.name} uses Linux paths with /. Nothing was read or changed. If the file is on ${server.name}, use ${said.replace(/^[A-Za-z]:/, "").replaceAll("\\", "/")}.`
+      );
     const connection = await ServerConnection.open(
       server.name,
       server,
