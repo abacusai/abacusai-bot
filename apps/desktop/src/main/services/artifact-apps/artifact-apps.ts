@@ -893,7 +893,7 @@ const unfreeze = (entry: InstalledApp): void => {
   if (entry.sourceGoneAt == null) return;
   delete entry.sourceGoneAt;
   saveRegistry();
-  updateFromSource(entry.id);
+  runUpdate(entry.id);
   watchSource(entry);
 };
 
@@ -1557,8 +1557,9 @@ const runUpdate = (id: string): void => {
     const began = switches.get(id);
     void filesOfPage(entry.dir, entry.entry)
       .then((used) => {
-        if (typeof used !== "string" && began === switches.get(id))
-          entry.pageFiles = used;
+        if (!Array.isArray(used))
+          console.warn("[installed-app] its page's files not read:", id, used);
+        else if (began === switches.get(id)) entry.pageFiles = used;
       })
       .catch(() => undefined)
       .finally(() => updateNow(id, turn));
@@ -1628,11 +1629,8 @@ export const startInstalledApps = (appDeps: AppsDeps): void => {
   );
   for (const entry of installedApps()) {
     if (entry.detached) continue;
-    try {
-      updateFromSource(entry.id);
-    } catch (error) {
-      console.warn("[installed-app] update failed", entry.id, error);
-    }
+    // Changes made while the app was closed, with the files its page uses now.
+    runUpdate(entry.id);
     watchSource(entry);
   }
   void restoreLaunchers();
@@ -1932,11 +1930,8 @@ export const openInstalledAppWindow = (
     open.focus();
     return true;
   }
-  try {
-    updateFromSource(id);
-  } catch (error) {
-    console.warn("[installed-app] update failed", id, error);
-  }
+  // Opens on the current version; reloads when an update lands.
+  runUpdate(id);
 
   const partition = `persist:artifact-app-${id}`;
   const appSession = session.fromPartition(partition);
