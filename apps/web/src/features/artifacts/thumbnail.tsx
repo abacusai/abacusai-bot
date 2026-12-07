@@ -33,6 +33,36 @@ const lookOf = (format: string) =>
 /** What main can draw: a web page, or a document or deck the app printed. */
 const DRAWN = /\.(html?|pdf|pptx|docx)$/i;
 
+/** The picture and the page's own title, from main; one query for both. */
+const pictureQuery = (
+  transport: ReturnType<typeof useAppContext>["transport"],
+  artifact: ArtifactRow
+) => ({
+  ...transport.orpc.files.thumbnail.queryOptions({
+    input: {
+      filePath: artifact.location,
+      hostRoot: dirname(artifact.location),
+    },
+  }),
+  // A changed file is a new picture: its time is in the key.
+  queryKey: ["artifact-thumbnail", artifact.location, artifact.updatedAt],
+});
+
+/**
+ * A card's name: what the page or document calls itself (its title, else its
+ * first heading), once its picture came in; until then, or for a kind with
+ * no page, the name it was handed over with.
+ */
+export const ArtifactTitle = ({ artifact }: { artifact: ArtifactRow }) => {
+  const { transport } = useAppContext();
+  const own = useQuery({
+    ...pictureQuery(transport, artifact),
+    // Asked by the picture; this only reads the answer.
+    enabled: false,
+  });
+  return <>{own.data?.title || artifact.title}</>;
+};
+
 /** The small type badge: a tinted glyph and a plain word. */
 export const ArtifactBadge = ({ artifact }: { artifact: ArtifactRow }) => {
   const { t } = useTranslation();
@@ -95,9 +125,7 @@ export const ArtifactThumbnail = ({
     retry: false,
   });
   const picture = useQuery({
-    // A changed file is a new picture: its time is in the key.
-    ...transport.orpc.files.thumbnail.queryOptions({ input }),
-    queryKey: ["artifact-thumbnail", artifact.location, artifact.updatedAt],
+    ...pictureQuery(transport, artifact),
     enabled: near && drawn,
     // Main keeps the picture by the file and its source; a look changed
     // under the same file comes in on the next ask.

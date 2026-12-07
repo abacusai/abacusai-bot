@@ -145,6 +145,7 @@ export interface AppOperations {
   artifactThumbnail(args: HostFileArgs): Promise<{
     success: boolean;
     dataUrl?: string | null;
+    title?: string | null;
     error?: string;
   }>;
   readFileAsText(args: HostFileArgs & { maxBytes?: number }): Promise<{

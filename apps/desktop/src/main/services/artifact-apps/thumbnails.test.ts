@@ -89,3 +89,20 @@ describe("what a page being drawn may load", () => {
     expect(drawRequestAllowed(null, "file:///w/tip/index.html")).toBe(false);
   });
 });
+
+const { titleOfPage } = await import("./thumbnails");
+describe("what a page calls itself", () => {
+  it("its title, else its first heading, else nothing", () => {
+    expect(
+      titleOfPage(
+        "<html><head><title>La Cocina de Rosa &amp; Co — Menú</title>"
+      )
+    ).toBe("La Cocina de Rosa & Co — Menú");
+    expect(
+      titleOfPage(
+        "<title> </title><body><h1>Dog walking <em>in</em> Bristol</h1>"
+      )
+    ).toBe("Dog walking in Bristol");
+    expect(titleOfPage("<body><p>no name</p></body>")).toBeNull();
+  });
+});

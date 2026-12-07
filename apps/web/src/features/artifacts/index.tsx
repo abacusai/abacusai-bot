@@ -50,7 +50,7 @@ import {
   type ArtifactShow,
 } from "./data";
 import { artifactStressRows } from "./gallery";
-import { ArtifactBadge, ArtifactThumbnail } from "./thumbnail";
+import { ArtifactBadge, ArtifactThumbnail, ArtifactTitle } from "./thumbnail";
 import {
   useArtifactWindow,
   type ArtifactWindowRow,
@@ -630,7 +630,7 @@ export const ArtifactsPage = ({
             </span>
           </span>
           <span className="mt-2 block truncate text-[13px] font-medium">
-            {a.title}
+            <ArtifactTitle artifact={a} />
           </span>
           <span className="text-muted-foreground block truncate text-xs">
             {[chatOf(a), cardTime(a.updatedAt, now, i18n.language)]
@@ -689,7 +689,7 @@ export const ArtifactsPage = ({
           />
           <span className="min-w-0">
             <span className="block truncate text-[13px] font-medium">
-              {row.title}
+              <ArtifactTitle artifact={row} />
             </span>
             {appStatus(app) && (
               <span className="text-muted-foreground block truncate text-xs">
@@ -870,7 +870,11 @@ export const ArtifactsPage = ({
           >
             <header className="flex items-center justify-between gap-2 p-3">
               <h2 className="truncate font-medium">
-                {selected?.title ?? t("phase5.artifactGone")}
+                {selected ? (
+                  <ArtifactTitle artifact={selected} />
+                ) : (
+                  t("phase5.artifactGone")
+                )}
               </h2>
               <Button
                 aria-label={t("phase5.closePreview")}
