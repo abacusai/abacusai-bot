@@ -58,14 +58,28 @@ export function drawCharts(doc: Document): {
   // In SVG, sub- and superscript characters become shifted digits in the
   // chart's own font: no bundled face has them, and "D₁" printed in
   // LiberationSans-Bold (R5b live). Self-contained, like the rest.
-  // A label's width in the chart's own font, measured, not guessed from its
-  // letters (Windows: a share legend's "30.1%" ran into "Cakes & pastries").
-  const pen = doc.createElement("canvas").getContext("2d");
+  // A label's width as the chart draws it, measured, not guessed from its
+  // letters (Windows: a share legend's "30.1%" ran into "Cakes & pastries"):
+  // as SVG text in this page, so a script the chart font lacks (Devanagari)
+  // measures in the face it falls back to.
+  const ruler = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+  ruler.setAttribute(
+    "style",
+    "position:absolute;left:-9999px;top:0;width:0;height:0"
+  );
+  ruler.setAttribute(
+    "font-family",
+    "Inter, Noto Sans Math, Noto Sans Symbols 2"
+  );
+  const rulerText = doc.createElementNS("http://www.w3.org/2000/svg", "text");
+  ruler.appendChild(rulerText);
+  doc.body.appendChild(ruler);
   const textW = (text: string, size: number, weight = 400): number => {
-    if (pen == null) return text.length * size * 0.62;
-    pen.font = `${weight} ${size}px Inter, "Noto Sans Math", "Noto Sans Symbols 2", sans-serif`;
-    // A little over: SVG text and canvas round differently.
-    return pen.measureText(text).width * 1.04;
+    rulerText.setAttribute("font-size", String(size));
+    rulerText.setAttribute("font-weight", String(weight));
+    rulerText.textContent = text;
+    const w = rulerText.getComputedTextLength();
+    return w > 0 || text === "" ? w * 1.02 : text.length * size * 0.62;
   };
   const SUBS = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₙₜ";
   const SUBP = "0123456789+\u2212=()aeoxnt";
@@ -343,8 +357,12 @@ export function drawCharts(doc: Document): {
           throw new Error(
             "every value in data-values must be one of the brief's numbers, not a word; leave the chart out if there are no numbers"
           );
-        const prefix = fig.getAttribute("data-prefix") || "";
         const suffix = fig.getAttribute("data-suffix") || "";
+        // The same unit given before and after ("€3400 €"): written once,
+        // after the number.
+        const given = fig.getAttribute("data-prefix") || "";
+        const prefix =
+          given.trim() !== "" && given.trim() === suffix.trim() ? "" : given;
         if (values.length < 3) {
           asNumbers(
             fig,
@@ -395,20 +413,36 @@ export function drawCharts(doc: Document): {
           );
         const rows0 = Math.max(1, ...labels.map((l) => l.lines.length));
         const rows = stagger ? rows0 * 2 : rows0;
-        // The second row of labels adds to the chart, not to the bars' room.
-        if (stagger) H += rows0 * font * 1.2;
+        // Label lines past the first add to the chart, not to the bars' room
+        // (live hi: four-line labels left the bars a few pixels tall).
+        H += (rows - 1) * font * 1.2;
         const bottom = font * (1 + 1.2 * rows);
         const max = Math.max(...values.map((v) => Number(v[1])), 0) || 1;
         const band = W / values.length;
         const bw = Math.min(band * 0.62, onSlide ? 200 : 90);
         svg += `<line x1="0" y1="${H - bottom}" x2="${W}" y2="${H - bottom}" stroke="${line}" stroke-width="1.5"/>`;
+        // Values above the bars in one size that fits every band (a narrow
+        // chart's "₹36,500" ran into "₹29,000").
+        const valueText = (v: number): string => prefix + fmt(v) + suffix;
+        const widest = Math.max(
+          ...values.map(([, v]) => textW(valueText(Number(v)), font, 700))
+        );
+        const valueSize = Math.max(
+          font * 0.65,
+          Math.min(font, (font * (band - 4)) / (widest || 1))
+        );
         values.forEach(([, value], i) => {
           const v = Number(value);
           const h = ((H - top - bottom) * v) / max;
           const x = band * i + (band - bw) / 2;
           const y = H - bottom - h;
           svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${i === values.length - 1 ? accent : "#9fb8b6"}"/>`;
-          svg += `<text x="${x + bw / 2}" y="${y - font * 0.5}" text-anchor="middle" font-size="${font}" font-weight="700" fill="${ink}">${esc(prefix + fmt(v) + suffix)}</text>`;
+          const vHalf = textW(valueText(v), valueSize, 700) / 2;
+          const vx =
+            vHalf * 2 >= W
+              ? W / 2
+              : Math.min(Math.max(x + bw / 2, vHalf), W - vHalf);
+          svg += `<text x="${vx}" y="${y - font * 0.5}" text-anchor="middle" font-size="${valueSize}" font-weight="700" fill="${ink}">${esc(valueText(v))}</text>`;
           const lab = labels[i]!;
           const drop = stagger && i % 2 === 1 ? rows0 * font * 1.2 : 0;
           // Centred under its bar, but kept inside the chart's edges.
@@ -740,8 +774,12 @@ export function drawCharts(doc: Document): {
             "growth needs data-start, data-rate (per cent a period) and data-periods (1 to 60)"
           );
         const unit = fig.getAttribute("data-period") || "month";
-        const prefix = fig.getAttribute("data-prefix") || "";
         const suffix = fig.getAttribute("data-suffix") || "";
+        // The same unit given before and after ("€3400 €"): written once,
+        // after the number.
+        const given = fig.getAttribute("data-prefix") || "";
+        const prefix =
+          given.trim() !== "" && given.trim() === suffix.trim() ? "" : given;
         const series = Array.from(
           { length: periods + 1 },
           (_, i) => start * (1 + rate / 100) ** i
@@ -917,5 +955,6 @@ export function drawCharts(doc: Document): {
       failed.push(`${kind ?? "chart"}: ${(e as Error).message}`);
     }
   }
+  ruler.remove();
   return { drawn, failed, computed, asNumbers: numbered, notCharts, shares };
 }
