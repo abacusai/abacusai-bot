@@ -40,6 +40,8 @@ import {
   openArtifact,
   artifactTarget,
   listedArtifacts,
+  mergeFormats,
+  formatForArtifact,
   viewArtifacts,
   shownChips,
   artifactSections,
@@ -152,11 +154,13 @@ export const ArtifactsSidebar = () => {
       .map((row) => row.location)
   );
   const made = viewArtifacts(
-    listedArtifacts(
-      rows.filter(
-        (row) => !row.id.startsWith(KEPT_ROW) || !chatPages.has(row.location)
+    mergeFormats(
+      listedArtifacts(
+        rows.filter(
+          (row) => !row.id.startsWith(KEPT_ROW) || !chatPages.has(row.location)
+        )
       )
-    ),
+    ).rows,
     sources,
     {}
   );
@@ -225,19 +229,21 @@ export const ArtifactsPage = ({
   // A chat's row for a kept app carries the app's name, as its launcher and
   // window do (the page's <title>), not the name the agent presented it with.
   const appTitles = new Map(kept.map((k) => [k.id, k.title]));
-  const rows = listedArtifacts(
-    allRows
-      .filter(
-        (row) =>
-          !row.id.startsWith(KEPT_ROW) ||
-          !shownByChat.has(row.id.slice(KEPT_ROW.length))
-      )
-      .map((row) => {
-        const title = row.id.startsWith(KEPT_ROW)
-          ? undefined
-          : appTitles.get(apps.get(rowKey(row))?.id ?? "");
-        return title ? { ...row, title } : row;
-      })
+  const { rows, twins } = mergeFormats(
+    listedArtifacts(
+      allRows
+        .filter(
+          (row) =>
+            !row.id.startsWith(KEPT_ROW) ||
+            !shownByChat.has(row.id.slice(KEPT_ROW.length))
+        )
+        .map((row) => {
+          const title = row.id.startsWith(KEPT_ROW)
+            ? undefined
+            : appTitles.get(apps.get(rowKey(row))?.id ?? "");
+          return title ? { ...row, title } : row;
+        })
+    )
   );
   const filtered = viewArtifacts(rows, sources, search);
   // A chip shows only when, with the chat and words chosen, it has something.
@@ -530,6 +536,13 @@ export const ArtifactsPage = ({
             },
           ]
         : []),
+      // Its other formats (the Word file of a PDF report).
+      ...(twins.get(a.id) ?? []).map((twin) => ({
+        label: t("artifacts.gallery.openAs", {
+          format: t(`phase5.formats.${formatForArtifact(twin)}`),
+        }),
+        run: () => void open(twin),
+      })),
       ...appActions(a),
       ...(!IS_ELECTRON || a.kind === "link"
         ? []

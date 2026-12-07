@@ -79,6 +79,7 @@
       "everything": "Wszystko",
       "byChat": "Według czatu",
       "open": "Otwórz",
+      "openAs": "Otwórz jako {{format}}",
       "goChat": "Przejdź do czatu",
       "share": "Udostępnij kopię",
       "save": "Zapisz kopię…",

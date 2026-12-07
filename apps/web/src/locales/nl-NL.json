@@ -77,6 +77,7 @@
       "everything": "Alles",
       "byChat": "Per chat",
       "open": "Openen",
+      "openAs": "Openen als {{format}}",
       "goChat": "Naar de chat",
       "share": "Een kopie delen",
       "save": "Een kopie opslaan…",

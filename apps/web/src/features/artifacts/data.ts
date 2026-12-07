@@ -294,3 +294,32 @@ export const chatsWithArtifacts = (
     .filter((chat) => chat.label !== "")
     .toSorted((a, b) => b.at.localeCompare(a.at));
 };
+
+const TWIN = /\.(pdf|docx|pptx)$/i;
+
+/**
+ * One card per thing: a document or deck in two formats (report.pdf and
+ * report.docx from one chat) is one card, the PDF if there is one; the other
+ * formats are its twins, offered in its menu.
+ */
+export const mergeFormats = (
+  rows: readonly ArtifactRow[]
+): { rows: ArtifactRow[]; twins: Map<string, ArtifactRow[]> } => {
+  const groups = new Map<string, ArtifactRow[]>();
+  for (const row of rows)
+    if (row.kind === "file" && TWIN.test(row.location)) {
+      const key = `${row.sessionId}\0${row.location.replace(TWIN, "")}`;
+      groups.set(key, [...(groups.get(key) ?? []), row]);
+    }
+  const twins = new Map<string, ArtifactRow[]>();
+  const merged = new Set<string>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const primary =
+      group.find((row) => /\.pdf$/i.test(row.location)) ?? group[0]!;
+    const others = group.filter((row) => row !== primary);
+    twins.set(primary.id, others);
+    for (const other of others) merged.add(other.id);
+  }
+  return { rows: rows.filter((row) => !merged.has(row.id)), twins };
+};
