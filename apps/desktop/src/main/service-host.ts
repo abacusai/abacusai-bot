@@ -2234,10 +2234,16 @@ export class ServiceHost {
         ? await this.mcpBrowserServer.checkServedPage(url, sessionId, signal)
         : ((await this.browserRuntime?.checkServedPage(url, signal)) ?? null),
     // A hosted computer has no window to look at a page in.
-    checkArtifact: async (htmlPath, html, made) =>
+    checkArtifact: async (htmlPath, html, made, ownPage) =>
       this.platform === "web-host"
         ? []
-        : checkArtifactPage(htmlPath, html, made),
+        : checkArtifactPage(htmlPath, html, made, ownPage),
+    chatStartedAt: (sessionId) => {
+      const at = Date.parse(
+        this.agentSessionManagerService.get(sessionId)?.createdAt ?? ""
+      );
+      return Number.isFinite(at) ? at : null;
+    },
     routineEditorFor: (sessionId) =>
       this.agentSessionManagerService.get(sessionId)?.editorFor ?? null,
     handOffSession: (fromSessionId, task) =>

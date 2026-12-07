@@ -501,8 +501,11 @@ export interface McpAgentToolsServerOptions {
   checkArtifact?: (
     htmlPath: string,
     html: string,
-    made?: boolean
+    made?: boolean,
+    ownPage?: boolean
   ) => Promise<string[]>;
+  /** When a chat began: a page created since is one it made. */
+  chatStartedAt?: (sessionId: string) => number | null;
   /** Set for the turn behind a routine page's composer; it sees only cron. */
   routineEditorFor?: (sessionId: string) => string | null;
   /** ServiceHost.handOffSession: a new chat, beside this one, on the task. */
@@ -2416,7 +2419,8 @@ export class McpAgentToolsServer extends McpHttpServer {
   private async checkArtifactOnce(
     htmlPath: string,
     html: string,
-    made = true
+    made = true,
+    ownPage = false
   ): Promise<string[]> {
     const hash = createHash("sha256").update(html).digest("hex");
     if (this.checkedArtifacts.get(htmlPath) === hash) return [];
@@ -2426,7 +2430,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       this.checkedArtifacts.delete(this.checkedArtifacts.keys().next().value!);
     return (
       (await this.options
-        .checkArtifact?.(htmlPath, html, made)
+        .checkArtifact?.(htmlPath, html, made, ownPage)
         .catch(() => [])) ?? []
     );
   }
@@ -2605,17 +2609,27 @@ export class McpAgentToolsServer extends McpHttpServer {
           "Fix them, then present it again."
         );
     }
+    const started =
+      callerSession == null
+        ? null
+        : (this.options.chatStartedAt?.(callerSession) ?? null);
     for (const file of ownPages) {
-      const html = await fs.promises
-        .stat(file)
-        .then((stat) =>
-          stat.isFile() && stat.size <= 2 * 1024 * 1024
-            ? fs.promises.readFile(file, "utf8")
-            : null
-        )
-        .catch(() => null);
+      const stat = await fs.promises.stat(file).catch(() => null);
+      if (stat == null || !stat.isFile() || stat.size > 2 * 1024 * 1024)
+        continue;
+      const html = await fs.promises.readFile(file, "utf8").catch(() => null);
       if (html == null) continue;
-      const problems = await this.checkArtifactOnce(file, html, false);
+      // Created since this chat began (birth time; 0 where a disk keeps none).
+      const madeHere =
+        started != null &&
+        stat.birthtimeMs > 0 &&
+        stat.birthtimeMs >= started - 2000;
+      const problems = await this.checkArtifactOnce(
+        file,
+        html,
+        false,
+        madeHere
+      );
       if (problems.length > 0)
         pageLines.push(
           "",

@@ -281,7 +281,9 @@ export const selfContained = (html: string): boolean =>
 export const checkArtifactPage = async (
   htmlPath: string,
   html: string,
-  made = true
+  made = true,
+  // The dark-theme note: only for a page this chat made, never the user's.
+  ownPage = false
 ): Promise<string[]> => {
   const started = Date.now();
   const problems: [string, string][] = [];
@@ -336,7 +338,7 @@ export const checkArtifactPage = async (
       `(${lookAtPhone.toString()})(${PHONE_WIDTH})`
     )) as ReturnType<typeof lookAtPhone>;
     // A light page with no dark theme of its own (a dark-only page is fine).
-    if (!made && seen.light && noDarkTheme(html))
+    if (!made && ownPage && seen.light && noDarkTheme(html))
       problems.push([
         "dark",
         "The page has no dark theme, so it stays light when the computer is in dark mode. If you made this page, keep its colours in variables and give them dark values in @media (prefers-color-scheme: dark).",
