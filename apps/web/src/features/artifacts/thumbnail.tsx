@@ -99,7 +99,9 @@ export const ArtifactThumbnail = ({
     ...transport.orpc.files.thumbnail.queryOptions({ input }),
     queryKey: ["artifact-thumbnail", artifact.location, artifact.updatedAt],
     enabled: near && drawn,
-    staleTime: Infinity,
+    // Main keeps the picture by the file and its source; a look changed
+    // under the same file comes in on the next ask.
+    staleTime: 60_000,
     retry: false,
   });
   const src = isImage ? image.data?.dataUrl : picture.data?.dataUrl;

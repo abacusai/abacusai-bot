@@ -6,12 +6,15 @@
  * so a card that comes back on screen costs nothing.
  */
 import crypto from "node:crypto";
+import { realpathSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, session, type Session } from "electron";
 
 import { abacusBotHome } from "../../paths";
+import { isInsideRoot } from "../browser/local-preview-file";
 import { openHostFile } from "../workspace/host-path";
 
 /** The width a card shows; twice its CSS size on a 2x screen. */
@@ -65,16 +68,55 @@ export const pageToDraw = async (
   return null;
 };
 
-/** One sealed session for every picture: local files and a few font and library hosts only. */
+/** The folder the page being drawn may read from (one draw at a time). */
+let drawRoot: string | null = null;
+
+/**
+ * What a page being drawn may load: files in its own folder (never another
+ * folder, nor a network share by file://host/...), inline data, and a few
+ * font and library hosts.
+ */
+export const drawRequestAllowed = (
+  root: string | null,
+  url: string
+): boolean => {
+  if (/^(data|blob):/.test(url)) return true;
+  if (
+    /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//.test(
+      url
+    )
+  )
+    return true;
+  if (root == null) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "file:" || parsed.host !== "") return false;
+  let file: string;
+  try {
+    file = fileURLToPath(parsed);
+  } catch {
+    return false;
+  }
+  if (file.startsWith("\\\\")) return false;
+  try {
+    file = realpathSync(file);
+  } catch {
+    // Not there: judged by the path as written.
+  }
+  return isInsideRoot(root, file);
+};
+
+/** One sealed session for every picture: see drawRequestAllowed. */
 let sealed: Session | null = null;
 const drawSession = (): Session => {
   if (sealed != null) return sealed;
   const ses = session.fromPartition("artifact-thumbnails");
-  const ALLOWED =
-    /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
   ses.webRequest.onBeforeRequest((details, callback) => {
-    const local = /^(file|data|blob):/.test(details.url);
-    callback({ cancel: !local && !ALLOWED.test(details.url) });
+    callback({ cancel: !drawRequestAllowed(drawRoot, details.url) });
   });
   ses.setPermissionRequestHandler((_wc, _permission, callback) =>
     callback(false)
@@ -106,6 +148,13 @@ const draw = async (target: {
       backgroundThrottling: false,
     },
   });
+  drawRoot = (() => {
+    try {
+      return realpathSync(path.dirname(target.page));
+    } catch {
+      return path.dirname(target.page);
+    }
+  })();
   const contents = win.webContents;
   contents.setAudioMuted(true);
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -123,14 +172,19 @@ const draw = async (target: {
       sleep(1_500),
     ]);
     await sleep(SETTLE_MS);
-    const image = await contents.capturePage();
-    if (image.isEmpty()) return null;
+    // A renderer that never answers must not hold the queue.
+    const image = await Promise.race([
+      contents.capturePage(),
+      sleep(LOAD_MS).then(() => null),
+    ]);
+    if (image == null || image.isEmpty()) return null;
     return image.resize({ width: OUT_WIDTH, quality: "good" }).toJPEG(82);
   } catch {
     return null;
   } finally {
     if (!win.isDestroyed()) win.destroy();
-    void drawSession()
+    drawRoot = null;
+    await drawSession()
       .clearStorageData()
       .catch(() => undefined);
   }
@@ -179,16 +233,27 @@ export const artifactThumbnail = async (
   );
   const dir = thumbnailDir();
   const cached = path.join(dir, `${key}.jpg`);
+  const blank = path.join(dir, `${key}.none`);
   const hit = await fs.readFile(cached).catch(() => null);
-  if (hit != null) return `data:image/jpeg;base64,${hit.toString("base64")}`;
+  if (hit != null) {
+    // Used again: kept over pictures nobody looks at (prune drops the oldest).
+    const now = new Date();
+    void fs.utimes(cached, now, now).catch(() => undefined);
+    return `data:image/jpeg;base64,${hit.toString("base64")}`;
+  }
+  // A page that drew nothing is not drawn again until it changes.
+  if (await exists(blank)) return null;
   const running = inFlight.get(key);
   if (running != null) return running;
   const job = (async () => {
     const turn = queue.then(() => draw(target));
     queue = turn.catch(() => undefined);
     const jpeg = await turn;
-    if (jpeg == null) return null;
     await fs.mkdir(dir, { recursive: true });
+    if (jpeg == null) {
+      await fs.writeFile(blank, "").catch(() => undefined);
+      return null;
+    }
     await fs.writeFile(cached, jpeg);
     void prune(dir);
     return `data:image/jpeg;base64,${jpeg.toString("base64")}`;

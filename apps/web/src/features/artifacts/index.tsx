@@ -144,7 +144,22 @@ export const ArtifactsSidebar = () => {
   const { t } = useTranslation();
   const { rows, sources } = useArtifacts();
   const search = useSearch({ strict: false }) as Search;
-  const made = viewArtifacts(listedArtifacts(rows), sources, {});
+  // A kept app's own row is left out where a chat's row of the same page
+  // stands for it, as the page does: one card, one count.
+  const chatPages = new Set(
+    rows
+      .filter((row) => !row.id.startsWith(KEPT_ROW))
+      .map((row) => row.location)
+  );
+  const made = viewArtifacts(
+    listedArtifacts(
+      rows.filter(
+        (row) => !row.id.startsWith(KEPT_ROW) || !chatPages.has(row.location)
+      )
+    ),
+    sources,
+    {}
+  );
   const chats = chatsWithArtifacts(made, sources);
   return (
     <NavList.Root label={t("artifacts.sidebar.label")}>
@@ -334,6 +349,7 @@ export const ArtifactsPage = ({
     : filtered;
   const hasApps = yourApps.length > 0;
   const section = useRef<HTMLDivElement>(null);
+  const anyShown = filtered.length > 0;
   const [sectionHeight, setSectionHeight] = useState(0);
   useEffect(() => {
     const el = section.current;
@@ -343,7 +359,7 @@ export const ArtifactsPage = ({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasApps]);
+  }, [anyShown]);
   // Date sections, then rows of cards: the window mounts only what is near.
   const sections = artifactSections(listed, now);
   type GridRow =
@@ -759,49 +775,51 @@ export const ArtifactsPage = ({
               ref={column}
               className={search.item ? undefined : "content-col-wide"}
             >
-              {search.q && (
-                <p className="text-muted-foreground mb-3 text-xs">
-                  {t("artifacts.gallery.found", {
-                    count: filtered.length,
-                    q: search.q,
-                  })}
-                </p>
-              )}
-              {hasApps && (
-                <div ref={section} className="mb-6">
-                  <h2 className="mb-2 text-sm font-semibold">
-                    {t("phase5.yourApps")}
-                  </h2>
-                  {[recentApps, olderApps].map((group, older) =>
-                    group.length === 0 ? null : (
-                      <details
-                        key={older}
-                        open={!older}
-                        className={older ? "mt-3" : undefined}
-                      >
-                        <summary
-                          className={
-                            older
-                              ? "text-muted-foreground mb-2 cursor-pointer text-xs"
-                              : "hidden"
-                          }
+              <div ref={section}>
+                {search.q && (
+                  <p className="text-muted-foreground pb-3 text-xs">
+                    {t("artifacts.gallery.found", {
+                      count: filtered.length,
+                      q: search.q,
+                    })}
+                  </p>
+                )}
+                {hasApps && (
+                  <div className="pb-6">
+                    <h2 className="mb-2 text-sm font-semibold">
+                      {t("phase5.yourApps")}
+                    </h2>
+                    {[recentApps, olderApps].map((group, older) =>
+                      group.length === 0 ? null : (
+                        <details
+                          key={older}
+                          open={!older}
+                          className={older ? "mt-3" : undefined}
                         >
-                          {t("phase5.olderApps", { count: group.length })}
-                        </summary>
-                        <div
-                          role="list"
-                          className="grid gap-2.5"
-                          style={{
-                            gridTemplateColumns: `repeat(auto-fill,minmax(${width < 440 ? 150 : 210}px,1fr))`,
-                          }}
-                        >
-                          {group.map(renderAppTile)}
-                        </div>
-                      </details>
-                    )
-                  )}
-                </div>
-              )}
+                          <summary
+                            className={
+                              older
+                                ? "text-muted-foreground mb-2 cursor-pointer text-xs"
+                                : "hidden"
+                            }
+                          >
+                            {t("phase5.olderApps", { count: group.length })}
+                          </summary>
+                          <div
+                            role="list"
+                            className="grid gap-2.5"
+                            style={{
+                              gridTemplateColumns: `repeat(auto-fill,minmax(${width < 440 ? 150 : 210}px,1fr))`,
+                            }}
+                          >
+                            {group.map(renderAppTile)}
+                          </div>
+                        </details>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
               <div style={{ height: window.before }} />
               <div role="list" className="flex flex-col">
                 {gridRows.slice(window.start, window.end).map((row) =>

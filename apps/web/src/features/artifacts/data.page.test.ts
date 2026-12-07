@@ -57,6 +57,14 @@ describe("what the page lists", () => {
     ]);
   });
 
+  it("keeps a script when the chat only found links beside it", () => {
+    const script = row("/w/rename_photos.py", { sessionId: "s4" });
+    const found = row("https://docs.python.org/3/library/os.html", {
+      sessionId: "s4",
+    });
+    expect(listedArtifacts([script, found])).toEqual([script, found]);
+  });
+
   it("keeps a script a chat made on its own, and a preview with no page", () => {
     const script = row("/w/backup.sh", { sessionId: "s2" });
     const preview = row("http://localhost:3000/", { sessionId: "s3" });
