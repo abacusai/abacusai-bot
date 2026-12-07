@@ -13,7 +13,6 @@ import { TitleBarIconButton } from "#renderer/components/title-bar";
 import { loadFixtureRuntime } from "#renderer/features/chat/fixture-runtime";
 import { ChatView } from "#renderer/features/chat/kit/lazy-view";
 import { chatLoading } from "#renderer/features/chat/runtime/lazy-runtime";
-import { useInstallAccent } from "#renderer/features/feature-intro";
 import { useConnectFlow } from "#renderer/features/library/connect-flow";
 import { ConnectorFieldsDialog } from "#renderer/features/library/connectors";
 import { runsView } from "#renderer/features/routines/data";
@@ -70,7 +69,6 @@ const RoutineRoute = () => {
   const { transport, db, chat } = Route.useRouteContext();
   const flow = useConnectFlow();
   const navigate = useNavigate();
-  const installAccent = useInstallAccent();
   // A run has no dock of its own: what its tools open (a file, a page, a
   // subagent, a diff) opens in the run's session, where the dock shows it.
   const handoff = (runId: string, root: string | null) => {
@@ -167,7 +165,6 @@ const RoutineRoute = () => {
               ? (path) =>
                   void transport.client.system.showItemInFolder({ path })
               : undefined,
-            installAccent,
           };
           return (
             <ChatView

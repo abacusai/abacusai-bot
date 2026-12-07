@@ -6070,9 +6070,6 @@
     }
   },
   "featureIntro": {
-    "installApp": {
-      "title": "Nieuw: je kunt nu de apps installeren die je bouwt"
-    },
     "servers": {
       "starter": "Controleer de schijfruimte op mijn server",
       "title": "Nieuw: de agent kan via SSH op je eigen server werken"

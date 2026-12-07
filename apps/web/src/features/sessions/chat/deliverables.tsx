@@ -77,7 +77,7 @@ export interface SessionDeliverablesOptions {
   /** "Open in browser": the system browser. */
   onOpenExternal(url: string): void;
   onReveal?(absPath: string): void;
-  /** The once-after-an-update accent Install (useInstallAccent). */
+  /** The once-after-an-update accent Install; absent: never. */
   installAccent?: InstallAccent;
 }
 

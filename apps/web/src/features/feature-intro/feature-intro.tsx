@@ -8,7 +8,6 @@ import { Sparkles, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { InstallAccent } from "#renderer/components/file-preview/install-app-button";
 import { useCollections, useDb } from "#renderer/data/db";
 import type { AppClient } from "#renderer/data/transport/types";
 import { pointInstall } from "#renderer/lib/install-highlight";
@@ -26,15 +25,14 @@ interface Intro {
   /** Whether the account has the feature at all; absent: always. */
   allowed?: (account: AbacusAccountInfo) => boolean;
   /**
-   * It only points to the user's own page (install_app): with none made
-   * before the update it is skipped, never shown.
+   * It only points to the user's own page made before the update: with none
+   * it is skipped, never shown.
    */
   ownPage?: true;
 }
 
 /** One intro per launched feature, by the id the account names it with. */
 const INTROS: Record<string, Intro> = {
-  install_app: { copy: "installApp", ownPage: true },
   servers: { copy: "servers" },
 };
 
@@ -233,11 +231,8 @@ export const FeatureIntroHost = () => {
     if (skippedReported) return;
     skippedReported = true;
     funnel(transport.client, "feature_intro_skipped", skipped);
-    // No page of theirs: no accent Install either (useInstallAccent).
     void db
-      .updatePrefs({
-        dismissals: { featureIntroSeen: skipped, installAccentShown: true },
-      })
+      .updatePrefs({ dismissals: { featureIntroSeen: skipped } })
       .catch(() => undefined);
   });
 
@@ -379,28 +374,4 @@ export const FeatureIntroNotice = ({
       </div>
     </section>
   );
-};
-
-/**
- * The accent Install, once per install after an update (never a new one), and
- * only after install_app's notice was on screen here (shown sets it seen; a
- * skip, with no page, marks the accent shown instead): due until the first one
- * shows, kept in prefs from then on.
- */
-export const useInstallAccent = (): InstallAccent => {
-  const system = useSystem();
-  const db = useDb();
-  const { prefs: prefsTable } = useCollections();
-  const prefs = useLiveQuery(prefsTable).data?.[0];
-  const due =
-    prefs != null &&
-    !prefs.dismissals.installAccentShown &&
-    system.introDueSince != null &&
-    system.freshInstall !== true &&
-    prefs.dismissals.featureIntroSeen === "install_app";
-  const shown = () =>
-    void db
-      .updatePrefs({ dismissals: { installAccentShown: true } })
-      .catch(() => undefined);
-  return { due, shown };
 };
