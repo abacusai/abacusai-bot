@@ -898,7 +898,7 @@ const unfreeze = (entry: InstalledApp): void => {
   if (entry.sourceGoneAt == null) return;
   delete entry.sourceGoneAt;
   saveRegistry();
-  updateFromSource(entry.id);
+  runUpdate(entry.id);
   watchSource(entry);
 };
 
@@ -1573,15 +1573,18 @@ const pendingUpdates = new Map<string, NodeJS.Timeout>();
 const runUpdate = (id: string): void => {
   clearTimeout(pendingUpdates.get(id));
   pendingUpdates.delete(id);
-  // A page copied with its files: the files it uses now, first.
+  // A page kept by itself: the files it uses now, first. Also one kept
+  // when it used none yet: a stylesheet or a picture it links later comes
+  // with it, or the app would show the page bare.
   const entry = readRegistry()[id];
   const turn = editingTurn();
-  if (entry?.pageFiles != null && !entry.detached) {
+  if (entry?.copies === "page" && !entry.detached) {
     const began = switches.get(id);
     void filesOfPage(entry.dir, entry.entry)
       .then((used) => {
-        if (Array.isArray(used) && began === switches.get(id))
-          entry.pageFiles = used;
+        if (!Array.isArray(used))
+          console.warn("[installed-app] its page's files not read:", id, used);
+        else if (began === switches.get(id)) entry.pageFiles = used;
       })
       .catch(() => undefined)
       .finally(() => updateNow(id, turn));
@@ -1651,11 +1654,8 @@ export const startInstalledApps = (appDeps: AppsDeps): void => {
   );
   for (const entry of installedApps()) {
     if (entry.detached) continue;
-    try {
-      updateFromSource(entry.id);
-    } catch (error) {
-      console.warn("[installed-app] update failed", entry.id, error);
-    }
+    // Changes made while the app was closed, with the files its page uses now.
+    runUpdate(entry.id);
     watchSource(entry);
   }
   void restoreLaunchers();
@@ -1955,11 +1955,8 @@ export const openInstalledAppWindow = (
     open.focus();
     return true;
   }
-  try {
-    updateFromSource(id);
-  } catch (error) {
-    console.warn("[installed-app] update failed", id, error);
-  }
+  // Opens on the current version; reloads when an update lands.
+  runUpdate(id);
 
   const partition = `persist:artifact-app-${id}`;
   const appSession = session.fromPartition(partition);
