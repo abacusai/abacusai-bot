@@ -14,7 +14,10 @@ import {
   type BashOperations,
 } from "@earendil-works/pi-coding-agent";
 
-import { registerForegroundProcess } from "./background-processes.js";
+import {
+  notifyBackgroundActivity,
+  registerForegroundProcess,
+} from "./background-processes.js";
 import { childProcessEnv } from "./child-env.js";
 import { currentMode } from "./current-mode.js";
 import { modelPath } from "./model-path.js";
@@ -230,9 +233,26 @@ let lingeringSweep: NodeJS.Timeout | undefined;
 
 function keepLingeringGroup(pgid: number, unregister: () => void): void {
   lingeringGroups.get(pgid)?.();
-  lingeringGroups.set(pgid, unregister);
+  unregister();
+  // Killed only while it still has members: an emptied group's id may by
+  // then be another program's.
+  lingeringGroups.set(
+    pgid,
+    registerForegroundProcess({
+      kill: () => {
+        if (groupAlive(pgid)) process.kill(-pgid, "SIGKILL");
+      },
+    })
+  );
   lingeringSweep ??= setInterval(forgetEndedGroups, LINGERING_SWEEP_MS);
   lingeringSweep.unref?.();
+  // Counted as running: the desktop keeps an idle agent that holds one.
+  notifyBackgroundActivity();
+}
+
+/** Process groups left running by commands that have returned. */
+export function lingeringGroupCount(): number {
+  return lingeringGroups.size;
 }
 
 function groupAlive(pgid: number): boolean {
@@ -247,11 +267,13 @@ function groupAlive(pgid: number): boolean {
 }
 
 function forgetEndedGroups(): void {
+  const before = lingeringGroups.size;
   for (const [pgid, unregister] of lingeringGroups)
     if (!groupAlive(pgid)) {
       unregister();
       lingeringGroups.delete(pgid);
     }
+  if (lingeringGroups.size !== before) notifyBackgroundActivity();
   if (lingeringGroups.size === 0 && lingeringSweep != null) {
     clearInterval(lingeringSweep);
     lingeringSweep = undefined;
