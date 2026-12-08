@@ -138,6 +138,11 @@ export interface ComposerConfig {
   turnBusy?: boolean;
   /** The bot whose sound preferences apply to this composer. */
   botId?: string;
+  /**
+   * One short guess at the user's next message after a clean reply, shown
+   * faintly in the empty box (next-suggestion.ts); absent where it is off.
+   */
+  suggestNext?(turn: { ask: string; reply: string }): Promise<string | null>;
   /** Called after the first send of an untitled session (§8.3). */
   onFirstSend?: (text: string) => void;
   /**

@@ -3280,6 +3280,7 @@
       "attachFolder": "文件夹",
       "busyBot": "加入队列，或停止",
       "busySession": "引导运行，或将下一步加入队列",
+      "suggestion": "{{text}} · 按 Tab 使用",
       "channelBot": "此聊天位于你的消息应用中，请在那里回复。",
       "dictate": "听写",
       "files": "文件",

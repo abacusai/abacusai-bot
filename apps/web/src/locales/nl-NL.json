@@ -3280,6 +3280,7 @@
       "attachFolder": "Map",
       "busyBot": "Voeg toe aan de wachtrij of stop",
       "busySession": "Stuur de run bij of zet de volgende stap in de wachtrij",
+      "suggestion": "{{text}} · Tab om te gebruiken",
       "channelBot": "Deze chat staat in je berichtenapp. Antwoord daar.",
       "dictate": "Dicteren",
       "files": "Bestanden",

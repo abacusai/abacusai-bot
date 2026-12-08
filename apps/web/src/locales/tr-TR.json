@@ -3280,6 +3280,7 @@
       "attachFolder": "Klasör",
       "busyBot": "Sıraya ekle ya da durdur",
       "busySession": "Çalışmayı yönlendir ya da sonraki adımı sıraya al",
+      "suggestion": "{{text}} · kullanmak için Tab",
       "channelBot": "Bu sohbet mesajlaşma uygulamanda. Yanıtını oradan ver.",
       "dictate": "Dikte et",
       "files": "Dosyalar",

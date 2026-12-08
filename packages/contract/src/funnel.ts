@@ -77,6 +77,10 @@ export const FUNNEL_STEPS = [
   "result_made",
   "next_step_shown",
   "next_step_tapped",
+  // The chat box's suggested next message (next-suggestion.ts): shown faintly
+  // after a reply with no cards; put in the box (detail: tab or arrow).
+  "suggest_shown",
+  "suggest_accepted",
   // "Your work is waiting" (work-waiting.ts): a notice for a result the user
   // left, by which one, kind and whether it named a task; then a click.
   "work_waiting_shown",
