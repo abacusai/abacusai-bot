@@ -4,9 +4,9 @@ import type {
   QuitGuardWork,
 } from "@abacus-ai/contract/contract/system";
 /**
- * The question a quit asks while work runs (main's quit-guard.ts), and the
- * bar that shows while the app waits for the work to finish. Main shows its
- * native dialog instead when this one does not answer `shown` in time.
+ * The question a quit asks while work runs (main's quit-guard.ts): Cancel or
+ * Quit anyway. Main shows its native dialog instead when this one does not
+ * answer `shown` in time.
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -116,14 +116,15 @@ export const QuitGuardQuestion = ({
         </AlertDialogHeader>
         <WorkList work={work} />
         <AlertDialogFooter>
-          <Button variant="ghost" onClick={() => onAnswer("cancel")}>
+          <Button
+            variant="outline"
+            autoFocus
+            onClick={() => onAnswer("cancel")}
+          >
             {t("quitGuard.cancel")}
           </Button>
           <Button variant="destructive" onClick={() => onAnswer("quit")}>
             {t("quitGuard.quitAnyway")}
-          </Button>
-          <Button autoFocus onClick={() => onAnswer("wait")}>
-            {t("quitGuard.wait", { count: work.length })}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -132,7 +133,6 @@ export const QuitGuardQuestion = ({
 };
 
 export const QuitGuard = ({ transport }: { transport: Transport }) => {
-  const { t } = useTranslation();
   const state = useQuitGuardState(transport);
   const asking = state.phase === "asking";
 
@@ -141,38 +141,11 @@ export const QuitGuard = ({ transport }: { transport: Transport }) => {
     if (asking) answerQuitGuard(transport, "shown");
   }, [asking, transport]);
 
-  const work = state.phase === "idle" ? [] : state.work;
-  const one = work.length === 1;
-  const first = work[0]?.label || t("quitGuard.unnamed");
-
   return (
-    <>
-      <QuitGuardQuestion
-        open={asking}
-        work={work}
-        onAnswer={(answer) => answerQuitGuard(transport, answer)}
-      />
-      {state.phase === "waiting" && (
-        <div
-          role="status"
-          data-testid="quit-guard-waiting"
-          className="bg-popover text-popover-foreground ring-foreground/10 fixed top-12 left-1/2 z-50 flex w-max max-w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-3 rounded-lg px-3 py-2 text-xs shadow-lg ring-1"
-        >
-          <Spinner className="size-3.5 shrink-0" />
-          <span className="line-clamp-2 min-w-0">
-            {one
-              ? t("quitGuard.waitingOne", { name: first })
-              : t("quitGuard.waitingMany", { count: work.length })}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => answerQuitGuard(transport, "cancel")}
-          >
-            {t("quitGuard.dontQuit")}
-          </Button>
-        </div>
-      )}
-    </>
+    <QuitGuardQuestion
+      open={asking}
+      work={state.phase === "idle" ? [] : state.work}
+      onAnswer={(answer) => answerQuitGuard(transport, answer)}
+    />
   );
 };

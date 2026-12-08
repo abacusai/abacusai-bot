@@ -349,7 +349,7 @@ const LiveTasks = ({
 const SessionRoute = () => {
   const { sessionId } = Route.useParams();
   const { transport, chat: runtime } = Route.useRouteContext();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useAppNavigate();
   const collections = useCollections();
   const observedRow = useSession(sessionId);
@@ -773,10 +773,8 @@ const SessionRoute = () => {
                 },
               },
               // Desktop only: main checks the chat and the key (next-message.ts).
-              // English only for now: no request in another language.
-              ...(IS_ELECTRON &&
-              row.routineId == null &&
-              /^en\b/i.test(i18n.language)
+              // Any app language: the guess is written in the user's own.
+              ...(IS_ELECTRON && row.routineId == null
                 ? {
                     suggestNext: async (turn: { ask: string; reply: string }) =>
                       (

@@ -78,7 +78,7 @@ export type SystemEvent =
   | { type: "installed-apps-changed" }
   /** An `abacusaibot://` link is waiting: `takeOpenLink` hands it over. */
   | { type: "open-link" }
-  /** A quit met running work, or its wait changed; see `quitGuard`. */
+  /** A quit met running work, or the work under its question changed; see `quitGuard`. */
   | { type: "quit-guard"; state: QuitGuardState }
   /** The streak as the platform answered a finished turn's report: newer than the last account read. */
   | { type: "streak"; streak: AbacusStreak };
@@ -91,14 +91,14 @@ export interface QuitGuardWork {
 }
 
 /**
- * A quit while work runs: `asking` waits on the user's choice, `waiting`
- * quits by itself once the work is done.
+ * A quit while work runs: `asking` waits on the user's choice, Cancel or
+ * Quit anyway (and quits by itself if the work ends first).
  */
 export type QuitGuardState =
   | { phase: "idle" }
-  | { phase: "asking" | "waiting"; work: QuitGuardWork[] };
+  | { phase: "asking"; work: QuitGuardWork[] };
 
-export const QUIT_GUARD_ANSWERS = ["shown", "wait", "quit", "cancel"] as const;
+export const QUIT_GUARD_ANSWERS = ["shown", "quit", "cancel"] as const;
 export type QuitGuardAnswer = (typeof QUIT_GUARD_ANSWERS)[number];
 
 export interface PickedFile {
@@ -265,6 +265,8 @@ export const system = {
            * False: a page from before kinds were recorded, "site" by default.
            */
           kindSaid?: boolean;
+          /** Not installable: why, in one plain line for the user. */
+          why?: string;
         }>()
       ),
     /** Installs it, or returns the app it already is. */

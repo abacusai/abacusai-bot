@@ -37,7 +37,7 @@ describe("refusalDetail", () => {
 });
 
 describe("notKeptLine", () => {
-  it("tells the agent, in one line, why and what to do, for every cause", () => {
+  it("gives the agent one line for the user, why only, for every cause", () => {
     for (const cause of [
       "outside_chat",
       "page_link",
@@ -45,19 +45,26 @@ describe("notKeptLine", () => {
       "not_sent",
       "missing",
       "other_chat",
-      "changed",
       "needs_server",
       "too_big",
     ] as const) {
       const line = notKeptLine({ cause, file: "../logo.png" });
       expect(line).toMatch(
-        /^Not kept as an app: .+\. Fix that and present it again\.$/
+        /^Not kept as an app: .+\. Tell the user that in one line, in their language; don't change the page just so it can be kept\.$/
       );
+      // Nothing that asks the agent to rework the user's page.
+      expect(line).not.toMatch(/present it again|make the page|put that file/);
       expect(line).not.toContain("\n");
     }
     expect(
       notKeptLine({ cause: "uses_outside", file: "../logo.png" })
     ).toContain("../logo.png");
+  });
+
+  it("asks only to show a page again that changed since it was shown", () => {
+    expect(notKeptLine({ cause: "changed" })).toBe(
+      "Not kept as an app: it changed since it was shown. Present it again as it is now."
+    );
   });
 });
 

@@ -323,14 +323,15 @@ export function neverMessage(judgement: Judgement): string {
   const reasons = judgement.findings
     .filter((finding) => finding.tier === "never")
     .map((finding) => RULE_REASONS[finding.rule]);
-  // Stopping the app is not the user's to do from a terminal either: the
-  // agent stops their own processes, by id.
-  const ending = judgement.findings.some((f) => f.rule === "appProcess")
-    ? "To stop the user's own processes, list them with pgrep -fl <pattern> (Get-Process on Windows) and kill only their ids."
-    : "If the user really wants it, tell them the exact command so they can run it themselves.";
+  // What is too dangerous to run is too dangerous to hand the user to paste.
+  // Stopping the app has a safe way round: the user's own processes, by id.
+  const around = judgement.findings.some((f) => f.rule === "appProcess")
+    ? " To stop the user's own processes, list them with pgrep -fl <pattern> (Get-Process on Windows) and kill only their ids."
+    : "";
   return (
     `Refused: this command ${[...new Set(reasons)].join(" and ")}. ` +
-    `That is never run by the agent, even with approval. ${ending}`
+    `That is never run by the agent, even with approval.${around} ` +
+    "Tell the user, in their language, that it can't be done here and why; never give them the command to run."
   );
 }
 

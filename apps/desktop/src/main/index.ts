@@ -460,13 +460,9 @@ const quitGuard = createQuitGuard({
     const window = aliveMainWindow();
     const options: Electron.MessageBoxOptions = {
       type: "warning",
-      buttons: [
-        nativeT("quitGuardWait"),
-        nativeT("quitGuardQuitAnyway"),
-        nativeT("quitGuardCancel"),
-      ],
+      buttons: [nativeT("quitGuardCancel"), nativeT("quitGuardQuitAnyway")],
       defaultId: 0,
-      cancelId: 2,
+      cancelId: 0,
       noLink: true,
       title: APP_DISPLAY_NAME,
       message: nativeT(
@@ -478,7 +474,7 @@ const quitGuard = createQuitGuard({
       window === null
         ? await dialog.showMessageBox(options)
         : await dialog.showMessageBox(window, options);
-    return response === 0 ? "wait" : response === 1 ? "quit" : "cancel";
+    return response === 1 ? "quit" : "cancel";
   },
   quit: () => app.quit(),
   onCancelled: () => {

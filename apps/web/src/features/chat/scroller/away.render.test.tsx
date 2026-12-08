@@ -7,6 +7,7 @@ import { visibleThreadStore } from "#renderer/lib/navigation/visible-thread";
 import * as b from "../fixtures/builders";
 import { FakeRelay } from "../fixtures/relay";
 import { renderRelay } from "../testing";
+import { forgetLeft, peekLeft } from "./away";
 
 let current: Awaited<ReturnType<typeof renderRelay>> | null = null;
 afterEach(async () => {
@@ -64,6 +65,16 @@ describe("the New line", () => {
     back(relay);
     await waitFor(() => expect(line()).not.toBeNull());
     expect(before(line()!, "the bot went on")).toBe(true);
+  });
+
+  it("notes the chat on screen when the window closes, for a line after reopening", async () => {
+    const relay = new FakeRelay();
+    await opened(relay);
+    act(() => {
+      globalThis.dispatchEvent(new Event("pagehide"));
+    });
+    expect(peekLeft(relay.threadId)).toBe("a1");
+    forgetLeft(relay.threadId);
   });
 
   it("is not drawn for a chat the user stayed in", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   awayDividerAt,
@@ -51,6 +51,45 @@ describe("the mark", () => {
     noteLeft("t3", null);
     expect(peekLeft("t2")).toBe("m4");
     expect(peekLeft("t3")).toBeNull();
+  });
+});
+
+describe("the mark across a quit", () => {
+  it("is still there when the app opens again", async () => {
+    noteLeft("t4", "m7");
+    vi.resetModules();
+    const reopened = await import("./away");
+    expect(reopened.peekLeft("t4")).toBe("m7");
+    reopened.forgetLeft("t4");
+  });
+
+  it("draws a line after reopening only when something came after it", async () => {
+    noteLeft("t5", "m2");
+    vi.resetModules();
+    const { awayDividerAt: at, peekLeft: peek } = await import("./away");
+    expect(at([u("m1"), a("m2")], peek("t5"))).toBeNull();
+    expect(at([u("m1"), a("m2"), a("m3")], peek("t5"))).toBe("m3");
+  });
+
+  it("is forgotten for good once read", async () => {
+    noteLeft("t6", "m1");
+    forgetLeft("t6");
+    vi.resetModules();
+    expect((await import("./away")).peekLeft("t6")).toBeNull();
+  });
+
+  it("is kept in memory when storage refuses", async () => {
+    const set = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("QuotaExceededError");
+      });
+    try {
+      expect(() => noteLeft("t7", "m1")).not.toThrow();
+      expect(peekLeft("t7")).toBe("m1");
+    } finally {
+      set.mockRestore();
+    }
   });
 });
 

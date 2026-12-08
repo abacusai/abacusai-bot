@@ -88,16 +88,15 @@ describe("quit guard: every quit while a turn runs", () => {
     expect(t.guard.holdQuit()).toBe(true);
   });
 
-  it("the OS going down while it asks (or waits): the held quit goes through", () => {
+  it("the OS going down while it asks: the held quit goes through", () => {
     const asking = setup([helper]);
     expect(asking.guard.holdQuit()).toBe(true);
     asking.guard.release("windows session end");
     expect(asking.quit).toHaveBeenCalledOnce();
-    const waiting = setup([helper]);
-    waiting.guard.request();
-    waiting.guard.answer("wait");
-    waiting.guard.release("system shutdown");
-    expect(waiting.quit).toHaveBeenCalledOnce();
+    const requested = setup([helper]);
+    requested.guard.request();
+    requested.guard.release("system shutdown");
+    expect(requested.quit).toHaveBeenCalledOnce();
     // Nothing held: releasing quits nothing by itself.
     const idle = setup([helper]);
     idle.guard.release("system shutdown");
