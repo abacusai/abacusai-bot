@@ -156,6 +156,37 @@ describe("the New line", () => {
     }
   });
 
+  it("lets the reader go to the end at once: the arrow ends the hold on the line", async () => {
+    jumped.mockReset();
+    const relay = new FakeRelay();
+    await opened(relay);
+    leave();
+    act(() => relay.emitAll(b.text("a2", "assistant", "came while away")));
+    await screen.findByText("came while away");
+    const rect = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        const top =
+          this.getAttribute("data-slot") === "away-divider" ? -400 : 0;
+        return { top, bottom: top + 10, height: 10 } as DOMRect;
+      });
+    try {
+      back(relay);
+      await waitFor(() => expect(jumped).toHaveBeenCalled());
+      const arrow = document.querySelector(
+        '[data-slot="message-scroller-button"]'
+      )!;
+      act(() => {
+        arrow.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      });
+      const after = jumped.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(jumped.mock.calls.length).toBe(after);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it("leaves a line already in view where it is", async () => {
     jumped.mockReset();
     const relay = new FakeRelay();

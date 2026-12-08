@@ -584,12 +584,7 @@ const AwayDivider = () => {
 };
 
 /** What the reader does to scroll: any of them ends a held jump. */
-const READER_SCROLLS = [
-  "wheel",
-  "touchstart",
-  "keydown",
-  "pointerdown",
-] as const;
+const READER_SCROLLS = ["wheel", "touchstart", "pointerdown"] as const;
 
 export const Transcript = ({ messages, Message }: TranscriptProps) => {
   const { t } = useTranslation();
@@ -797,10 +792,16 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
     // reader scrolls themselves.
     let frame = 0;
     const until = performance.now() + 1500;
+    // The whole scroller, so its jump-to-end arrow counts; a key anywhere
+    // (End in the message box) too.
+    const scroller =
+      viewport.closest<HTMLElement>('[data-slot="message-scroller"]') ??
+      viewport;
     const stop = () => {
       cancelAnimationFrame(frame);
       for (const type of READER_SCROLLS)
-        viewport.removeEventListener(type, stop);
+        scroller.removeEventListener(type, stop);
+      document.removeEventListener("keydown", stop);
     };
     const hold = () => {
       if (!divider.isConnected || performance.now() > until) return stop();
@@ -808,7 +809,8 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
       frame = requestAnimationFrame(hold);
     };
     for (const type of READER_SCROLLS)
-      viewport.addEventListener(type, stop, { passive: true });
+      scroller.addEventListener(type, stop, { passive: true });
+    document.addEventListener("keydown", stop);
     frame = requestAnimationFrame(hold);
     holding.current = stop;
   });
