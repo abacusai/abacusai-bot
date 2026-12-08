@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git kept no history of it and its HEAD moved, so commits may be only there: {{path}}."
     },
     "activity": {
-      "files": "Files",
       "tasks": "Tasks",
       "running": "Running",
       "finished": "Finished",

@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git 没有保留它的历史且 HEAD 已移动，可能有只存在于那里的提交：{{path}}。"
     },
     "activity": {
-      "files": "文件",
       "tasks": "任务",
       "running": "运行中",
       "finished": "已完成",

@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git が履歴を残しておらず HEAD が移動しているため、そこにしかないコミットがある可能性があります: {{path}}"
     },
     "activity": {
-      "files": "ファイル",
       "tasks": "タスク",
       "running": "実行中",
       "finished": "完了",

@@ -148,13 +148,12 @@ export const useContextFigure = ({ session, target, busy }: FigureInput) => {
   const now = useThreadStore(session, (state) => state.agent?.context);
   const counted =
     now?.cap != null && now.at > after
-      ? { tokens: now.tokens, cap: now.cap, model: now.model, at: now.at }
+      ? { tokens: now.tokens, cap: now.cap, model: now.model }
       : last?.contextTokens != null && last.contextCap != null
         ? {
             tokens: last.contextTokens,
             cap: last.contextCap,
             model: last.contextModel,
-            at: after,
           }
         : null;
   // A figure is a share of its model's point: with the chat set to another
@@ -222,8 +221,6 @@ export const useContextFigure = ({ session, target, busy }: FigureInput) => {
     shown,
     label,
     live,
-    /** When the figure was counted: a new one means new parts to show. */
-    countedAt: figure?.at ?? 0,
     busy,
     shortening,
     count,

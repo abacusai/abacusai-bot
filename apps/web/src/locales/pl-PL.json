@@ -2372,7 +2372,6 @@
       "keptNoHistory": "git nie prowadził jej historii, a HEAD się przesunął, więc commity mogą być tylko tam: {{path}}."
     },
     "activity": {
-      "files": "Pliki",
       "tasks": "Zadania",
       "running": "Trwa",
       "finished": "Gotowe",

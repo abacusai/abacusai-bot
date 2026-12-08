@@ -231,6 +231,8 @@ export default function (pi: ExtensionAPI) {
   });
 
   const unsubscribe = onBackgroundJobSettled((job) => {
+    // A wait on it answers with its end; a notice would only say it again.
+    if (waitedOn.has(job.id)) return;
     // The person stopped it from the chat's panel: the agent cannot know.
     if (job.exit?.byUser === true) {
       pending.push({
@@ -246,8 +248,6 @@ export default function (pi: ExtensionAPI) {
     // on purpose: it knows, it asked.
     if (!job.notifyOnExit) return;
     if (job.exit?.killed === true) return;
-    // A wait on it answers with its end; a notice would only say it again.
-    if (waitedOn.has(job.id)) return;
 
     const seconds = Math.max(
       1,

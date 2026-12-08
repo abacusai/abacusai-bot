@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git이 기록을 남기지 않았고 HEAD가 이동해, 그곳에만 있는 커밋이 있을 수 있습니다: {{path}}"
     },
     "activity": {
-      "files": "파일",
       "tasks": "작업",
       "running": "실행 중",
       "finished": "완료",

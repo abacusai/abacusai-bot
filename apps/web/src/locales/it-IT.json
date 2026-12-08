@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git non ne ha tenuto la cronologia e il suo HEAD si è spostato, quindi potrebbero esserci commit solo lì: {{path}}."
     },
     "activity": {
-      "files": "File",
       "tasks": "Attività",
       "running": "In corso",
       "finished": "Completata",

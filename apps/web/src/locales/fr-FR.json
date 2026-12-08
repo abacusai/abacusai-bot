@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git n’en a gardé aucun historique et son HEAD a bougé : des commits n’existent peut-être que là : {{path}}."
     },
     "activity": {
-      "files": "Fichiers",
       "tasks": "Tâches",
       "running": "En cours",
       "finished": "Terminée",

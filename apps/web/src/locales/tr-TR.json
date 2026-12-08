@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git geçmişini tutmadı ve HEAD taşındı, bu yüzden bazı commit’ler yalnızca orada olabilir: {{path}}."
     },
     "activity": {
-      "files": "Dosyalar",
       "tasks": "Görevler",
       "running": "Çalışıyor",
       "finished": "Bitti",

@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git no guardó su historial y su HEAD cambió, así que puede haber commits solo ahí: {{path}}."
     },
     "activity": {
-      "files": "Archivos",
       "tasks": "Tareas",
       "running": "En curso",
       "finished": "Terminada",

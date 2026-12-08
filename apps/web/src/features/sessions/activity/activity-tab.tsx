@@ -2,7 +2,7 @@ import type { SessionRow } from "@abacus-ai/contract/contract/rows";
 import type { FunnelStep } from "@abacus-ai/contract/funnel";
 import { eq } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
   File,
@@ -99,25 +99,14 @@ const KeptMark = ({
       transport.client.system.artifactApps.status({ target, sessionId }),
     staleTime: 30_000,
   });
-  const { refetch } = status;
-  useEffect(() => {
-    const again = () => void refetch();
-    window.addEventListener(INSTALLED_APPS_CHANGED, again);
-    return () => window.removeEventListener(INSTALLED_APPS_CHANGED, again);
-  }, [refetch]);
   if (status.data?.installed !== true) return null;
-  return (
-    <span className="text-muted-foreground shrink-0 text-xs">
-      {t("phase5.keptInApps")}
-    </span>
-  );
+  return <span>{` · ${t("phase5.keptInApps")}`}</span>;
 };
 
 /**
  * How full the chat is: the ring's own figure and breakdown. The parts are
- * measured while the tab shows and the chat's agent runs, again after each
- * new count while it is not mid-turn; with the agent stopped, only on asking,
- * since a measure starts it.
+ * measured while the tab shows and the chat's agent runs; with it stopped,
+ * only on asking (Show details), since a measure starts it.
  */
 const ContextSection = ({
   session,
@@ -137,31 +126,20 @@ const ContextSection = ({
     target: { workspaceId: row.workspaceId, sessionId: row.id, model },
     busy,
   });
-  const { measured, live, countedAt, measureNow } = figure;
-  const [taken, setTaken] = useState<{
-    key: string;
-    measure: Measure | null;
-  } | null>(null);
-  const [asked, setAsked] = useState(0);
-  // Parts measured again once a new count is in (after each request).
-  const key = `${countedAt}:${live}:${asked}`;
-  const running = live != null || asked > 0;
+  const { measured, live, percent, measureNow } = figure;
+  const [measure, setMeasure] = useState<Measure | null | undefined>();
+  const take = () =>
+    void measureNow().then((result) => setMeasure(result ?? null));
+  // While the agent runs: once on showing, and again for each new figure
+  // between requests (a mid-reply one waits for the reply to end, except the
+  // first). Never with it stopped: a measure would start it.
+  const shownAt = live == null ? null : Math.round(percent ?? 0);
   useEffect(() => {
-    if (!visible || !measured || !running || busy) return;
-    let current = true;
-    void measureNow().then((measure) => {
-      if (current) setTaken({ key, measure });
-    });
-    return () => {
-      current = false;
-    };
-    // oxlint-disable-next-line exhaustive-deps -- once per reply, model and ask
-  }, [visible, measured, running, busy, key]);
-  const measure = !running
-    ? null
-    : taken?.key === key
-      ? taken.measure
-      : taken?.measure;
+    if (!visible || !measured || shownAt == null) return;
+    if (busy && measure !== undefined) return;
+    take();
+    // oxlint-disable-next-line exhaustive-deps -- per figure shown, not per render
+  }, [visible, measured, shownAt, busy]);
   return (
     <Section title={t("sessions.activity.context")}>
       <div
@@ -170,15 +148,15 @@ const ContextSection = ({
       >
         <ContextDetails
           figure={figure}
-          measure={measure}
-          onShortened={() => setAsked((n) => n + 1)}
+          measure={live == null && measure === undefined ? null : measure}
+          onShortened={take}
         />
-        {measured && !running ? (
+        {measured && live == null && measure === undefined ? (
           <Button
             size="sm"
             variant="ghost"
             className="self-start"
-            onClick={() => setAsked((n) => n + 1)}
+            onClick={take}
           >
             {t("sessions.activity.showDetails")}
           </Button>
@@ -233,6 +211,16 @@ export const ActivityTab = ({
     .filter((a) => isHandedOver(a.toolName, a.location))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const tasks = useThreadStore(session, (state) => state.backgroundTasks);
+  // A page kept or removed anywhere: its mark here is asked again.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const again = () =>
+      void queryClient.invalidateQueries({
+        queryKey: ["activity-kept", row.id],
+      });
+    window.addEventListener(INSTALLED_APPS_CHANGED, again);
+    return () => window.removeEventListener(INSTALLED_APPS_CHANGED, again);
+  }, [queryClient, row.id]);
   const checkout = { workspaceId: row.workspaceId, sessionId: row.id };
   const options = useCheckoutQueries(checkout);
   const branch = useQuery({
@@ -402,7 +390,7 @@ export const ActivityTab = ({
             <Button
               key={file.id}
               variant="ghost"
-              className="h-9 justify-start gap-2 px-2 text-[13px] font-normal"
+              className="h-auto min-h-9 justify-start gap-2 px-2 py-1.5 text-[13px] font-normal"
               title={file.location}
               onClick={() => {
                 funnel("activity_file_opened", "panel");
@@ -413,14 +401,14 @@ export const ActivityTab = ({
                 aria-hidden
                 className="text-muted-foreground size-4 shrink-0"
               />
-              <span className="min-w-0 flex-1 truncate text-start">
-                {file.title}
-              </span>
-              {/\.html?$/i.test(file.location) ? (
-                <KeptMark target={file.location} sessionId={row.id} />
-              ) : null}
-              <span className="text-muted-foreground shrink-0 text-xs">
-                {formatWhen(file.updatedAt, now, i18n.language)}
+              <span className="flex min-w-0 flex-1 flex-col text-start">
+                <span className="truncate">{file.title}</span>
+                <span className="text-muted-foreground truncate text-xs">
+                  {formatWhen(file.updatedAt, now, i18n.language)}
+                  {/\.html?$/i.test(file.location) ? (
+                    <KeptMark target={file.location} sessionId={row.id} />
+                  ) : null}
+                </span>
               </span>
             </Button>
           );
@@ -461,15 +449,17 @@ export const ActivityTab = ({
                         : "bg-destructive size-1.5 shrink-0 rounded-full"
                 }
               />
-              <span className="min-w-0 flex-1 truncate" title={task.command}>
-                {label}
-              </span>
-              <span className="text-muted-foreground shrink-0 text-xs">
-                {task.outcome == null
-                  ? t("sessions.activity.running")
-                  : task.endedAt != null
-                    ? `${outcome(task.outcome)} · ${formatWhen(new Date(task.endedAt).toISOString(), now, i18n.language)}`
-                    : outcome(task.outcome)}
+              <span className="flex min-w-0 flex-1 flex-col py-1.5">
+                <span className="truncate" title={task.command}>
+                  {label}
+                </span>
+                <span className="text-muted-foreground truncate text-xs">
+                  {task.outcome == null
+                    ? t("sessions.activity.running")
+                    : task.endedAt != null
+                      ? `${outcome(task.outcome)} · ${formatWhen(new Date(task.endedAt).toISOString(), now, i18n.language)}`
+                      : outcome(task.outcome)}
+                </span>
               </span>
               {task.outcome == null ? (
                 <Button size="sm" variant="ghost" onClick={() => stop(task.id)}>

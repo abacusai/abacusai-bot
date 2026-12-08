@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git tidak menyimpan riwayatnya dan HEAD-nya berpindah, jadi mungkin ada commit yang hanya ada di sana: {{path}}."
     },
     "activity": {
-      "files": "File",
       "tasks": "Tugas",
       "running": "Berjalan",
       "finished": "Selesai",

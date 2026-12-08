@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git hield er geen geschiedenis van bij en HEAD is verplaatst, dus er staan misschien commits alleen daar: {{path}}."
     },
     "activity": {
-      "files": "Bestanden",
       "tasks": "Taken",
       "running": "Bezig",
       "finished": "Klaar",

@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git hat keinen Verlauf dazu geführt und HEAD wurde verschoben, daher liegen Commits womöglich nur dort: {{path}}."
     },
     "activity": {
-      "files": "Dateien",
       "tasks": "Aufgaben",
       "running": "Läuft",
       "finished": "Fertig",
