@@ -4,6 +4,7 @@
 {"type":"mcp_servers","servers":[]}
 {"type":"event","event":{"type":"status_changed","status":"submitted"}}
 {"type":"event","event":{"type":"status_changed","status":"streaming"}}
+{"type":"event","event":{"type":"context_used","tokens":"<N>","cap":94372,"model":"fake/fake-1","at":"<T>"}}
 {"type":"event","event":{"type":"error","error":{"message":"The model provider had a problem (400). Try again, or switch to a different model.","code":"turn_failed","cause":"unknown","detail":"400: bad request from fake","actions":[{"type":"switch-model"}]}}}
-{"type":"event","event":{"type":"turn_complete","outcome":{"kind":"failed","cause":"unknown"},"usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":1,"model":"fake-1","contextCap":94372,"contextModel":"fake/fake-1"}}}
+{"type":"event","event":{"type":"turn_complete","outcome":{"kind":"failed","cause":"unknown"},"usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":1,"model":"fake-1","contextCap":94372,"contextModel":"fake/fake-1","contextTokens":"<N>"}}}
 {"type":"event","event":{"type":"status_changed","status":"idle"}}
