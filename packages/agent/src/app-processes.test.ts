@@ -260,7 +260,17 @@ describe("the refusal for a command that is never run", () => {
     "for %s, says it can't be done and why, and hands nobody the command",
     async (command) => {
       const { neverMessage } = await import("./shell-judge.js");
-      const judgement = judged(command, linux);
+      // The home as this machine spells it: the judge resolves paths by the
+      // host's rules, so a POSIX home never matches on a Windows runner.
+      const windowsHost = process.platform === "win32";
+      const home = windowsHost ? "C:\\Users\\me" : "/home/me";
+      const judgement = judgeCommand(command, {
+        cwd: home,
+        home,
+        platform: windowsHost ? "win32" : "linux",
+        shell: "posix",
+        app: () => linux,
+      });
       expect(judgement.verdict).toBe("never");
       const text = neverMessage(judgement);
       expect(text).toMatch(/^Refused: this command .+\. That is never run/);
