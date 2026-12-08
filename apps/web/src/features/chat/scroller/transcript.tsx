@@ -603,13 +603,9 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
     slots.isMessageHidden,
     active
   );
-  // What came while the user was in another chat (sessions, the main pane;
-  // the pane beside one is not focused).
-  const newLine = useAwayDivider(
-    session.threadId,
-    shownMessages,
-    skin === "session" && focused
-  );
+  // What came while the user was in another chat (a session or a bot's chat
+  // in the main pane; the pane beside one is not focused).
+  const newLine = useAwayDivider(session.threadId, shownMessages, focused);
   const awayAt = newLine.at;
   // Sessions: consecutive tool steps, spread over several assistant
   // messages, read as one group in one row; a group is split at the "New"
