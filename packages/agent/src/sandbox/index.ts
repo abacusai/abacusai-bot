@@ -37,6 +37,7 @@ export {
   ensureRuntime,
   setHostDecider,
   settledDenials,
+  askableDenials,
   shutdownRuntime,
   violations,
   type HostDecider,

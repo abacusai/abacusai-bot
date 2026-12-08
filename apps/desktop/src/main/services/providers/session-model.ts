@@ -110,7 +110,7 @@ export const resolveSessionModel = async (
 
 /**
  * The model a routine runs on: `requested`, else its plan's default. Never the
- * stored default, which a chat's pick writes. With no plan (own keys only)
+ * stored default, set in Settings > Models. With no plan (own keys only)
  * there is no plan's default, so the stored one stands.
  */
 export const resolveRoutineModel = (

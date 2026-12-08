@@ -638,6 +638,8 @@ export interface BackgroundTask {
   lastLine: string;
   /** 0 to 100 when its output says how far it has got. */
   progress: number | null;
+  /** A job that said where it listens (a local address or port): that address. */
+  serves?: string | null;
 }
 
 export type SessionActionResult =

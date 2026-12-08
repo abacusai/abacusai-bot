@@ -63,6 +63,10 @@ describe("the prompt block", () => {
     expect(text).toContain("- /Users/dev/Drive/site");
     expect(text).toMatch(/Never hand over a file from the system temp folder/);
     expect(text).toMatch(/scratch files go in this chat's own folder/);
+    // "This folder" is the chat's, not the home folder.
+    expect(text).toMatch(
+      /"this folder" or "here".*are in these folders; look there first\./
+    );
   });
 
   it("shows a Windows folder with forward slashes", () => {

@@ -44,6 +44,9 @@ export const agentRouter = impl.agent.router({
   setMode: impl.agent.setMode.handler(({ input, context }) => {
     context.deps.serviceHost.setAgentMode(input);
   }),
+  suggestNext: impl.agent.suggestNext.handler(async ({ input, context }) => ({
+    text: await context.deps.serviceHost.suggestNextMessage(input),
+  })),
   setModel: impl.agent.setModel.handler(async ({ input, context }) => {
     try {
       await context.deps.serviceHost.setAgentModelChecked(input);

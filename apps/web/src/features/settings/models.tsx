@@ -1,10 +1,11 @@
+import { resolveConfiguredModel } from "@abacus-ai/contract/models";
 import {
   PROVIDER_KEY_FIELDS,
   isPlausibleApiKey,
   type ProviderKeyField,
 } from "@abacus-ai/contract/settings";
 import { revalidateLogic } from "@tanstack/react-form";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
@@ -22,6 +23,7 @@ import {
   ConnectNote,
   ConnectPending,
 } from "#renderer/components/form-kit/connect-dialog";
+import { Choice } from "#renderer/components/form-kit/controls";
 import {
   AreaPage,
   GroupCard,
@@ -29,6 +31,7 @@ import {
   SettingRow,
   StatePill,
 } from "#renderer/components/form-kit/page";
+import { botModelGroups } from "#renderer/components/model-groups";
 import { usePrefs, useUpdatePrefs } from "#renderer/data/db/prefs";
 import { useMutation } from "#renderer/data/query-client";
 import { errorText, failureText } from "#renderer/lib/error-text";
@@ -57,6 +60,90 @@ import { Field, FieldLabel, FieldError } from "#renderer/ui/field";
 import { Input } from "#renderer/ui/input";
 
 import { creditMarkState } from "./credits";
+/**
+ * The model a new chat starts on. A pick in a chat's picker moves that chat
+ * alone, so this is the one place the default changes.
+ */
+const DefaultModelRow = () => {
+  const { t } = useTranslation();
+  const { transport } = useAppContext();
+  const cache = useQueryClient();
+  const prefs = usePrefs();
+  const navigate = useAppNavigate();
+  const settings = useQuery(
+    transport.orpc.settings.get.queryOptions({ input: {} })
+  );
+  const catalog = useQuery(
+    transport.orpc.models.list.queryOptions({ input: {} })
+  );
+  const models = catalog.data ?? [];
+  const current = resolveConfiguredModel({
+    requested: null,
+    defaultModel: settings.data?.defaultModel,
+    catalog: models,
+  });
+  const save = useMutation(
+    transport.orpc.settings.setDefaultModel.mutationOptions({
+      onSuccess: () =>
+        cache.invalidateQueries({
+          queryKey: transport.orpc.settings.get.queryKey({ input: {} }),
+        }),
+      meta: { errorToast: "phase5.saveFailed" },
+    })
+  );
+  // Nothing runs yet (no key, or still loading): no card at all.
+  if (!models.some((model) => model.configured) || current == null) return null;
+  // The chat's own picker, with its groups and names: "App default" is
+  // what this sets, so it is not offered here.
+  const groups = botModelGroups({
+    models,
+    favorites: prefs.models.favoriteModelIds,
+    defaultModel: settings.data?.defaultModel,
+    freeTier: false,
+    labels: {
+      defaultGroup: t("sessions.model.default"),
+      appDefault: t("sessions.model.appDefault"),
+      favorites: t("sessions.model.favorites"),
+      connectOpenRouter: t("sessions.model.connectOpenRouter"),
+      connectGoogleAi: t("sessions.model.connectGoogleAi"),
+      tierFree: t("sessions.model.free"),
+      tierLocal: t("sessions.model.local"),
+    },
+    onConnect: (provider) =>
+      void navigate({
+        to: "/settings/models",
+        search: { provider },
+        transition: "nav-lateral",
+      }),
+  }).filter((group) => group.id !== "default" && group.id !== "favorites");
+  return (
+    <GroupCard>
+      <SettingRow
+        id="default-model"
+        title={t("phase5.settings.defaultModel")}
+        detail={t("phase5.settings.defaultModelDetail")}
+      >
+        <Choice
+          id="default-model"
+          value={current}
+          disabled={save.isPending}
+          groups={groups.map((group) => ({
+            label: group.label,
+            options: group.items.map((item) => ({
+              value: item.id,
+              label:
+                item.description == null
+                  ? item.label
+                  : `${item.label} · ${item.description}`,
+            })),
+          }))}
+          onChange={(modelId) => save.mutate({ modelId })}
+        />
+      </SettingRow>
+    </GroupCard>
+  );
+};
+
 export const ModelsPage = () => {
   const { t } = useTranslation();
   const { transport } = useAppContext();
@@ -171,6 +258,7 @@ export const ModelsPage = () => {
             </div>
           </GroupCard>
         )}
+        <DefaultModelRow />
         <GroupCard title={t("phase5.providers")}>
           {fields.filter((p) => p.featured).map(row)}
         </GroupCard>

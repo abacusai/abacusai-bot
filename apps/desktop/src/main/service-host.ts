@@ -418,6 +418,7 @@ import {
   presentPage,
   openInstalledAppWindow,
 } from "./services/artifact-apps/artifact-apps";
+import { chatMadeFile } from "./services/artifact-apps/chat-made";
 import {
   botAccounts,
   botCreatedDetail,
@@ -599,6 +600,7 @@ import { MessagingGatewayService } from "./services/messaging/messaging-gateway-
 import {
   accountMovedPlan,
   accountPlan,
+  abacusFreeModelIds,
   cachedAbacusAccount,
   creditSnapshot,
   fetchAbacusAccount,
@@ -654,6 +656,10 @@ import {
   resolveBackend,
 } from "./services/providers/exec-backend-service";
 import { listAvailableModels, modelForTier } from "./services/providers/models";
+import {
+  nextMessageModel,
+  suggestNextMessage,
+} from "./services/providers/next-message";
 import { nextStepOn } from "./services/providers/next-step";
 import {
   resumeCardAfterTurn,
@@ -1667,6 +1673,13 @@ export class ServiceHost {
       !this.isBotAskSession(sessionId),
     workspacePath: (sessionId) => this.sessionDirectory(sessionId),
     turnOpen: (sessionId) => this.turnLedger.isOpen(sessionId),
+    jobState: (sessionId, job) => {
+      const task = this.aguiRelay
+        .backgroundTasks(sessionId)
+        .find((each) => each.id === job);
+      if (task == null) return null;
+      return task.serves != null ? "serving" : "running";
+    },
     tellInChat: (sessionId) =>
       this.messagingGatewayService.tellSuccessPitch(sessionId),
     funnel: (step, detail) => reportFunnelStep(step, detail),
@@ -2144,20 +2157,19 @@ export class ServiceHost {
     routineSends: this.routineSends,
     routineDelivery: () => this.deliversRoutineReports(),
     githubFixOffered: () => this.githubFixOffered(),
-    presentPage: async (target, kind, sessionId, keep) =>
-      (
-        await presentPage(
-          target,
-          kind === "tool" ||
-            kind === "game" ||
-            kind === "site" ||
-            kind === "document"
-            ? kind
-            : undefined,
-          sessionId,
-          keep
-        )
-      ).created,
+    presentPage: (target, kind, sessionId, keep, withServer) =>
+      presentPage(
+        target,
+        kind === "tool" ||
+          kind === "game" ||
+          kind === "site" ||
+          kind === "document"
+          ? kind
+          : undefined,
+        sessionId,
+        keep,
+        withServer
+      ),
     listApps: (restore) => appsForAgent(restore),
     installApp: async (target, sessionId) => {
       const { id, title } = await installApp(target, sessionId, "agent");
@@ -4066,9 +4078,17 @@ export class ServiceHost {
     },
     emitAgui: (_workspaceId, sessionId, event, origin) => {
       this.aguiRelay.ingest(sessionId, event, origin);
+      // A server the last turn started may say where it listens only now.
+      if (
+        (event as { type?: unknown; name?: unknown }).type === "CUSTOM" &&
+        (event as { name?: unknown }).name === "background.tasks"
+      )
+        void this.successPitch.serversChanged(sessionId).catch(() => undefined);
     },
     emitAguiExit: (_workspaceId, sessionId, exit) => {
       this.aguiRelay.runtimeExited(sessionId, exit);
+      // Its job ids start over (bg-1 again): nothing it ran is waited on.
+      this.successPitch.forgetJobs(sessionId);
       // An exit nobody asked for (a crash), not a quit: the chat shows it,
       // the board logs it; the next turn clears it.
       if (
@@ -6588,6 +6608,39 @@ export class ServiceHost {
     }
   }
 
+  /**
+   * The chat box's guess at the user's next message: only their own chat in
+   * the app (isPlainAppChat: no bot, routine, lane, chat app or hosted run),
+   * only on the Abacus key.
+   */
+  async suggestNextMessage(request: {
+    sessionId: string;
+    ask: string;
+    reply: string;
+  }): Promise<string | null> {
+    if (!this.isPlainAppChat(request.sessionId)) return null;
+    // No model of its own: the app's default, else the plan's (Abacus).
+    const model =
+      this.agentSessionManagerService.get(request.sessionId)?.model ??
+      readSettings().defaultModel ??
+      OPENLLM_ID;
+    if (!(model.startsWith("abacus/") || model === OPENLLM_ID)) return null;
+    // A free plan's guess spends no credits: a model its catalog marks free.
+    const guess = nextMessageModel(
+      abacusPlanTier(cachedAbacusAccount()),
+      abacusFreeModelIds()
+    );
+    if (guess == null) return null;
+    // A call that shows nothing still cost one: counted beside those shown.
+    return suggestNextMessage(
+      request,
+      credentialFor("ABACUS_API_KEY"),
+      fetch,
+      guess,
+      (why) => reportFunnelStep("suggest_shown", why)
+    );
+  }
+
   setAgentMode(request: AgentSetModeRequest): void {
     this.idleAgentReaper?.touch(request.sessionId);
     this.agentCommunicationService.setMode(request);
@@ -6844,6 +6897,19 @@ export class ServiceHost {
   /** The folder a chat works in, or null when it has none here. */
   workspaceOfSession(sessionId: string): string | null {
     return this.sessionDirectory(sessionId);
+  }
+
+  /** Whether `sessionId` made `file` as a new file (chat-made.ts). */
+  async chatMade(sessionId: string, file: string): Promise<boolean> {
+    const cwd = this.sessionDirectory(sessionId);
+    const began = Date.parse(
+      this.agentSessionManagerService.get(sessionId)?.createdAt ?? ""
+    );
+    if (cwd == null || Number.isNaN(began)) return false;
+    const messages = await this.threadStore
+      .readCurrent(sessionId)
+      .catch(() => []);
+    return chatMadeFile(messages, cwd, began, file);
   }
 
   private sessionDirectory(sessionId: string): string | null {

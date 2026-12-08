@@ -38,24 +38,20 @@ export const deleteSession = async (
   disposeConversationViews(sessionConversationKey(row.workspaceId, row.id));
 };
 /**
- * Move the chat onto `model`; a pick in the model picker becomes the app's
- * default too. `thisChatOnly` (the cut-off card's Switch) leaves the default.
+ * Move the chat onto `model`, this chat alone: the app's default model (what
+ * a new chat starts on) changes only in Settings.
  */
 export const setSessionModel = async (
   db: Db,
   client: AppClient,
   row: SessionRow,
-  model: string,
-  { thisChatOnly = false }: { thisChatOnly?: boolean } = {}
+  model: string
 ): Promise<void> => {
   const previous = row.model ?? null;
   await db.collections.sessions.update(row.id, (d) => {
     d.model = model;
   }).isPersisted.promise;
   const results = await Promise.allSettled([
-    thisChatOnly
-      ? Promise.resolve()
-      : client.settings.setDefaultModel({ modelId: model }),
     row.status === "running"
       ? client.agent.setModel({
           workspaceId: row.workspaceId,
@@ -66,7 +62,7 @@ export const setSessionModel = async (
   ]);
   // The running agent refused the pick: the picker must show the model the
   // chat is still on, not the one it was told no to.
-  if (results[1].status === "rejected")
+  if (results[0].status === "rejected")
     await db.collections.sessions
       .update(row.id, (d) => {
         d.model = previous;

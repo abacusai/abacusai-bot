@@ -98,6 +98,15 @@ import {
   safeFileName,
   writeLaunchers,
 } from "./launchers";
+import { serverNeed } from "./needs-server";
+import {
+  type Refusal,
+  type RefusalCause,
+  notKeptLine,
+  refusalDetail,
+  refusalTold,
+  walkCause,
+} from "./refusal";
 import {
   deleteStore,
   exportCsv,
@@ -186,6 +195,8 @@ export interface AppsDeps {
   onAllClosed(): void;
   /** An app was installed or uninstalled: the main window's buttons follow. */
   changed(): void;
+  /** Whether `sessionId` made `page` as a new file (service-host chatMade). */
+  chatMade?(sessionId: string, page: string): Promise<boolean>;
 }
 
 let deps: AppsDeps = {
@@ -581,7 +592,10 @@ export const servePageStore = (
 // ---- Copies ----------------------------------------------------------------
 
 /** Worded for the user: the app shows it as it is (rpc/errors.ts). */
-export class AppInstallError extends InvalidInputError {}
+export class AppInstallError extends InvalidInputError {
+  /** Why it was refused, for the agent and the funnel; absent for other failures. */
+  refusal?: Refusal;
+}
 
 interface SourceFile {
   rel: string;
@@ -867,7 +881,15 @@ const readOriginStorage = async (
  * answer to "tool or site" for the row and list_my_apps; a page shown before
  * it was kept may hold rows the user typed in the preview.
  */
-type Presented = Record<string, { kind?: DeliverableKind; at: number }>;
+type Presented = Record<
+  string,
+  {
+    kind?: DeliverableKind;
+    at: number;
+    /** Last shown with this local server's address: a front end of that server. */
+    server?: string;
+  }
+>;
 const presentedFile = (): string => join(root(), "presented.json");
 let presentedCache: Presented | null = null;
 const readPresented = (): Presented => {
@@ -1031,8 +1053,10 @@ export const presentPage = async (
   target: string,
   kind: DeliverableKind | undefined,
   sessionId: string | null,
-  keep: boolean
-): Promise<{ created: boolean }> => {
+  keep: boolean,
+  /** Presented with the address of a local server not ours (an app's). */
+  withServer: string | null = null
+): Promise<{ created: boolean; notKept?: string }> => {
   const source = await sourceOf(target).catch(() => null);
   if (source == null) return { created: false };
   const presented = readPresented();
@@ -1049,6 +1073,8 @@ export const presentPage = async (
       ? { kind: kind ?? presented[key]?.kind }
       : {}),
     at: presented[key]?.at ?? Date.now(),
+    // As last shown: shown again alone, it is judged on its own.
+    ...(withServer != null && { server: withServer }),
   };
   const keys = Object.keys(presented).sort(
     (a, b) => presented[a]!.at - presented[b]!.at
@@ -1066,7 +1092,18 @@ export const presentPage = async (
   }
   if (!keep || (kind !== "tool" && kind !== "game")) return { created: false };
   detachOthers(source, sessionId);
-  await registerApp(source, sessionId, false, shownBefore, kind);
+  try {
+    await registerApp(source, sessionId, false, shownBefore, kind, () =>
+      madeInChat(source, sessionId)
+    );
+  } catch (error) {
+    // Said to the agent, which can fix it: the user is never told otherwise.
+    if (error instanceof AppInstallError && error.refusal != null)
+      return refusalTold(false, error.refusal.cause)
+        ? { created: false, notKept: notKeptLine(error.refusal) }
+        : { created: false };
+    throw error;
+  }
   deps.funnel("installed_app_kept");
   return { created: true };
 };
@@ -1098,7 +1135,10 @@ export const installApp = async (
     await addLaunchers(existing);
   }
   // Not kept before: whatever its preview holds is the user's.
-  else id = await registerApp(source, sessionId, true, true);
+  else
+    id = await registerApp(source, sessionId, true, true, undefined, () =>
+      madeInChat(source, sessionId)
+    );
   const entry = readRegistry()[id]!;
   deps.funnel(
     "installed_app_install",
@@ -1125,13 +1165,73 @@ const addLaunchers = async (entry: InstalledApp): Promise<void> => {
   deps.changed();
 };
 
+/**
+ * Whether `sessionId` made the page as a new file (or copied one it made):
+ * it may keep it wherever it sits. A page of the user's own project it only
+ * edited or showed is not its.
+ */
+const madeInChat = async (
+  source: Source,
+  sessionId: string | null
+): Promise<boolean> =>
+  sessionId != null &&
+  ((await deps
+    .chatMade?.(sessionId, join(source.dir, source.entry))
+    .catch(() => false)) ??
+    false);
+
+/** Scripts read for a server they need: the page and these, each this big at most. */
+const SERVER_SCAN = { files: 30, bytes: 1024 * 1024 };
+
+/**
+ * What the page asks of a local server, if anything (needs-server.ts): shown
+ * with one's address, or one written into the page or the scripts it copies.
+ */
+const pageServerNeed = (
+  source: Source,
+  /** What the page's walk reached: its own scripts, never a test beside it. */
+  reached: readonly string[]
+): string | null => {
+  const shownWith = readPresented()[pageKey(source)]?.server;
+  if (shownWith != null) return shownWith;
+  // The page and the scripts it loads (a library's bundle is not its code).
+  // A script's requests go from the page, so its folder is what they name.
+  const scanned = [
+    source.entry,
+    ...reached.filter(
+      (rel) =>
+        /\.m?js$/i.test(rel) &&
+        !/(?:^|[\\/])(?:node_modules|vendor|libs?)[\\/]|\.min\.m?js$/i.test(rel)
+    ),
+  ].slice(0, SERVER_SCAN.files);
+  for (const rel of scanned) {
+    const path = join(source.dir, rel);
+    let text: string;
+    try {
+      if (statSync(path).size > SERVER_SCAN.bytes) continue;
+      text = readFileSync(path, "utf8");
+    } catch {
+      continue;
+    }
+    const need = serverNeed(
+      text,
+      (asked) => existsSync(join(source.dir, ...asked.split("/"))),
+      /\.html?$/i.test(rel)
+    );
+    if (need != null) return need;
+  }
+  return null;
+};
+
 const registerApp = async (
   source: Source,
   sessionId: string | null,
   launcher: boolean,
   /** The preview may hold rows the user typed: read them in. */
   userRows: boolean,
-  kind?: DeliverableKind
+  kind?: DeliverableKind,
+  /** The chat made the page as a new file: kept wherever it sits (asked only for a page outside its folder). */
+  madeHere: boolean | (() => Promise<boolean>) = false
 ): Promise<string> => {
   // A fresh id for every app kept: a new page at a reused path never meets
   // an older app's rows or data. One store per kept page.
@@ -1147,24 +1247,46 @@ const registerApp = async (
   const refuse = (
     reason: "too_broad" | "too_big",
     key: string,
-    values?: Record<string, string>
+    values?: Record<string, string>,
+    cause?: RefusalCause
   ): never => {
-    deps.funnel("installed_app_refused", launcher ? reason : `keep_${reason}`);
-    throw new AppInstallError(nativeT(key, values));
+    if (refusalTold(launcher, cause ?? "too_big"))
+      deps.funnel(
+        "installed_app_refused",
+        refusalDetail(launcher, reason, cause)
+      );
+    const error = new AppInstallError(nativeT(key, values));
+    error.refusal = {
+      cause: cause ?? "too_big",
+      ...(values?.file != null && { file: values.file }),
+    };
+    throw error;
   };
   const linkedOut = (error: unknown): void => {
     if (error instanceof PageLinkedOutError)
-      refuse("too_broad", "installedAppPageLinked");
+      refuse("too_broad", "installedAppPageLinked", undefined, "page_link");
   };
-  // Only what the chat made: never anything outside the chat's own folder.
+  // Only what the chat made: its own folder, or a page it made as a new file
+  // anywhere (the Desktop, Downloads), copied with just its own files.
   const workspace = sessionId == null ? null : deps.workspaceOf(sessionId);
-  if (workspace == null || !within(realDir(workspace), realDir(source.dir)))
-    refuse("too_broad", "installedAppOutsideChat");
+  const inside =
+    workspace != null && within(realDir(workspace), realDir(source.dir));
+  if (
+    !inside &&
+    !(typeof madeHere === "function" ? await madeHere() : madeHere)
+  )
+    refuse("too_broad", "installedAppOutsideChat", undefined, "outside_chat");
   // Its folder whole when it is the page's own and not too big; else (home,
   // a shared workspace, a full folder) the page and the files it uses.
   let files: SourceFile[] | null = null;
   try {
-    if (copies === "page" || !siteDirTooBroad(source.dir, workspace))
+    if (
+      copies === "page" ||
+      // Only a folder of its own in the chat's folder is copied whole. One
+      // elsewhere (the Desktop, Downloads, a project): the page and what it
+      // uses, below, never the rest of that folder.
+      (inside && !siteDirTooBroad(source.dir, workspace))
+    )
       files = listFiles(
         source.dir,
         source.artifact,
@@ -1191,7 +1313,8 @@ const registerApp = async (
               : used.kind === "not-sent"
                 ? "installedAppPageLinked"
                 : "installedAppCannotInstall",
-            { file: used.file }
+            { file: used.file },
+            walkCause(used.kind)
           );
     pageFiles = used.own;
     linkedFiles = used.linked;
@@ -1211,6 +1334,23 @@ const registerApp = async (
       throw error;
     }
   }
+  // A front end of a server is no app: it opens with no server behind it.
+  // Only what the page loads is read: a folder copied whole also holds the
+  // agent's own test scripts (one that opens http://localhost:8000). A page
+  // it links to asks from its own folder: its own files only.
+  const reached =
+    pageFiles ??
+    (await filesOfPage(source.dir, source.entry).then((used) =>
+      typeof used === "object" && "own" in used ? used.own : []
+    ));
+  const server = pageServerNeed(source, reached);
+  if (server != null)
+    refuse(
+      "too_broad",
+      "installedAppNeedsServer",
+      { file: server },
+      "needs_server"
+    );
   copyVersion(id, 1, source.dir, files);
 
   // Shown before as something else (or installed from a page): what its
@@ -1623,7 +1763,7 @@ const exportData = async (id: string, parent: BaseWindow): Promise<void> => {
 
 // ---- Watching the source ----------------------------------------------------
 
-const watchers = new Map<string, FSWatcher>();
+const watchers = new Map<string, { close(): void }>();
 
 /** Source changes waiting out a burst of writes, by app id. */
 const pendingUpdates = new Map<string, NodeJS.Timeout>();
@@ -1646,6 +1786,10 @@ const runUpdate = (id: string): void => {
           entry.pageFiles = used.own;
           if (used.linked.length > 0) entry.linkedFiles = used.linked;
           else delete entry.linkedFiles;
+          // Watched by its files' folders (a broad folder): a new folder
+          // its page now uses is watched too.
+          stopWatching(id);
+          watchSource(entry);
         }
       })
       .catch(() => undefined)
@@ -1679,14 +1823,38 @@ const watchSource = (entry: InstalledApp): void => {
       setTimeout(() => runUpdate(entry.id), 1000)
     );
   };
+  // A page kept by itself watches only the folders its files are in, never
+  // the tree below: a page in a project (D:\\Projects, ~/code/repo) would
+  // watch node_modules and every build. A file it starts to use is watched
+  // once the page's change re-reads them (runUpdate).
+  const broad = entry.copies === "page";
+  const folders = broad
+    ? [
+        ...new Set(
+          [
+            entry.entry,
+            ...(entry.pageFiles ?? []),
+            ...(entry.linkedFiles ?? []),
+          ].map((rel) => dirname(join(entry.dir, rel)))
+        ),
+      ].filter((folder) => existsSync(folder))
+    : [entry.dir];
+  const open: FSWatcher[] = [];
+  const closeAll = (): void => {
+    for (const each of open) each.close();
+    watchers.delete(entry.id);
+  };
   try {
-    const watcher = watch(entry.dir, { recursive: true }, changed);
-    watcher.on("error", () => {
-      watcher.close();
-      watchers.delete(entry.id);
+    for (const folder of folders) {
+      const watcher = watch(folder, { recursive: !broad }, changed);
+      watcher.on("error", closeAll);
+      open.push(watcher);
+    }
+    watchers.set(entry.id, {
+      close: () => open.forEach((each) => each.close()),
     });
-    watchers.set(entry.id, watcher);
   } catch (error) {
+    for (const each of open) each.close();
     console.warn("[installed-app] cannot watch", entry.dir, error);
   }
 };
