@@ -377,6 +377,58 @@ describe("state streaming in from a running agent", () => {
     }
   });
 
+  it("moves the chat's time only for a turn, not for its agent starting or stopping", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-08T10:00:00.000Z"));
+    const session = service.create(WORKSPACE);
+    const state = (status: string, agentStatus: string) =>
+      service.updateFromCliState({
+        sessionId: session.id,
+        status,
+        agentStatus,
+        model: "m",
+        mode: "YOLO",
+      } as never);
+    const time = () => service.get(session.id)?.updatedAt;
+
+    // Opening the chat, a restart, the idle reaper or a quit: not a use.
+    vi.setSystemTime(new Date("2026-12-08T11:00:00.000Z"));
+    state("starting", "loading-conversation");
+    state("running", "idle");
+    state("stopping", "idle");
+    state("stopped", "idle");
+    expect(time()).toBe("2026-12-08T10:00:00.000Z");
+
+    // A turn moves it, and so does the turn ending.
+    vi.setSystemTime(new Date("2026-12-08T12:00:00.000Z"));
+    state("running", "streaming");
+    expect(time()).toBe("2026-12-08T12:00:00.000Z");
+    vi.setSystemTime(new Date("2026-12-08T12:05:00.000Z"));
+    state("running", "idle");
+    expect(time()).toBe("2026-12-08T12:05:00.000Z");
+    vi.setSystemTime(new Date("2026-12-08T13:00:00.000Z"));
+    state("stopped", "idle");
+    expect(time()).toBe("2026-12-08T12:05:00.000Z");
+  });
+
+  it("does not count an agent stopped mid-turn as a use when the chat is next opened", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-08T11:00:00.000Z"));
+    stored.set("localCode.agentSessions", [
+      record({ id: "s1", agentStatus: "streaming" } as never),
+    ]);
+    service = new AgentSessionManagerService();
+    service.initialize([WORKSPACE]);
+    service.updateFromCliState({
+      sessionId: "s1",
+      status: "starting",
+      agentStatus: "loading-conversation",
+      model: null,
+      mode: null,
+    } as never);
+    expect(service.get("s1")?.updatedAt).toBe("2026-01-01T00:00:00.000Z");
+  });
+
   it("ignores state for a session it does not hold", () => {
     expect(() =>
       service.updateFromCliState({

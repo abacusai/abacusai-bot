@@ -202,6 +202,12 @@ const toListItem = (record: SessionRecord): AgentSessionListItem => ({
   owner: record.owner ?? null,
 });
 
+const working = (status: AgentStatus | null | undefined): boolean =>
+  status === AgentStatus.Submitted ||
+  status === AgentStatus.Streaming ||
+  status === AgentStatus.ExecutingTool ||
+  status === AgentStatus.WaitingForToolPermission;
+
 export class AgentSessionManagerService {
   private readonly sessions = new Map<string, SessionRecord>();
   private readonly workspaceSessionIds = new Map<string, string[]>();
@@ -258,6 +264,9 @@ export class AgentSessionManagerService {
       const restored: SessionRecord = {
         ...record,
         status: "stopped",
+        // An agent that went mid-turn is not mid-turn now: left working, the
+        // next start would read as a use (updateFromCliState).
+        agentStatus: AgentStatus.Idle,
         ...(record.runOutcome === "running"
           ? { runOutcome: "interrupted" }
           : {}),
@@ -932,11 +941,15 @@ export class AgentSessionManagerService {
     if (session == null) {
       return;
     }
+    // The chat's time is its last use: a turn working, or the one ending.
+    // An agent starting, getting ready or stopping (opening the chat, the
+    // idle reaper, a quit) is not a use.
+    if (working(state.agentStatus) || working(session.agentStatus))
+      session.updatedAt = new Date().toISOString();
     session.status = state.status;
     session.agentStatus = state.agentStatus;
     session.model = state.model;
     session.mode = state.mode;
-    session.updatedAt = new Date().toISOString();
     // Debounced: this fires on every CLI state change, many per second while
     // streaming, but a crash must not lose the latest status entirely.
     this.schedulePersist();
@@ -1000,7 +1013,11 @@ export class AgentSessionManagerService {
         this.orphanedRecords.push(record);
         continue;
       }
-      this.sessions.set(record.id, { ...record, status: "stopped" });
+      this.sessions.set(record.id, {
+        ...record,
+        status: "stopped",
+        agentStatus: AgentStatus.Idle,
+      });
       const ids = this.workspaceSessionIds.get(record.workspaceId) ?? [];
       this.workspaceSessionIds.set(record.workspaceId, [...ids, record.id]);
     }
