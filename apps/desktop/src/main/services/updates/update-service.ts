@@ -875,6 +875,7 @@ export class UpdateService {
       }
       // The .deb install failed: no quit is coming, so no watchdog forces one.
       if (this.debPackage && !this.status.installing) {
+        clearQuitting();
         return { success: false, error: MANUAL_INSTALL_ERROR };
       }
       this.startQuitWatchdog();

@@ -5,9 +5,13 @@
  * user chooses Wait (the app quits by itself once the work is done), Quit
  * anyway, or neither; idle, the app quits at once.
  *
- * Quits the user did not ask for here (an OS shutdown or logout, a signal, an
- * update's install, a crash) never come through `request()` and are never
- * held: they reach `before-quit`, which calls `quitStarted()`.
+ * Any other quit that reaches `before-quit` while work runs meets the same
+ * question (`holdQuit()`) on Windows and Linux, with the main window up. On
+ * macOS such a quit (the Dock, AppleScript) is never held: a logout or an
+ * update's restart arrives the same way, and holding it cancels the logout. Never held: a quit
+ * this guard let through, one the app starts for itself (`allow()`: an
+ * update's install, a crash's restart), and any once the OS is going down
+ * (`release()`: a shutdown, a logout).
  *
  * The main window asks in its own dialog and answers `shown`; a window that
  * does not (hung, crashed, an older renderer) gets the native dialog instead.
@@ -45,6 +49,15 @@ export interface QuitGuard {
   request(): void;
   /** True when `request()` now would ask. */
   wouldAsk(): boolean;
+  /**
+   * A quit reached `before-quit`: true when it must be held, the question
+   * now asked (work runs, and this guard did not let it through).
+   */
+  holdQuit(): boolean;
+  /** The app quits for itself next (an update, a crash's restart): not held. */
+  allow(reason: string): void;
+  /** A quit let through was called off (a relaunch stopped it): the next one asks again. */
+  calledOff(): void;
   /** A quit is underway (`before-quit`): drop any question or wait. */
   quitStarted(): void;
   /** The OS is going down: from now on every request quits at once. */
@@ -64,6 +77,12 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
   const shownTimeoutMs = deps.shownTimeoutMs ?? 1_500;
   const pollMs = deps.pollMs ?? 1_000;
   let released = false;
+  /** A quit this guard let through (or the app's own): before-quit lets it go. */
+  let approved = false;
+  const quit = (): void => {
+    approved = true;
+    deps.quit();
+  };
   let current: QuitGuardState = { phase: "idle" };
   /** Bumped per question, so a late answer to an old one is dropped. */
   let question = 0;
@@ -93,7 +112,11 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
   const release = (reason: string): void => {
     if (released) return;
     released = true;
+    // A quit held under the question (or a wait) goes through now: the OS
+    // going down must not find the app still up.
+    const held = current.phase !== "idle";
     settle(`released: ${reason}`);
+    if (held) quit();
   };
 
   /** The work ended under an open question or a wait: quit as asked. */
@@ -109,7 +132,7 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
             ? `the work finished after a ${seconds}s wait; quitting`
             : "the work finished while the question was open; quitting"
         );
-        deps.quit();
+        quit();
         return;
       }
       if (!sameWork(work, current.work)) set({ phase: current.phase, work });
@@ -159,7 +182,7 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
     deps.log(`[quit-guard] answer: ${choice}`);
     if (choice === "quit") {
       settle("quitting anyway");
-      deps.quit();
+      quit();
       return;
     }
     if (choice === "wait") {
@@ -181,13 +204,33 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
       }
       const work = released ? [] : deps.work();
       if (work.length === 0) {
-        deps.quit();
+        quit();
         return;
       }
       // A quit during a wait asks again: the user may now want Quit anyway.
       ask(work);
     },
     wouldAsk: () => !released && deps.work().length > 0,
+    holdQuit() {
+      if (released || approved) return false;
+      if (current.phase === "asking") {
+        deps.reveal();
+        return true;
+      }
+      const work = deps.work();
+      if (work.length === 0) return false;
+      deps.log("[quit-guard] a quit outside the menu, with work running");
+      ask(work);
+      return true;
+    },
+    calledOff() {
+      approved = false;
+    },
+    allow(reason) {
+      if (approved) return;
+      approved = true;
+      deps.log(`[quit-guard] allowed: ${reason}`);
+    },
     quitStarted() {
       if (current.phase !== "idle") settle("a quit started");
     },

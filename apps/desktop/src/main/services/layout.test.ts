@@ -104,6 +104,7 @@ const MAIN_ROOT_FILES = [
   "keep-awake.ts",
   // Where a quit the user asks for meets running work: every way the app
   // quits goes through it, so it belongs to the process, not one service.
+  "quit-guard.test.ts",
   "quit-guard.ts",
   // Registers the app as a login item once per install: an OS setting, made
   // at sign-in, that no one service owns.

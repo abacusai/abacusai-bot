@@ -58,7 +58,12 @@ import type { WebContents } from "electron";
 import Store from "electron-store";
 
 import { nodeFileOperations } from "./app-operations/node";
-import { markQuitting, isQuitting } from "./app-quit-state";
+import {
+  clearQuitting,
+  markQuitting,
+  isQuitting,
+  setQuitAllower,
+} from "./app-quit-state";
 import { setBringToFront, setMainWindow } from "./bring-to-front";
 import { composeHost } from "./compose-host";
 import { installCrashGuard } from "./crash-guard";
@@ -481,6 +486,8 @@ const quitGuard = createQuitGuard({
   },
   log: (line) => console.log(line),
 });
+
+setQuitAllower((reason) => quitGuard.allow(reason));
 
 let mainWindowRef: BaseWindow | null = null;
 let rendererHost: RendererHost | null = null;
@@ -1179,7 +1186,9 @@ async function createWindow(restored?: RecreatedWindowState) {
         detail: nativeT("crashDetail"),
       });
       // `quit`, not `exit`: before-quit tears the terminal PTYs down first.
+      // The user answered already: no second question.
       if (choice === 0) app.relaunch();
+      quitGuard.allow("the renderer crashed");
       app.quit();
     });
 
@@ -2030,6 +2039,10 @@ function revealOnRelaunch(): void {
   if (quitAwaitingUpdate != null) {
     quitAwaitingUpdate = null;
     quitUpdateChecked = false;
+    // No quit after all: the next one meets running work again (the update
+    // marked a quit underway, which would let it straight through).
+    clearQuitting();
+    quitGuard.calledOff();
   }
   if (process.platform === "darwin" && app.dock?.isVisible() === false)
     void app.dock.show();
@@ -2377,6 +2390,19 @@ app
     // macOS and Linux: the OS is going down; ask nothing.
     powerMonitor.on("shutdown", () => quitGuard.release("system shutdown"));
 
+    // A signal (a supervisor, a logout's SIGTERM, Ctrl+C in a terminal) quits
+    // at once: nobody is there to answer a question. Registered once ready:
+    // Electron sets its own handlers (a plain quit) at startup, and the last
+    // one set is the one that runs.
+    for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
+      process.on(signal, () => {
+        // A quit held under the question goes through with the release;
+        // otherwise this is the quit.
+        const held = quitGuard.state().phase !== "idle";
+        quitGuard.release(`signal ${signal}`);
+        if (!held) app.quit();
+      });
+
     powerMonitor.on("lock-screen", () => {});
     powerMonitor.on("unlock-screen", () => {});
 
@@ -2437,8 +2463,23 @@ let quitUpdateChecked = false;
 /** The quit waiting on its update install; a relaunch cancels it. */
 let quitAwaitingUpdate: object | null = null;
 app.on("before-quit", (event) => {
-  // Never held here: a quit the user starts asked in quitGuard.request(),
-  // and the OS, an update or a signal must not wait on a question.
+  // On Windows and Linux, a quit from outside the menu (app.quit() from
+  // anywhere) meets running work as the menu's does. Never held: a quit the
+  // guard let through or the app's own, one already underway (an update
+  // marks it), a data reset, or the OS going down. Never on macOS: a
+  // logout's quit comes this way too and holding it cancels the logout;
+  // Cmd+Q and the menu asked already. Never without the main window: Cancel
+  // would leave an app with no window.
+  if (
+    process.platform !== "darwin" &&
+    aliveMainWindow() !== null &&
+    !isQuitting() &&
+    !isDataResetPending() &&
+    quitGuard.holdQuit()
+  ) {
+    event.preventDefault();
+    return;
+  }
   quitGuard.quitStarted();
   if (relaunchAfterQuit) {
     relaunchAfterQuit = false;
