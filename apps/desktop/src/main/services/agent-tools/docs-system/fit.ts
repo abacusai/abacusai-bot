@@ -15,7 +15,8 @@ export type PageIssue =
   | { kind: "spill"; page: number; chars: number }
   | { kind: "over-pages"; pages: number; asked: number; over: number | null }
   | { kind: "underfilled"; page: number; used: number }
-  | { kind: "chart-alone"; page: number };
+  | { kind: "chart-alone"; page: number }
+  | { kind: "short-last"; page: number; used: number; asked: number };
 
 /** A page's own text, without the printed page number ("2/3", "Page 2 of 3"). */
 export const pageBody = (text: string): string =>
@@ -70,6 +71,22 @@ export const judgePages = (
       (used != null && used < 0.3)
     )
       issues.push({ kind: "spill", page: pages.length, chars: last.length });
+    // The pages asked for, the last one mostly empty: the content is spread
+    // over them rather than left short (live: page 2 of a 2-page report 70%
+    // empty). Printing smaller cannot fix it; the author can.
+    else if (
+      opts.pagesAsked != null &&
+      opts.pagesAsked >= 2 &&
+      pages.length === opts.pagesAsked &&
+      used != null &&
+      used < 0.5
+    )
+      issues.push({
+        kind: "short-last",
+        page: pages.length,
+        used: Math.round(used * 100) / 100,
+        asked: opts.pagesAsked,
+      });
   }
   // A page before the last that stops under 60% of the way down: a block that
   // would not fit moved whole to the next page (round 4: a 47% gap on page 2
@@ -157,7 +174,9 @@ export const describeIssues = (issues: PageIssue[]): string[] =>
           ? `Page ${issue.page} is only ${Math.round(issue.used * 100)}% full.`
           : issue.kind === "chart-alone"
             ? `Page ${issue.page} holds only a chart; keep it with its text.`
-            : `It printed on ${issue.pages} pages; ${issue.asked === 1 ? "one was" : `${issue.asked} were`} asked for${issue.over == null ? "" : issue.over < 0.15 ? ", by a few lines: shorten to fit" : `, and about ${Math.round((issue.over / (1 + issue.over)) * 100)}% of the content must go to fit: drop or merge whole sections, not just words`}.`
+            : issue.kind === "short-last"
+              ? `The last of the ${issue.asked} pages asked for is only ${Math.round(issue.used * 100)}% full: spread the content over them (give the charts and tables more room, or add what the request supports), never filler.`
+              : `It printed on ${issue.pages} pages; ${issue.asked === 1 ? "one was" : `${issue.asked} were`} asked for${issue.over == null ? "" : issue.over < 0.15 ? ", by a few lines: shorten to fit" : `, and about ${Math.round((issue.over / (1 + issue.over)) * 100)}% of the content must go to fit: drop or merge whole sections, not just words`}.`
   );
 
 /**

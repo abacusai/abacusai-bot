@@ -864,7 +864,10 @@ export const makeDocument = async (opts: {
         opts.kind === "doc" &&
         opts.ask.pagesAsked != null &&
         pages.length > opts.ask.pagesAsked;
-      if ((issues.length === 0 && !overAsked) || prints >= 6) break;
+      // A short last page of the pages asked is the author's to fill:
+      // printing smaller would only make it shorter.
+      const printable = issues.filter((i) => i.kind !== "short-last");
+      if ((printable.length === 0 && !overAsked) || prints >= 6) break;
       // A page left under 40% full: first let big blocks break across pages,
       // then shorten the charts; only then shrink the type.
       // A short spill onto a second page (two rows of a table, a sign-off)

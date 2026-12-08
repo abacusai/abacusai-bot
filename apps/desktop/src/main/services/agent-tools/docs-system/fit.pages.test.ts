@@ -46,4 +46,22 @@ describe("pages asked for", () => {
     expect(text).toContain("by a few lines: shorten to fit");
     expect(text).not.toContain("whole sections");
   });
+
+  it("the pages asked, the last mostly empty: spread over them, not shrunk", () => {
+    const issues = judgePages([full, full], {
+      onePage: false,
+      pagesAsked: 2,
+      usedHeight: [0.95, 0.32],
+    });
+    expect(issues).toEqual([
+      { kind: "short-last", page: 2, used: 0.32, asked: 2 },
+    ]);
+    expect(describeIssues(issues).join(" ")).toContain(
+      "The last of the 2 pages asked for is only 32% full: spread the content"
+    );
+    // No page count asked: a short last page is just where the text ends.
+    expect(
+      judgePages([full, full], { onePage: false, usedHeight: [0.95, 0.32] })
+    ).toEqual([]);
+  });
 });

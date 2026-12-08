@@ -102,16 +102,31 @@ export function drawCharts(doc: Document): {
             .map((c) => SUPP[SUPS.indexOf(c)] ?? c)
             .join("")}</tspan>`
       );
-  const fmt = (n: number): string => {
-    const lang = doc.documentElement.getAttribute("lang") || "en-GB";
-    return new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n);
-  };
+  const lang = doc.documentElement.getAttribute("lang") || "en-GB";
+  const fmt = (n: number): string =>
+    new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(n);
+  // A percentage the way the document's language writes it: "%34" in
+  // Turkish, "34 %" in Spanish (tr live: the text said "%34", the chart 34%).
+  const pct = (n: number): string =>
+    new Intl.NumberFormat(lang, {
+      style: "percent",
+      maximumFractionDigits: 1,
+    }).format(n / 100);
   const parse = (el: Element, name: string): unknown => {
     const raw = el.getAttribute(name);
     if (raw == null) return null;
     return JSON.parse(raw);
   };
-  const palette = [accent, "#b4521c", "#3a3fb0", "#2f7a3d", "#7a2e6b"];
+  // Categories only: no hue reads as an alarm (a red-orange part was taken
+  // for a warning nobody gave).
+  const palette = [
+    accent,
+    "#3a3fb0",
+    "#2f7a3d",
+    "#7a2e6b",
+    "#8a6d1f",
+    "#2b6f8f",
+  ];
   const chartFit =
     parseFloat(
       win.getComputedStyle(doc.documentElement).getPropertyValue("--chart-fit")
@@ -371,7 +386,9 @@ export function drawCharts(doc: Document): {
             fig,
             values.map(([label, value]) => [
               String(label),
-              prefix + fmt(Number(value)) + suffix,
+              prefix === "" && suffix.trim() === "%"
+                ? pct(Number(value))
+                : prefix + fmt(Number(value)) + suffix,
             ])
           );
           continue;
@@ -425,12 +442,20 @@ export function drawCharts(doc: Document): {
           : Math.min(H + (rows - 1) * font * 1.2, Math.max(H, 355 * chartFit));
         const bottom = font * (1 + 1.2 * rows);
         const max = Math.max(...values.map((v) => Number(v[1])), 0) || 1;
+        // Every bar alike, unless the figure names the one that stands out
+        // (data-highlight, its reason in the caption): a colour no one
+        // explained reads as a warning (live tr: the 6% bar).
+        const highlight = fig.getAttribute("data-highlight");
         const band = W / values.length;
         const bw = Math.min(band * 0.62, onSlide ? 200 : 90);
         svg += `<line x1="0" y1="${H - bottom}" x2="${W}" y2="${H - bottom}" stroke="${line}" stroke-width="1.5"/>`;
         // Values above the bars in one size that fits every band (a narrow
         // chart's "₹36,500" ran into "₹29,000").
-        const valueText = (v: number): string => prefix + fmt(v) + suffix;
+        // A "%" unit is written the document language's way.
+        const valueText = (v: number): string =>
+          prefix === "" && suffix.trim() === "%"
+            ? pct(v)
+            : prefix + fmt(v) + suffix;
         const widest = Math.max(
           ...values.map(([, v]) => textW(valueText(Number(v)), font, 700))
         );
@@ -443,7 +468,7 @@ export function drawCharts(doc: Document): {
           const h = ((H - top - bottom) * v) / max;
           const x = band * i + (band - bw) / 2;
           const y = H - bottom - h;
-          svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${i === values.length - 1 ? accent : "#9fb8b6"}"/>`;
+          svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${highlight == null || String(values[i]![0]) === highlight ? accent : "#9fb8b6"}"/>`;
           const vHalf = textW(valueText(v), valueSize, 700) / 2;
           const vx =
             vHalf * 2 >= W
@@ -813,11 +838,12 @@ export function drawCharts(doc: Document): {
         svg += `<text x="${X(0)}" y="${Y(start) - font * 0.8}" font-size="${font}" font-weight="700" fill="${ink}">${esc(prefix + fmt(start) + suffix)}</text>`;
         svg += `<text x="${X(periods) + 12}" y="${Y(end) + font * 0.35}" font-size="${font}" font-weight="700" fill="${accent}">${esc(prefix + fmt(shownEnd) + suffix)}</text>`;
         svg += `<text x="${X(0)}" y="${H - B + font * 1.5}" font-size="${font}" fill="${muted}">now</text>`;
-        svg += `<text x="${X(periods)}" y="${H - B + font * 1.5}" text-anchor="end" font-size="${font}" fill="${muted}">${esc(`${periods} ${unit}${periods === 1 ? "" : "s"} at ${fmt(rate)}%`)}</text>`;
+        svg += `<text x="${X(periods)}" y="${H - B + font * 1.5}" text-anchor="end" font-size="${font}" fill="${muted}">${esc(`${periods} ${unit}${periods === 1 ? "" : "s"} at ${pct(rate)}`)}</text>`;
         computed.push(periods, rate);
         svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans Math, Noto Sans Symbols 2">${svg}</svg>`;
-      } else if (kind === "share") {
-        // Parts of a whole as one bar; "rest" is computed: data-parts='[["Tiffinly",28],["Home cook","rest"]]'.
+      } else if (kind === "share" || kind === "pie") {
+        // Parts of a whole as one bar, or as a pie when that is the chart
+        // asked for (live es/tr: "un gráfico circular" came out a bar); "rest" is computed: data-parts='[["Tiffinly",28],["Home cook","rest"]]'.
         const parts = parse(fig, "data-parts") as Array<
           [string, number | "rest"]
         >;
@@ -838,121 +864,212 @@ export function drawCharts(doc: Document): {
             ...parts.filter(([, v]) => v !== "rest").map(([, v]) => Number(v))
           );
         const total = vals.reduce((a, b) => a + b, 0) || 1;
-        // A derived rest is not a fact (round 5: "36% Other answers"): it is
-        // drawn as the bar's remainder, with no number or label.
-        if (parts.length <= 2) {
-          const pcts = vals.map((v) => Math.round((v / total) * 1000) / 10);
-          computed.push(
-            ...pcts.filter((_, i) => parts[i]![1] !== "rest"),
-            ...vals
+        if (kind === "pie") {
+          const W = onSlide
+            ? inSplit
+              ? 640
+              : 1000
+            : printed > 0
+              ? printed
+              : 600;
+          const colour = (i: number): string =>
+            parts[i]![1] === "rest" ? line : palette[i % palette.length]!;
+          const pctOf = (i: number): string =>
+            pct(Math.round((vals[i]! / total) * 1000) / 10);
+          const shown = parts
+            .map((p, i) => ({ label: String(p[0]), i }))
+            .filter(({ i }) => parts[i]![1] !== "rest");
+          // The legend beside the pie when it fits there, else under it; a
+          // label wraps at word breaks, never cut short (live tr: a legend
+          // dropped the word that told two parts apart).
+          const D = Math.min(
+            onSlide ? 420 : 300 * chartFit,
+            Math.max(W * 0.42, Math.min(W, 160))
           );
-          asNumbers(
-            fig,
-            parts
-              .map(
-                ([label], i) =>
-                  [String(label), `${fmt(pcts[i]!)}%`] as [string, string]
-              )
-              .filter((_, i) => parts[i]![1] !== "rest")
+          const sw = font * 0.8;
+          const entryW = (i: number, label: string): number =>
+            sw +
+            font * 0.5 +
+            textW(label, font) +
+            font * 0.5 +
+            textW(pctOf(i), font, 700);
+          const besideRoom = W - D - font * 2;
+          const beside =
+            besideRoom >= font * 10 &&
+            shown.every(({ label, i }) => entryW(i, label) <= besideRoom * 1.6);
+          const legendW = beside ? besideRoom : W;
+          const textRoom =
+            legendW - sw - font * 1.5 - textW("100,0 %", font, 700);
+          const wrapLabel = (label: string): string[] => {
+            const lines: string[] = [];
+            for (const word of label.split(/\s+/)) {
+              const last = lines[lines.length - 1];
+              if (last != null && textW(last + " " + word, font) <= textRoom)
+                lines[lines.length - 1] = last + " " + word;
+              else lines.push(word);
+            }
+            return lines;
+          };
+          const lineH = font * 1.3;
+          const gapH = font * 0.7;
+          const wrapped = shown.map(({ label, i }) => ({
+            i,
+            lines: wrapLabel(label),
+          }));
+          const legendH = wrapped.reduce(
+            (a, e) => a + e.lines.length * lineH + gapH,
+            -gapH
           );
-          continue;
-        }
-        const W = onSlide
-          ? inSplit
-            ? 640
-            : 1000
-          : printed > 0
-            ? printed
-            : 600;
-        const bh = onSlide ? 90 : 46;
-        const colour = (i: number): string =>
-          parts[i]![1] === "rest"
-            ? line
-            : i === 0
-              ? accent
-              : palette[(i % (palette.length - 1)) + 1]!;
-        // A label wider than its part (a narrow chart, a small share) puts
-        // the labels in a legend under the bar (overnight: "Sandw…").
-        const shown = parts
-          .map((p, i) => ({ label: String(p[0]), i }))
-          .filter(({ i }) => parts[i]![1] !== "rest");
-        const pctOf = (i: number): string =>
-          `${fmt(Math.round((vals[i]! / total) * 1000) / 10)}%`;
-        // A label or its share wider than its part goes to the legend.
-        const legend = shown.some(
-          ({ label, i }) =>
-            Math.max(textW(label, font), textW(pctOf(i), font * 1.2, 700)) >
-            (W * vals[i]!) / total - 14
-        );
-        if (legend) {
-          // Legend entries flow in rows, each as wide as it measures: none
-          // runs into the next (a fixed column per entry overlapped).
-          const rowH = font * 1.9;
-          const gap = font * 1.6;
-          const entries: Array<{
-            label: string;
-            i: number;
-            x: number;
-            row: number;
-          }> = [];
-          let ex = 0;
-          let row = 0;
-          for (const { label, i } of shown) {
-            const w =
-              font * 1.2 +
-              textW(label, font) +
-              font * 0.4 +
-              textW(pctOf(i), font, 700);
-            if (ex > 0 && ex + w > W) {
-              ex = 0;
-              row += 1;
-            }
-            entries.push({ label, i, x: ex, row });
-            ex += w + gap;
-          }
-          const H2 = bh + font * 1.2 + (row + 1) * rowH;
-          let x2 = 0;
+          const H = beside ? Math.max(D, legendH) : D + font * 1.5 + legendH;
+          const cx = D / 2;
+          const cy = beside ? H / 2 : D / 2;
+          const r = D / 2;
+          let angle = -Math.PI / 2;
           vals.forEach((v, i) => {
-            const w = (W * v) / total;
-            const pct = Math.round((v / total) * 1000) / 10;
+            const sweep = (2 * Math.PI * v) / total;
             const rest = parts[i]![1] === "rest";
-            svg += `<rect x="${x2}" y="0" width="${w}" height="${bh}" fill="${colour(i)}" opacity="${i === 0 || rest ? 1 : 0.35}"/>`;
-            if (!rest) {
-              computed.push(pct, v);
-              if (textW(`${fmt(pct)}%`, font * 1.1, 700) < w - 12)
-                svg += `<text x="${x2 + 8}" y="${bh / 2 + font * 0.4}" font-size="${font * 1.1}" font-weight="700" fill="${i === 0 ? "#fff" : ink}">${esc(fmt(pct))}%</text>`;
-            }
-            x2 += w;
+            if (!rest) computed.push(Math.round((v / total) * 1000) / 10, v);
+            if (sweep <= 0) return;
+            const a2 = angle + sweep;
+            if (sweep >= 2 * Math.PI - 1e-6)
+              svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${colour(i)}"/>`;
+            else
+              svg += `<path d="M${cx},${cy} L${cx + r * Math.cos(angle)},${cy + r * Math.sin(angle)} A${r},${r} 0 ${sweep > Math.PI ? 1 : 0} 1 ${cx + r * Math.cos(a2)},${cy + r * Math.sin(a2)} Z" fill="${colour(i)}" stroke="#fff" stroke-width="2"/>`;
+            // Its share on the slice, where there is room for it.
+            const mid = angle + sweep / 2;
+            const tw = textW(pctOf(i), font, 700);
+            if (!rest && sweep * r * 0.62 > tw + 8 && r * 0.62 > font * 2)
+              svg += `<text x="${cx + r * 0.62 * Math.cos(mid)}" y="${cy + r * 0.62 * Math.sin(mid) + font * 0.35}" text-anchor="middle" font-size="${font}" font-weight="700" fill="#fff">${esc(pctOf(i))}</text>`;
+            angle = a2;
           });
-          for (const { label, i, x: cx, row: r } of entries) {
-            const cy = bh + font * 1.2 + r * rowH;
-            svg += `<rect x="${cx}" y="${cy}" width="${font * 0.8}" height="${font * 0.8}" fill="${colour(i)}" opacity="${i === 0 ? 1 : 0.35}"/>`;
-            svg += `<text x="${cx + font * 1.2}" y="${cy + font * 0.75}" font-size="${font}" fill="${ink}">${esc(label)}</text>`;
-            svg += `<text x="${cx + font * 1.2 + textW(label, font) + font * 0.4}" y="${cy + font * 0.75}" font-size="${font}" font-weight="700" fill="${muted}">${esc(pctOf(i))}</text>`;
+          let ly = beside ? (H - legendH) / 2 : D + font * 1.5;
+          const lx = beside ? D + font * 2 : 0;
+          for (const { i, lines } of wrapped) {
+            svg += `<rect x="${lx}" y="${ly + font * 0.15}" width="${sw}" height="${sw}" rx="2" fill="${colour(i)}"/>`;
+            const tx = lx + sw + font * 0.5;
+            svg += `<text x="${tx}" y="${ly + font * 0.85}" font-size="${font}" fill="${ink}">${lines.map((l, k) => `<tspan x="${tx}" dy="${k === 0 ? 0 : lineH}">${esc(l)}</tspan>`).join("")}</text>`;
+            const lastW = textW(lines[lines.length - 1]!, font);
+            svg += `<text x="${tx + lastW + font * 0.5}" y="${ly + font * 0.85 + (lines.length - 1) * lineH}" font-size="${font}" font-weight="700" fill="${muted}">${esc(pctOf(i))}</text>`;
+            ly += lines.length * lineH + gapH;
           }
-          svg = `<svg viewBox="0 0 ${W} ${H2}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans Math, Noto Sans Symbols 2">${svg}</svg>`;
-        } else {
-          const H = onSlide ? 200 : 110;
-          let x = 0;
-          vals.forEach((v, i) => {
-            const w = (W * v) / total;
-            const pct = Math.round((v / total) * 1000) / 10;
-            const rest = parts[i]![1] === "rest";
-            svg += `<rect x="${x}" y="0" width="${w}" height="${bh}" fill="${rest ? line : i === 0 ? accent : palette[(i % (palette.length - 1)) + 1]}" opacity="${i === 0 || rest ? 1 : 0.35}"/>`;
-            if (rest) {
-              x += w;
-              return;
-            }
-            computed.push(pct, v);
-            svg += `<text x="${x + 12}" y="${bh / 2 + font * 0.35}" font-size="${font * 1.2}" font-weight="700" fill="${i === 0 ? "#fff" : ink}">${esc(fmt(pct))}%</text>`;
-            svg += `<text x="${x + 2}" y="${bh + font * 1.5}" font-size="${font}" fill="${muted}">${esc(String(parts[i]![0]))}</text>`;
-            x += w;
-          });
           svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans Math, Noto Sans Symbols 2">${svg}</svg>`;
+        } else {
+          // A derived rest is not a fact (round 5: "36% Other answers"): it is
+          // drawn as the bar's remainder, with no number or label.
+          if (parts.length <= 2) {
+            const pcts = vals.map((v) => Math.round((v / total) * 1000) / 10);
+            computed.push(
+              ...pcts.filter((_, i) => parts[i]![1] !== "rest"),
+              ...vals
+            );
+            asNumbers(
+              fig,
+              parts
+                .map(
+                  ([label], i) =>
+                    [String(label), pct(pcts[i]!)] as [string, string]
+                )
+                .filter((_, i) => parts[i]![1] !== "rest")
+            );
+            continue;
+          }
+          const W = onSlide
+            ? inSplit
+              ? 640
+              : 1000
+            : printed > 0
+              ? printed
+              : 600;
+          const bh = onSlide ? 90 : 46;
+          const colour = (i: number): string =>
+            parts[i]![1] === "rest"
+              ? line
+              : i === 0
+                ? accent
+                : palette[(i % (palette.length - 1)) + 1]!;
+          // A label wider than its part (a narrow chart, a small share) puts
+          // the labels in a legend under the bar (overnight: "Sandw…").
+          const shown = parts
+            .map((p, i) => ({ label: String(p[0]), i }))
+            .filter(({ i }) => parts[i]![1] !== "rest");
+          const pctOf = (i: number): string =>
+            pct(Math.round((vals[i]! / total) * 1000) / 10);
+          // A label or its share wider than its part goes to the legend.
+          const legend = shown.some(
+            ({ label, i }) =>
+              Math.max(textW(label, font), textW(pctOf(i), font * 1.2, 700)) >
+              (W * vals[i]!) / total - 14
+          );
+          if (legend) {
+            // Legend entries flow in rows, each as wide as it measures: none
+            // runs into the next (a fixed column per entry overlapped).
+            const rowH = font * 1.9;
+            const gap = font * 1.6;
+            const entries: Array<{
+              label: string;
+              i: number;
+              x: number;
+              row: number;
+            }> = [];
+            let ex = 0;
+            let row = 0;
+            for (const { label, i } of shown) {
+              const w =
+                font * 1.2 +
+                textW(label, font) +
+                font * 0.4 +
+                textW(pctOf(i), font, 700);
+              if (ex > 0 && ex + w > W) {
+                ex = 0;
+                row += 1;
+              }
+              entries.push({ label, i, x: ex, row });
+              ex += w + gap;
+            }
+            const H2 = bh + font * 1.2 + (row + 1) * rowH;
+            let x2 = 0;
+            vals.forEach((v, i) => {
+              const w = (W * v) / total;
+              const share = Math.round((v / total) * 1000) / 10;
+              const rest = parts[i]![1] === "rest";
+              svg += `<rect x="${x2}" y="0" width="${w}" height="${bh}" fill="${colour(i)}" opacity="${i === 0 || rest ? 1 : 0.35}"/>`;
+              if (!rest) {
+                computed.push(share, v);
+                if (textW(pctOf(i), font * 1.1, 700) < w - 12)
+                  svg += `<text x="${x2 + 8}" y="${bh / 2 + font * 0.4}" font-size="${font * 1.1}" font-weight="700" fill="${i === 0 ? "#fff" : ink}">${esc(pctOf(i))}</text>`;
+              }
+              x2 += w;
+            });
+            for (const { label, i, x: cx, row: r } of entries) {
+              const cy = bh + font * 1.2 + r * rowH;
+              svg += `<rect x="${cx}" y="${cy}" width="${font * 0.8}" height="${font * 0.8}" fill="${colour(i)}" opacity="${i === 0 ? 1 : 0.35}"/>`;
+              svg += `<text x="${cx + font * 1.2}" y="${cy + font * 0.75}" font-size="${font}" fill="${ink}">${esc(label)}</text>`;
+              svg += `<text x="${cx + font * 1.2 + textW(label, font) + font * 0.4}" y="${cy + font * 0.75}" font-size="${font}" font-weight="700" fill="${muted}">${esc(pctOf(i))}</text>`;
+            }
+            svg = `<svg viewBox="0 0 ${W} ${H2}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans Math, Noto Sans Symbols 2">${svg}</svg>`;
+          } else {
+            const H = onSlide ? 200 : 110;
+            let x = 0;
+            vals.forEach((v, i) => {
+              const w = (W * v) / total;
+              const share = Math.round((v / total) * 1000) / 10;
+              const rest = parts[i]![1] === "rest";
+              svg += `<rect x="${x}" y="0" width="${w}" height="${bh}" fill="${rest ? line : i === 0 ? accent : palette[(i % (palette.length - 1)) + 1]}" opacity="${i === 0 || rest ? 1 : 0.35}"/>`;
+              if (rest) {
+                x += w;
+                return;
+              }
+              computed.push(share, v);
+              svg += `<text x="${x + 12}" y="${bh / 2 + font * 0.35}" font-size="${font * 1.2}" font-weight="700" fill="${i === 0 ? "#fff" : ink}">${esc(pctOf(i))}</text>`;
+              svg += `<text x="${x + 2}" y="${bh + font * 1.5}" font-size="${font}" fill="${muted}">${esc(String(parts[i]![0]))}</text>`;
+              x += w;
+            });
+            svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Noto Sans Math, Noto Sans Symbols 2">${svg}</svg>`;
+          }
         }
       } else {
         throw new Error(
-          `no chart called "${kind}"; use bar, growth, share, lines or label`
+          `no chart called "${kind}"; use bar, growth, share, pie, lines or label`
         );
       }
       const caption = fig.querySelector("figcaption");
