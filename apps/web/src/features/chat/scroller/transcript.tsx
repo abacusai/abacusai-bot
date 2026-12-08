@@ -605,7 +605,12 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
   );
   // What came while the user was in another chat (a session or a bot's chat
   // in the main pane; the pane beside one is not focused).
-  const newLine = useAwayDivider(session.threadId, shownMessages, focused);
+  const newLine = useAwayDivider(
+    session.threadId,
+    shownMessages,
+    focused,
+    active
+  );
   const awayAt = newLine.at;
   // Sessions: consecutive tool steps, spread over several assistant
   // messages, read as one group in one row; a group is split at the "New"
@@ -737,6 +742,37 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
     viewport.scrollTop = viewport.scrollHeight;
     viewport.scrollTop = viewport.scrollHeight;
     opened.current = true;
+  });
+  // Back in a chat with something new: it opens at the New line (near the
+  // top, the new part below it), once per visit; the arrow above the box
+  // takes the reader to the end. Nothing new: it stays at the end. Through
+  // the scroller, whose follow-the-end mode would otherwise snap back.
+  const awayIndex =
+    newLine.drawn && awayAt != null
+      ? visible.findIndex((message) => message.id === awayAt)
+      : -1;
+  const [windowedAway, setWindowedAway] = useState<string | null>(null);
+  if (awayIndex >= 0 && windowedAway !== awayAt) {
+    setWindowedAway(awayAt);
+    // The newest rows hold what came while away; never a window that ends
+    // at the line and hides what came after it.
+    if (awayIndex < window.start || awayIndex >= window.end)
+      setWindow(newestWindow(items));
+  }
+  const { scrollToMessage } = useMessageScroller();
+  const openedAt = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (awayIndex < 0 || awayAt == null || openedAt.current === awayAt) return;
+    const divider = viewportRef.current?.querySelector<HTMLElement>(
+      '[data-slot="away-divider"]'
+    );
+    if (divider == null) return;
+    openedAt.current = awayAt;
+    scrollToMessage(awayAt, {
+      align: "start",
+      behavior: "instant",
+      scrollMargin: divider.offsetHeight + 16,
+    });
   });
   // Hold the end in the frame the content grows. The scroller follows a
   // frame later, so each streamed line would first paint under the composer.

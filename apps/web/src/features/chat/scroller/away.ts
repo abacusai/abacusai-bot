@@ -96,6 +96,18 @@ export const sentSince = (
   );
 };
 
+/**
+ * The last message the user has read: the last one, unless a reply is being
+ * written into it, whose rest comes after they leave (the line goes above it).
+ */
+export const lastSeen = (
+  messages: readonly Row[],
+  working: boolean
+): string | null =>
+  working && messages.at(-1)?.role === "assistant"
+    ? (messages.at(-2)?.id ?? null)
+    : (messages.at(-1)?.id ?? null);
+
 type Visit = {
   shown: boolean;
   mark: string | null;
@@ -114,13 +126,15 @@ type Visit = {
 export const useAwayDivider = (
   threadId: string,
   messages: readonly Row[],
-  enabled: boolean
+  enabled: boolean,
+  /** A reply is being written now: its message is not read yet. */
+  working = false
 ): { at: string | null; drawn: boolean } => {
   const shown = useSelector(
     visibleThreadStore,
     (current) => enabled && current === threadId
   );
-  const last = messages.at(-1)?.id ?? null;
+  const last = lastSeen(messages, working);
   const lastRef = useRef(last);
   useLayoutEffect(() => {
     lastRef.current = last;

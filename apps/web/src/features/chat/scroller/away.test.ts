@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   awayDividerAt,
   forgetLeft,
+  lastSeen,
   noteLeft,
   peekLeft,
   sentSince,
@@ -117,5 +118,19 @@ describe("the New line goes when the user sends, and only then", () => {
 
   it("counts no send before the visit settles", () => {
     expect(sentSince(settled, null)).toBe(false);
+  });
+});
+
+describe("the last message the user has read", () => {
+  it("is the last one when nothing is being written", () => {
+    expect(lastSeen([u("1"), a("2")], false)).toBe("2");
+  });
+
+  it("is the one before a reply still being written", () => {
+    expect(lastSeen([u("1"), a("2")], true)).toBe("1");
+  });
+
+  it("is the user's own message, even while a reply is due", () => {
+    expect(lastSeen([a("1"), u("2")], true)).toBe("2");
   });
 });
