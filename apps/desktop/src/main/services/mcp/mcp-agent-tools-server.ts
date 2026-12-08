@@ -502,7 +502,9 @@ export interface McpAgentToolsServerOptions {
     htmlPath: string,
     html: string,
     made?: boolean,
-    ownPage?: boolean
+    ownPage?: boolean,
+    /** Where its own server serves it, to load it from there. */
+    servedUrl?: string | null
   ) => Promise<string[]>;
   /** When a chat began: a page created since is one it made. */
   chatStartedAt?: (sessionId: string) => number | null;
@@ -2420,7 +2422,8 @@ export class McpAgentToolsServer extends McpHttpServer {
     htmlPath: string,
     html: string,
     made = true,
-    ownPage = false
+    ownPage = false,
+    servedUrl: string | null = null
   ): Promise<string[]> {
     const hash = createHash("sha256").update(html).digest("hex");
     if (this.checkedArtifacts.get(htmlPath) === hash) return [];
@@ -2430,7 +2433,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       this.checkedArtifacts.delete(this.checkedArtifacts.keys().next().value!);
     return (
       (await this.options
-        .checkArtifact?.(htmlPath, html, made, ownPage)
+        .checkArtifact?.(htmlPath, html, made, ownPage, servedUrl)
         .catch(() => [])) ?? []
     );
   }
@@ -2584,7 +2587,8 @@ export class McpAgentToolsServer extends McpHttpServer {
     const root = this.options.workspacePath(callerSession);
     // A page the bot wrote whole and served (a tip calculator, a menu) gets
     // the same look at a phone: the Mac run's spilled out and ran to the edge.
-    const ownPages = new Set<string>();
+    // Each with the address it is served at, where it is: loaded from there.
+    const ownPages = new Map<string, string | null>();
     for (const item of valid) {
       const file = await servedPageFile(item);
       const page =
@@ -2592,7 +2596,7 @@ export class McpAgentToolsServer extends McpHttpServer {
           ? null
           : await versionIfChanged(root, file).catch(() => null);
       if (page == null) {
-        if (file != null) ownPages.add(file);
+        if (file != null) ownPages.set(file, item.isUrl ? item.target : null);
         continue;
       }
       const problems = await this.checkArtifactOnce(page.path, page.html);
@@ -2613,7 +2617,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       callerSession == null
         ? null
         : (this.options.chatStartedAt?.(callerSession) ?? null);
-    for (const file of ownPages) {
+    for (const [file, servedUrl] of ownPages) {
       const stat = await fs.promises.stat(file).catch(() => null);
       if (stat == null || !stat.isFile() || stat.size > 2 * 1024 * 1024)
         continue;
@@ -2628,7 +2632,8 @@ export class McpAgentToolsServer extends McpHttpServer {
         file,
         html,
         false,
-        madeHere
+        madeHere,
+        servedUrl
       );
       if (problems.length > 0)
         pageLines.push(

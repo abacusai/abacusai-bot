@@ -1,5 +1,7 @@
 import { BrowserWindow, session, type Session } from "electron";
 
+import { listServed } from "../../agent-tools/static-server";
+
 /**
  * A page the `artifact` tool saved, looked at the way a phone shows it: what
  * a person would hit goes back to the model in plain words, as the document
@@ -59,6 +61,17 @@ function lookAtPhone(width: number) {
   }
   // Text that runs to the screen's edge: no side margin (a later padding
   // shorthand zeroed the page's own, Mac menu). Only when nothing overflows.
+  // Only a box that scrolls sideways (a row of chips) may run to the edge: a
+  // header that clips its overflow still shows its link at 0 px (Windows menu).
+  const inSideScroller = (el: Element): boolean => {
+    for (
+      let p = el.parentElement;
+      p != null && p !== document.body;
+      p = p.parentElement
+    )
+      if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return true;
+    return false;
+  };
   const edge: Element[] = [];
   if (overflow.length === 0) {
     const walker = document.createTreeWalker(
@@ -76,7 +89,7 @@ function lookAtPhone(width: number) {
       if (el.closest("svg") != null) continue;
       const box = el.getBoundingClientRect();
       if (box.width <= 2 || box.height <= 2) continue;
-      if (inScrollBox(el) || edge.some((e) => e.contains(el))) continue;
+      if (inSideScroller(el) || edge.some((e) => e.contains(el))) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       const touches = Array.from(range.getClientRects()).some(
@@ -89,6 +102,19 @@ function lookAtPhone(width: number) {
           (r.left < 6 || r.right > width - 6)
       );
       if (touches) edge.push(el);
+    }
+    // A logo, an icon or a button at the edge: a picture running the full
+    // width is meant to.
+    for (const el of all) {
+      if (edge.length >= 3) break;
+      if (!/^(IMG|SVG|BUTTON|INPUT|SELECT|VIDEO|CANVAS)$/i.test(el.tagName))
+        continue;
+      if (el.parentElement?.closest("svg") != null) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 2 || r.height <= 2 || r.width > width * 0.6) continue;
+      if (r.bottom <= 0 || r.right <= 0 || r.left >= width) continue;
+      if (inSideScroller(el) || edge.some((e) => e.contains(el))) continue;
+      if (r.left < 6 || r.right > width - 6) edge.push(el);
     }
   }
   const hidden: string[] = [];
@@ -213,12 +239,28 @@ const failedLibraries = new Set<number>();
  * the libraries a page may use (cdnjs), no permissions, no downloads.
  */
 let sealed: Session | null = null;
+/** A URL on one of the chat's own static servers (localhost, its port). */
+const servedByUs = (url: string): boolean => {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "http:" &&
+      /^(127\.0\.0\.1|localhost)$/.test(u.hostname) &&
+      listServed().some((s) => s.port === Number(u.port))
+    );
+  } catch {
+    return false;
+  }
+};
+
 const checkSession = (): Session => {
   if (sealed != null) return sealed;
   const ses = session.fromPartition("artifact-check");
   const LIBRARY = /^https:\/\/cdnjs\.cloudflare\.com\//;
   ses.webRequest.onBeforeRequest((details, callback) => {
-    const local = /^(file|data|blob):/.test(details.url);
+    // A page the chat serves loads from its own server on this computer.
+    const local =
+      /^(file|data|blob):/.test(details.url) || servedByUs(details.url);
     callback({ cancel: !local && !LIBRARY.test(details.url) });
   });
   const failed = (id: number | undefined) => {
@@ -264,14 +306,17 @@ export const noDarkTheme = (html: string): boolean =>
  * paths, no module scripts or fetch. Only such a page looks the same opened
  * here from disk as when it is served (a CDN's styles would be missing).
  */
-export const selfContained = (html: string): boolean =>
-  !/<script[^>]*type\s*=\s*["']?module/i.test(html) &&
+export const selfContained = (html: string, served = false): boolean =>
   // Web fonts change little of the layout; any other remote file can.
   !/\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\/(?!fonts\.(?:googleapis|gstatic)\.com\/)/i.test(
     html
   ) &&
-  !/\b(?:src|href)\s*=\s*["']?\/(?!\/)/i.test(html) &&
-  !/@import\b|\bfetch\s*\(|XMLHttpRequest|\bimport\s*\(/i.test(html);
+  // Loaded from its own server, a page has its root paths, modules and
+  // fetches as it does served; from disk it has none of them.
+  (served ||
+    (!/<script[^>]*type\s*=\s*["']?module/i.test(html) &&
+      !/\b(?:src|href)\s*=\s*["']?\/(?!\/)/i.test(html) &&
+      !/@import\b|\bfetch\s*\(|XMLHttpRequest|\bimport\s*\(/i.test(html)));
 
 /**
  * `made`: the artifact tool made it, in the shell (its parts and palette).
@@ -283,13 +328,15 @@ export const checkArtifactPage = async (
   html: string,
   made = true,
   // The dark-theme note: only for a page this chat made, never the user's.
-  ownPage = false
+  ownPage = false,
+  /** The page as its own local server serves it: loaded from there. */
+  servedUrl: string | null = null
 ): Promise<string[]> => {
   const started = Date.now();
   const problems: [string, string][] = [];
   // A page written whole is looked at only when it looks here as it does
   // served (no CDN styles missing); its scripts are the served check's.
-  if (!made && !selfContained(html)) return [];
+  if (!made && !selfContained(html, servedUrl != null)) return [];
   const bg = made ? fixedPageBackground(html) : null;
   if (bg != null)
     problems.push([
@@ -330,7 +377,10 @@ export const checkArtifactPage = async (
   });
   const look = async () => {
     await Promise.race([
-      win.loadFile(htmlPath).catch(() => undefined),
+      (servedUrl != null && servedByUs(servedUrl)
+        ? win.loadURL(servedUrl)
+        : win.loadFile(htmlPath)
+      ).catch(() => undefined),
       sleep(LOAD_MS),
     ]);
     await sleep(300);
