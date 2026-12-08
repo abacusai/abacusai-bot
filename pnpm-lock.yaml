@@ -252,6 +252,7 @@ overrides:
   tar@7: ^8.0.0
 
 patchedDependencies:
+  '@huggingface/transformers@4.3.0': 6ce1719a206e5c54870f2f3b8de8b707062cccf56051fb4eede964ad2558ff3f
   app-builder-lib@26.18.0: b975641aeb66e33d958845728eca59a6da3ad9acb2d6e4db8a448528f71375f1
   ghostty-web@0.4.0: dde4fb5f386f8a0b2265e8d368c379326b1097642104042e23af21e5fa8675c5
 
@@ -609,7 +610,7 @@ importers:
         version: 5.3.0
       '@huggingface/transformers':
         specifier: ^4.3.0
-        version: 4.3.0
+        version: 4.3.0(patch_hash=6ce1719a206e5c54870f2f3b8de8b707062cccf56051fb4eede964ad2558ff3f)
       '@orpc/client':
         specifier: 1.15.4
         version: 1.15.4(@opentelemetry/api@1.9.0)
@@ -8751,7 +8752,7 @@ snapshots:
 
   '@huggingface/tokenizers@0.2.0': {}
 
-  '@huggingface/transformers@4.3.0':
+  '@huggingface/transformers@4.3.0(patch_hash=6ce1719a206e5c54870f2f3b8de8b707062cccf56051fb4eede964ad2558ff3f)':
     dependencies:
       '@huggingface/jinja': 0.5.10
       '@huggingface/tokenizers': 0.2.0

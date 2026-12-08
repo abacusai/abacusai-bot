@@ -73,7 +73,11 @@ export const fetchWhisperModel = async (
   });
 };
 
-const configure = (transformers: Transformers, device: WhisperDevice): void => {
+const configure = (
+  transformers: Transformers,
+  device: WhisperDevice,
+  adapter: unknown = null
+): void => {
   const { env } = transformers;
   env.allowLocalModels = false;
   env.allowRemoteModels = true;
@@ -94,32 +98,58 @@ const configure = (transformers: Transformers, device: WhisperDevice): void => {
   }
   if (device === "webgpu" && env.backends.onnx.webgpu != null) {
     env.backends.onnx.webgpu.powerPreference = "high-performance";
+    // The adapter the probe already has: the runtime does not ask again.
+    if (adapter != null)
+      (env.backends.onnx.webgpu as { adapter?: unknown }).adapter = adapter;
   }
 };
 
+/** A WebGPU device that can be had right now; the probe gives up after this long. */
+const GPU_PROBE_MS = 3_000;
+
+interface GpuProbe {
+  requestAdapter(): Promise<{
+    requestDevice(): Promise<{ destroy(): void }>;
+  } | null>;
+}
+
 /**
- * The devices to try, in order: WebGPU only when the browser hands out an
- * adapter. The runtime's WebGPU and WebAssembly backends share one
- * initialisation, so a failed WebGPU start (no adapter: a machine without a
- * usable GPU, a VM, a blocklisted driver) fails the WebAssembly try after it
- * too, and dictation never works.
+ * The devices to try, in order, and the GPU adapter for the first: WebGPU
+ * only when an adapter and a device can both be had (none on a machine
+ * without a usable GPU, in a VM, or with a blocked driver). A WebGPU start
+ * that still fails later falls back to WebAssembly in `load`.
  */
 export const whisperDevices = async (
-  gpu: { requestAdapter(): Promise<unknown> } | undefined
-): Promise<WhisperDevice[]> => {
-  if (gpu == null) return ["wasm"];
-  const adapter = await gpu.requestAdapter().catch(() => null);
-  return adapter == null ? ["wasm"] : ["webgpu", "wasm"];
+  gpu: GpuProbe | undefined,
+  timeoutMs = GPU_PROBE_MS
+): Promise<{ devices: WhisperDevice[]; adapter: unknown }> => {
+  const cpu = { devices: ["wasm" as const], adapter: null };
+  if (gpu == null) return cpu;
+  const probe = (async () => {
+    const adapter = await gpu.requestAdapter();
+    if (adapter == null) return cpu;
+    (await adapter.requestDevice()).destroy();
+    return { devices: ["webgpu", "wasm"] as WhisperDevice[], adapter };
+  })().catch(() => cpu);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof cpu>((resolve) => {
+    timer = setTimeout(() => resolve(cpu), timeoutMs);
+  });
+  try {
+    return await Promise.race([probe, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 const load = async (model: WhisperModelId): Promise<Loaded> => {
   const transformers = await import("@huggingface/transformers");
-  const devices = await whisperDevices(
-    (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
+  const { devices, adapter } = await whisperDevices(
+    (navigator as { gpu?: GpuProbe }).gpu
   );
   let lastError: unknown;
   for (const device of devices) {
-    configure(transformers, device);
+    configure(transformers, device, adapter);
     try {
       const transcriber = (await transformers.pipeline(
         "automatic-speech-recognition",
@@ -129,8 +159,9 @@ const load = async (model: WhisperModelId): Promise<Loaded> => {
       console.info(`[dictation] ${model} ready on ${device}`);
       return { transcriber, device };
     } catch (error) {
-      // A WebGPU adapter the browser advertises but cannot create falls back
-      // to WebAssembly rather than failing the button.
+      // WebGPU that starts and then fails (a lost device, an unsupported
+      // op) falls back to WebAssembly: the dependency patch keeps one failed
+      // start from failing the next.
       lastError = error;
     }
   }

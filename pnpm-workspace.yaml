@@ -149,6 +149,9 @@ minimumReleaseAgeExclude:
   - http-cache-semantics@4.3.0
 
 patchedDependencies:
+  # Dictation's Whisper: a model session that failed to start (a GPU that will not
+  # run it) no longer fails every later start, so WebAssembly and retries work.
+  "@huggingface/transformers@4.3.0": patches/@huggingface__transformers@4.3.0.patch
   # The Windows installer's differential-aware archive settings (see the patch).
   app-builder-lib@26.18.0: patches/app-builder-lib@26.18.0.patch
   # The terminal: its canvas fills the panel, a scrolled-back view keeps its
