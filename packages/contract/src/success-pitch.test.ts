@@ -6,8 +6,8 @@ import {
   commandFolder,
   isBigBuild,
   isCleanReply,
-  isLongRunningCommand,
-  KEEP_RUNNING_CAPS,
+  pitchAllowed,
+  pitchUnderHalfOnly,
   rememberOffered,
   isComplaint,
   isPositiveReaction,
@@ -254,33 +254,6 @@ describe("a big build", () => {
 });
 
 describe("something meant to stay on", () => {
-  it.each([
-    "python bot.py",
-    "cd btc-bot && python bot.py",
-    "npm run dev",
-    "npm start",
-    "node server.js",
-    "cd app && npx serve -l 3000",
-    "uvicorn main:app --port 8000",
-  ])("keeps running: %s", (command) => {
-    expect(isLongRunningCommand(command)).toBe(true);
-  });
-
-  it.each([
-    "npm install",
-    "npm i express",
-    "pnpm add zod",
-    "cd app && npm run build",
-    "npm test",
-    "pytest -q",
-    "sleep 30",
-    "pip install -r requirements.txt",
-    "git clone https://example.com/repo",
-    "cd app",
-  ])("one-off: %s", (command) => {
-    expect(isLongRunningCommand(command)).toBe(false);
-  });
-
   it("reads a leading cd as the folder", () => {
     expect(commandFolder("cd btc-bot && python bot.py")).toBe("btc-bot");
     expect(commandFolder('cd "my bot" && npm start')).toBe("my bot");
@@ -296,7 +269,7 @@ describe("something meant to stay on", () => {
     expect(rememberOffered(list, "t10")).toHaveLength(20);
   });
 
-  it("has its own budget: one a day, three ever, two Not nows", () => {
+  it("has no caps of its own: once per thing is the only limit, at any point of the grant", () => {
     const day = 24 * 60 * 60 * 1000;
     const card = (shown: number, lastShownAt: number, notNow = 0) => ({
       shown,
@@ -306,23 +279,21 @@ describe("something meant to stay on", () => {
       answered: null,
     });
     const now = 10 * day;
+    // Shown a minute ago, five times, two Not nows: still allowed.
     expect(
-      successPitchAllowed(
-        card(1, now - day + 1),
-        undefined,
-        now,
-        KEEP_RUNNING_CAPS
-      )
-    ).toBe(false);
-    expect(
-      successPitchAllowed(card(1, now - day), undefined, now, KEEP_RUNNING_CAPS)
+      pitchAllowed("keep_running", card(5, now - 60_000, 2), undefined, now)
     ).toBe(true);
+    // The pitches keep their caps.
     expect(
-      successPitchAllowed(card(3, 0), undefined, now, KEEP_RUNNING_CAPS)
+      pitchAllowed("deliverable", card(1, now - day), undefined, now)
     ).toBe(false);
-    expect(
-      successPitchAllowed(card(1, 0, 2), undefined, now, KEEP_RUNNING_CAPS)
-    ).toBe(false);
+    expect(pitchAllowed("deliverable", card(3, 0), undefined, now)).toBe(false);
+    expect(pitchAllowed("deliverable", card(1, 0), undefined, now)).toBe(true);
+    // Past half the grant only the pitches stop.
+    expect(pitchUnderHalfOnly("keep_running")).toBe(false);
+    expect(pitchUnderHalfOnly("plan_ask")).toBe(false);
+    expect(pitchUnderHalfOnly("deliverable")).toBe(true);
+    expect(pitchUnderHalfOnly("big_task")).toBe(true);
   });
 
   it("a closed card stays closed for its thing, and for a turn an older build closed", () => {

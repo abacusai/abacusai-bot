@@ -904,7 +904,7 @@ describe("SuccessPitchWatch: keep it running", () => {
     expect(t.sites()?.s1).toMatchObject({ kind: "site", name: "bakery" });
   });
 
-  it("never for one-off work set aside: an install, a build, tests", async () => {
+  it("goes by the job, not by the command's words: one-off work set aside has ended by the check", async () => {
     for (const command of [
       "npm install",
       "cd app && npm run build",
@@ -912,10 +912,26 @@ describe("SuccessPitchWatch: keep it running", () => {
       "sleep 30",
     ]) {
       const t = setup();
+      t.servingJobs.clear();
+      t.runningJobs.add("bg-1");
       await t.run("Do it", [background(command), text(LONG_REPLY)]);
+      expect(t.offer()).toBeNull();
+      t.runningJobs.delete("bg-1");
+      await t.wait();
       expect(t.offer()).toBeNull();
       expect(t.sites()?.s1).toBeUndefined();
     }
+    // A command the old word list read as one-off ("git", "curl") that keeps
+    // running and listening gets the card like any server.
+    const served = setup();
+    await served.run("Run it", [
+      background("cd mirror && git daemon --base-path=. --export-all"),
+      text(LONG_REPLY),
+    ]);
+    expect(served.offer()).toMatchObject({
+      trigger: "keep_running",
+      name: "mirror",
+    });
   });
 
   it("offers it for a routine it created, by its name or its prompt's opening", async () => {
@@ -951,7 +967,7 @@ describe("SuccessPitchWatch: keep it running", () => {
     expect(refused.offer()).toBeNull();
   });
 
-  it("comes ahead of a big build, on a budget of its own", async () => {
+  it("comes ahead of a big build, with no caps of its own", async () => {
     const both = setup();
     await both.run("Build and run it", [
       ...writes(0, 15),
@@ -969,7 +985,8 @@ describe("SuccessPitchWatch: keep it running", () => {
     ]);
     expect(pitched.offer()).toMatchObject({ trigger: "keep_running" });
 
-    // Its own spent (one a day, three ever, two Not nows): the big build comes instead.
+    // No caps of its own: shown a minute ago, three times, two Not nows, it
+    // still comes for a new thing.
     for (const spent of [
       card(1, 100 * SUCCESS_PITCH_GAP_MS - 60_000),
       card(3, 0),
@@ -982,8 +999,39 @@ describe("SuccessPitchWatch: keep it running", () => {
         background("node server.js"),
         text(LONG_REPLY),
       ]);
-      expect(t.offer()).toMatchObject({ trigger: "big_task" });
+      expect(t.offer()).toMatchObject({ trigger: "keep_running" });
     }
+  });
+
+  it("comes past half the free grant, where the pitches stop", async () => {
+    const t = setup({
+      account: { ...FREE, credits_used: 1200 } as AbacusAccountInfo,
+    });
+    await t.run("Run my bot", [
+      background("cd bot && npm start"),
+      text(LONG_REPLY),
+    ]);
+    expect(t.offer()).toMatchObject({ trigger: "keep_running", name: "bot" });
+  });
+
+  it("goes by the job, not by the reply's words", async () => {
+    // The reply says something did not work, but the server it started runs.
+    const t = setup();
+    await t.run("Run my bot", [
+      background("cd bot && npm start"),
+      text(`I couldn't add the logo, but the bot is running. ${LONG_REPLY}`),
+    ]);
+    expect(t.offer()).toMatchObject({ trigger: "keep_running", name: "bot" });
+    expect(t.sites()?.s1).toMatchObject({ kind: "server", name: "bot" });
+    // A paid plan's deploy steps go by the job too.
+    const paid = setup({
+      account: { ...FREE, subscription_tier: "pro" } as AbacusAccountInfo,
+    });
+    await paid.run("Run my bot", [
+      background("cd bot && npm start"),
+      text(`I couldn't add the logo, but the bot is running. ${LONG_REPLY}`),
+    ]);
+    expect(paid.sites()?.s1).toMatchObject({ kind: "server", name: "bot" });
   });
 
   it("a paid plan gets no offer, only the mark for its deploy steps", async () => {
@@ -1000,9 +1048,15 @@ describe("SuccessPitchWatch: keep it running", () => {
 
   it("says whether a routine's card will come, so its create skips the 24/7 line", () => {
     expect(setup().watch.keepCardFor("s1")).toBe(true);
+    // No caps, and past half the grant too.
     const spent = setup();
     spent.setKeepCard(card(3, 0));
-    expect(spent.watch.keepCardFor("s1")).toBe(false);
+    expect(spent.watch.keepCardFor("s1")).toBe(true);
+    expect(
+      setup({
+        account: { ...FREE, credits_used: 1200 } as AbacusAccountInfo,
+      }).watch.keepCardFor("s1")
+    ).toBe(true);
     expect(setup({ pitchable: false }).watch.keepCardFor("s1")).toBe(false);
     expect(
       setup({

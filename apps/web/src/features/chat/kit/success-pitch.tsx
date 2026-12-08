@@ -8,9 +8,10 @@
  * The same slot holds the big-build card (the chat's task, the plan's top
  * model) and the free "keep it running 24/7" card (what was left on, which
  * a personal agent on the web keeps running), each with its own events and
- * upgrade source; "keep it running" keeps its own budget. The card for a
- * turn where the user asked about plans (`plan_ask`) shares the pitch's
- * budget, and is the one shown past half the free grant.
+ * upgrade source. "Keep it running" is about what the user just made: no
+ * caps, once per thing, past half the free grant too. The card for a turn
+ * where the user asked about plans (`plan_ask`) shares the pitch's caps,
+ * and also shows past half the free grant.
  */
 import {
   type BillingPlan,
@@ -28,14 +29,13 @@ import type { FunnelStep } from "@abacus-ai/contract/funnel";
 import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
 import {
   type KeepKind,
-  pitchCaps,
+  pitchAllowed,
   pitchUnderHalfOnly,
   SUCCESS_PITCH_MOMENT_COPY,
   type SuccessPitchCard as SuccessPitchCardState,
   type SuccessPitchLead,
   type SuccessPitchMoment,
   type SuccessPitchOffer,
-  successPitchAllowed,
   successPitchPlace,
   type SuccessPitchPlace,
   type SuccessPitchTrigger,
@@ -431,7 +431,7 @@ const triggerDetail = (offer: SuccessPitchOffer): string =>
       ? offer.moment
       : offer.trigger;
 
-/** Where the card's answers are kept: "keep it running" on its own budget. */
+/** Where the card's answers are kept: "keep it running" apart from the pitch's. */
 const cardsKey = (
   trigger: SuccessPitchTrigger
 ): "keepRunningCards" | "successPitchCards" =>
@@ -440,8 +440,9 @@ const cardsKey = (
 /**
  * This chat's offer where `place` shows it, under its latest reply while
  * nothing runs: the offer, the plan, and its answers. Only for a free
- * account under half its free grant (any point of it for a plan ask),
- * under the caps, and never over
+ * account under half its free grant and under the caps; a plan ask and
+ * "keep it running" at any point of the grant, the latter with no caps.
+ * Never over
  * another card: the upgrade dialog, a credit milestone card owed, or the
  * payment screen. A read-only view never shows it. Without the plan it is
  * not shown at all, rather than half a pitch. Called only where `place` is
@@ -472,8 +473,6 @@ const useSuccessPitch = ({
   const cardsAt = cardsKey(trigger);
   const cards = prefs.dismissals[cardsAt] ?? {};
   const card = key != null ? cards[key] : undefined;
-  // "Keep it running" is on its own budget: the chat-app line is not one of its shows.
-  const capsMark = trigger === "keep_running" ? undefined : mark;
   const milestoneOwed =
     key != null &&
     pendingThreshold(
@@ -501,8 +500,7 @@ const useSuccessPitch = ({
   const visible =
     eligible &&
     (card?.shownOffer === offer.id ||
-      (!upgradeAsked &&
-        successPitchAllowed(card, capsMark, now, pitchCaps(trigger))));
+      (!upgradeAsked && pitchAllowed(trigger, card, mark, now)));
   const { data: billing } = useQuery({
     ...transport.orpc.account.billingPlan.queryOptions({ input: {} }),
     enabled: visible,

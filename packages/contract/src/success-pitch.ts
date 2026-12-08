@@ -11,8 +11,9 @@
  * (`big_task`), and a turn that left something meant to stay on, a server or
  * bot started in the background or a routine (`keep_running`), which offers
  * a personal agent on the web that keeps it running with the computer off.
- * A paid plan gets the second as the deploy steps instead (site-deploy.ts),
- * as it does for a site.
+ * That one is an offer about what the user just made, not a pitch: once per
+ * thing, at any point of the free grant, with no caps. A paid plan gets it
+ * as the deploy steps instead (site-deploy.ts), as it does for a site.
  *
  * Where a result ends on the next step (next-step.ts), its offer is not a
  * card of its own: it is the plan's row in the next step's card, under the
@@ -21,8 +22,8 @@
  * One more shares the slot and the caps: a turn where a free user asked for
  * something free or cheaper (billing_plan with `ask: "cheaper"`, `plan_ask`).
  * Asked for free alternatives near the end of the grant, the model's only
- * offer was a link in text. It is the one card past half the grant, where it
- * is mostly asked for.
+ * offer was a link in text. It shows past half the grant too, where it is
+ * mostly asked for.
  */
 
 /** Why the card was offered; the funnel's detail. */
@@ -127,20 +128,6 @@ export const SUCCESS_PITCH_CAPS: PitchCaps = {
   maxNotNow: SUCCESS_PITCH_MAX_NOT_NOW,
 };
 
-/**
- * "Keep it running" offers an action, not only a pitch: its own budget, at
- * most one a day and three ever, and two "Not now"s end it.
- */
-export const KEEP_RUNNING_CAPS: PitchCaps = {
-  gapMs: 24 * 60 * 60 * 1000,
-  maxShown: 3,
-  maxNotNow: 2,
-};
-
-/** The trigger's budget: "keep it running" has its own; the rest share the pitch's. */
-export const pitchCaps = (trigger: SuccessPitchTrigger): PitchCaps =>
-  trigger === "keep_running" ? KEEP_RUNNING_CAPS : SUCCESS_PITCH_CAPS;
-
 /** Chats and things remembered as offered, per account. */
 export const PITCH_OFFERED_KEEP = 20;
 
@@ -176,26 +163,6 @@ export const keepThingKey = (
   where: string | null | undefined
 ): string => `${kind}:${where ?? ""}`;
 
-/**
- * A backgrounded command that may keep running (a server, a bot's loop, a
- * poller), not one-off work set aside: installs, builds, tests. Only a
- * candidate: "Keep it running 24/7" also needs the job to say where it
- * listens, or to be still alive a while after its turn (success-pitch.ts
- * in main).
- */
-const ONE_OFF_COMMAND =
-  /\b(?:install|i|add|ci|build|test|tests|lint|compile|tsc|pytest|jest|vitest|playwright|sleep|wait|download|curl|wget|tar|unzip|zip|cp|mv|rm|git|docker\s+(?:build|pull|push))\b/i;
-
-export const isLongRunningCommand = (command: string): boolean => {
-  const last =
-    command
-      .split(/&&|;|\|\|/)
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0)
-      .at(-1) ?? "";
-  return last.length > 0 && !/^cd\s/.test(last) && !ONE_OFF_COMMAND.test(last);
-};
-
 /** The folder a command runs in, from a leading `cd`; null without one. */
 export const commandFolder = (command: string): string | null => {
   const match = /^\s*cd\s+("[^"]+"|'[^']+'|[^\s;&|]+)/.exec(command);
@@ -228,6 +195,19 @@ export const successPitchAllowed = (
     !(now - last < caps.gapMs)
   );
 };
+
+/**
+ * Whether `trigger`'s card may show now. "Keep it running" offers an action
+ * on something the user just made, not a pitch: no caps, only once per thing
+ * (the offer's `once`). The rest share the pitch's caps.
+ */
+export const pitchAllowed = (
+  trigger: SuccessPitchTrigger,
+  card: SuccessPitchCard | undefined,
+  mark: Pick<SuccessPitchMark, "chatToldAt"> | undefined,
+  now: number
+): boolean =>
+  trigger === "keep_running" || successPitchAllowed(card, mark, now);
 
 /**
  * The free grant is still under half used: past it the credit milestone cards
@@ -622,7 +602,8 @@ export const isCleanReply = (reply: string): boolean =>
 
 /**
  * Whether `trigger` stops once half the free grant is used, where the credit
- * milestone cards take over: all but a plan ask, which the user asked for.
+ * milestone cards take over: the pitches. Not a plan ask, which the user
+ * asked for, nor "keep it running", an offer about what they just made.
  */
 export const pitchUnderHalfOnly = (trigger: SuccessPitchTrigger): boolean =>
-  trigger !== "plan_ask";
+  trigger !== "plan_ask" && trigger !== "keep_running";

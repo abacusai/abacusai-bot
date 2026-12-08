@@ -16,12 +16,15 @@
  * its own (`place: "next_step"`), a failed tool along the way or not; one
  * that does not end on it offers nothing, and the card comes only with praise.
  *
- * Two more offers come from the same clean turn, in the app only, ahead of
- * the others: a turn that left something meant to stay on (a server or bot
+ * Two more offers come from the same turn, in the app only, ahead of the
+ * others: a turn that left something meant to stay on (a server or bot
  * started in the background, a routine) offers to keep it running 24/7,
- * once per thing; a chat that has written enough files offers the plan for
- * its big build, once per chat. A tool that failed along the way does not
- * hold either back: a long build has some.
+ * once per thing, at any point of the free grant and with no other caps;
+ * a chat that has written enough files offers the plan for its big build,
+ * once per chat. A tool that failed along the way does not hold either
+ * back: a long build has some. The first is about the job itself, so
+ * neither the command's words nor the reply's count: any job started in the
+ * background is a candidate, and it still running says it worked.
  *
  * A turn where the user asked for something free or cheaper (billing_plan
  * with `ask: "cheaper"`, which only a free account's plan line asks for)
@@ -56,11 +59,9 @@ import {
   commandFolder,
   EMPTY_SUCCESS_PITCH_MARK,
   isBigBuild,
-  isLongRunningCommand,
-  KEEP_RUNNING_CAPS,
   type KeepKind,
   keepThingKey,
-  pitchCaps,
+  pitchAllowed,
   pitchUnderHalfOnly,
   rememberOffered,
   isCleanReply,
@@ -458,7 +459,7 @@ export class SuccessPitchWatch {
       isTool(name, "bash") &&
       input.background === true &&
       typeof input.command === "string" &&
-      isLongRunningCommand(input.command)
+      input.command.trim().length > 0
     ) {
       const folder = commandFolder(input.command);
       const dir = folder != null ? resolve(folder) : workspace;
@@ -570,10 +571,11 @@ export class SuccessPitchWatch {
       !this.deps.pitchable(record.sessionId)
     )
       return offerCarried();
-    // The turn did work, untroubled, and the reply does not say it failed;
-    // a result also had no tool fail along the way.
-    const settled =
-      facts.tools > 0 && !facts.troubled && isCleanReply(facts.reply);
+    // The turn did work, untroubled; for a result, the reply also does not
+    // say it failed, and no tool failed along the way. A job left running
+    // needs only the first: whether it is still running says how it went.
+    const ran = facts.tools > 0 && !facts.troubled;
+    const settled = ran && isCleanReply(facts.reply);
     // "Keep it running 24/7" is for what a turn left running: a server that
     // says where it listens gets it now; any other job still alive when
     // checked again (a polling bot, a slow start) gets it then
@@ -589,7 +591,7 @@ export class SuccessPitchWatch {
         (each) => this.jobState(record.sessionId, each) != null
       );
       // A contact's chat is never pitched nor marked: nothing to wait for.
-      if (facts.keep == null && alive.length > 0 && settled && where != null) {
+      if (facts.keep == null && alive.length > 0 && ran && where != null) {
         this.pendingServers.set(record.sessionId, [
           ...(this.pendingServers.get(record.sessionId) ?? []),
           { turnId: record.turnId, servers: alive, where, at: this.now() },
@@ -620,12 +622,14 @@ export class SuccessPitchWatch {
       this.deps.funnel("result_made", clean ? made : `${made}_rough`);
     // What this turn left on, else what an earlier one left that was offered
     // now: a clean result with nothing on would clear that mark.
+    // A job serving now counts as the card does: by the job, not the reply.
     const carriedKeep = carried[0]?.keep ?? null;
-    if (settled || carriedKeep != null)
+    const keepNow = ran ? facts.keep : null;
+    if (settled || keepNow != null || carriedKeep != null)
       this.markKeep(
         record.sessionId,
         record.turnId,
-        settled ? (this.keepOf(facts) ?? carriedKeep) : carriedKeep
+        (settled ? this.keepOf(facts) : keepNow) ?? carriedKeep
       );
     const nextStep = this.deps.nextStep();
     if (clean && made != null) this.deps.funnel("result_delivered", made);
@@ -640,9 +644,10 @@ export class SuccessPitchWatch {
       if (each.entry.where === "app" && where === "app")
         signals.push(keepSignal(each.keep));
       else apart.push(each);
+    // A served site is mostly a preview: only a server or a routine is offered.
+    if (ran && where === "app" && facts.keep != null)
+      signals.push(keepSignal(facts.keep));
     if (settled && where === "app") {
-      // A served site is mostly a preview: only a server or a routine is offered.
-      if (facts.keep != null) signals.push(keepSignal(facts.keep));
       if (isBigBuild(files))
         signals.push({
           trigger: "big_task",
@@ -809,15 +814,10 @@ export class SuccessPitchWatch {
     const key = creditAccountKey(account);
     const prefs = this.deps.prefs();
     if (key == null || prefs == null) return false;
-    return (
-      underHalfOfFreeCredits(account.credits_used, account.credits_granted) &&
-      successPitchAllowed(
-        prefs.get().dismissals.keepRunningCards?.[key],
-        undefined,
-        this.now(),
-        KEEP_RUNNING_CAPS
-      )
-    );
+    // At any point of the grant, with no caps. Known limit: a routine
+    // offered before under the same name, or a troubled turn, gets no card
+    // at the turn's end though this says it will.
+    return true;
   }
 
   /**
@@ -967,18 +967,12 @@ export class SuccessPitchWatch {
         if (!underHalf && pitchUnderHalfOnly(each.trigger)) return false;
         if (each.once != null && mark[each.once.list]?.includes(each.once.item))
           return false;
-        return each.trigger === "keep_running"
-          ? successPitchAllowed(
-              row.dismissals.keepRunningCards?.[key],
-              undefined,
-              now,
-              pitchCaps(each.trigger)
-            )
-          : successPitchAllowed(
-              row.dismissals.successPitchCards?.[key],
-              mark,
-              now
-            );
+        return pitchAllowed(
+          each.trigger,
+          row.dismissals.successPitchCards?.[key],
+          mark,
+          now
+        );
       }) ?? null;
     if (signal == null) {
       if (countTurn) write(mark);

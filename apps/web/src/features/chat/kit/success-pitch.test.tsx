@@ -442,7 +442,7 @@ describe("SuccessPitchRow: a big build", () => {
 });
 
 describe("SuccessPitchRow: keep it running", () => {
-  it("says where it runs now and the personal agent that keeps it on, on its own budget", async () => {
+  it("says where it runs now and the personal agent that keeps it on, apart from the pitch's caps", async () => {
     // The success pitch's caps are spent; this card's are not.
     const h = await mount({
       offer: KEEP,
@@ -491,16 +491,21 @@ describe("SuccessPitchRow: keep it running", () => {
     });
   });
 
-  it("one a day, three ever, none after two Not nows", async () => {
-    for (const spent of [
-      card({ shown: 1, lastShownAt: Date.now() - 60_000 }),
-      card({ shown: 3, lastShownAt: 0 }),
-      card({ shown: 2, lastShownAt: 0, notNow: 2 }),
-    ]) {
-      const h = await mount({ offer: KEEP, keepCard: spent });
-      await settled();
-      expect(document.querySelector('[data-slot="keep-running"]')).toBeNull();
-      expect(h.steps()).toEqual([]);
+  it("has no caps of its own, and shows past half the free grant", async () => {
+    for (const [spent, account] of [
+      [card({ shown: 1, lastShownAt: Date.now() - 60_000 }), undefined],
+      [card({ shown: 3, lastShownAt: 0 }), undefined],
+      [card({ shown: 2, lastShownAt: 0, notNow: 2 }), undefined],
+      [undefined, { ...ACCOUNT, credits_used: 1200 }],
+    ] as const) {
+      await mount({
+        offer: KEEP,
+        ...(spent != null && { keepCard: spent }),
+        ...(account != null && { account }),
+      });
+      expect(
+        await screen.findByText("Keep “btc-bot” running 24/7")
+      ).toBeTruthy();
       await cleanup?.();
       cleanup = undefined;
     }
