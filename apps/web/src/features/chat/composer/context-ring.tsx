@@ -1,7 +1,9 @@
 /**
- * How full the chat is, beside the model picker: hidden below half of the
- * point where the app summarises it, amber past 80%. A click shows what
- * fills it (the agent's `context` action) and Shorten now (its `compact`).
+ * How full the chat is, beside the model picker, from the chat's start: an
+ * empty ring that fills toward the point where the app summarises it, amber
+ * past 80%. A click shows what fills it (the agent's `context` action) and
+ * Shorten now (its `compact`). A chat not measured yet (new, or from before
+ * the ring) shows it empty and starts no agent to measure it.
  */
 import type {
   ContextPart,
@@ -175,10 +177,13 @@ export const ContextRing = ({
       .catch(() => undefined);
   }, [band, target.sessionId, transport]);
 
-  // Open, it stays up even if the chat measures under half now.
-  if (percent == null || (band == null && !open)) return null;
-
-  const shown = Math.min(100, Math.round(percent));
+  // Not measured yet: a new chat is empty; an older one is known after its next reply.
+  const measured = percent != null;
+  const shown = measured ? Math.min(100, Math.round(percent)) : 0;
+  const label =
+    measured || outcomes.length === 0
+      ? t("chat.context.full", { percent: percentOf.format(shown / 100) })
+      : t("chat.context.notMeasured");
   const cap = measure?.cap ?? 0;
   const used = (measure?.parts ?? []).reduce(
     (sum, part) => sum + part.tokens,
@@ -194,7 +199,7 @@ export const ContextRing = ({
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
-    if (!next) return;
+    if (!next || !measured) return;
     setMeasure(undefined);
     void measureNow().then((result) => {
       setMeasure(result);
@@ -217,8 +222,8 @@ export const ContextRing = ({
     );
     if (!result.ok) {
       showError(
-        // The ring shows past half full, so "too short" would read wrong:
-        // what is left is the latest turns, which a summary keeps.
+        // "Too short" would read wrong: what is left is the latest turns,
+        // which a summary keeps.
         result.reason === "too-small"
           ? t("chat.context.nothingOlder")
           : result.reason === "busy"
@@ -234,7 +239,7 @@ export const ContextRing = ({
 
   const r = 6;
   const length = 2 * Math.PI * r;
-  const warn = percent >= 80;
+  const warn = shown >= 80;
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
@@ -244,12 +249,8 @@ export const ContextRing = ({
             size="icon"
             data-slot="context-ring"
             className="h-[30px] w-[30px] rounded-full"
-            aria-label={t("chat.context.full", {
-              percent: percentOf.format(shown / 100),
-            })}
-            title={t("chat.context.full", {
-              percent: percentOf.format(shown / 100),
-            })}
+            aria-label={label}
+            title={label}
           />
         }
       >
@@ -262,20 +263,22 @@ export const ContextRing = ({
             strokeWidth="2"
             className="stroke-muted-foreground/25"
           />
-          <circle
-            cx="8"
-            cy="8"
-            r={r}
-            fill="none"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeDasharray={`${(length * shown) / 100} ${length}`}
-            className={
-              warn
-                ? "stroke-[var(--chat-status-attention)]"
-                : "stroke-muted-foreground"
-            }
-          />
+          {shown > 0 ? (
+            <circle
+              cx="8"
+              cy="8"
+              r={r}
+              fill="none"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeDasharray={`${(length * shown) / 100} ${length}`}
+              className={
+                warn
+                  ? "stroke-[var(--chat-status-attention)]"
+                  : "stroke-muted-foreground"
+              }
+            />
+          ) : null}
         </svg>
       </PopoverTrigger>
       <PopoverContent
@@ -285,19 +288,19 @@ export const ContextRing = ({
         className="w-72 gap-3 text-[13px]"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">
-            {t("chat.context.full", { percent: percentOf.format(shown / 100) })}
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={busy || shortening}
-            onClick={() => void shorten()}
-          >
-            {t("chat.context.shorten")}
-          </Button>
+          <span className="font-medium">{label}</span>
+          {measured ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy || shortening}
+              onClick={() => void shorten()}
+            >
+              {t("chat.context.shorten")}
+            </Button>
+          ) : null}
         </div>
-        {measure === undefined ? (
+        {!measured ? null : measure === undefined ? (
           <p className="text-muted-foreground">{t("common.loading")}…</p>
         ) : measure === null ? (
           <p className="text-muted-foreground">{t("chat.context.notOpen")}</p>

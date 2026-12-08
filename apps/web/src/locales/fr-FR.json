@@ -3848,6 +3848,7 @@
       "shorten": "Raccourcir maintenant",
       "nothingOlder": "Ses derniers messages sont conservés tels quels, il n'y a donc encore rien de plus ancien à raccourcir.",
       "notOpen": "Les détails s'affichent quand cette conversation est de nouveau ouverte.",
+      "notMeasured": "Le remplissage de cette conversation s’affichera après la prochaine réponse.",
       "free": "Libre avant qu'elle soit raccourcie",
       "tokens": "{{used}} sur {{cap}} tokens.",
       "note": "Les anciens messages sont résumés quand elle est pleine.",

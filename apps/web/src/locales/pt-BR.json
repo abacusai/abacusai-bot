@@ -3848,6 +3848,7 @@
       "shorten": "Encurtar agora",
       "nothingOlder": "As mensagens mais recentes são mantidas como estão, então ainda não há nada mais antigo para encurtar.",
       "notOpen": "Os detalhes aparecem quando este chat estiver aberto de novo.",
+      "notMeasured": "O quanto este chat está cheio aparece depois da próxima resposta.",
       "free": "Livre até ser encurtado",
       "tokens": "{{used}} de {{cap}} tokens.",
       "note": "Mensagens antigas são resumidas quando ele enche.",

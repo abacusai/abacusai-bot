@@ -3848,6 +3848,7 @@
       "shorten": "Shorten now",
       "nothingOlder": "Its latest messages are kept as they are, so there is nothing older to shorten yet.",
       "notOpen": "Details show once this chat is open again.",
+      "notMeasured": "How full this chat is shows after its next reply.",
       "free": "Free until it is shortened",
       "tokens": "{{used}} of {{cap}} tokens.",
       "note": "Older messages are summarised when it fills.",

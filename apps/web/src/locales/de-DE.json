@@ -3848,6 +3848,7 @@
       "shorten": "Jetzt kürzen",
       "nothingOlder": "Die neuesten Nachrichten bleiben unverändert, daher gibt es noch nichts Älteres zu kürzen.",
       "notOpen": "Details erscheinen, sobald dieser Chat wieder offen ist.",
+      "notMeasured": "Wie voll dieser Chat ist, siehst du nach der nächsten Antwort.",
       "free": "Frei, bis er gekürzt wird",
       "tokens": "{{used}} von {{cap}} Tokens.",
       "note": "Ältere Nachrichten werden zusammengefasst, wenn er voll ist.",
