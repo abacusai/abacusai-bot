@@ -7,6 +7,7 @@ import {
   chatsWithArtifacts,
   dateBucket,
   listedArtifacts,
+  itemFormat,
   mergeFormats,
   showOf,
   shownChips,
@@ -162,5 +163,27 @@ describe("one card per thing", () => {
     const a = row("/w/report.pdf", { sessionId: "s6" });
     const b = row("/w/report.docx", { sessionId: "s7" });
     expect(mergeFormats([a, b]).rows).toEqual([a, b]);
+  });
+});
+
+describe("itemFormat", () => {
+  const file = (location: string) => ({ kind: "file" as const, location });
+  it("names what a card in several formats was made as, never its printed PDF", () => {
+    expect(itemFormat(file("/w/deck.pdf"), [file("/w/deck.pptx")])).toBe(
+      "slides"
+    );
+    expect(itemFormat(file("/w/report.pdf"), [file("/w/report.docx")])).toBe(
+      "word"
+    );
+    // A deck also saved as a document is a deck.
+    expect(
+      itemFormat(file("/w/deck.pdf"), [
+        file("/w/deck.docx"),
+        file("/w/deck.pptx"),
+      ])
+    ).toBe("slides");
+    // One format only: that format, a PDF too.
+    expect(itemFormat(file("/w/scan.pdf"))).toBe("pdf");
+    expect(itemFormat(file("/w/deck.pptx"))).toBe("slides");
   });
 });

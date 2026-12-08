@@ -624,9 +624,9 @@ export const ArtifactsPage = ({
           }}
         >
           <span className="bg-card group-data-[selected]:ring-ring relative block overflow-hidden rounded-xl border group-focus-within:ring-2 group-data-[selected]:ring-2">
-            <ArtifactThumbnail artifact={a} />
+            <ArtifactThumbnail artifact={a} twins={twins.get(a.id)} />
             <span className="absolute bottom-2 left-2">
-              <ArtifactBadge artifact={a} />
+              <ArtifactBadge artifact={a} twins={twins.get(a.id)} />
             </span>
           </span>
           <span className="mt-2 block truncate text-[13px] font-medium">

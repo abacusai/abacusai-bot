@@ -81,6 +81,23 @@ export const formatForArtifact = (
   };
   return formats[extension ?? ""] ?? "code";
 };
+/**
+ * What a card is, for its badge: one in several formats (mergeFormats) is
+ * the thing it was made as, its deck or document, never the PDF printed
+ * from it that the card opens.
+ */
+export const itemFormat = (
+  a: Pick<ArtifactRow, "kind" | "location">,
+  twins: readonly Pick<ArtifactRow, "kind" | "location">[] = []
+): string => {
+  const formats = [a, ...twins].map(formatForArtifact);
+  // A deck printed and saved as a document too is still a deck.
+  return (
+    ["slides", "spreadsheet", "word"].find((made) => formats.includes(made)) ??
+    formats.find((format) => format !== "pdf") ??
+    formats[0]!
+  );
+};
 export const openArtifact = async (
   transport: Pick<Transport, "client">,
   a: ArtifactRow
