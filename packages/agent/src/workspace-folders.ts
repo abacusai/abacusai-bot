@@ -79,5 +79,6 @@ export function workspaceFoldersPrompt(
     "This chat's workspace folders (the user can preview files here, and add folders in the chat):",
     ...lines,
     "Work and save in these folders. New work goes beside the user's own files in a folder they gave you, otherwise in this chat's own folder; scratch files go in this chat's own folder too. Never hand over a file from the system temp folder, the home folder itself, or a folder you found by searching: the user cannot preview it. When the user names another place, save there.",
+    'Files the user calls "this folder" or "here", or names without a path, are in these folders; look there first.',
   ].join("\n");
 }
