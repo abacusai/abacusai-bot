@@ -11,7 +11,11 @@
 import fs from "fs";
 import path from "path";
 
-import { funnelDetail, type FunnelStep } from "@abacus-ai/contract/funnel";
+import {
+  funnelDetail,
+  isFunnelStep,
+  type FunnelStep,
+} from "@abacus-ai/contract/funnel";
 import { app } from "electron";
 
 import { profileBaseDir } from "../../profile-home";
@@ -116,4 +120,48 @@ export function reportFunnelStepOnce(step: FunnelStep, detail?: string): void {
     // Unwritable home: it may report again next time, which is harmless.
   }
   reportFunnelStep(step, detail);
+}
+
+const pendingFile = (): string =>
+  path.join(profileBaseDir(), "funnel-pending.json");
+/** Steps kept for the next launch, at most this many. */
+const PENDING_MAX = 20;
+
+/**
+ * Report `step` on the next launch: for a step taken as the app quits, whose
+ * request would not get out before the process ends.
+ */
+export function reportFunnelStepAtNextLaunch(
+  step: FunnelStep,
+  detail?: string
+): void {
+  try {
+    let pending: { step: FunnelStep; detail: string }[] = [];
+    try {
+      pending = JSON.parse(fs.readFileSync(pendingFile(), "utf-8")) as never;
+    } catch {
+      // None kept yet.
+    }
+    pending = [...pending, { step, detail: funnelDetail(detail) }].slice(
+      -PENDING_MAX
+    );
+    fs.mkdirSync(path.dirname(pendingFile()), { recursive: true });
+    fs.writeFileSync(pendingFile(), JSON.stringify(pending), "utf-8");
+  } catch {
+    // Unwritable home: the step is lost, as it would be anyway.
+  }
+}
+
+/** Sends the steps kept by the last run, once. */
+export function reportPendingFunnelSteps(): void {
+  let pending: { step: FunnelStep; detail?: string }[] = [];
+  try {
+    pending = JSON.parse(fs.readFileSync(pendingFile(), "utf-8")) as never;
+    fs.rmSync(pendingFile(), { force: true });
+  } catch {
+    return;
+  }
+  if (!Array.isArray(pending)) return;
+  for (const each of pending)
+    if (isFunnelStep(each?.step)) reportFunnelStep(each.step, each.detail);
 }

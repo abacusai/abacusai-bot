@@ -179,6 +179,8 @@ import {
   funnelSyncEnabled,
   reportFunnelStep,
   reportFunnelStepOnce,
+  reportFunnelStepAtNextLaunch,
+  reportPendingFunnelSteps,
 } from "./services/debug-sync/funnel-beacon";
 import {
   buildLogDump,
@@ -481,6 +483,12 @@ const quitGuard = createQuitGuard({
     relaunchAfterQuit = false;
   },
   log: (line) => console.log(line),
+  // An answer that quits is sent on the next launch: the app is gone before
+  // its request would go out.
+  funnel: (step, detail) =>
+    step === "quit_question_answer" && detail !== "cancel"
+      ? reportFunnelStepAtNextLaunch(step, detail)
+      : reportFunnelStep(step, detail),
 });
 
 setQuitAllower((reason) => quitGuard.allow(reason));
@@ -2333,6 +2341,7 @@ app
         : "signed_out"
     );
     if (openedAtLogin()) reportFunnelStep("opened_at_login");
+    reportPendingFunnelSteps();
 
     // Backs the "Paste image" attach item, which has no paste event to read
     // because the click happens in a menu. Null when there is no image.

@@ -821,6 +821,8 @@ export class AbacusBotSession {
    * reported as a hang. Armed while a model call is expected to be producing
    * output, never while a tool runs (tools have their own limits).
    */
+  /** A /compact is running: the summary it makes is the user's. */
+  private userCompacting = false;
   private readonly stallWatch = new StallWatch({
     turnRunning: () => this.turnRunning,
     toolsRunning: () => this.heartbeat.size,
@@ -3369,17 +3371,23 @@ export class AbacusBotSession {
     pending.resolve(decision);
   }
 
-  runAction(
+  async runAction(
     action: SessionAction,
     value: string | undefined
   ): Promise<SessionActionResult> {
-    return runSessionAction(
-      this.session,
-      this.options.cwd,
-      action,
-      value,
-      (tokens) => this.governor.handoffSummarizer(tokens, this.session?.model)
-    );
+    // A summary made now is the user's (/compact), not an automatic one.
+    if (action === "compact") this.userCompacting = true;
+    try {
+      return await runSessionAction(
+        this.session,
+        this.options.cwd,
+        action,
+        value,
+        (tokens) => this.governor.handoffSummarizer(tokens, this.session?.model)
+      );
+    } finally {
+      if (action === "compact") this.userCompacting = false;
+    }
   }
 
   /** Start a fresh conversation, discarding the transcript but keeping the process. */
@@ -3457,8 +3465,13 @@ export class AbacusBotSession {
     if (
       event.type === "compaction_end" &&
       (event as { result?: unknown }).result != null
-    )
+    ) {
       this.governor.noteCompacted((event as { reason?: string }).reason);
+      this.options.emit({
+        type: "context_summarized",
+        by: this.userCompacting ? "user" : "auto",
+      });
+    }
 
     switch (event.type) {
       case "agent_start":

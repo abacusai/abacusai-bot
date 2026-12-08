@@ -908,6 +908,9 @@ export type DesktopEvent =
   // the desktop never stops an idle agent that holds one. An older agent build
   // never sends it.
   | { type: "background_activity"; live: number }
+  // The chat was just summarized to make room: by the user (/compact) or
+  // automatically. Counted by the desktop; an older agent build never sends it.
+  | { type: "context_summarized"; by: "auto" | "user" }
   // A service only the desktop app can perform, requested by a tool in this
   // process and answered with `host_service_response` carrying the same
   // `requestId`: how a component reaches Chromium without living behind an MCP

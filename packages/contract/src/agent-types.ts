@@ -846,6 +846,9 @@ export type DesktopEvent =
   // the desktop never stops an idle agent that holds one. An older agent build
   // never sends it.
   | { type: "background_activity"; live: number }
+  // The chat was just summarized to make room: by the user (/compact) or
+  // automatically. Counted by the desktop; an older agent build never sends it.
+  | { type: "context_summarized"; by: "auto" | "user" }
   // Answered by `host_service_response` with the same `requestId`: how a tool
   // reaches Chromium without living in the desktop process behind an MCP hop.
   | {
