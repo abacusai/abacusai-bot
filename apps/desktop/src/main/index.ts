@@ -2051,6 +2051,8 @@ function startApps(): void {
   startInstalledApps({
     workspaceOf: (sessionId) =>
       workspaceServiceHost.workspaceOfSession(sessionId),
+    chatMade: (sessionId, page) =>
+      workspaceServiceHost.chatMade(sessionId, page),
     funnel: (step, detail) => {
       if (isFunnelStep(step)) reportFunnelStep(step, funnelDetail(detail));
     },

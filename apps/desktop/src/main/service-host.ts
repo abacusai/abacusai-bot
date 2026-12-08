@@ -418,6 +418,7 @@ import {
   presentPage,
   openInstalledAppWindow,
 } from "./services/artifact-apps/artifact-apps";
+import { chatMadeFile } from "./services/artifact-apps/chat-made";
 import {
   botAccounts,
   botCreatedDetail,
@@ -2144,20 +2145,19 @@ export class ServiceHost {
     routineSends: this.routineSends,
     routineDelivery: () => this.deliversRoutineReports(),
     githubFixOffered: () => this.githubFixOffered(),
-    presentPage: async (target, kind, sessionId, keep) =>
-      (
-        await presentPage(
-          target,
-          kind === "tool" ||
-            kind === "game" ||
-            kind === "site" ||
-            kind === "document"
-            ? kind
-            : undefined,
-          sessionId,
-          keep
-        )
-      ).created,
+    presentPage: (target, kind, sessionId, keep, withServer) =>
+      presentPage(
+        target,
+        kind === "tool" ||
+          kind === "game" ||
+          kind === "site" ||
+          kind === "document"
+          ? kind
+          : undefined,
+        sessionId,
+        keep,
+        withServer
+      ),
     listApps: (restore) => appsForAgent(restore),
     installApp: async (target, sessionId) => {
       const { id, title } = await installApp(target, sessionId, "agent");
@@ -6844,6 +6844,19 @@ export class ServiceHost {
   /** The folder a chat works in, or null when it has none here. */
   workspaceOfSession(sessionId: string): string | null {
     return this.sessionDirectory(sessionId);
+  }
+
+  /** Whether `sessionId` made `file` as a new file (chat-made.ts). */
+  async chatMade(sessionId: string, file: string): Promise<boolean> {
+    const cwd = this.sessionDirectory(sessionId);
+    const began = Date.parse(
+      this.agentSessionManagerService.get(sessionId)?.createdAt ?? ""
+    );
+    if (cwd == null || Number.isNaN(began)) return false;
+    const messages = await this.threadStore
+      .readCurrent(sessionId)
+      .catch(() => []);
+    return chatMadeFile(messages, cwd, began, file);
   }
 
   private sessionDirectory(sessionId: string): string | null {

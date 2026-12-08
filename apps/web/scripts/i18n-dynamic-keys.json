@@ -1697,6 +1697,7 @@
       "installedAppMissing",
       "installedAppOutsideChat",
       "installedAppUsesOutside",
+      "installedAppNeedsServer",
       "installedAppPageLinked",
       "installedAppSavedNotice",
       "installedAppLastBackup",
