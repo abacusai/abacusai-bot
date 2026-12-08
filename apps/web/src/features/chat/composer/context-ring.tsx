@@ -55,19 +55,28 @@ const firstShown = (key: string): boolean => {
 
 type Measure = Extract<SessionActionResult, { ok: true }>;
 
-/** The ring itself: a faint track, and the filled part (amber from 80%). */
+/**
+ * The ring itself: a full outline with a pie inside that fills clockwise
+ * (amber from 80%). A pie, not an arc on a faint track, so a chat a fifth
+ * full never reads as a loading spinner.
+ */
 const RingIcon = ({ shown }: { shown: number }) => {
-  const r = 6;
+  // A circle stroked as wide as its diameter draws the pie's sector.
+  const r = 3.25;
   const length = 2 * Math.PI * r;
+  const tone =
+    shown >= 80
+      ? "stroke-[var(--chat-status-attention)]"
+      : "stroke-muted-foreground";
   return (
     <svg viewBox="0 0 16 16" className="size-4 -rotate-90" aria-hidden>
       <circle
         cx="8"
         cy="8"
-        r={r}
+        r="7"
         fill="none"
-        strokeWidth="2"
-        className="stroke-muted-foreground/25"
+        strokeWidth="1.5"
+        className={tone}
       />
       {shown > 0 ? (
         <circle
@@ -75,14 +84,9 @@ const RingIcon = ({ shown }: { shown: number }) => {
           cy="8"
           r={r}
           fill="none"
-          strokeWidth="2"
-          strokeLinecap="round"
+          strokeWidth={r * 2}
           strokeDasharray={`${(length * shown) / 100} ${length}`}
-          className={
-            shown >= 80
-              ? "stroke-[var(--chat-status-attention)]"
-              : "stroke-muted-foreground"
-          }
+          className={tone}
         />
       ) : null}
     </svg>
