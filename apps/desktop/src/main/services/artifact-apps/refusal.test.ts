@@ -45,7 +45,6 @@ describe("notKeptLine", () => {
       "not_sent",
       "missing",
       "other_chat",
-      "changed",
       "needs_server",
       "too_big",
     ] as const) {
@@ -60,6 +59,12 @@ describe("notKeptLine", () => {
     expect(
       notKeptLine({ cause: "uses_outside", file: "../logo.png" })
     ).toContain("../logo.png");
+  });
+
+  it("asks only to show a page again that changed since it was shown", () => {
+    expect(notKeptLine({ cause: "changed" })).toBe(
+      "Not kept as an app: it changed since it was shown. Present it again as it is now."
+    );
   });
 });
 

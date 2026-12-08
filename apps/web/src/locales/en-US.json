@@ -5618,7 +5618,7 @@
     "installedAppMissing": "This app's files are missing. Uninstall it and install it again from its chat.",
     "installedAppOutsideChat": "This page wasn't made in this chat, so it can't be installed from here. Ask the agent to make the app in this chat.",
     "installedAppUsesOutside": "This page uses {{file}}, which is outside its folder, so it can't be installed. Ask the agent to copy that file next to the page.",
-    "installedAppNeedsServer": "This page needs a server running on this computer, so it can't be installed as an app. Ask the agent to make it work on its own, without a server.",
+    "installedAppNeedsServer": "This page needs a server running on this computer, so it can't be installed as an app.",
     "installedAppPageLinked": "This page is a link to a file outside its folder, so it can't be installed. Ask the agent to save the page itself in this chat.",
     "installedAppSavedNotice": "Saved on this computer · backed up daily",
     "installedAppLastBackup": "Last backup: {{time}}",

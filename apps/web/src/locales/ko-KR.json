@@ -5618,7 +5618,7 @@
     "installedAppMissing": "이 앱의 파일이 없어요. 제거한 뒤 채팅에서 다시 설치하세요.",
     "installedAppOutsideChat": "이 페이지는 이 채팅에서 만들어지지 않아 여기서 설치할 수 없습니다. 에이전트에게 이 채팅에서 앱을 만들어 달라고 하세요.",
     "installedAppUsesOutside": "이 페이지는 폴더 밖에 있는 {{file}} 파일을 사용해서 설치할 수 없어요. 에이전트에게 그 파일을 페이지 옆으로 복사해 달라고 하세요.",
-    "installedAppNeedsServer": "이 페이지는 이 컴퓨터에서 실행 중인 서버가 필요해서 앱으로 설치할 수 없어요. 에이전트에게 서버 없이 혼자 작동하도록 만들어 달라고 하세요.",
+    "installedAppNeedsServer": "이 페이지는 이 컴퓨터에서 실행 중인 서버가 필요해서 앱으로 설치할 수 없어요.",
     "installedAppPageLinked": "이 페이지는 폴더 밖에 있는 파일로 연결된 링크라서 설치할 수 없어요. 에이전트에게 페이지 자체를 이 채팅에 저장해 달라고 하세요.",
     "installedAppSavedNotice": "이 컴퓨터에 저장됨 · 매일 백업",
     "installedAppLastBackup": "마지막 백업: {{time}}",

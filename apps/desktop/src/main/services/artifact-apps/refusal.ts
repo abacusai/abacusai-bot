@@ -76,5 +76,9 @@ export const notKeptLine = (refusal: Refusal): string => {
     needs_server: `it needs its server running on this computer (${file})`,
     too_big: "it and the files it uses are over 100 MB (or 5,000 files)",
   };
+  // Changed since shown is the one the agent settles itself: shown again,
+  // as it now is, it is kept.
+  if (refusal.cause === "changed")
+    return "Not kept as an app: it changed since it was shown. Present it again as it is now.";
   return `Not kept as an app: ${why[refusal.cause]}. Tell the user that in one line, in their language; don't change the page just so it can be kept.`;
 };

@@ -5618,7 +5618,7 @@
     "installedAppMissing": "Faltan los archivos de esta app. Desinstálala y vuelve a instalarla desde su chat.",
     "installedAppOutsideChat": "Esta página no se hizo en este chat, así que no se puede instalar desde aquí. Pide al agente que haga la app en este chat.",
     "installedAppUsesOutside": "Esta página usa {{file}}, que está fuera de su carpeta, así que no se puede instalar. Pide al agente que copie ese archivo junto a la página.",
-    "installedAppNeedsServer": "Esta página necesita un servidor funcionando en este ordenador, así que no se puede instalar como app. Pide al agente que la haga funcionar por sí sola, sin servidor.",
+    "installedAppNeedsServer": "Esta página necesita un servidor funcionando en este ordenador, así que no se puede instalar como app.",
     "installedAppPageLinked": "Esta página es un enlace a un archivo fuera de su carpeta, así que no se puede instalar. Pide al agente que guarde la página en sí en este chat.",
     "installedAppSavedNotice": "Guardado en este ordenador · copia de seguridad diaria",
     "installedAppLastBackup": "Última copia de seguridad: {{time}}",

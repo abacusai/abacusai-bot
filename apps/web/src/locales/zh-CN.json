@@ -5618,7 +5618,7 @@
     "installedAppMissing": "这个应用的文件不见了。请卸载后从它的聊天中重新安装。",
     "installedAppOutsideChat": "此页面不是在这个对话中制作的，因此无法从这里安装。请让代理在这个对话中制作应用。",
     "installedAppUsesOutside": "这个页面用到了它文件夹之外的 {{file}}，所以无法安装。请让智能体把那个文件复制到页面旁边。",
-    "installedAppNeedsServer": "这个页面需要在这台电脑上运行的服务器，所以无法安装为应用。请让智能体把它做成不需要服务器也能单独运行。",
+    "installedAppNeedsServer": "这个页面需要在这台电脑上运行的服务器，所以无法安装为应用。",
     "installedAppPageLinked": "这个页面是指向它文件夹之外某个文件的链接，所以无法安装。请让智能体把页面本身保存在这个聊天里。",
     "installedAppSavedNotice": "已保存在这台电脑上 · 每天备份",
     "installedAppLastBackup": "上次备份：{{time}}",

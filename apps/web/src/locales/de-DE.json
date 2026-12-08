@@ -5618,7 +5618,7 @@
     "installedAppMissing": "Die Dateien dieser App fehlen. Deinstalliere sie und installiere sie erneut aus ihrem Chat.",
     "installedAppOutsideChat": "Diese Seite wurde nicht in diesem Chat erstellt und kann daher hier nicht installiert werden. Bitte den Agenten, die App in diesem Chat zu erstellen.",
     "installedAppUsesOutside": "Diese Seite nutzt {{file}}, das außerhalb ihres Ordners liegt, und kann daher nicht installiert werden. Bitte den Agenten, diese Datei neben die Seite zu kopieren.",
-    "installedAppNeedsServer": "Diese Seite braucht einen Server, der auf diesem Computer läuft, und kann daher nicht als App installiert werden. Bitte den Agenten, sie so zu bauen, dass sie ohne Server funktioniert.",
+    "installedAppNeedsServer": "Diese Seite braucht einen Server, der auf diesem Computer läuft, und kann daher nicht als App installiert werden.",
     "installedAppPageLinked": "Diese Seite ist ein Link auf eine Datei außerhalb ihres Ordners und kann daher nicht installiert werden. Bitte den Agenten, die Seite selbst in diesem Chat zu speichern.",
     "installedAppSavedNotice": "Auf diesem Computer gespeichert · täglich gesichert",
     "installedAppLastBackup": "Letzte Sicherung: {{time}}",
