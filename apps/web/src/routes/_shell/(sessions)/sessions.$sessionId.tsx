@@ -349,7 +349,7 @@ const LiveTasks = ({
 const SessionRoute = () => {
   const { sessionId } = Route.useParams();
   const { transport, chat: runtime } = Route.useRouteContext();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useAppNavigate();
   const collections = useCollections();
   const observedRow = useSession(sessionId);
@@ -772,6 +772,22 @@ const SessionRoute = () => {
                   });
                 },
               },
+              // Desktop only: main checks the chat and the key (next-message.ts).
+              // English only for now: no request in another language.
+              ...(IS_ELECTRON &&
+              row.routineId == null &&
+              /^en\b/i.test(i18n.language)
+                ? {
+                    suggestNext: async (turn: { ask: string; reply: string }) =>
+                      (
+                        await transport.client.agent.suggestNext({
+                          workspaceId: row.workspaceId,
+                          sessionId,
+                          ...turn,
+                        })
+                      ).text,
+                  }
+                : {}),
               setMode: async (mode: AgentMode) => {
                 // The server owns `mode`: a db patch would be refused, so tell
                 // the agent and let its state echo come back through the row.

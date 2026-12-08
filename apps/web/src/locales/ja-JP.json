@@ -3280,6 +3280,7 @@
       "attachFolder": "Folder",
       "busyBot": "Add to the queue, or stop",
       "busySession": "Steer the run, or queue the next step",
+      "suggestion": "{{text}} · Tab で入力",
       "channelBot": "This chat lives in your messaging app. Reply there.",
       "dictate": "Dictate",
       "files": "Files",

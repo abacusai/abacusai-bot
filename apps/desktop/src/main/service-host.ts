@@ -599,6 +599,7 @@ import { MessagingGatewayService } from "./services/messaging/messaging-gateway-
 import {
   accountMovedPlan,
   accountPlan,
+  abacusFreeModelIds,
   cachedAbacusAccount,
   creditSnapshot,
   fetchAbacusAccount,
@@ -654,6 +655,10 @@ import {
   resolveBackend,
 } from "./services/providers/exec-backend-service";
 import { listAvailableModels, modelForTier } from "./services/providers/models";
+import {
+  nextMessageModel,
+  suggestNextMessage,
+} from "./services/providers/next-message";
 import { nextStepOn } from "./services/providers/next-step";
 import {
   resumeCardAfterTurn,
@@ -6586,6 +6591,39 @@ export class ServiceHost {
       console.error("[environment-notice] failed to list connectors:", err);
       return [];
     }
+  }
+
+  /**
+   * The chat box's guess at the user's next message: only their own chat in
+   * the app (isPlainAppChat: no bot, routine, lane, chat app or hosted run),
+   * only on the Abacus key.
+   */
+  async suggestNextMessage(request: {
+    sessionId: string;
+    ask: string;
+    reply: string;
+  }): Promise<string | null> {
+    if (!this.isPlainAppChat(request.sessionId)) return null;
+    // No model of its own: the app's default, else the plan's (Abacus).
+    const model =
+      this.agentSessionManagerService.get(request.sessionId)?.model ??
+      readSettings().defaultModel ??
+      OPENLLM_ID;
+    if (!(model.startsWith("abacus/") || model === OPENLLM_ID)) return null;
+    // A free plan's guess spends no credits: a model its catalog marks free.
+    const guess = nextMessageModel(
+      abacusPlanTier(cachedAbacusAccount()),
+      abacusFreeModelIds()
+    );
+    if (guess == null) return null;
+    // A call that shows nothing still cost one: counted beside those shown.
+    return suggestNextMessage(
+      request,
+      credentialFor("ABACUS_API_KEY"),
+      fetch,
+      guess,
+      (why) => reportFunnelStep("suggest_shown", why)
+    );
   }
 
   setAgentMode(request: AgentSetModeRequest): void {

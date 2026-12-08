@@ -3324,6 +3324,7 @@
       "attachFolder": "Folder",
       "busyBot": "Dodaj do kolejki lub zatrzymaj",
       "busySession": "Pokieruj działaniem lub dodaj kolejny krok do kolejki",
+      "suggestion": "{{text}} · Tab, aby użyć",
       "channelBot": "Ten czat działa w Twojej aplikacji do wiadomości. Odpowiedz tam.",
       "dictate": "Dyktuj",
       "files": "Pliki",

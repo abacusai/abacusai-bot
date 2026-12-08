@@ -45,6 +45,7 @@ import { documentSoundPlayer } from "#renderer/lib/document-sound";
 import { failureText } from "#renderer/lib/error-text";
 import { useMotionPreference } from "#renderer/lib/motion";
 import { useSharedElementName } from "#renderer/lib/navigation/shared-element";
+import { useAppContext } from "#renderer/lib/use-app-context";
 import { useMediaQuery } from "#renderer/lib/use-media-query";
 import type { VoiceState } from "#renderer/lib/voice/operation";
 import { useConnectedDictation } from "#renderer/lib/voice/use-dictation";
@@ -88,6 +89,7 @@ import {
 } from "./attachments";
 import { ModeChip, ModelChip, type ModelChipHandle } from "./chips";
 import { composerCommands } from "./commands";
+import { useNextSuggestion } from "./next-suggestion";
 import { OtherProviderNotice } from "./other-provider-notice";
 import { setQueueEditing } from "./queue-editing";
 import { TopModelHint } from "./top-model-hint";
@@ -746,6 +748,33 @@ export const ThreadComposer = () => {
   );
   const field = useRef<HTMLTextAreaElement>(null);
   const submitting = useRef(false);
+  const { transport } = useAppContext();
+  // Offline, typing still works: what is sent waits for the connection.
+  const offline = useConnectivity().state === "offline";
+  const suggestion = useNextSuggestion({
+    session,
+    threadId,
+    suggest: config.suggestNext,
+    // A queued message starts the next turn at once. (Busy can lag the
+    // run's end, so it only hides it.)
+    blocked: queue.length > 0 || offline || config.readOnly != null || gone,
+  });
+  const suggesting =
+    suggestion.text != null &&
+    draft.text === "" &&
+    draft.attachments.length === 0 &&
+    draft.replyTo == null &&
+    !busy &&
+    !offline;
+  // Counted once, when it is on screen.
+  const counted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!suggesting || suggestion.key === counted.current) return;
+    counted.current = suggestion.key;
+    void transport.client.system
+      .funnelStep({ step: "suggest_shown" })
+      .catch(() => undefined);
+  }, [suggesting, suggestion.key, transport]);
   useEffect(() => {
     const saved = draftStore.state[threadId];
     if (field.current && saved) {
@@ -992,6 +1021,34 @@ export const ThreadComposer = () => {
     }
     if (event.nativeEvent.isComposing) return;
     const mod = event.metaKey || event.ctrlKey;
+    if (suggesting && suggestion.text != null) {
+      const tab =
+        event.key === "Tab" && !event.shiftKey && !mod && !event.altKey;
+      const arrow =
+        event.key === "ArrowRight" && !event.shiftKey && !mod && !event.altKey;
+      if (tab || arrow) {
+        event.preventDefault();
+        const text = suggestion.text;
+        setText(text, text.length);
+        suggestion.clear();
+        requestAnimationFrame(() =>
+          field.current?.setSelectionRange(text.length, text.length)
+        );
+        void transport.client.system
+          .funnelStep({
+            step: "suggest_accepted",
+            detail: tab ? "tab" : "arrow",
+          })
+          .catch(() => undefined);
+        return;
+      }
+      if (event.key === "Escape") {
+        // Only the suggestion goes: focus and a quoted reply stay.
+        event.preventDefault();
+        suggestion.clear();
+        return;
+      }
+    }
     if (event.key === "Enter" && (mod || !event.shiftKey)) {
       // An open trigger menu with options handles Enter itself (capture
       // listener); one with no options must not turn Enter into a newline.
@@ -1137,8 +1194,6 @@ export const ThreadComposer = () => {
     "composer"
   );
 
-  // Offline, typing still works: what is sent waits for the connection.
-  const offline = useConnectivity().state === "offline";
   if (config.readOnly != null || gone)
     return (
       <div
@@ -1155,13 +1210,15 @@ export const ThreadComposer = () => {
 
   const placeholder = offline
     ? t("chat.composer.offline")
-    : busy
-      ? skin === "bot"
-        ? t("chat.composer.busyBot")
-        : t("chat.composer.busySession")
-      : config.mode === "mini" && !expanded
-        ? t("chat.composer.mini")
-        : config.placeholder;
+    : suggesting
+      ? t("chat.composer.suggestion", { text: suggestion.text })
+      : busy
+        ? skin === "bot"
+          ? t("chat.composer.busyBot")
+          : t("chat.composer.busySession")
+        : config.mode === "mini" && !expanded
+          ? t("chat.composer.mini")
+          : config.placeholder;
 
   const surfaceTransition = composerSurface(pref);
   const childFade = composerChildren(pref);
@@ -1417,6 +1474,8 @@ export const ThreadComposer = () => {
                 rows={1}
                 onChange={(event) => {
                   historyIndex.current = -1;
+                  // Typing replaces the suggestion for good.
+                  if (event.target.value !== "") suggestion.clear();
                   setText(event.target.value, event.target.selectionStart);
                 }}
                 onSelect={(event) => {

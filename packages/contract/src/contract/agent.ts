@@ -46,6 +46,13 @@ const commandEntries = { workspaceId: WorkspaceId, sessionId: SessionId };
 
 export const AgentSessionCommandRequestSchema = v.object(commandEntries);
 
+/** The turn the chat box's next-message guess reads: the user's message and the reply. */
+export const AgentSuggestNextRequestSchema = v.object({
+  ...commandEntries,
+  ask: v.pipe(v.string(), v.maxLength(20_000)),
+  reply: v.pipe(v.string(), v.maxLength(200_000)),
+});
+
 export const AgentActionRequestSchema = v.object({
   ...commandEntries,
   action: v.picklist([
@@ -124,6 +131,13 @@ export const agent = {
     .input(AgentSessionCommandRequestSchema)
     .output(type<AgentSessionSnapshot>()),
   setMode: mutation.input(AgentSetModeRequestSchema).output(type<void>()),
+  /**
+   * One short guess at the user's next message after a reply in their own
+   * chat on the Abacus key, or null (desktop only).
+   */
+  suggestNext: mutation
+    .input(AgentSuggestNextRequestSchema)
+    .output(type<{ text: string | null }>()),
   /**
    * Switches the running agent's model and resolves when it has; the
    * agent's refusal is `CONFLICT {reason: "model-unavailable"}` with its
