@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  awayDividerAt,
+  forgetLeft,
+  noteLeft,
+  peekLeft,
+  sentSince,
+} from "./away";
+
+const u = (id: string) => ({ id, role: "user" });
+const a = (id: string) => ({ id, role: "assistant" });
+
+describe("the New line: what arrived after the user left the chat", () => {
+  it("goes before the first message that came after they left", () => {
+    expect(awayDividerAt([u("1"), a("2"), a("3"), a("4")], "2")).toBe("3");
+  });
+
+  it("marks a reply that came after they sent and switched away", () => {
+    expect(awayDividerAt([u("1"), a("2")], "1")).toBe("2");
+  });
+
+  it("is not drawn when nothing came while they were away", () => {
+    expect(awayDividerAt([u("1"), a("2")], "2")).toBeNull();
+  });
+
+  it("is not drawn when they never left (no mark)", () => {
+    expect(awayDividerAt([u("1"), a("2")], null)).toBeNull();
+  });
+
+  it("marks a send of the user's that went out while they were away", () => {
+    expect(awayDividerAt([a("1"), u("2"), a("3")], "1")).toBe("2");
+  });
+
+  it("is not drawn when the mark is no longer loaded", () => {
+    expect(awayDividerAt([a("5"), a("6")], "1")).toBeNull();
+  });
+});
+
+describe("the mark", () => {
+  it("is read by the visit that comes back, then forgotten", () => {
+    noteLeft("t1", "m9");
+    expect(peekLeft("t1")).toBe("m9");
+    forgetLeft("t1");
+    expect(peekLeft("t1")).toBeNull();
+  });
+
+  it("keeps the latest leave, and nothing for an empty chat", () => {
+    noteLeft("t2", "m1");
+    noteLeft("t2", "m4");
+    noteLeft("t3", null);
+    expect(peekLeft("t2")).toBe("m4");
+    expect(peekLeft("t3")).toBeNull();
+  });
+});
+
+describe("the New line goes when the user sends, and only then", () => {
+  const settled = [u("m1"), a("m2"), a("m3")];
+
+  it("stays while only replies come after the visit settled", () => {
+    expect(sentSince([...settled, a("m4")], "m3")).toBe(false);
+  });
+
+  it("goes once the user sends", () => {
+    expect(sentSince([...settled, u("m4")], "m3")).toBe(true);
+  });
+
+  it("stays when older messages are loaded above, the user's among them", () => {
+    // Scrolling up on return: rows come in at the top.
+    expect(sentSince([u("o1"), a("o2"), ...settled], "m3")).toBe(false);
+  });
+
+  it("stays when the oldest are trimmed off the top", () => {
+    // A chat at the cap: retain() drops rows from the top as new ones come.
+    expect(sentSince([a("m3"), a("m4")], "m3")).toBe(false);
+    expect(sentSince([a("m3"), u("m4")], "m3")).toBe(true);
+  });
+
+  it("counts no send before the visit settles", () => {
+    expect(sentSince(settled, null)).toBe(false);
+  });
+});

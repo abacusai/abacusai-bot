@@ -3684,7 +3684,9 @@
       "olderFailed": "Couldn't load earlier messages",
       "retry": "再試行",
       "showEarlier": "Show earlier",
-      "showLater": "Show later"
+      "showLater": "Show later",
+      "away": "新着",
+      "awayLabel": "新着メッセージ"
     },
     "view": {
       "gone": "This conversation no longer exists.",

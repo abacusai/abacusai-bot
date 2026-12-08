@@ -1,0 +1,130 @@
+/**
+ * The "New" line: when the user leaves a chat for another one and the chat
+ * keeps going, what it received meanwhile sits under the line when they come
+ * back (as in Claude Code). Only the primary pane's chat counts as being in
+ * it (lib/navigation/visible-thread.ts); the mark is kept in memory.
+ */
+import { useSelector } from "@tanstack/react-store";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { visibleThreadStore } from "#renderer/lib/navigation/visible-thread";
+
+type Row = { id: string; role: string };
+
+/** The last message each chat showed when the user left it. */
+const leftAt = new Map<string, string>();
+
+export const noteLeft = (threadId: string, lastId: string | null): void => {
+  if (lastId == null) return;
+  leftAt.delete(threadId);
+  leftAt.set(threadId, lastId);
+  if (leftAt.size > 500) leftAt.delete(leftAt.keys().next().value!);
+};
+
+/** The mark left for `threadId`, if the user left it. */
+export const peekLeft = (threadId: string): string | null =>
+  leftAt.get(threadId) ?? null;
+
+/** The visit that came back has read the mark. */
+export const forgetLeft = (threadId: string): void => {
+  leftAt.delete(threadId);
+};
+
+/**
+ * The message the line goes before: the first one after `mark`, whoever sent
+ * it (a queued send that went out while the user was away arrived too). None
+ * when nothing came or the mark is not among the loaded messages.
+ */
+export const awayDividerAt = (
+  messages: readonly Row[],
+  mark: string | null
+): string | null => {
+  if (mark == null) return null;
+  const from = messages.findIndex((message) => message.id === mark);
+  return from < 0 ? null : (messages[from + 1]?.id ?? null);
+};
+
+/**
+ * Whether the user sent something after `settled`, the last message when the
+ * visit's line was placed. By id, not by count: older messages loaded above
+ * (scrolling up on return) or trimmed off the top must not move it. Gone from
+ * the list, 300 messages came since: the line's own message is gone too.
+ */
+export const sentSince = (
+  messages: readonly Row[],
+  settled: string | null
+): boolean => {
+  if (settled == null) return false;
+  const from = messages.findIndex((message) => message.id === settled);
+  return (
+    from < 0 ||
+    messages.slice(from + 1).some((message) => message.role === "user")
+  );
+};
+
+type Visit = {
+  shown: boolean;
+  mark: string | null;
+  /** Worked out once, from what had arrived when the visit began. */
+  at: string | null;
+  /** The last message then; later ones came while watching. */
+  settled: string | null;
+};
+
+/**
+ * The line for this chat. Leaving it (another chat opens in the main pane,
+ * or this view goes) notes its last message; coming back works out the line
+ * once for the visit. `at` stays for the visit (the transcript splits its
+ * rows there); `drawn` turns off once the user sends a message.
+ */
+export const useAwayDivider = (
+  threadId: string,
+  messages: readonly Row[],
+  enabled: boolean
+): { at: string | null; drawn: boolean } => {
+  const shown = useSelector(
+    visibleThreadStore,
+    (current) => enabled && current === threadId
+  );
+  const last = messages.at(-1)?.id ?? null;
+  const lastRef = useRef(last);
+  useLayoutEffect(() => {
+    lastRef.current = last;
+  }, [last]);
+  // Derived when `shown` turns on and when the mark's message is loaded, not
+  // set from an effect; content arriving while the user watches never moves
+  // or adds the line.
+  const [visit, setVisit] = useState<Visit>({
+    shown: false,
+    mark: null,
+    at: null,
+    settled: null,
+  });
+  if (visit.shown !== shown)
+    setVisit({
+      shown,
+      mark: shown ? peekLeft(threadId) : null,
+      at: null,
+      settled: null,
+    });
+  else if (
+    shown &&
+    visit.settled == null &&
+    visit.mark != null &&
+    messages.some((message) => message.id === visit.mark)
+  )
+    setVisit({
+      ...visit,
+      at: awayDividerAt(messages, visit.mark),
+      settled: messages.at(-1)?.id ?? null,
+    });
+  useEffect(() => {
+    if (!shown) return;
+    forgetLeft(threadId);
+    return () => noteLeft(threadId, lastRef.current);
+  }, [shown, threadId]);
+  return {
+    at: visit.at,
+    drawn: visit.at != null && !sentSince(messages, visit.settled),
+  };
+};

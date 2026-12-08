@@ -3684,7 +3684,9 @@
       "olderFailed": "Kan eerdere berichten niet laden",
       "retry": "Opnieuw",
       "showEarlier": "Eerdere tonen",
-      "showLater": "Latere tonen"
+      "showLater": "Latere tonen",
+      "away": "Nieuw",
+      "awayLabel": "Nieuwe berichten"
     },
     "view": {
       "gone": "Dit gesprek bestaat niet meer.",

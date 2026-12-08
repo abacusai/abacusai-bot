@@ -3684,7 +3684,9 @@
       "olderFailed": "Couldn't load earlier messages",
       "retry": "재시도",
       "showEarlier": "Show earlier",
-      "showLater": "Show later"
+      "showLater": "Show later",
+      "away": "새 항목",
+      "awayLabel": "새 메시지"
     },
     "view": {
       "gone": "This conversation no longer exists.",
