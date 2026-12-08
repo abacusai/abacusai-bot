@@ -280,7 +280,7 @@ export const ActivityTab = ({
           })}
         </Section>
       ) : null}
-      {/* Slot: the context row (how full this chat is) goes here once it ships. */}
+      {/* Slot: the context row (how full this chat is) goes here once the ring ships; shown always, as the ring is, from 0%. */}
       {codeProject ? (
         <Section title={t("sessions.activity.code")}>
           <Row>
