@@ -1667,6 +1667,13 @@ export class ServiceHost {
       !this.isBotAskSession(sessionId),
     workspacePath: (sessionId) => this.sessionDirectory(sessionId),
     turnOpen: (sessionId) => this.turnLedger.isOpen(sessionId),
+    jobState: (sessionId, job) => {
+      const task = this.aguiRelay
+        .backgroundTasks(sessionId)
+        .find((each) => each.id === job);
+      if (task == null) return null;
+      return task.serves != null ? "serving" : "running";
+    },
     tellInChat: (sessionId) =>
       this.messagingGatewayService.tellSuccessPitch(sessionId),
     funnel: (step, detail) => reportFunnelStep(step, detail),
@@ -4066,9 +4073,17 @@ export class ServiceHost {
     },
     emitAgui: (_workspaceId, sessionId, event, origin) => {
       this.aguiRelay.ingest(sessionId, event, origin);
+      // A server the last turn started may say where it listens only now.
+      if (
+        (event as { type?: unknown; name?: unknown }).type === "CUSTOM" &&
+        (event as { name?: unknown }).name === "background.tasks"
+      )
+        void this.successPitch.serversChanged(sessionId).catch(() => undefined);
     },
     emitAguiExit: (_workspaceId, sessionId, exit) => {
       this.aguiRelay.runtimeExited(sessionId, exit);
+      // Its job ids start over (bg-1 again): nothing it ran is waited on.
+      this.successPitch.forgetJobs(sessionId);
       // An exit nobody asked for (a crash), not a quit: the chat shows it,
       // the board logs it; the next turn clears it.
       if (

@@ -47,6 +47,7 @@ export const backgroundTasks = (): BackgroundTask[] => [
         lastOutputAt: job.lastOutputAt,
         lastLine: short(lastLine(tail)),
         progress: progressOf(tail),
+        serves: job.serves,
       };
     }),
   ...listServed().map((served): BackgroundTask => ({
