@@ -51,6 +51,8 @@ export interface BackgroundExit {
   code: number | null;
   /** Set when the job was stopped by us rather than finishing on its own. */
   killed: boolean;
+  /** Set when the person stopped it (the chat's panel), not the agent. */
+  byUser?: boolean;
   /** Set when the deadline its caller asked for ran out. */
   timedOut?: boolean;
 }
@@ -255,12 +257,19 @@ export function getBackgroundJob(id: string): BackgroundJob | undefined {
 }
 
 /** True when the job existed and was still running. */
-export function killBackgroundJob(id: string): boolean {
+export function killBackgroundJob(
+  id: string,
+  by: "agent" | "user" = "agent"
+): boolean {
   const job = jobs.get(id);
 
   if (job == null || job.exit != null) return false;
 
-  job.exit = { code: null, killed: true };
+  job.exit = {
+    code: null,
+    killed: true,
+    ...(by === "user" ? { byUser: true } : {}),
+  };
   job.endedAt = Date.now();
   job.controller.abort();
   notifyBackgroundActivity();

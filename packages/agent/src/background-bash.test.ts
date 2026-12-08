@@ -28,6 +28,7 @@ import {
   onBackgroundReport,
   type BackgroundReport,
 } from "./background-processes.js";
+import { stopBackgroundTask } from "./background-tasks.js";
 import { default as backgroundExtension } from "./extensions/background.js";
 
 const operations = createLocalBashOperations();
@@ -301,6 +302,25 @@ describe("being told it finished", () => {
 
     expect(String(pi.messages[0]?.content)).toContain("failed (exit 2)");
     expect(String(pi.messages[0]?.content)).toContain("nope");
+  });
+
+  it("tells the agent of a job the person stopped from the panel", async () => {
+    const pi = withExtension();
+    const { tool } = bashTool();
+    const reports: BackgroundReport[] = [];
+    const stop = onBackgroundReport((report) => reports.push(report));
+
+    await run(tool, { command: "sleep 30", background: true });
+    expect(stopBackgroundTask("bg-1")).toBe(true);
+    await waitFor(() => pi.messages.length > 0);
+    stop();
+
+    expect(String(pi.messages[0]?.content)).toBe(
+      "Background command bg-1 was stopped by the user: sleep 30"
+    );
+    expect(pi.messages[0]?.options).toBeUndefined();
+    // They pressed Stop: no notice back to them.
+    expect(reports).toEqual([]);
   });
 
   it("stays quiet about a job the agent killed on purpose", async () => {

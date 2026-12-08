@@ -28,7 +28,7 @@ const servedTaskId = (port: number): string => `serve:${port}`;
 
 /** Stop one task by its id. True when it was running and now is not. */
 export const stopBackgroundTask = (id: string): boolean => {
-  if (killBackgroundJob(id)) return true;
+  if (killBackgroundJob(id, "user")) return true;
   const served = listServed().find((entry) => servedTaskId(entry.port) === id);
   if (served == null || !stopDirectory(served.directory)) return false;
   notifyBackgroundActivity();
