@@ -89,7 +89,7 @@ import {
 } from "./attachments";
 import { ModeChip, ModelChip, type ModelChipHandle } from "./chips";
 import { composerCommands } from "./commands";
-import { useNextSuggestion } from "./next-suggestion";
+import { firstShown, useNextSuggestion } from "./next-suggestion";
 import { OtherProviderNotice } from "./other-provider-notice";
 import { setQueueEditing } from "./queue-editing";
 import { TopModelHint } from "./top-model-hint";
@@ -766,11 +766,10 @@ export const ThreadComposer = () => {
     draft.replyTo == null &&
     !busy &&
     !offline;
-  // Counted once, when it is on screen.
-  const counted = useRef<string | null>(null);
+  // Counted once, when it is first on screen (not again on a chat's return).
   useEffect(() => {
-    if (!suggesting || suggestion.key === counted.current) return;
-    counted.current = suggestion.key;
+    if (!suggesting || suggestion.key == null || !firstShown(suggestion.key))
+      return;
     void transport.client.system
       .funnelStep({ step: "suggest_shown" })
       .catch(() => undefined);
