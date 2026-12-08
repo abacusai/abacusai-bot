@@ -5502,17 +5502,11 @@
     "title_other": "{{count}} tasks are still running",
     "body_one": "If you quit now, it stops and the work it hasn't finished is lost.",
     "body_other": "If you quit now, they stop and the work they haven't finished is lost.",
-    "wait_one": "Wait for it to finish",
-    "wait_other": "Wait for them to finish",
     "quitAnyway": "Quit anyway",
     "cancel": "Cancel",
     "unnamed": "Untitled chat",
     "more_one": "and {{count}} more",
-    "more_other": "and {{count}} more",
-    "waitingOne": "The app will quit when “{{name}}” finishes.",
-    "waitingMany_one": "The app will quit when {{count}} tasks finish.",
-    "waitingMany_other": "The app will quit when {{count}} tasks finish.",
-    "dontQuit": "Don't quit"
+    "more_other": "and {{count}} more"
   },
   "native": {
     "aboutApp": "About {{app}}",
@@ -5545,8 +5539,7 @@
     "credits": "Open source under the MIT License",
     "quitGuardTitleOne": "Your task is still running",
     "quitGuardTitleMany": "Some tasks are still running",
-    "quitGuardDetail": "If you quit now, the work that hasn't finished is lost. If you wait, the app quits by itself when the work is done.",
-    "quitGuardWait": "Wait for it to finish",
+    "quitGuardDetail": "If you quit now, the work that hasn't finished is lost.",
     "quitGuardQuitAnyway": "Quit anyway",
     "quitGuardCancel": "Cancel",
     "quitGuardUnnamed": "Untitled chat",

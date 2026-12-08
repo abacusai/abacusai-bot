@@ -2,8 +2,8 @@
  * The one place a quit the user asks for meets running work. Each way the
  * user quits (closing the window on Windows/Linux, Quit in the menu or its
  * shortcut, the app's own Restart) calls `request()`: with work running the
- * user chooses Wait (the app quits by itself once the work is done), Quit
- * anyway, or neither; idle, the app quits at once.
+ * user chooses Quit anyway or Cancel (and the app quits by itself if the
+ * work ends while the question is open); idle, the app quits at once.
  *
  * Any other quit that reaches `before-quit` while work runs meets the same
  * question (`holdQuit()`) on Windows and Linux, with the main window up. On
@@ -40,7 +40,7 @@ export interface QuitGuardDeps {
   log(line: string): void;
   /** How long the window has to answer `shown`. */
   shownTimeoutMs?: number;
-  /** How often an open question or a wait looks at the work again. */
+  /** How often an open question looks at the work again. */
   pollMs?: number;
 }
 
@@ -58,7 +58,7 @@ export interface QuitGuard {
   allow(reason: string): void;
   /** A quit let through was called off (a relaunch stopped it): the next one asks again. */
   calledOff(): void;
-  /** A quit is underway (`before-quit`): drop any question or wait. */
+  /** A quit is underway (`before-quit`): drop any open question. */
   quitStarted(): void;
   /** The OS is going down: from now on every request quits at once. */
   release(reason: string): void;
@@ -88,7 +88,6 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
   let question = 0;
   let shownTimer: ReturnType<typeof setTimeout> | null = null;
   let poll: ReturnType<typeof setInterval> | null = null;
-  let waitStartedAt = 0;
 
   const set = (next: QuitGuardState): void => {
     current = next;
@@ -112,30 +111,25 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
   const release = (reason: string): void => {
     if (released) return;
     released = true;
-    // A quit held under the question (or a wait) goes through now: the OS
+    // A quit held under the question goes through now: the OS
     // going down must not find the app still up.
     const held = current.phase !== "idle";
     settle(`released: ${reason}`);
     if (held) quit();
   };
 
-  /** The work ended under an open question or a wait: quit as asked. */
+  /** The work ended under an open question: quit as asked. */
   const watch = (): void => {
     if (poll != null) clearInterval(poll);
     poll = setInterval(() => {
       if (current.phase === "idle") return;
       const work = deps.work();
       if (work.length === 0) {
-        const seconds = Math.round((Date.now() - waitStartedAt) / 1000);
-        settle(
-          current.phase === "waiting"
-            ? `the work finished after a ${seconds}s wait; quitting`
-            : "the work finished while the question was open; quitting"
-        );
+        settle("the work finished while the question was open; quitting");
         quit();
         return;
       }
-      if (!sameWork(work, current.work)) set({ phase: current.phase, work });
+      if (!sameWork(work, current.work)) set({ phase: "asking", work });
     }, pollMs);
     poll.unref?.();
   };
@@ -172,23 +166,13 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
       }
       return;
     }
-    // Only an open question takes Wait or Quit anyway; cancel ends either.
-    if (
-      current.phase === "idle" ||
-      (choice !== "cancel" && current.phase !== "asking")
-    )
-      return;
+    // Only an open question takes an answer.
+    if (current.phase !== "asking") return;
     question++;
     deps.log(`[quit-guard] answer: ${choice}`);
     if (choice === "quit") {
       settle("quitting anyway");
       quit();
-      return;
-    }
-    if (choice === "wait") {
-      waitStartedAt = Date.now();
-      set({ phase: "waiting", work: current.work });
-      watch();
       return;
     }
     stopTimers();
@@ -207,7 +191,6 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
         quit();
         return;
       }
-      // A quit during a wait asks again: the user may now want Quit anyway.
       ask(work);
     },
     wouldAsk: () => !released && deps.work().length > 0,

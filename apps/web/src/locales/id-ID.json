@@ -5502,17 +5502,11 @@
     "title_other": "{{count}} tugas masih berjalan",
     "body_one": "Jika Anda keluar sekarang, tugas ini berhenti dan pekerjaan yang belum selesai akan hilang.",
     "body_other": "Jika Anda keluar sekarang, tugas-tugas ini berhenti dan pekerjaan yang belum selesai akan hilang.",
-    "wait_one": "Tunggu sampai selesai",
-    "wait_other": "Tunggu sampai selesai",
     "quitAnyway": "Tetap keluar",
     "cancel": "Batal",
     "unnamed": "Obrolan tanpa judul",
     "more_one": "dan {{count}} lainnya",
-    "more_other": "dan {{count}} lainnya",
-    "waitingOne": "Aplikasi akan keluar setelah “{{name}}” selesai.",
-    "waitingMany_one": "Aplikasi akan keluar setelah {{count}} tugas selesai.",
-    "waitingMany_other": "Aplikasi akan keluar setelah {{count}} tugas selesai.",
-    "dontQuit": "Jangan keluar"
+    "more_other": "dan {{count}} lainnya"
   },
   "native": {
     "aboutApp": "Tentang {{app}}",
@@ -5545,8 +5539,7 @@
     "credits": "Sumber terbuka di bawah Lisensi MIT",
     "quitGuardTitleOne": "Tugas Anda masih berjalan",
     "quitGuardTitleMany": "Beberapa tugas masih berjalan",
-    "quitGuardDetail": "Jika Anda keluar sekarang, pekerjaan yang belum selesai akan hilang. Jika Anda menunggu, aplikasi akan keluar sendiri setelah pekerjaan selesai.",
-    "quitGuardWait": "Tunggu sampai selesai",
+    "quitGuardDetail": "Jika Anda keluar sekarang, pekerjaan yang belum selesai akan hilang.",
     "quitGuardQuitAnyway": "Tetap keluar",
     "quitGuardCancel": "Batal",
     "quitGuardUnnamed": "Obrolan tanpa judul",
