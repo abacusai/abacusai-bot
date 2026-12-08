@@ -940,6 +940,41 @@ describe("walkPage for an installed app (not strict)", () => {
     ).toEqual(["bg.jpg", "index.html", "logo.png", "style.css"]);
   });
 
+  it("reads '/x' as the app serves it (the page's folder) and skips links that only lead somewhere", async () => {
+    const root = tree({
+      "index.html": [
+        '<link rel="icon" href="/favicon.ico">',
+        '<link rel="stylesheet" href="/game.css">',
+        '<script src="/game.js"></script>',
+        '<a href="/">Home</a><a href="/scores.html">x</a>',
+        '<a href="../index.html">Back</a><a href="../../menu.html">Menu</a>',
+        '<link rel="canonical" href="../site/index.html">',
+      ].join(""),
+      "game.css": "body { background: url(/bg.png) }",
+      "bg.png": "png",
+      "game.js": "1",
+    });
+    const walked = await walk(root);
+    expect(
+      "walked" in walked && walked.walked.files.map((f) => f.relative).sort()
+    ).toEqual(["bg.png", "game.css", "game.js", "index.html"]);
+  });
+
+  it("still stops at what the page shows from outside its folder", async () => {
+    for (const html of [
+      // The same address as an icon or a link and as a picture: a picture.
+      '<link rel="icon" href="../logo.png"><img src="../logo.png">',
+      '<a href="../pic.jpg"><img src="../pic.jpg"></a>',
+      '<img src="../logo.png">',
+      '<script src="../../lib.js"></script>',
+      '<link rel="stylesheet" href="../theme.css">',
+      '<link rel="preload" as="font" href="../font.woff2">',
+    ]) {
+      const root = tree({ "index.html": html });
+      expect(await walk(root)).toMatchObject({ problem: { kind: "outside" } });
+    }
+  });
+
   it("stops at a file outside the page's folder", async () => {
     const root = tree({ "index.html": '<img src="../secret.png">' });
     fs.writeFileSync(path.join(root, "secret.png"), "png");

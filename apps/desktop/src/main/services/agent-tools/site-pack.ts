@@ -278,13 +278,23 @@ export const htmlReferences = (
   stylesheets: string[];
   /** The page's own <script> blocks, for scriptReferences. */
   scripts: string[];
+  /**
+   * Refs that only lead somewhere (an <a> or <area> href, a <link> that is
+   * not a stylesheet or preload: an icon, a canonical URL): the page shows
+   * without them. Also in `refs`.
+   */
+  navigation: string[];
 } => {
   const text = withoutComments(html);
   const refs: string[] = [];
   const stylesheets: string[] = [];
+  const navigation: string[] = [];
+  /** Refs the page shows with somewhere (an <img>, a <script>, a stylesheet). */
+  const used = new Set<string>();
   let base = false;
   for (const tag of text.matchAll(ATTRIBUTE)) {
     if (/^<base[\s/>]/i.test(tag[0])) base = true;
+    const start = refs.length;
     const values = new Map<string, string>();
     for (const attribute of (tag[1] ?? "").matchAll(NAMED)) {
       const key = (attribute[1] ?? "").toLowerCase();
@@ -296,6 +306,20 @@ export const htmlReferences = (
       else if (SRCSET_ATTRIBUTES.has(key)) refs.push(...srcsetUrls(value));
       else if (key === "style") refs.push(...cssReferences(value));
     }
+    const shown = (from: number) => {
+      for (const ref of refs.slice(from)) used.add(ref);
+    };
+    const href = values.get("href");
+    if (
+      href != null &&
+      (/^<(?:a|area)[\s/>]/i.test(tag[0]) ||
+        (/^<link[\s/>]/i.test(tag[0]) &&
+          !/(?:^|\s)(?:stylesheet|preload|modulepreload)(?:\s|$)/i.test(
+            values.get("rel") ?? ""
+          )))
+    )
+      navigation.push(href);
+    else shown(start);
     if (
       /^<link[\s/>]/i.test(tag[0]) &&
       /(?:^|\s)stylesheet(?:\s|$)/i.test(values.get("rel") ?? "") &&
@@ -315,6 +339,9 @@ export const htmlReferences = (
     base,
     stylesheets,
     scripts,
+    // A link that also points at something the page shows ("<a href=x><img
+    // src=x>") is that thing, not only a way somewhere.
+    navigation: navigation.filter((ref) => !used.has(ref)),
   };
 };
 
@@ -411,7 +438,16 @@ export const chatWrites = (
   messages: readonly UIMessage[],
   cwd: string,
   p: typeof path.posix = path
-): string[] => {
+): string[] => [
+  ...new Set(chatWriteCalls(messages, cwd, p).map((call) => call.file)),
+];
+
+/** Each write a chat's file tools made, in order: the file and the tool ("write", "edit"). */
+export const chatWriteCalls = (
+  messages: readonly UIMessage[],
+  cwd: string,
+  p: typeof path.posix = path
+): { file: string; tool: string }[] => {
   type Part = {
     type: string;
     id?: string;
@@ -433,7 +469,7 @@ export const chatWrites = (
         : []
     )
   );
-  const out = new Set<string>();
+  const out: { file: string; tool: string }[] = [];
   for (const part of parts) {
     if (part.type !== "tool-call" || !WRITE_TOOLS.has(part.name ?? ""))
       continue;
@@ -451,9 +487,9 @@ export const chatWrites = (
     }
     const file = args.path ?? args.file_path;
     if (typeof file === "string" && file.trim().length > 0)
-      out.add(p.resolve(cwd, file.trim()));
+      out.push({ file: p.resolve(cwd, file.trim()), tool: part.name! });
   }
-  return [...out];
+  return out;
 };
 
 /** Why one page could not go alone, and the file, as the page spells it. */
@@ -555,7 +591,8 @@ export const walkPage = async (
     return problem(pageFile as PageProblem["kind"], own);
   seen.add(own);
   const html = await fs.readFile(pageFile, "utf8");
-  const { refs, base, stylesheets, scripts } = htmlReferences(html);
+  const { refs, base, stylesheets, scripts, navigation } = htmlReferences(html);
+  const leadsOnly = new Set(navigation);
   if (base && strict) return problem("not-sent", own);
   const css = new Set(
     stylesheets.flatMap((ref) => {
@@ -582,10 +619,22 @@ export const walkPage = async (
   };
   for (let next = take(); next != null; next = take()) {
     signal.throwIfAborted();
-    const reference = pageReference(next.ref, next.from);
+    // An app serves the page's folder as its root: there "/style.css" is
+    // the folder's own style.css (not strict; a zip keeps it as written).
+    const rooted =
+      !strict && /^\/(?!\/)/.test(next.ref.trim())
+        ? next.ref.trim().replace(/^\/+/, "")
+        : null;
+    const reference =
+      rooted != null
+        ? pageReference(rooted, "")
+        : pageReference(next.ref, next.from);
     if (reference.kind === "skip") continue;
     if (reference.kind === "outside") {
-      if (next.guess) continue;
+      // A link that only leads somewhere (home, another site, an icon) is
+      // not part of the app: an app skips it; only what the page shows with
+      // (a picture, a script, a stylesheet, a font) stops it.
+      if (next.guess || (!strict && leadsOnly.has(next.ref))) continue;
       return problem("outside", next.ref.trim());
     }
     if (reference.path === own) continue;
