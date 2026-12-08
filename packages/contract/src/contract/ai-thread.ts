@@ -217,6 +217,10 @@ export const contextTokensOf = (metadata: unknown): number | undefined => {
       | undefined
   )?.abacus?.turnUsage;
   if (usage == null) return undefined;
+  // The agent's own figure (after any summary at the turn's end) comes first.
+  const figure = (usage as { contextTokens?: unknown }).contextTokens;
+  if (typeof figure === "number" && Number.isFinite(figure) && figure > 0)
+    return figure;
   const parts = [usage.input, usage.cacheRead, usage.cacheWrite].map((part) =>
     typeof part === "number" && Number.isFinite(part) && part > 0 ? part : 0
   );

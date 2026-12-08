@@ -90,6 +90,7 @@ import {
   SPEND_LIMIT_ACTION,
   laneOfModel,
   paysNothing,
+  requestTokens,
   SpendGovernor,
   spendLimitNotice,
   spendStopReason,
@@ -2937,6 +2938,9 @@ export class AbacusBotSession {
                 ...(contextCap != null
                   ? { contextCap, contextModel: this.currentModelReference() }
                   : {}),
+                ...(this.contextFigure != null
+                  ? { contextTokens: this.contextFigure }
+                  : {}),
                 ...(waited > 0 ? { networkWaitMs: waited } : {}),
                 ...(abacusWaited > 0 ? { abacusWaitMs: abacusWaited } : {}),
               },
@@ -3401,7 +3405,12 @@ export class AbacusBotSession {
           ? null
           : {
               ok: true,
-              ...contextBreakdown(this.session, cap, this.promptPersonal),
+              ...contextBreakdown(
+                this.session,
+                cap,
+                this.promptPersonal,
+                this.governor.chatSize(this.session)
+              ),
             };
       }
     );
@@ -3409,18 +3418,15 @@ export class AbacusBotSession {
 
   /** The chat's size at this request's end, from the provider's own count: the ring mid-reply. */
   private reportContextUsed(message: unknown): void {
-    const usage = (message as { usage?: Record<string, unknown> }).usage;
-    if (usage == null) return;
-    const tokens = (["input", "cacheRead", "cacheWrite"] as const).reduce(
-      (sum, field) => {
-        const value = usage[field];
-        return typeof value === "number" && Number.isFinite(value) && value > 0
-          ? sum + value
-          : sum;
-      },
-      0
-    );
+    this.reportContext(requestTokens(message, this.session?.messages ?? []));
+  }
+
+  /** The ring's figure: the chat's size against where it is summarised now. */
+  private contextFigure: number | null = null;
+
+  private reportContext(tokens: number): void {
     if (tokens <= 0) return;
+    this.contextFigure = tokens;
     const cap = this.contextCap();
     this.emitAgentEvent({
       type: "context_used",
@@ -3442,6 +3448,7 @@ export class AbacusBotSession {
   /** Start a fresh conversation, discarding the transcript but keeping the process. */
   async resetConversation(): Promise<void> {
     this.interrupted = true;
+    this.contextFigure = null;
     this.networkWait.cancel();
     this.busyWait.cancel();
     this.verifyLoop.cancel();
@@ -3516,8 +3523,9 @@ export class AbacusBotSession {
       (event as { result?: unknown }).result != null
     ) {
       this.governor.noteCompacted((event as { reason?: string }).reason);
-      // The ring measures again, even when the turn already reported its size.
-      this.emitAgentEvent({ type: "context_summarised", at: Date.now() });
+      // Shorter now: no request has counted it yet, so its size is estimated.
+      if (this.session != null)
+        this.reportContext(this.governor.chatSize(this.session));
     }
 
     switch (event.type) {
@@ -4653,6 +4661,9 @@ export class AbacusBotSession {
     if (event.type === "error" && meta?.origin !== "startup")
       this.ownedTurn?.noteError(event.error);
     this.options.emit({ type: "event", event });
+    // Another model sets another point: the same chat is a different share.
+    if (event.type === "model_changed" && this.contextFigure != null)
+      this.reportContext(this.contextFigure);
   }
 
   /** The desktop's answer to a `host_service_request`. */
@@ -4748,7 +4759,7 @@ const COMPACTION_CONTINUATION_TYPE = "abacusai-bot:context-compaction";
  * an unexplained gap reads as work undone.
  */
 const COMPACTION_CONTINUATION_PROMPT =
-  "The conversation was too long for your context window, so the history above was summarized to fit. Continue the task from it. Do not restart it or repeat work that already completed, but read again any file the summary says is no longer in view.";
+  "The conversation was too long for your context window, so the history above was summarized to fit. Continue the task from it. Do not restart it or repeat work that already completed.";
 
 /** Marks an OpenLLM model switch in the session log as ours. */
 /**

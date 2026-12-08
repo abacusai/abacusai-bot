@@ -155,9 +155,7 @@ export function droppedReadsNote(dropped: {
   return (
     "## No longer in view\n" +
     `Earlier in this turn you read these, and their full contents were dropped to make room: ${what}. ` +
-    "The summary above holds only what it says about them. If the answer needs a detail from them " +
-    "that the summary does not state, look it up again before answering (search the file for it rather " +
-    "than reading it whole); never guess it."
+    "The summary above holds only what it says about them."
   );
 }
 

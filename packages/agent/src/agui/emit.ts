@@ -218,7 +218,6 @@ export class AguiEmitter {
         // Another conversation (a reset): the last one's size is not its.
         if (event.agentSessionId !== this.state.agentSessionId) {
           delete this.state.context;
-          delete this.state.summarisedAt;
         }
         this.state.model = event.model;
         this.state.mode = event.mode as AgentState["mode"];
@@ -566,20 +565,6 @@ export class AguiEmitter {
           { op: "replace", path: "/mode", value: event.mode },
           { op: "replace", path: "/modeSource", value: event.source },
         ]);
-
-      case "context_summarised": {
-        this.state.summarisedAt = event.at;
-        // The size counted before the summary is not the chat's now.
-        const had = this.state.context != null;
-        if (had) this.state.context = null;
-
-        return this.delta([
-          { op: "add", path: "/summarisedAt", value: event.at },
-          ...(had
-            ? [{ op: "replace" as const, path: "/context", value: null }]
-            : []),
-        ]);
-      }
 
       case "context_used": {
         // A housekeeping turn's request is not the chat.

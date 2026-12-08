@@ -8,7 +8,6 @@ import type {
 } from "@abacus-ai/contract/agent-types";
 import { useTranslation } from "react-i18next";
 
-import { setContextMeasure } from "#renderer/lib/context-measure";
 import { dispatchHotkeyAction } from "#renderer/lib/hotkeys";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { platformSystem } from "#renderer/lib/platform-system";
@@ -81,10 +80,9 @@ export const useChatCommands = (
             argument: t("chat.commands.compactArgument"),
             description: t("chat.commands.compact"),
             run: (value: string) =>
-              act("compact", value, () => {
-                showInfo(t("chat.commands.compactDone"));
-                setContextMeasure(target.sessionId, "stale");
-              }),
+              act("compact", value, () =>
+                showInfo(t("chat.commands.compactDone"))
+              ),
           },
           {
             name: "context",

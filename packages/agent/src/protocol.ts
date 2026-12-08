@@ -305,11 +305,6 @@ export type AgentEvent =
       source: "startup" | "user" | "approval" | "bot";
     }
   | {
-      /** A summary replaced older history: the chat is shorter now (epoch ms). */
-      type: "context_summarised";
-      at: number;
-    }
-  | {
       /**
        * How long the chat was at a request's end, as the provider counted it
        * (fresh input, cache reads and writes): the ring's figure mid-reply.

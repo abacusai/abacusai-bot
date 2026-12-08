@@ -35,6 +35,8 @@ export type TurnUsage = {
   contextCap?: number;
   /** The model that cap is for (`provider/id`, as `model_changed` names it). */
   contextModel?: string;
+  /** The chat's size at the turn's end, as the ring shows it (after any summary). */
+  contextTokens?: number;
   /** Time the turn spent waiting for the user's internet; absent when none. */
   networkWaitMs?: number;
   /** Time it waited while the internet worked and Abacus did not answer. */

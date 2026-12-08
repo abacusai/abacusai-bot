@@ -37,9 +37,10 @@ interface TextBlock {
 
 /**
  * The running turn is kept whole while it takes at most this share of the
- * room; less when the provider already refused the request as too long.
+ * room: half leaves the other half for the summary and the reply.
  */
 const KEEP_TURN_SHARE = 0.5;
+/** After the provider refused a request as too long, keep less: our count was already too low once. */
 const KEEP_TURN_SHARE_OVERFLOW = 0.35;
 
 interface Preparation {
@@ -152,14 +153,17 @@ function isTextBlock(block: unknown): block is TextBlock {
   );
 }
 
-/** Of a result in the turn being summarized, the start the summary reads. */
+/**
+ * Of a result in the turn being summarized, the start the summary reads:
+ * about a screen of text, enough to say what the file is without its body.
+ */
 const HEAD_KEEP_CHARS = 1_500;
 
 /**
- * A tool result as the summarizer reads it, so it never reads one as cut
- * off: pi clips each result to 2,000 characters with "[... truncated]", and
- * summaries wrote that files "were not visible". A big result keeps its
- * start (`head`) or becomes one line saying how long it was.
+ * A tool result as the summarizer reads it: pi clips each result to 2,000
+ * characters with "[... truncated]", which reads as the file itself being
+ * cut. A big result keeps its start (`head`) or becomes one line saying how
+ * long it was.
  */
 function shorten(message: unknown, head: boolean): unknown {
   const candidate = message as {

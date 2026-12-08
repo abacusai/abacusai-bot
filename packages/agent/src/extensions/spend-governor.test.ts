@@ -13,6 +13,7 @@ import { setHostSleep } from "../connectivity.js";
 import { hostCreditBalance, setCreditRefresher } from "../credit-balance.js";
 import type { SpendKind, SpendLane } from "../spend-policy.js";
 import {
+  fixedTokens,
   historyTokens,
   replyRoom,
   reserveNoteStands,
@@ -921,6 +922,78 @@ describe("the summary before a send, every time", () => {
     };
     await governor.preflight(session, "ok");
     expect(summaries).toBe(1);
+  });
+
+  it("trusts the provider's last count and estimates only what came after it, in any script", async () => {
+    const prompt = {
+      systemPrompt: "x".repeat(8_000 * 4),
+      agent: { state: { tools: [] } },
+    };
+    const cases: Array<[string, string]> = [
+      ["english", "Please read my notes and reply only with ok. "],
+      ["hindi", "कृपया मेरे नोट्स पढ़ें और केवल ठीक है लिखें। "],
+      ["vietnamese", "Tiệm bánh của chúng tôi mở cửa lúc bảy giờ sáng. "],
+    ];
+    for (const [name, unit] of cases) {
+      const { pi, governor } = governed("attended");
+      const question = { role: "user", content: unit.repeat(400) };
+      const reply = {
+        role: "assistant",
+        content: [{ type: "text", text: "ok" }],
+        // An honest count: fresh input plus what was cached.
+        usage: { input: 3_000, cacheRead: 40_000, cacheWrite: 0 },
+      };
+      const next = { role: "user", content: unit.repeat(200) };
+      const session = { ...prompt, messages: [question, reply] as unknown[] };
+      (governor as unknown as { governed: unknown }).governed = {
+        session: () => session,
+        settings: () => ({ keepRecentTokens: 20_000 }),
+      };
+      await pi.fire("message_end", { message: reply });
+      session.messages.push(next);
+      // The provider's 43k, then the reply and the new message by estimate:
+      // never the whole chat re-estimated by script.
+      expect([name, governor.chatSize(session)]).toEqual([
+        name,
+        43_000 + historyTokens([reply, next]),
+      ]);
+    }
+  });
+
+  it("a count with no fresh input left out the newest message; a missing or tiny count falls back to the estimate", async () => {
+    const prompt = {
+      systemPrompt: "x".repeat(8_000 * 4),
+      agent: { state: { tools: [] } },
+    };
+    const question = { role: "user", content: "कृपया मेरे नोट्स पढ़ें। ".repeat(300) };
+    const at = (usage: Record<string, number> | undefined) => {
+      const { pi, governor } = governed("attended");
+      const reply = {
+        role: "assistant",
+        content: [{ type: "text", text: "ok" }],
+        ...(usage ? { usage } : {}),
+      };
+      const session = { ...prompt, messages: [question, reply] as unknown[] };
+      (governor as unknown as { governed: unknown }).governed = {
+        session: () => session,
+        settings: () => ({ keepRecentTokens: 20_000 }),
+      };
+      return pi
+        .fire("message_end", { message: reply })
+        .then(() => ({ governor, session, reply }));
+    };
+    const whole = (session: { messages: unknown[] }) =>
+      fixedTokens(prompt) + historyTokens(session.messages);
+    // Only the cached part reported (input 0): the newest message is added.
+    const lagging = await at({ input: 0, cacheRead: 30_000, cacheWrite: 0 });
+    expect(lagging.governor.chatSize(lagging.session)).toBe(
+      30_000 + historyTokens([question]) + historyTokens([lagging.reply])
+    );
+    // Nothing reported, or less than the prompt alone: the whole is estimated.
+    const none = await at(undefined);
+    expect(none.governor.chatSize(none.session)).toBe(whole(none.session));
+    const tiny = await at({ input: 100, cacheRead: 0, cacheWrite: 0 });
+    expect(tiny.governor.chatSize(tiny.session)).toBe(whole(tiny.session));
   });
 
   it("the ring's 100% is where a send summarizes", () => {

@@ -13,11 +13,6 @@ import type { FunnelStep } from "@abacus-ai/contract/funnel";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  ringReading,
-  setContextMeasure,
-  useContextMeasure,
-} from "#renderer/lib/context-measure";
 import { showError, showInfo } from "#renderer/lib/toast";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
@@ -59,11 +54,6 @@ const firstShown = (key: string): boolean => {
 };
 
 type Measure = Extract<SessionActionResult, { ok: true }>;
-
-/** Chats measured since a run ended, per model (`sessionId:endedAt:model`), this run of the app. */
-const triedAfter = new Set<string>();
-/** Summaries already measured after (`sessionId:summarisedAt`), this run of the app. */
-const seenSummaries = new Set<string>();
 
 /** The ring itself: a faint track, and the filled part (amber from 80%). */
 const RingIcon = ({ shown }: { shown: number }) => {
@@ -139,13 +129,7 @@ export const ContextRing = ({
   });
   const { transport } = useAppContext();
   const outcomes = useThreadStore(session, (state) => state.runs.outcomes);
-  /** The model the agent runs now, from its own state (null: not running). */
-  const live = useThreadStore(session, (state) => state.agent?.model || null);
-  /** When the agent last summarised the chat, from its own state. */
-  const summarisedAt = useThreadStore(
-    session,
-    (state) => state.agent?.summarisedAt ?? null
-  );
+  const [shortening, setShortening] = useState(false);
   const [open, setOpen] = useState(false);
   /** How often it was opened: a measure counts only for the opening it was taken for. */
   const [opens, setOpens] = useState(0);
@@ -155,97 +139,42 @@ export const ContextRing = ({
   } | null>(null);
   /** undefined while measuring; null when the chat's agent is not running. */
   const measure = taken?.at === opens ? taken.measure : undefined;
-  const [shortening, setShortening] = useState(false);
-  /** A measure taken since the last run (a shorten) stands until the next run reports. */
-  const fresh = useContextMeasure(target.sessionId);
 
+  // One figure, the agent's: its latest count (after each request, summary
+  // or model change), else the one the last run ended with. A run from before
+  // the ring has no cap: unknown until its next reply.
   const last = outcomes.findLast((outcome) => outcome.contextTokens != null);
   const after = outcomes.at(-1)?.endedAt ?? 0;
-  /** The provider's count at a request's end, mid-reply: newer than any run's end. */
-  const midReply = useThreadStore(session, (state) => state.agent?.context);
-  const growing = midReply?.cap != null && midReply.at > after;
-  const reading = ringReading({
-    run: growing
-      ? {
-          contextTokens: midReply.tokens,
-          contextCap: midReply.cap,
-          contextModel: midReply.model,
-        }
-      : last?.contextTokens != null
-        ? {
-            contextTokens: last.contextTokens,
-            contextCap: last.contextCap,
-            contextModel: last.contextModel,
-          }
-        : undefined,
-    after,
-    // A measure taken before this reply says less than its own count.
-    fresh: growing && fresh !== "stale" ? undefined : fresh,
-    live,
-  });
-  const { percent } = reading;
+  const now = useThreadStore(session, (state) => state.agent?.context);
+  const figure =
+    now?.cap != null && now.at > after
+      ? { tokens: now.tokens, cap: now.cap }
+      : last?.contextTokens != null && last.contextCap != null
+        ? { tokens: last.contextTokens, cap: last.contextCap }
+        : null;
+  const percent = figure == null ? null : (figure.tokens / figure.cap) * 100;
 
   const funnel = (step: FunnelStep, detail: string) =>
     void transport.client.system
       .funnelStep({ step, detail })
       .catch(() => undefined);
 
+  /** What fills the chat, from the agent (its parts; it starts the agent). */
   const measureNow = async (): Promise<Measure | null> => {
     const result = await transport.client.agent
       .action({ ...target, action: "context" })
       .catch(() => null);
-    if (result?.ok !== true || result.percent == null) return null;
-    setContextMeasure(target.sessionId, {
-      percent: result.percent,
-      after,
-      model: live,
-    });
-    return result;
+    return result?.ok === true && result.percent != null ? result : null;
   };
-
-  // Measure what applies now, with the agent running: after a /compact (stale), once it runs
-  // another model than the figure is for, or for a chat whose last run is
-  // from before the ring (1.1.21), which kept its count but not its cap.
-  const { workspaceId, sessionId } = target;
-  const tried = `${sessionId}:${after}:${live}`;
-  const remeasure =
-    reading.measure && (fresh === "stale" || (!busy && !triedAfter.has(tried)));
-  useEffect(() => {
-    if (!remeasure) return;
-    // Once per run end and model: one with no known window measures to nothing.
-    triedAfter.add(tried);
-    void transport.client.agent
-      .action({ workspaceId, sessionId, action: "context" })
-      .then((result) => {
-        if (result.ok && result.percent != null)
-          setContextMeasure(sessionId, {
-            percent: result.percent,
-            after,
-            model: live,
-          });
-      })
-      .catch(() => undefined);
-  }, [remeasure, tried, after, live, workspaceId, sessionId, transport]);
-
-  // A summary the agent made by itself (often just after a run reported its
-  // size, which is then the size before it): measure again, as after /compact.
-  useEffect(() => {
-    if (summarisedAt == null) return;
-    const key = `${sessionId}:${summarisedAt}`;
-    if (seenSummaries.has(key)) return;
-    seenSummaries.add(key);
-    setContextMeasure(sessionId, "stale");
-  }, [summarisedAt, sessionId]);
 
   const band =
     percent == null || percent < 50 ? null : percent >= 80 ? "80" : "50";
   useEffect(() => {
     const key = `${target.sessionId}:${band}`;
     if (band == null || !firstShown(key)) return;
-    void transport.client.system
-      .funnelStep({ step: "context_ring_shown", detail: band })
-      .catch(() => undefined);
-  }, [band, target.sessionId, transport]);
+    funnel("context_ring_shown", band);
+    // oxlint-disable-next-line exhaustive-deps -- once per band
+  }, [band, target.sessionId]);
 
   // Not measured yet: a new chat is empty; an older one is known after its next reply.
   const measured = percent != null;
