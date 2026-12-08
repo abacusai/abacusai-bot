@@ -23,6 +23,11 @@ import {
   type WordPart,
 } from "unbash";
 
+import {
+  appDebugPorts,
+  appProcesses,
+  type AppProcesses,
+} from "./app-processes.js";
 import { posixShell } from "./posix-shell.js";
 import type { GuardRule, PermissionDecision } from "./protocol.js";
 import { emptiesTrash, emptyTrashMessage } from "./trash.js";
@@ -31,7 +36,12 @@ import { emptiesTrash, emptyTrashMessage } from "./trash.js";
 export type ConfirmRule = GuardRule;
 
 /** Actions refused in every mode; no approval lifts them. */
-export type NeverRule = "deleteRoot" | "emptyTrash" | "forkBomb";
+export type NeverRule =
+  | "deleteRoot"
+  | "emptyTrash"
+  | "forkBomb"
+  | "appProcess"
+  | "appDebugPort";
 
 export type Verdict = "allow" | "confirm" | "never";
 
@@ -83,6 +93,10 @@ export interface JudgeOptions {
    * Windows machine without it (sandbox/mxc.ts). Defaults to what is here.
    */
   shell?: "posix" | "cmd";
+  /** The app's own processes; read from the process list when a command needs them. */
+  app?: () => AppProcesses;
+  /** The app's own debug ports, cheap to read. */
+  debugPorts?: () => ReadonlySet<number>;
 }
 
 /** What the card and the refusal say about each rule. */
@@ -97,6 +111,9 @@ export const RULE_REASONS: Record<ConfirmRule | NeverRule, string> = {
   deleteRoot: "deletes the whole disk, the home folder or a folder holding it",
   emptyTrash: "empties the Trash",
   forkBomb: "is a fork bomb",
+  appProcess:
+    "would stop this app itself (its own processes match that name, pattern or process id); stop only the user's own processes, each by its own process id",
+  appDebugPort: "connects to this app's own debug port",
 };
 
 /** Run scripts read to see what they run: bounded size and nesting. */
@@ -244,6 +261,10 @@ export function judgeCommand(
         (process.platform === "win32" && posixShell() == null
           ? "cmd"
           : "posix"),
+      app: options.app ?? appProcesses,
+      debugPorts:
+        options.debugPorts ??
+        (options.app != null ? () => options.app!().debugPorts : appDebugPorts),
     },
     findings: [],
     writes: [],
@@ -252,6 +273,10 @@ export function judgeCommand(
     pending: new Map(),
     cwd: options.cwd,
   };
+
+  // The app's debug ports drive the app itself, from any language.
+  if (drivesAppDebugPort(command, context.options.debugPorts))
+    add(context, "appDebugPort", "never", command);
 
   // Unchanged rule, kept in trash.ts: it also reads scripts in other languages.
   if (emptiesTrash(command, options.cwd))
@@ -298,10 +323,14 @@ export function neverMessage(judgement: Judgement): string {
   const reasons = judgement.findings
     .filter((finding) => finding.tier === "never")
     .map((finding) => RULE_REASONS[finding.rule]);
+  // Stopping the app is not the user's to do from a terminal either: the
+  // agent stops their own processes, by id.
+  const ending = judgement.findings.some((f) => f.rule === "appProcess")
+    ? "To stop the user's own processes, list them with pgrep -fl <pattern> (Get-Process on Windows) and kill only their ids."
+    : "If the user really wants it, tell them the exact command so they can run it themselves.";
   return (
     `Refused: this command ${[...new Set(reasons)].join(" and ")}. ` +
-    "That is never run by the agent, even with approval. If the user really wants it, " +
-    "tell them the exact command so they can run it themselves."
+    `That is never run by the agent, even with approval. ${ending}`
   );
 }
 
@@ -1373,6 +1402,7 @@ function judgeWindowsShell(
   }
   if (has(/^-verb$/i) && has(/^runas$/i))
     add(context, "privileged", "confirm", text);
+  judgeWindowsAppKill(context, tokens, text);
   judgeWindowsInstalls(context, args, text);
   // `powershell -Command "..."` inside a script or a cmd line: its quoted
   // command is one token here, so it is read again on its own.
@@ -1645,6 +1675,7 @@ function judgeVerb(
     add(context, "power", "confirm", text);
 
   judgeKill(context, tool, args, operands, text);
+  judgeAppKill(context, tool, args, operands, text, scope.source);
 
   if (tool === "git" && rewritesRemote(args))
     add(context, "forcePush", "confirm", text);
@@ -1693,6 +1724,172 @@ function judgeKill(
       ))
   )
     add(context, "killAll", "confirm", text);
+}
+
+/** A local address with a port: `localhost:9222`, `127.0.0.1:9229`, `[::1]:…`. */
+const LOCAL_PORT =
+  /(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1\])\s*:\s*(\d{2,5})\b/gi;
+
+/** Whether the command names one of the app's own debug ports on this machine. */
+function drivesAppDebugPort(
+  command: string,
+  debugPorts: () => ReadonlySet<number>
+): boolean {
+  const ports = [...command.matchAll(LOCAL_PORT)].map((match) =>
+    Number(match[1])
+  );
+  if (ports.length === 0) return false;
+  const debug = debugPorts();
+  return ports.some((port) => debug.has(port));
+}
+
+/** A pattern as pkill or pgrep reads it; null when it is not a valid one. */
+function patternOf(
+  pattern: string,
+  exact: boolean,
+  ignoreCase: boolean
+): RegExp | null {
+  try {
+    return new RegExp(
+      exact ? `^(?:${pattern})$` : pattern,
+      ignoreCase ? "i" : ""
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** A Windows image or process name with `*` and `?`, as taskkill and Stop-Process read it. */
+const wildcard = (name: string): RegExp =>
+  new RegExp(
+    `^${name
+      .toLowerCase()
+      .replace(/\.exe$/, "")
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*")
+      .replace(/\?/g, ".")}$`
+  );
+
+/**
+ * A kill by name or pattern that would match the app's own processes (the
+ * window, its helpers, the agent): `pkill`, `killall`, a `pgrep` feeding a
+ * kill, or `kill` of one of their pids. Stopping a process by its own pid
+ * is not judged.
+ */
+function judgeAppKill(
+  context: Context,
+  tool: string,
+  args: readonly string[],
+  operands: readonly string[],
+  text: string,
+  source: string
+): void {
+  // Windows' own tools, run from the bundled shell: their words, read as cmd.
+  if (tool === "taskkill") {
+    judgeWindowsAppKill(context, [tool, ...args.map(raw)], text);
+    return;
+  }
+  const named = operands.filter((operand) => !isDyn(operand));
+  if (named.length === 0) return;
+  const hits = (match: (app: AppProcesses) => boolean): void => {
+    if (match(context.options.app())) add(context, "appProcess", "never", text);
+  };
+  const flag = (short: string, long: string): boolean =>
+    args.some((arg) => arg === long || isFlagWith(raw(arg), short));
+  if (tool === "kill") {
+    const pids = named.filter((operand) => /^\d+$/.test(operand)).map(Number);
+    if (pids.length > 0) hits((app) => pids.some((pid) => app.pids.has(pid)));
+    return;
+  }
+  if (
+    tool === "pkill" ||
+    (tool === "pgrep" && /\b(?:kill|taskkill)\b/.test(source))
+  ) {
+    const full = flag("f", "--full");
+    const patterns = named
+      .map((operand) =>
+        patternOf(operand, flag("x", "--exact"), flag("i", "--ignore-case"))
+      )
+      .filter((pattern): pattern is RegExp => pattern != null);
+    hits((app) =>
+      patterns.some((pattern) =>
+        (full ? app.commandLines : [...app.names]).some((target) =>
+          pattern.test(target)
+        )
+      )
+    );
+    return;
+  }
+  if (tool === "killall") {
+    const regex = flag("r", "--regexp");
+    const ignoreCase = flag("I", "--ignore-case");
+    hits((app) =>
+      named.some((operand) =>
+        [...app.names].some((name) =>
+          regex
+            ? (patternOf(operand, false, ignoreCase)?.test(name) ?? false)
+            : ignoreCase || process.platform === "win32"
+              ? name.toLowerCase() ===
+                operand.toLowerCase().replace(/\.exe$/, "")
+              : name === operand.replace(/\.exe$/, "")
+        )
+      )
+    );
+  }
+}
+
+/**
+ * The same in PowerShell and cmd: `taskkill /IM name` or `/PID n`, and
+ * `Stop-Process -Name x` or `-Id n` (with `Get-Process x | Stop-Process`).
+ */
+function judgeWindowsAppKill(
+  context: Context,
+  tokens: readonly string[],
+  text: string
+): void {
+  const names: string[] = [];
+  const pids: number[] = [];
+  // `kill` is PowerShell's alias of Stop-Process.
+  const KILLS = /^(?:taskkill|stop-process|spps|kill)(?:\.exe)?$/i;
+  const valuesAfter = (at: number): string[] =>
+    (tokens[at + 1] ?? "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+  tokens.forEach((token, at) => {
+    const lower = token.toLowerCase();
+    // `/IM`, `-IM`, or `//IM` as Git Bash writes it.
+    if (/^(?:\/\/?|-)im$/.test(lower)) names.push(...valuesAfter(at));
+    if (/^(?:\/\/?|-)pid$/.test(lower) || /^-id$/.test(lower))
+      pids.push(
+        ...valuesAfter(at)
+          .filter((v) => /^\d+$/.test(v))
+          .map(Number)
+      );
+    // `-Name`, the prefixes PowerShell accepts for it, or `-ProcessName`.
+    if (/^-(?:n(?:a(?:me?)?)?|processname)$/.test(lower))
+      names.push(...valuesAfter(at));
+    // Stop-Process's first positional parameter is the process id.
+    if (KILLS.test(token) && /^\d+$/.test(tokens[at + 1] ?? ""))
+      pids.push(Number(tokens[at + 1]));
+    if (/^(?:get-process|gps)$/.test(lower)) {
+      const next = tokens[at + 1];
+      if (next != null && !next.startsWith("-")) names.push(...valuesAfter(at));
+    }
+    // `/FI "IMAGENAME eq x"`
+    const filter = /^imagename\s+eq\s+(.+)$/i.exec(token);
+    if (filter != null) names.push(filter[1]!);
+  });
+  const kills = tokens.some((token) => KILLS.test(token));
+  if (!kills || names.length + pids.length === 0) return;
+  const app = context.options.app();
+  if (
+    pids.some((pid) => app.pids.has(pid)) ||
+    names.some((name) =>
+      [...app.names].some((own) => wildcard(name).test(own.toLowerCase()))
+    )
+  )
+    add(context, "appProcess", "never", text);
 }
 
 /** Each operand a delete names: never the disk or home, a yes for system folders. */
