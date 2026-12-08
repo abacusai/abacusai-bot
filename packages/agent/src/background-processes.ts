@@ -122,6 +122,20 @@ export function onBackgroundJobSettled(listener: SettledListener): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Something the person stopped from the chat's panel that is not a job (a served page). */
+const userStopListeners = new Set<(what: string) => void>();
+
+export function onUserStopped(listener: (what: string) => void): () => void {
+  userStopListeners.add(listener);
+
+  return () => userStopListeners.delete(listener);
+}
+
+/** `what` is one line for the agent ("the page served at …"). */
+export function reportUserStopped(what: string): void {
+  for (const listener of userStopListeners) listener(what);
+}
+
 /**
  * A job finished with no turn running, so no reply will mention it. The
  * extension knows that and the host owns the chat, so this is how the one

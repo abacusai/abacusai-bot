@@ -53,7 +53,7 @@ const firstShown = (key: string): boolean => {
   return true;
 };
 
-type Measure = Extract<SessionActionResult, { ok: true }>;
+export type Measure = Extract<SessionActionResult, { ok: true }>;
 
 /**
  * The ring itself: a full outline with a pie inside that fills clockwise
@@ -114,15 +114,21 @@ export const EmptyContextRing = () => {
   );
 };
 
-export const ContextRing = ({
-  session,
-  target,
-  busy,
-}: {
+/** The chat whose fill is shown, and whether its agent is in a turn. */
+type FigureInput = {
   session: ThreadSession;
   target: { workspaceId: string; sessionId: string; model?: string | null };
   busy: boolean;
-}) => {
+};
+
+/**
+ * How full a chat is, as the ring and the This chat tab show it: the agent's
+ * one figure (its latest count after each request, summary or model change,
+ * else the one the last run ended with), its label, the parts on demand, and
+ * Shorten now. A run from before the ring has no cap: unknown until its next
+ * reply.
+ */
+export const useContextFigure = ({ session, target, busy }: FigureInput) => {
   const { t, i18n } = useTranslation();
   // Numbers and shares as the app's language writes them ("160.000", "%74").
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -133,31 +139,22 @@ export const ContextRing = ({
   });
   const { transport } = useAppContext();
   const outcomes = useThreadStore(session, (state) => state.runs.outcomes);
+  /** The model the agent runs now (null: not running). */
+  const live = useThreadStore(session, (state) => state.agent?.model || null);
   const [shortening, setShortening] = useState(false);
-  const [open, setOpen] = useState(false);
-  /** How often it was opened: a measure counts only for the opening it was taken for. */
-  const [opens, setOpens] = useState(0);
-  const [taken, setTaken] = useState<{
-    at: number;
-    measure: Measure | null;
-  } | null>(null);
-  /** undefined while measuring; null when the chat's agent is not running. */
-  const measure = taken?.at === opens ? taken.measure : undefined;
 
-  // One figure, the agent's: its latest count (after each request, summary
-  // or model change), else the one the last run ended with. A run from before
-  // the ring has no cap: unknown until its next reply.
   const last = outcomes.findLast((outcome) => outcome.contextTokens != null);
   const after = outcomes.at(-1)?.endedAt ?? 0;
   const now = useThreadStore(session, (state) => state.agent?.context);
   const counted =
     now?.cap != null && now.at > after
-      ? { tokens: now.tokens, cap: now.cap, model: now.model }
+      ? { tokens: now.tokens, cap: now.cap, model: now.model, at: now.at }
       : last?.contextTokens != null && last.contextCap != null
         ? {
             tokens: last.contextTokens,
             cap: last.contextCap,
             model: last.contextModel,
+            at: after,
           }
         : null;
   // A figure is a share of its model's point: with the chat set to another
@@ -184,15 +181,6 @@ export const ContextRing = ({
     return result?.ok === true && result.percent != null ? result : null;
   };
 
-  const band =
-    percent == null || percent < 50 ? null : percent >= 80 ? "80" : "50";
-  useEffect(() => {
-    const key = `${target.sessionId}:${band}`;
-    if (band == null || !firstShown(key)) return;
-    funnel("context_ring_shown", band);
-    // oxlint-disable-next-line exhaustive-deps -- once per band
-  }, [band, target.sessionId]);
-
   // Not measured yet: a new chat is empty; an older one is known after its next reply.
   const measured = percent != null;
   const shown = measured ? Math.min(100, Math.round(percent)) : 0;
@@ -200,39 +188,9 @@ export const ContextRing = ({
     measured || outcomes.length === 0
       ? t("chat.context.full", { percent: percentOf.format(shown / 100) })
       : t("chat.context.notMeasured");
-  const cap = measure?.cap ?? 0;
-  const used = (measure?.parts ?? []).reduce(
-    (sum, part) => sum + part.tokens,
-    0
-  );
-  // A turn's own reads can carry a chat past the summary point: the parts are
-  // then shares of what is used, and the chat reads as full.
-  const whole = Math.max(cap, used);
-  const share = (tokens: number) =>
-    whole > 0 ? Math.round((tokens / whole) * 100) : 0;
-  // A part under half a percent says nothing at this size.
-  const parts = (measure?.parts ?? []).filter((part) => share(part.tokens) > 0);
 
-  // Measured each time it opens, and once a chat open with no measure gets one.
-  useEffect(() => {
-    if (!open || !measured) return;
-    const at = opens;
-    void measureNow().then((result) => {
-      setTaken({ at, measure: result });
-      const largest = result?.parts?.reduce((a, b) =>
-        b.tokens > a.tokens ? b : a
-      );
-      funnel("context_ring_opened", largest?.kind ?? "none");
-    });
-    // oxlint-disable-next-line exhaustive-deps -- per opening, and on a first measure
-  }, [open, measured, opens]);
-
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (next) setOpens((count) => count + 1);
-  };
-
-  const shorten = async () => {
+  /** Shorten now: true when the chat was summarised. */
+  const shorten = async (): Promise<boolean> => {
     setShortening(true);
     const result = await transport.client.agent
       .action({ ...target, action: "compact" })
@@ -252,11 +210,182 @@ export const ContextRing = ({
             ? t("chat.commands.busy")
             : t("chat.composer.commandFailed")
       );
-      return;
+      return false;
     }
     showInfo(t("chat.commands.compactDone"));
-    setOpen(false);
-    await measureNow();
+    return true;
+  };
+
+  return {
+    percent,
+    measured,
+    shown,
+    label,
+    live,
+    /** When the figure was counted: a new one means new parts to show. */
+    countedAt: figure?.at ?? 0,
+    busy,
+    shortening,
+    count,
+    percentOf,
+    funnel,
+    measureNow,
+    shorten,
+  };
+};
+
+export type ContextFigure = ReturnType<typeof useContextFigure>;
+
+/**
+ * What fills the chat, as a breakdown (`measure`: undefined while measuring,
+ * null when the agent is not running to say), with Shorten now. Shared by the
+ * ring's popover and the This chat tab.
+ */
+export const ContextDetails = ({
+  figure,
+  measure,
+  onShortened,
+}: {
+  figure: ContextFigure;
+  measure: Measure | null | undefined;
+  onShortened: () => void;
+}) => {
+  const { t } = useTranslation();
+  const { measured, label, busy, shortening, count, percentOf } = figure;
+  const cap = measure?.cap ?? 0;
+  const used = (measure?.parts ?? []).reduce(
+    (sum, part) => sum + part.tokens,
+    0
+  );
+  // A turn's own reads can carry a chat past the summary point: the parts are
+  // then shares of what is used, and the chat reads as full.
+  const whole = Math.max(cap, used);
+  const share = (tokens: number) =>
+    whole > 0 ? Math.round((tokens / whole) * 100) : 0;
+  // A part under half a percent says nothing at this size.
+  const parts = (measure?.parts ?? []).filter((part) => share(part.tokens) > 0);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">{label}</span>
+        {measured ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy || shortening}
+            onClick={() =>
+              void figure.shorten().then((done) => {
+                if (done) onShortened();
+              })
+            }
+          >
+            {t("chat.context.shorten")}
+          </Button>
+        ) : null}
+      </div>
+      {!measured ? null : measure === undefined ? (
+        <p className="text-muted-foreground">{t("common.loading")}…</p>
+      ) : measure === null ? (
+        <p className="text-muted-foreground">{t("chat.context.notOpen")}</p>
+      ) : (
+        <>
+          <div className="bg-muted flex h-2 overflow-hidden rounded-full">
+            {parts.map((part) => (
+              <span
+                key={part.kind}
+                style={{
+                  width: `${(part.tokens / whole) * 100}%`,
+                  background: COLOURS[part.kind],
+                }}
+              />
+            ))}
+          </div>
+          <ul className="flex flex-col gap-1">
+            {parts.map((part) => (
+              <li key={part.kind} className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ background: COLOURS[part.kind] }}
+                />
+                <span className="min-w-0 flex-1 truncate">
+                  {t(`chat.context.parts.${part.kind}`)}
+                </span>
+                <span className="text-muted-foreground tabular-nums">
+                  {percentOf.format(share(part.tokens) / 100)}
+                </span>
+              </li>
+            ))}
+            <li className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className="bg-muted ring-border size-2 shrink-0 rounded-full ring-1"
+              />
+              <span className="min-w-0 flex-1 truncate">
+                {t("chat.context.free")}
+              </span>
+              <span className="text-muted-foreground tabular-nums">
+                {percentOf.format(Math.max(0, 100 - share(used)) / 100)}
+              </span>
+            </li>
+          </ul>
+          <p className="text-muted-foreground text-xs">
+            {used <= cap &&
+              `${t("chat.context.tokens", {
+                used: count.format(used),
+                cap: count.format(cap),
+              })} `}
+            {used < cap &&
+              `${t("chat.context.untilSummary", {
+                left: count.format(cap - used),
+              })} `}
+            {t("chat.context.note")}
+          </p>
+        </>
+      )}
+    </>
+  );
+};
+
+export const ContextRing = (input: FigureInput) => {
+  const figure = useContextFigure(input);
+  const { measured, shown, label, percent, funnel, measureNow } = figure;
+  const [open, setOpen] = useState(false);
+  /** How often it was opened: a measure counts only for the opening it was taken for. */
+  const [opens, setOpens] = useState(0);
+  const [taken, setTaken] = useState<{
+    at: number;
+    measure: Measure | null;
+  } | null>(null);
+  /** undefined while measuring; null when the chat's agent is not running. */
+  const measure = taken?.at === opens ? taken.measure : undefined;
+
+  const band =
+    percent == null || percent < 50 ? null : percent >= 80 ? "80" : "50";
+  useEffect(() => {
+    const key = `${input.target.sessionId}:${band}`;
+    if (band == null || !firstShown(key)) return;
+    funnel("context_ring_shown", band);
+    // oxlint-disable-next-line exhaustive-deps -- once per band
+  }, [band, input.target.sessionId]);
+
+  // Measured each time it opens, and once a chat open with no measure gets one.
+  useEffect(() => {
+    if (!open || !measured) return;
+    const at = opens;
+    void measureNow().then((result) => {
+      setTaken({ at, measure: result });
+      const largest = result?.parts?.reduce((a, b) =>
+        b.tokens > a.tokens ? b : a
+      );
+      funnel("context_ring_opened", largest?.kind ?? "none");
+    });
+    // oxlint-disable-next-line exhaustive-deps -- per opening, and on a first measure
+  }, [open, measured, opens]);
+
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) setOpens((n) => n + 1);
   };
 
   return (
@@ -281,73 +410,11 @@ export const ContextRing = ({
         data-slot="context-breakdown"
         className="w-72 gap-3 text-[13px]"
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">{label}</span>
-          {measured ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={busy || shortening}
-              onClick={() => void shorten()}
-            >
-              {t("chat.context.shorten")}
-            </Button>
-          ) : null}
-        </div>
-        {!measured ? null : measure === undefined ? (
-          <p className="text-muted-foreground">{t("common.loading")}…</p>
-        ) : measure === null ? (
-          <p className="text-muted-foreground">{t("chat.context.notOpen")}</p>
-        ) : (
-          <>
-            <div className="bg-muted flex h-2 overflow-hidden rounded-full">
-              {parts.map((part) => (
-                <span
-                  key={part.kind}
-                  style={{
-                    width: `${(part.tokens / whole) * 100}%`,
-                    background: COLOURS[part.kind],
-                  }}
-                />
-              ))}
-            </div>
-            <ul className="flex flex-col gap-1">
-              {parts.map((part) => (
-                <li key={part.kind} className="flex items-center gap-2">
-                  <span
-                    aria-hidden
-                    className="size-2 rounded-full"
-                    style={{ background: COLOURS[part.kind] }}
-                  />
-                  <span className="flex-1">
-                    {t(`chat.context.parts.${part.kind}`)}
-                  </span>
-                  <span className="text-muted-foreground tabular-nums">
-                    {percentOf.format(share(part.tokens) / 100)}
-                  </span>
-                </li>
-              ))}
-              <li className="flex items-center gap-2">
-                <span
-                  aria-hidden
-                  className="bg-muted ring-border size-2 rounded-full ring-1"
-                />
-                <span className="flex-1">{t("chat.context.free")}</span>
-                <span className="text-muted-foreground tabular-nums">
-                  {percentOf.format(Math.max(0, 100 - share(used)) / 100)}
-                </span>
-              </li>
-            </ul>
-            <p className="text-muted-foreground text-xs">
-              {used <= cap &&
-                `${t("chat.context.tokens", {
-                  used: count.format(used),
-                  cap: count.format(cap),
-                })} `}
-              {t("chat.context.note")}
-            </p>
-          </>
-        )}
+        <ContextDetails
+          figure={figure}
+          measure={measure}
+          onShortened={() => setOpen(false)}
+        />
       </PopoverContent>
     </Popover>
   );

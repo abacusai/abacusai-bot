@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git hield er geen geschiedenis van bij en HEAD is verplaatst, dus er staan misschien commits alleen daar: {{path}}."
     },
     "activity": {
-      "empty": "Wat deze chat maakt en uitvoert, verschijnt hier.",
       "files": "Bestanden",
       "tasks": "Taken",
       "running": "Bezig",
@@ -2358,8 +2357,13 @@
       "timedOut": "Tijd verstreken",
       "retry": "Vraag om het opnieuw te proberen",
       "retryText": "‘{{task}}’ is niet gelukt. Probeer het nog eens.",
-      "showAll": "Alles tonen ({{n}})",
-      "code": "Project"
+      "context": "Context",
+      "environment": "Omgeving",
+      "outputs": "Resultaten",
+      "noOutputs": "Bestanden en pagina's die deze chat maakt, verschijnen hier.",
+      "noTasks": "Opdrachten die deze chat laat draaien, verschijnen hier.",
+      "showDetails": "Details tonen",
+      "showAll": "Alles tonen ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "De nieuwste berichten blijven zoals ze zijn, dus er is nog niets ouders om in te korten.",
       "notOpen": "Details verschijnen zodra deze chat weer open is.",
       "notMeasured": "Hoe vol deze chat is, zie je na het volgende antwoord.",
+      "untilSummary": "Nog {{left}} tokens tot hij wordt samengevat.",
       "free": "Vrij tot hij wordt ingekort",
       "tokens": "{{used}} van {{cap}} tokens.",
       "note": "Oudere berichten worden samengevat als hij vol is.",

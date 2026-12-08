@@ -3,26 +3,44 @@ import type { FunnelStep } from "@abacus-ai/contract/funnel";
 import { eq } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useQuery } from "@tanstack/react-query";
-import { File, Folder, GitBranch, Link } from "lucide-react";
+import {
+  Bot,
+  File,
+  Folder,
+  GitBranch,
+  Laptop,
+  Link,
+  Shield,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { INSTALLED_APPS_CHANGED } from "#renderer/components/file-preview/install-app-button";
 import { useCollections } from "#renderer/data/db";
 /**
- * The dock's "This chat" tab: what the chat made (its files and links) and
- * what it runs or ran (background jobs, the last few that ended), and in a
- * code chat its folder, branch, changes and PR. Everything here is already
- * known elsewhere (the files card, the running strip, the tray); this puts it
- * in one place.
+ * The dock's "This chat" tab, top to bottom: how full the chat is (the
+ * ring's figure and breakdown), where it runs (folder, model, access, this
+ * computer or a container, a code chat's branch and PR), what it made (its
+ * files and links, the pages kept as apps marked) and what it runs or ran
+ * (background jobs, the last few that ended). Everything here is already
+ * known elsewhere (the ring, the files card, the running strip, the tray);
+ * this puts it in one place.
  */
 import { isHandedOver } from "#renderer/lib/bot-turns/deliverables";
 import { updateDraft } from "#renderer/lib/continuity/composer-drafts";
 import { formatWhen } from "#renderer/lib/format-time";
+import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError } from "#renderer/lib/toast";
 import { Button } from "#renderer/ui/button";
 
+import {
+  ContextDetails,
+  type Measure,
+  useContextFigure,
+} from "../../chat/composer/context-ring";
+import { MODE_LABEL_KEYS } from "../../chat/composer/modes";
 import type { ThreadSession } from "../../chat/runtime/session";
-import { useThreadStore } from "../../chat/store/selectors";
+import { useBusy, useThreadStore } from "../../chat/store/selectors";
 import {
   useCheckoutQueries,
   useGithubIntegration,
@@ -65,6 +83,111 @@ const Row = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
+/** A page kept as an app from this chat says so beside its name. */
+const KeptMark = ({
+  target,
+  sessionId,
+}: {
+  target: string;
+  sessionId: string;
+}) => {
+  const { t } = useTranslation();
+  const transport = useSessionsTransport();
+  const status = useQuery({
+    queryKey: ["activity-kept", sessionId, target],
+    queryFn: () =>
+      transport.client.system.artifactApps.status({ target, sessionId }),
+    staleTime: 30_000,
+  });
+  const { refetch } = status;
+  useEffect(() => {
+    const again = () => void refetch();
+    window.addEventListener(INSTALLED_APPS_CHANGED, again);
+    return () => window.removeEventListener(INSTALLED_APPS_CHANGED, again);
+  }, [refetch]);
+  if (status.data?.installed !== true) return null;
+  return (
+    <span className="text-muted-foreground shrink-0 text-xs">
+      {t("phase5.keptInApps")}
+    </span>
+  );
+};
+
+/**
+ * How full the chat is: the ring's own figure and breakdown. The parts are
+ * measured while the tab shows and the chat's agent runs, again after each
+ * new count while it is not mid-turn; with the agent stopped, only on asking,
+ * since a measure starts it.
+ */
+const ContextSection = ({
+  session,
+  row,
+  model,
+  visible,
+}: {
+  session: ThreadSession;
+  row: Pick<SessionRow, "workspaceId" | "id">;
+  model: string | null;
+  visible: boolean;
+}) => {
+  const { t } = useTranslation();
+  const busy = useBusy(session);
+  const figure = useContextFigure({
+    session,
+    target: { workspaceId: row.workspaceId, sessionId: row.id, model },
+    busy,
+  });
+  const { measured, live, countedAt, measureNow } = figure;
+  const [taken, setTaken] = useState<{
+    key: string;
+    measure: Measure | null;
+  } | null>(null);
+  const [asked, setAsked] = useState(0);
+  // Parts measured again once a new count is in (after each request).
+  const key = `${countedAt}:${live}:${asked}`;
+  const running = live != null || asked > 0;
+  useEffect(() => {
+    if (!visible || !measured || !running || busy) return;
+    let current = true;
+    void measureNow().then((measure) => {
+      if (current) setTaken({ key, measure });
+    });
+    return () => {
+      current = false;
+    };
+    // oxlint-disable-next-line exhaustive-deps -- once per reply, model and ask
+  }, [visible, measured, running, busy, key]);
+  const measure = !running
+    ? null
+    : taken?.key === key
+      ? taken.measure
+      : taken?.measure;
+  return (
+    <Section title={t("sessions.activity.context")}>
+      <div
+        data-slot="activity-context"
+        className="flex flex-col gap-2 px-2 text-[13px]"
+      >
+        <ContextDetails
+          figure={figure}
+          measure={measure}
+          onShortened={() => setAsked((n) => n + 1)}
+        />
+        {measured && !running ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="self-start"
+            onClick={() => setAsked((n) => n + 1)}
+          >
+            {t("sessions.activity.showDetails")}
+          </Button>
+        ) : null}
+      </div>
+    </Section>
+  );
+};
+
 export const ActivityTab = ({
   session,
   row,
@@ -73,6 +196,8 @@ export const ActivityTab = ({
   canWrite,
   onOpenFile,
   onOpenTab,
+  modelLabel,
+  model,
 }: {
   session: ThreadSession;
   row: Pick<SessionRow, "workspaceId" | "id">;
@@ -83,6 +208,10 @@ export const ActivityTab = ({
   /** Opens a path or a URL in the panel (or the OS when it has no viewer). */
   onOpenFile: (path: string) => void;
   onOpenTab: (ref: string) => void;
+  /** The chat's model, as its picker names it. */
+  modelLabel: string;
+  /** The chat's model (`provider/id`): the context figure is for it. */
+  model: string | null;
 }) => {
   const { t, i18n } = useTranslation();
   const transport = useSessionsTransport();
@@ -180,143 +309,186 @@ export const ActivityTab = ({
   };
   const outcome = (o: NonNullable<(typeof tasks)[number]["outcome"]>) =>
     t(`sessions.activity.${o}`);
+  const mode = useThreadStore(session, (state) => state.agent?.mode ?? null);
+  const exec = useQuery(options.exec());
+  const now = Date.now();
 
-  const empty = files.length === 0 && tasks.length === 0 && !codeProject;
-  if (empty)
-    return (
-      <p className="text-muted-foreground m-auto max-w-xs p-6 text-center text-[13px]">
-        {t("sessions.activity.empty")}
-      </p>
-    );
   return (
     <div
       data-slot="activity-tab"
       className="flex size-full min-h-0 flex-col gap-4 overflow-y-auto p-3"
     >
-      {files.length > 0 ? (
-        <Section title={t("sessions.activity.files")}>
-          {(allFiles ? files : files.slice(0, FILES_SHOWN)).map((file) => {
-            const Icon = file.kind === "link" ? Link : File;
-            return (
-              <Button
-                key={file.id}
-                variant="ghost"
-                className="h-9 justify-start gap-2 px-2 text-[13px] font-normal"
-                title={file.location}
-                onClick={() => {
-                  funnel("activity_file_opened", "panel");
-                  onOpenFile(file.location);
-                }}
-              >
-                <Icon aria-hidden className="text-muted-foreground size-4" />
-                <span className="min-w-0 flex-1 truncate text-start">
-                  {file.title}
-                </span>
-                <span className="text-muted-foreground shrink-0 text-xs">
-                  {formatWhen(file.updatedAt, Date.now(), i18n.language)}
-                </span>
-              </Button>
-            );
-          })}
-          {!allFiles && files.length > FILES_SHOWN ? (
-            <Button
-              variant="link"
-              size="sm"
-              className="self-start"
-              onClick={() => setAllFiles(true)}
-            >
-              {t("sessions.activity.showAll", { n: files.length })}
-            </Button>
-          ) : null}
-        </Section>
-      ) : null}
-      {tasks.length > 0 ? (
-        <Section title={t("sessions.activity.tasks")}>
-          {tasks.map((task) => {
-            const label =
-              task.kind === "serve"
-                ? t("chat.tasks.serving", { url: task.command })
-                : (task.label ?? task.command);
-            return (
-              <Row key={task.id}>
-                <span
-                  aria-hidden
-                  className={
-                    task.outcome == null
-                      ? "size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--chat-status-running)]"
-                      : task.outcome === "finished"
-                        ? "size-1.5 shrink-0 rounded-full bg-[var(--bots-done)]"
-                        : "bg-destructive size-1.5 shrink-0 rounded-full"
-                  }
-                />
-                <span className="min-w-0 flex-1 truncate" title={task.command}>
-                  {label}
-                </span>
-                <span className="text-muted-foreground shrink-0 text-xs">
-                  {task.outcome == null
-                    ? t("sessions.activity.running")
-                    : outcome(task.outcome)}
-                </span>
-                {task.outcome == null ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => stop(task.id)}
-                  >
-                    {t("chat.tasks.stop")}
-                  </Button>
-                ) : canWrite &&
-                  (task.outcome === "failed" || task.outcome === "timedOut") ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => retry(label)}
-                  >
-                    {t("sessions.activity.retry")}
-                  </Button>
-                ) : null}
-              </Row>
-            );
-          })}
-        </Section>
-      ) : null}
-      {/* Slot: the context row (how full this chat is) goes here once the ring ships; shown always, as the ring is, from 0%. */}
-      {codeProject ? (
-        <Section title={t("sessions.activity.code")}>
+      <ContextSection
+        session={session}
+        row={row}
+        model={model}
+        visible={visible}
+      />
+      <Section title={t("sessions.activity.environment")}>
+        <Row>
+          <Folder
+            aria-hidden
+            className="text-muted-foreground size-4 shrink-0"
+          />
+          <span className="min-w-0 flex-1 truncate">
+            {workspace?.kind === "auto"
+              ? t("sessions.tray.default")
+              : workspace?.label}
+          </span>
+        </Row>
+        <Row>
+          <Bot aria-hidden className="text-muted-foreground size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{modelLabel}</span>
+        </Row>
+        {mode != null ? (
           <Row>
-            <Folder aria-hidden className="text-muted-foreground size-4" />
+            <Shield
+              aria-hidden
+              className="text-muted-foreground size-4 shrink-0"
+            />
             <span className="min-w-0 flex-1 truncate">
-              {workspace?.kind === "auto"
-                ? t("sessions.tray.default")
-                : workspace?.label}
+              {t(MODE_LABEL_KEYS[mode] ?? "chat.mode.DEFAULT")}
             </span>
           </Row>
-          {branch.data?.currentBranch ? (
-            <Row>
-              <GitBranch aria-hidden className="text-muted-foreground size-4" />
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                {branch.data.currentBranch}
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => onOpenTab("changes")}
-              >
-                {t("sessions.dock.changes")}
-              </Button>
-            </Row>
-          ) : null}
-          {github && pr.data ? (
-            <Row>
-              <PrChip
-                pr={pr.data}
-                workspaceId={row.workspaceId}
-                sessionId={row.id}
+        ) : null}
+        <Row>
+          <Laptop
+            aria-hidden
+            className="text-muted-foreground size-4 shrink-0"
+          />
+          <span className="min-w-0 flex-1 truncate">
+            {exec.data?.effective === "docker"
+              ? "Docker"
+              : t(IS_ELECTRON ? "sessions.tray.local" : "web.hostLabel")}
+          </span>
+        </Row>
+        {codeProject && branch.data?.currentBranch ? (
+          <Row>
+            <GitBranch
+              aria-hidden
+              className="text-muted-foreground size-4 shrink-0"
+            />
+            <span className="min-w-0 flex-1 truncate font-mono text-xs">
+              {branch.data.currentBranch}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onOpenTab("changes")}
+            >
+              {t("sessions.dock.changes")}
+            </Button>
+          </Row>
+        ) : null}
+        {codeProject && github && pr.data ? (
+          <Row>
+            <PrChip
+              pr={pr.data}
+              workspaceId={row.workspaceId}
+              sessionId={row.id}
+            />
+          </Row>
+        ) : null}
+      </Section>
+      <Section title={t("sessions.activity.outputs")}>
+        {files.length === 0 ? (
+          <p className="text-muted-foreground px-2 text-[13px]">
+            {t("sessions.activity.noOutputs")}
+          </p>
+        ) : null}
+        {(allFiles ? files : files.slice(0, FILES_SHOWN)).map((file) => {
+          const Icon = file.kind === "link" ? Link : File;
+          return (
+            <Button
+              key={file.id}
+              variant="ghost"
+              className="h-9 justify-start gap-2 px-2 text-[13px] font-normal"
+              title={file.location}
+              onClick={() => {
+                funnel("activity_file_opened", "panel");
+                onOpenFile(file.location);
+              }}
+            >
+              <Icon
+                aria-hidden
+                className="text-muted-foreground size-4 shrink-0"
               />
+              <span className="min-w-0 flex-1 truncate text-start">
+                {file.title}
+              </span>
+              {/\.html?$/i.test(file.location) ? (
+                <KeptMark target={file.location} sessionId={row.id} />
+              ) : null}
+              <span className="text-muted-foreground shrink-0 text-xs">
+                {formatWhen(file.updatedAt, now, i18n.language)}
+              </span>
+            </Button>
+          );
+        })}
+        {!allFiles && files.length > FILES_SHOWN ? (
+          <Button
+            variant="link"
+            size="sm"
+            className="self-start"
+            onClick={() => setAllFiles(true)}
+          >
+            {t("sessions.activity.showAll", { n: files.length })}
+          </Button>
+        ) : null}
+      </Section>
+      <Section title={t("sessions.activity.tasks")}>
+        {tasks.length === 0 ? (
+          <p className="text-muted-foreground px-2 text-[13px]">
+            {t("sessions.activity.noTasks")}
+          </p>
+        ) : null}
+        {tasks.map((task) => {
+          const label =
+            task.kind === "serve"
+              ? t("chat.tasks.serving", { url: task.command })
+              : (task.label ?? task.command);
+          return (
+            <Row key={task.id}>
+              <span
+                aria-hidden
+                className={
+                  task.outcome == null
+                    ? "size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--chat-status-running)]"
+                    : task.outcome === "finished"
+                      ? "size-1.5 shrink-0 rounded-full bg-[var(--bots-done)]"
+                      : task.outcome === "stopped"
+                        ? "bg-muted-foreground/50 size-1.5 shrink-0 rounded-full"
+                        : "bg-destructive size-1.5 shrink-0 rounded-full"
+                }
+              />
+              <span className="min-w-0 flex-1 truncate" title={task.command}>
+                {label}
+              </span>
+              <span className="text-muted-foreground shrink-0 text-xs">
+                {task.outcome == null
+                  ? t("sessions.activity.running")
+                  : task.endedAt != null
+                    ? `${outcome(task.outcome)} · ${formatWhen(new Date(task.endedAt).toISOString(), now, i18n.language)}`
+                    : outcome(task.outcome)}
+              </span>
+              {task.outcome == null ? (
+                <Button size="sm" variant="ghost" onClick={() => stop(task.id)}>
+                  {t("chat.tasks.stop")}
+                </Button>
+              ) : canWrite &&
+                (task.outcome === "failed" || task.outcome === "timedOut") ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => retry(label)}
+                >
+                  {t("sessions.activity.retry")}
+                </Button>
+              ) : null}
             </Row>
-          ) : null}
-        </Section>
-      ) : null}
+          );
+        })}
+      </Section>
     </div>
   );
 };

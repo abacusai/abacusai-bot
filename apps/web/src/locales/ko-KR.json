@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git이 기록을 남기지 않았고 HEAD가 이동해, 그곳에만 있는 커밋이 있을 수 있습니다: {{path}}"
     },
     "activity": {
-      "empty": "이 채팅에서 만들고 실행한 것이 여기에 표시됩니다.",
       "files": "파일",
       "tasks": "작업",
       "running": "실행 중",
@@ -2358,8 +2357,13 @@
       "timedOut": "시간 초과",
       "retry": "다시 해 달라고 하기",
       "retryText": "“{{task}}” 작업이 실패했어요. 다시 시도해 주세요.",
-      "showAll": "모두 보기 ({{n}})",
-      "code": "프로젝트"
+      "context": "컨텍스트",
+      "environment": "환경",
+      "outputs": "결과물",
+      "noOutputs": "이 채팅에서 만든 파일과 페이지가 여기에 표시됩니다.",
+      "noTasks": "이 채팅이 실행 중으로 둔 명령이 여기에 표시됩니다.",
+      "showDetails": "자세히 보기",
+      "showAll": "모두 보기 ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "최근 메시지는 그대로 유지되므로 아직 줄일 이전 내용이 없습니다.",
       "notOpen": "이 채팅을 다시 열면 자세한 내용이 표시됩니다.",
       "notMeasured": "이 채팅이 얼마나 찼는지는 다음 답변 후에 표시됩니다.",
+      "untilSummary": "요약되기까지 {{left}} 토큰 남았습니다.",
       "free": "줄어들기 전까지 남은 공간",
       "tokens": "{{cap}} 토큰 중 {{used}}.",
       "note": "가득 차면 오래된 메시지가 요약됩니다.",

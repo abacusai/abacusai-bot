@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git geçmişini tutmadı ve HEAD taşındı, bu yüzden bazı commit’ler yalnızca orada olabilir: {{path}}."
     },
     "activity": {
-      "empty": "Bu sohbetin oluşturduğu ve çalıştırdığı her şey burada görünür.",
       "files": "Dosyalar",
       "tasks": "Görevler",
       "running": "Çalışıyor",
@@ -2358,8 +2357,13 @@
       "timedOut": "Süre doldu",
       "retry": "Yeniden denemesini iste",
       "retryText": "“{{task}}” işe yaramadı. Lütfen tekrar dene.",
-      "showAll": "Tümünü göster ({{n}})",
-      "code": "Proje"
+      "context": "Bağlam",
+      "environment": "Ortam",
+      "outputs": "Çıktılar",
+      "noOutputs": "Bu sohbetin oluşturduğu dosyalar ve sayfalar burada görünür.",
+      "noTasks": "Bu sohbetin çalışır bıraktığı komutlar burada görünür.",
+      "showDetails": "Ayrıntıları göster",
+      "showAll": "Tümünü göster ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "En son mesajlar olduğu gibi tutulur, bu yüzden henüz kısaltılacak daha eski bir şey yok.",
       "notOpen": "Ayrıntılar bu sohbet yeniden açıldığında görünür.",
       "notMeasured": "Bu sohbetin ne kadar dolu olduğu bir sonraki yanıttan sonra görünür.",
+      "untilSummary": "Özetlenmesine {{left}} token kaldı.",
       "free": "Kısaltılana kadar boş alan",
       "tokens": "{{cap}} tokenden {{used}}.",
       "note": "Dolduğunda eski mesajlar özetlenir.",

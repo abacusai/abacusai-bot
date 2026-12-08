@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git non ne ha tenuto la cronologia e il suo HEAD si è spostato, quindi potrebbero esserci commit solo lì: {{path}}."
     },
     "activity": {
-      "empty": "Qui compare ciò che questa chat crea ed esegue.",
       "files": "File",
       "tasks": "Attività",
       "running": "In corso",
@@ -2358,8 +2357,13 @@
       "timedOut": "Tempo scaduto",
       "retry": "Chiedi di riprovare",
       "retryText": "“{{task}}” non ha funzionato. Riprova, per favore.",
-      "showAll": "Mostra tutto ({{n}})",
-      "code": "Progetto"
+      "context": "Contesto",
+      "environment": "Ambiente",
+      "outputs": "Risultati",
+      "noOutputs": "Qui compaiono i file e le pagine creati da questa chat.",
+      "noTasks": "Qui compaiono i comandi che questa chat lascia in esecuzione.",
+      "showDetails": "Mostra dettagli",
+      "showAll": "Mostra tutto ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "I messaggi più recenti restano così come sono, quindi non c'è ancora niente di più vecchio da accorciare.",
       "notOpen": "I dettagli compaiono quando questa chat è di nuovo aperta.",
       "notMeasured": "Quanto è piena questa chat si vedrà dopo la prossima risposta.",
+      "untilSummary": "Mancano {{left}} token prima che venga riassunta.",
       "free": "Libero finché non viene accorciata",
       "tokens": "{{used}} di {{cap}} token.",
       "note": "I messaggi più vecchi vengono riassunti quando è piena.",

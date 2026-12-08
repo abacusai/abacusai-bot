@@ -2372,7 +2372,6 @@
       "keptNoHistory": "git nie prowadził jej historii, a HEAD się przesunął, więc commity mogą być tylko tam: {{path}}."
     },
     "activity": {
-      "empty": "Tu pojawia się to, co ten czat tworzy i uruchamia.",
       "files": "Pliki",
       "tasks": "Zadania",
       "running": "Trwa",
@@ -2382,8 +2381,13 @@
       "timedOut": "Przekroczono czas",
       "retry": "Poproś o ponowną próbę",
       "retryText": "„{{task}}” nie zadziałało. Spróbuj jeszcze raz.",
-      "showAll": "Pokaż wszystko ({{n}})",
-      "code": "Projekt"
+      "context": "Kontekst",
+      "environment": "Środowisko",
+      "outputs": "Wyniki",
+      "noOutputs": "Tu pojawią się pliki i strony utworzone w tej rozmowie.",
+      "noTasks": "Tu pojawią się polecenia, które ta rozmowa zostawi uruchomione.",
+      "showDetails": "Pokaż szczegóły",
+      "showAll": "Pokaż wszystko ({{n}})"
     }
   },
   "terminalShells": {
@@ -4008,6 +4012,7 @@
       "nothingOlder": "Najnowsze wiadomości zostają bez zmian, więc nie ma jeszcze nic starszego do skrócenia.",
       "notOpen": "Szczegóły pojawią się, gdy ten czat będzie znów otwarty.",
       "notMeasured": "Zapełnienie tej rozmowy pokaże się po następnej odpowiedzi.",
+      "untilSummary": "Jeszcze {{left}} tokenów do podsumowania.",
       "free": "Wolne do skrócenia",
       "tokens": "{{used}} z {{cap}} tokenów.",
       "note": "Starsze wiadomości są podsumowywane, gdy się zapełni.",

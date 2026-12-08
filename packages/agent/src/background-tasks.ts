@@ -9,6 +9,7 @@ import {
   killBackgroundJob,
   listBackgroundJobs,
   notifyBackgroundActivity,
+  reportUserStopped,
 } from "./background-processes.js";
 import type { BackgroundTask } from "./protocol.js";
 import { listServed, stopDirectory } from "./static-server.js";
@@ -32,6 +33,9 @@ export const stopBackgroundTask = (id: string): boolean => {
   const served = listServed().find((entry) => servedTaskId(entry.port) === id);
   if (served == null || !stopDirectory(served.directory)) return false;
   notifyBackgroundActivity();
+  reportUserStopped(
+    `The page served at ${served.url} was stopped by the user.`
+  );
   return true;
 };
 
@@ -59,7 +63,12 @@ const jobTask = (job: BackgroundJob): BackgroundTask => {
     lastLine: short(lastLine(tail)),
     progress: progressOf(tail),
     serves: job.serves,
-    ...(job.exit == null ? {} : { outcome: outcomeOf(job.exit) }),
+    ...(job.exit == null
+      ? {}
+      : {
+          outcome: outcomeOf(job.exit),
+          ...(job.endedAt != null ? { endedAt: job.endedAt } : {}),
+        }),
   };
 };
 

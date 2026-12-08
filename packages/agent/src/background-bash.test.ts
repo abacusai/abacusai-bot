@@ -27,6 +27,7 @@ import {
   resetBackgroundJobs,
   onBackgroundReport,
   type BackgroundReport,
+  reportUserStopped,
 } from "./background-processes.js";
 import { stopBackgroundTask } from "./background-tasks.js";
 import { default as backgroundExtension } from "./extensions/background.js";
@@ -321,6 +322,18 @@ describe("being told it finished", () => {
     expect(pi.messages[0]?.options).toBeUndefined();
     // They pressed Stop: no notice back to them.
     expect(reports).toEqual([]);
+  });
+
+  it("tells the agent of a served page the person stopped from the panel", async () => {
+    const pi = withExtension();
+    reportUserStopped(
+      "The page served at http://127.0.0.1:8771/ was stopped by the user."
+    );
+    await waitFor(() => pi.messages.length > 0);
+
+    expect(String(pi.messages[0]?.content)).toBe(
+      "The page served at http://127.0.0.1:8771/ was stopped by the user."
+    );
   });
 
   it("stays quiet about a job the agent killed on purpose", async () => {

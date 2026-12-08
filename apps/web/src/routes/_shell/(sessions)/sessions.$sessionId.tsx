@@ -613,6 +613,8 @@ const SessionRoute = () => {
             }
             onOpenFile={(path) => void openFile(path)}
             onOpenTab={(ref) => select(ref)}
+            modelLabel={model.model.label}
+            model={model.model.resolved ?? null}
           />
         )}
         renderAgent={(id) => (

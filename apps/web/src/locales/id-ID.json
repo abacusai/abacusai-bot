@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git tidak menyimpan riwayatnya dan HEAD-nya berpindah, jadi mungkin ada commit yang hanya ada di sana: {{path}}."
     },
     "activity": {
-      "empty": "Apa yang dibuat dan dijalankan chat ini muncul di sini.",
       "files": "File",
       "tasks": "Tugas",
       "running": "Berjalan",
@@ -2358,8 +2357,13 @@
       "timedOut": "Waktu habis",
       "retry": "Minta coba lagi",
       "retryText": "“{{task}}” tidak berhasil. Coba lagi, ya.",
-      "showAll": "Tampilkan semua ({{n}})",
-      "code": "Proyek"
+      "context": "Konteks",
+      "environment": "Lingkungan",
+      "outputs": "Hasil",
+      "noOutputs": "File dan halaman yang dibuat obrolan ini muncul di sini.",
+      "noTasks": "Perintah yang dibiarkan berjalan oleh obrolan ini muncul di sini.",
+      "showDetails": "Lihat detail",
+      "showAll": "Tampilkan semua ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "Pesan terbarunya disimpan apa adanya, jadi belum ada yang lebih lama untuk dipersingkat.",
       "notOpen": "Detail muncul setelah obrolan ini dibuka lagi.",
       "notMeasured": "Seberapa penuh obrolan ini akan terlihat setelah balasan berikutnya.",
+      "untilSummary": "{{left}} token lagi sampai diringkas.",
       "free": "Kosong sampai dipersingkat",
       "tokens": "{{used}} dari {{cap}} token.",
       "note": "Pesan lama diringkas saat penuh.",

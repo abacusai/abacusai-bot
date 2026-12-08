@@ -18,6 +18,7 @@ import {
   listBackgroundJobs,
   onBackgroundChunk,
   onBackgroundJobSettled,
+  onUserStopped,
   onBackgroundOutput,
   onConversationQueueCleared,
   onUserMessageWaiting,
@@ -223,6 +224,12 @@ export default function (pi: ExtensionAPI) {
     flush();
   });
 
+  // A served page the person stopped from the panel: the agent cannot know.
+  const stopHeard = onUserStopped((what) => {
+    pending.push({ id: what, sent: false, report: null, text: what });
+    flush();
+  });
+
   const unsubscribe = onBackgroundJobSettled((job) => {
     // The person stopped it from the chat's panel: the agent cannot know.
     if (job.exit?.byUser === true) {
@@ -281,6 +288,7 @@ export default function (pi: ExtensionAPI) {
   // port bound with nobody left to stop it.
   pi.on("session_shutdown", async () => {
     unsubscribe();
+    stopHeard();
     stopWatching();
     killAllBackgroundJobs();
   });

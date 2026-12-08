@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git 沒有保留它的歷史且 HEAD 已移動，可能有只存在於那裡的提交：{{path}}。"
     },
     "activity": {
-      "empty": "這裡會顯示這個對話建立和執行的內容。",
       "files": "檔案",
       "tasks": "工作",
       "running": "執行中",
@@ -2358,8 +2357,13 @@
       "timedOut": "已逾時",
       "retry": "請它再試一次",
       "retryText": "「{{task}}」沒有成功。請再試一次。",
-      "showAll": "顯示全部（{{n}}）",
-      "code": "專案"
+      "context": "上下文",
+      "environment": "環境",
+      "outputs": "產出",
+      "noOutputs": "此對話建立的檔案和頁面會顯示在這裡。",
+      "noTasks": "此對話保持執行的指令會顯示在這裡。",
+      "showDetails": "查看詳情",
+      "showAll": "顯示全部（{{n}}）"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "最新的訊息會原樣保留，所以還沒有更早的內容可以精簡。",
       "notOpen": "重新開啟此聊天後會顯示詳細資訊。",
       "notMeasured": "此對話的使用量會在下一則回覆後顯示。",
+      "untilSummary": "距離自動摘要還有 {{left}} 個 token。",
       "free": "精簡前剩餘空間",
       "tokens": "已用 {{used}} / {{cap}} 個 token。",
       "note": "用滿時較早的訊息會整理成摘要。",

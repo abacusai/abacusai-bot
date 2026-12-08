@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git n’en a gardé aucun historique et son HEAD a bougé : des commits n’existent peut-être que là : {{path}}."
     },
     "activity": {
-      "empty": "Ce que cette discussion crée et exécute s’affiche ici.",
       "files": "Fichiers",
       "tasks": "Tâches",
       "running": "En cours",
@@ -2358,8 +2357,13 @@
       "timedOut": "Délai dépassé",
       "retry": "Demander de réessayer",
       "retryText": "« {{task}} » n’a pas fonctionné. Réessaie, s’il te plaît.",
-      "showAll": "Tout afficher ({{n}})",
-      "code": "Projet"
+      "context": "Contexte",
+      "environment": "Environnement",
+      "outputs": "Résultats",
+      "noOutputs": "Les fichiers et pages créés par cette conversation apparaissent ici.",
+      "noTasks": "Les commandes que cette conversation laisse tourner apparaissent ici.",
+      "showDetails": "Voir le détail",
+      "showAll": "Tout afficher ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "Ses derniers messages sont conservés tels quels, il n'y a donc encore rien de plus ancien à raccourcir.",
       "notOpen": "Les détails s'affichent quand cette conversation est de nouveau ouverte.",
       "notMeasured": "Le remplissage de cette conversation s’affichera après la prochaine réponse.",
+      "untilSummary": "Encore {{left}} jetons avant qu’elle soit résumée.",
       "free": "Libre avant qu'elle soit raccourcie",
       "tokens": "{{used}} sur {{cap}} tokens.",
       "note": "Les anciens messages sont résumés quand elle est pleine.",

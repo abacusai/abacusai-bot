@@ -700,6 +700,8 @@ export interface BackgroundTask {
   progress: number | null;
   /** Set once a job has ended (the last few stay listed); absent while it runs. */
   outcome?: "finished" | "failed" | "stopped" | "timedOut";
+  /** When it ended (epoch ms); with `outcome`. */
+  endedAt?: number;
   /** A job that said where it listens (a local address or port): that address. */
   serves?: string | null;
 }

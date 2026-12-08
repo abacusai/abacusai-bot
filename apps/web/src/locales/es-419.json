@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git no guardó su historial y su HEAD cambió, así que puede haber commits solo ahí: {{path}}."
     },
     "activity": {
-      "empty": "Aquí aparece lo que este chat crea y ejecuta.",
       "files": "Archivos",
       "tasks": "Tareas",
       "running": "En curso",
@@ -2358,8 +2357,13 @@
       "timedOut": "Se agotó el tiempo",
       "retry": "Pedir que lo intente de nuevo",
       "retryText": "“{{task}}” no funcionó. Inténtalo de nuevo, por favor.",
-      "showAll": "Ver todo ({{n}})",
-      "code": "Proyecto"
+      "context": "Contexto",
+      "environment": "Entorno",
+      "outputs": "Resultados",
+      "noOutputs": "Aquí aparecen los archivos y páginas que haga este chat.",
+      "noTasks": "Aquí aparecen los comandos que este chat deje en marcha.",
+      "showDetails": "Ver detalles",
+      "showAll": "Ver todo ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "Sus mensajes más recientes se conservan tal cual, así que todavía no hay nada más antiguo que acortar.",
       "notOpen": "Los detalles aparecen cuando este chat vuelva a estar abierto.",
       "notMeasured": "Qué tan lleno está este chat se verá después de la próxima respuesta.",
+      "untilSummary": "Faltan {{left}} tokens para que se resuma.",
       "free": "Libre hasta que se acorte",
       "tokens": "{{used}} de {{cap}} tokens.",
       "note": "Los mensajes anteriores se resumen cuando se llena.",

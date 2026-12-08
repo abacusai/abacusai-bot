@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git kept no history of it and its HEAD moved, so commits may be only there: {{path}}."
     },
     "activity": {
-      "empty": "What this chat makes and runs shows up here.",
       "files": "Files",
       "tasks": "Tasks",
       "running": "Running",
@@ -2358,8 +2357,13 @@
       "timedOut": "Timed out",
       "retry": "Ask to try again",
       "retryText": "“{{task}}” didn't work. Please try again.",
-      "showAll": "Show all ({{n}})",
-      "code": "Project"
+      "context": "Context",
+      "environment": "Environment",
+      "outputs": "Outputs",
+      "noOutputs": "Files and pages this chat makes show up here.",
+      "noTasks": "Commands this chat leaves running show up here.",
+      "showDetails": "Show details",
+      "showAll": "Show all ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "Its latest messages are kept as they are, so there is nothing older to shorten yet.",
       "notOpen": "Details show once this chat is open again.",
       "notMeasured": "How full this chat is shows after its next reply.",
+      "untilSummary": "{{left}} tokens until it's summarized.",
       "free": "Free until it is shortened",
       "tokens": "{{used}} of {{cap}} tokens.",
       "note": "Older messages are summarised when it fills.",

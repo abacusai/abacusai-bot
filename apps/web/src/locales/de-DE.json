@@ -2348,7 +2348,6 @@
       "keptNoHistory": "git hat keinen Verlauf dazu geführt und HEAD wurde verschoben, daher liegen Commits womöglich nur dort: {{path}}."
     },
     "activity": {
-      "empty": "Was dieser Chat erstellt und ausführt, erscheint hier.",
       "files": "Dateien",
       "tasks": "Aufgaben",
       "running": "Läuft",
@@ -2358,8 +2357,13 @@
       "timedOut": "Zeit abgelaufen",
       "retry": "Erneut versuchen lassen",
       "retryText": "„{{task}}“ hat nicht geklappt. Bitte versuche es noch einmal.",
-      "showAll": "Alle anzeigen ({{n}})",
-      "code": "Projekt"
+      "context": "Kontext",
+      "environment": "Umgebung",
+      "outputs": "Ergebnisse",
+      "noOutputs": "Dateien und Seiten aus diesem Chat erscheinen hier.",
+      "noTasks": "Befehle, die dieser Chat laufen lässt, erscheinen hier.",
+      "showDetails": "Details anzeigen",
+      "showAll": "Alle anzeigen ({{n}})"
     }
   },
   "terminalShells": {
@@ -3864,6 +3868,7 @@
       "nothingOlder": "Die neuesten Nachrichten bleiben unverändert, daher gibt es noch nichts Älteres zu kürzen.",
       "notOpen": "Details erscheinen, sobald dieser Chat wieder offen ist.",
       "notMeasured": "Wie voll dieser Chat ist, siehst du nach der nächsten Antwort.",
+      "untilSummary": "Noch {{left}} Tokens, bis er zusammengefasst wird.",
       "free": "Frei, bis er gekürzt wird",
       "tokens": "{{used}} von {{cap}} Tokens.",
       "note": "Ältere Nachrichten werden zusammengefasst, wenn er voll ist.",
