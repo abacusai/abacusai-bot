@@ -1062,7 +1062,10 @@ export const presentPage = async (
     // A tool or game shown only at a local server's address (not one this
     // app serves): what it shows lives in that server, so it is not kept,
     // and the user hears why.
-    return keep && (kind === "tool" || kind === "game") && isLoopbackUrl(target)
+    return keep &&
+      (kind === "tool" || kind === "game") &&
+      isLoopbackUrl(target) &&
+      previewDirectory(target) == null
       ? {
           created: false,
           notKept: notKeptLine({ cause: "needs_server", file: target }),
