@@ -65,6 +65,61 @@ const triedAfter = new Set<string>();
 /** Summaries already measured after (`sessionId:summarisedAt`), this run of the app. */
 const seenSummaries = new Set<string>();
 
+/** The ring itself: a faint track, and the filled part (amber from 80%). */
+const RingIcon = ({ shown }: { shown: number }) => {
+  const r = 6;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 16 16" className="size-4 -rotate-90" aria-hidden>
+      <circle
+        cx="8"
+        cy="8"
+        r={r}
+        fill="none"
+        strokeWidth="2"
+        className="stroke-muted-foreground/25"
+      />
+      {shown > 0 ? (
+        <circle
+          cx="8"
+          cy="8"
+          r={r}
+          fill="none"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeDasharray={`${(length * shown) / 100} ${length}`}
+          className={
+            shown >= 80
+              ? "stroke-[var(--chat-status-attention)]"
+              : "stroke-muted-foreground"
+          }
+        />
+      ) : null}
+    </svg>
+  );
+};
+
+/** A chat not started yet: its ring, empty. Nothing to open or measure. */
+export const EmptyContextRing = () => {
+  const { t, i18n } = useTranslation();
+  const label = t("chat.context.full", {
+    percent: new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language, {
+      style: "percent",
+    }).format(0),
+  });
+  return (
+    <span
+      role="img"
+      data-slot="context-ring"
+      aria-label={label}
+      title={label}
+      className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center"
+    >
+      <RingIcon shown={0} />
+    </span>
+  );
+};
+
 export const ContextRing = ({
   session,
   target,
@@ -92,8 +147,14 @@ export const ContextRing = ({
     (state) => state.agent?.summarisedAt ?? null
   );
   const [open, setOpen] = useState(false);
+  /** How often it was opened: a measure counts only for the opening it was taken for. */
+  const [opens, setOpens] = useState(0);
+  const [taken, setTaken] = useState<{
+    at: number;
+    measure: Measure | null;
+  } | null>(null);
   /** undefined while measuring; null when the chat's agent is not running. */
-  const [measure, setMeasure] = useState<Measure | null | undefined>();
+  const measure = taken?.at === opens ? taken.measure : undefined;
   const [shortening, setShortening] = useState(false);
   /** A measure taken since the last run (a shorten) stands until the next run reports. */
   const fresh = useContextMeasure(target.sessionId);
@@ -197,17 +258,23 @@ export const ContextRing = ({
   // A part under half a percent says nothing at this size.
   const parts = (measure?.parts ?? []).filter((part) => share(part.tokens) > 0);
 
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (!next || !measured) return;
-    setMeasure(undefined);
+  // Measured each time it opens, and once a chat open with no measure gets one.
+  useEffect(() => {
+    if (!open || !measured) return;
+    const at = opens;
     void measureNow().then((result) => {
-      setMeasure(result);
+      setTaken({ at, measure: result });
       const largest = result?.parts?.reduce((a, b) =>
         b.tokens > a.tokens ? b : a
       );
       funnel("context_ring_opened", largest?.kind ?? "none");
     });
+    // oxlint-disable-next-line exhaustive-deps -- per opening, and on a first measure
+  }, [open, measured, opens]);
+
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) setOpens((count) => count + 1);
   };
 
   const shorten = async () => {
@@ -237,9 +304,6 @@ export const ContextRing = ({
     await measureNow();
   };
 
-  const r = 6;
-  const length = 2 * Math.PI * r;
-  const warn = shown >= 80;
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
@@ -254,32 +318,7 @@ export const ContextRing = ({
           />
         }
       >
-        <svg viewBox="0 0 16 16" className="size-4 -rotate-90" aria-hidden>
-          <circle
-            cx="8"
-            cy="8"
-            r={r}
-            fill="none"
-            strokeWidth="2"
-            className="stroke-muted-foreground/25"
-          />
-          {shown > 0 ? (
-            <circle
-              cx="8"
-              cy="8"
-              r={r}
-              fill="none"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeDasharray={`${(length * shown) / 100} ${length}`}
-              className={
-                warn
-                  ? "stroke-[var(--chat-status-attention)]"
-                  : "stroke-muted-foreground"
-              }
-            />
-          ) : null}
-        </svg>
+        <RingIcon shown={shown} />
       </PopoverTrigger>
       <PopoverContent
         side="top"
