@@ -16,14 +16,17 @@ afterEach(async () => {
   visibleThreadStore.setState(() => null);
 });
 
-const opened = async (relay: FakeRelay) => {
+const opened = async (
+  relay: FakeRelay,
+  skin: "bot" | "session" = "session"
+) => {
   relay.emitAll([
     ...b.sessionReady(),
     b.runStarted("r1"),
     ...b.text("u1", "user", "hello"),
     ...b.text("a1", "assistant", "old reply"),
   ]);
-  current = await renderRelay(relay, "session");
+  current = await renderRelay(relay, skin);
   act(() => visibleThreadStore.setState(() => relay.threadId));
   await screen.findByText("old reply");
 };
@@ -51,6 +54,17 @@ describe("the New line", () => {
     expect(before(line()!, "old reply")).toBe(false);
     act(() => relay.emitAll(b.text("u2", "user", "thanks")));
     await waitFor(() => expect(line()).toBeNull());
+  });
+
+  it("is drawn in a bot's chat too", async () => {
+    const relay = new FakeRelay();
+    await opened(relay, "bot");
+    leave();
+    act(() => relay.emitAll(b.text("a2", "assistant", "the bot went on")));
+    await screen.findByText("the bot went on");
+    back(relay);
+    await waitFor(() => expect(line()).not.toBeNull());
+    expect(before(line()!, "the bot went on")).toBe(true);
   });
 
   it("notes the chat on screen when the window closes, for a line after reopening", async () => {
