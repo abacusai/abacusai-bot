@@ -2596,7 +2596,14 @@ export class McpAgentToolsServer extends McpHttpServer {
           ? null
           : await versionIfChanged(root, file).catch(() => null);
       if (page == null) {
-        if (file != null) ownPages.set(file, item.isUrl ? item.target : null);
+        // The same page handed over as its address and as its file: the
+        // address wins (live tr: the file entry dropped it, and the page,
+        // linking /style.css, was never looked at).
+        if (file != null)
+          ownPages.set(
+            file,
+            ownPages.get(file) ?? (item.isUrl ? item.target : null)
+          );
         continue;
       }
       const problems = await this.checkArtifactOnce(page.path, page.html);

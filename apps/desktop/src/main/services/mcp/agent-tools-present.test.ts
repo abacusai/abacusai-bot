@@ -516,6 +516,38 @@ describe("offer_session", () => {
   });
 });
 
+describe("a page the chat wrote and served", () => {
+  it("is looked at from its server, when handed over as its address and its file", async () => {
+    // Live tr: menu.html added to an old site (linking /style.css), handed
+    // over as both; the file entry dropped the address and nothing was checked.
+    const site = fs.mkdtempSync(path.join(os.tmpdir(), "served-site-"));
+    const page = path.join(site, "menu.html");
+    fs.writeFileSync(
+      page,
+      '<link rel="stylesheet" href="/style.css"><h1>Menü</h1>'
+    );
+    const { serveDirectory } = await import("../agent-tools/static-server");
+    const served = await serveDirectory(site);
+    const checkArtifact = vi.fn(async () => [] as string[]);
+    const tools = server({ checkArtifact }) as unknown as Executable;
+    await tools.executeTool(
+      "present_deliverable",
+      { items: [{ path: `${served.url}/menu.html` }, { path: page }] },
+      "session-1"
+    );
+    expect(checkArtifact).toHaveBeenCalledTimes(1);
+    expect(checkArtifact.mock.calls[0]).toEqual([
+      page,
+      expect.any(String),
+      false,
+      false,
+      `${served.url}/menu.html`,
+    ]);
+    stopAllServed();
+    fs.rmSync(site, { recursive: true, force: true });
+  });
+});
+
 describe("an artifact page changed with file tools", () => {
   it("is saved as its next version and checked when presented, once", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "artifact-present-"));
