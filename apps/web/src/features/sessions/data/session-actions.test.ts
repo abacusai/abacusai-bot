@@ -4,8 +4,8 @@ import type { Db } from "#renderer/data/db";
 
 import { setSessionModel } from "./session-actions";
 
-const harness = (setModel: () => Promise<void>) => {
-  const row = { id: "s", workspaceId: "w", status: "running", model: "a/old" };
+const harness = (setModel: () => Promise<void>, status = "running") => {
+  const row = { id: "s", workspaceId: "w", status, model: "a/old" };
   const models: unknown[] = [];
   const db = {
     collections: {
@@ -45,4 +45,16 @@ it("a confirmed switch keeps the new model", async () => {
   const h = harness(async () => {});
   await setSessionModel(h.db, h.client as never, h.row as never, "b/new");
   expect(h.models).toEqual(["b/new"]);
+});
+
+it("a pick moves this chat alone, never the app's default, running or idle", async () => {
+  for (const status of ["running", "idle", "stopped"]) {
+    const h = harness(async () => {}, status);
+    await setSessionModel(h.db, h.client as never, h.row as never, "b/new");
+    expect(h.models).toEqual(["b/new"]);
+    expect(h.client.settings.setDefaultModel).not.toHaveBeenCalled();
+    expect(h.client.agent.setModel).toHaveBeenCalledTimes(
+      status === "running" ? 1 : 0
+    );
+  }
 });

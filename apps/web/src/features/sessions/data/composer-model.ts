@@ -5,7 +5,7 @@ import {
   OPENLLM_ID,
   resolveConfiguredModel,
 } from "@abacus-ai/contract/models";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,11 +36,7 @@ import { setSessionModel } from "./session-actions";
 /** The low-cost lanes a paying plan can run on; the top-model hint offers a step up from them. */
 const LOW_COST_LANES = new Set<string>([ABACUS_CODE_ROUTER_LOW_ID, OPENLLM_ID]);
 
-export const useSessionComposerModel = (
-  row?: SessionRow,
-  draftId?: string,
-  draftWorkspaceId?: string | null
-) => {
+export const useSessionComposerModel = (row?: SessionRow, draftId?: string) => {
   const { t } = useTranslation();
   const db = useDb();
   const prefs = usePrefs();
@@ -66,14 +62,11 @@ export const useSessionComposerModel = (
   const savedModel = useSelector(draftStore, (state) =>
     draftId ? state[draftId]?.model : undefined
   );
+  // A new chat starts on the default (Settings > Models) unless its draft
+  // picked one. (An old per-folder model from the previous app no longer
+  // overrides it: the default changes in one place only.)
   const value =
-    row?.model ??
-    (draftId
-      ? savedModel !== undefined
-        ? savedModel
-        : (prefs.models.perWorkspace[draftWorkspaceId ?? ""] ?? null)
-      : draftModel) ??
-    null;
+    row?.model ?? (draftId ? (savedModel ?? null) : draftModel) ?? null;
   const selected = resolveConfiguredModel({
     requested: value,
     defaultModel: settings.data?.defaultModel,
@@ -122,10 +115,24 @@ export const useSessionComposerModel = (
     failed: catalog.isError || settings.isError,
     select: changeModel,
   });
+  // Going on with the free models at the credit wall is the account's
+  // choice, not this chat's: new chats start on them too, or the next one
+  // meets the same wall on the paid default. A chat's own pick never moves it.
+  const cache = useQueryClient();
+  const accountDefault = (modelId: string): Promise<unknown> =>
+    transport.client.settings
+      .setDefaultModel({ modelId })
+      .then(() =>
+        cache.invalidateQueries({
+          queryKey: transport.orpc.settings.get.queryKey({ input: {} }),
+        })
+      )
+      .catch(() => undefined);
   return {
     onResumeOnFreePool: async () => {
       if (!row) return;
       await setSessionModel(db, transport.client, row, OPENLLM_ID);
+      await accountDefault(OPENLLM_ID);
       if (row.status === "running")
         await confirmFreePoolModel(transport, {
           workspaceId: row.workspaceId,
@@ -137,9 +144,7 @@ export const useSessionComposerModel = (
     },
     onSwitchThisChat: async (id: string) => {
       if (row) {
-        await setSessionModel(db, transport.client, row, id, {
-          thisChatOnly: true,
-        });
+        await setSessionModel(db, transport.client, row, id);
         if (row.status === "running" && id === OPENLLM_ID)
           await confirmFreePoolModel(transport, {
             workspaceId: row.workspaceId,
