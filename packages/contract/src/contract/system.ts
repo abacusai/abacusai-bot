@@ -265,6 +265,8 @@ export const system = {
            * False: a page from before kinds were recorded, "site" by default.
            */
           kindSaid?: boolean;
+          /** Not installable: why, in one plain line for the user. */
+          why?: string;
         }>()
       ),
     /** Installs it, or returns the app it already is. */
