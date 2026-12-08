@@ -567,17 +567,24 @@ export class AguiEmitter {
           { op: "replace", path: "/modeSource", value: event.source },
         ]);
 
-      case "context_summarised":
+      case "context_summarised": {
         this.state.summarisedAt = event.at;
+        // The size counted before the summary is not the chat's now.
+        const had = this.state.context != null;
+        if (had) this.state.context = null;
 
         return this.delta([
           { op: "add", path: "/summarisedAt", value: event.at },
+          ...(had
+            ? [{ op: "replace" as const, path: "/context", value: null }]
+            : []),
         ]);
+      }
 
       case "context_used": {
         // A housekeeping turn's request is not the chat.
         if (this.hiddenDepth > 0) return [];
-        const had = this.state.context != null;
+        const had = this.state.context !== undefined;
         const { type: _type, ...context } = event;
         this.state.context = context;
 

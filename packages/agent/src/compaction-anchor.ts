@@ -113,10 +113,16 @@ export function droppedReads(
     if (!Array.isArray(content)) continue;
     for (const block of content as {
       type?: unknown;
+      name?: unknown;
       arguments?: { path?: unknown; paths?: unknown };
     }[]) {
       if (block?.type !== "toolCall") continue;
-      const named = [block.arguments?.path, block.arguments?.paths]
+      // Only what was read is gone from view; a file written is on disk.
+      const reads =
+        typeof block.name === "string" && /(^|_)read$/.test(block.name);
+      const named = (
+        reads ? [block.arguments?.path, block.arguments?.paths] : []
+      )
         .flat()
         .filter((path): path is string => typeof path === "string");
       if (named.length === 0) others++;

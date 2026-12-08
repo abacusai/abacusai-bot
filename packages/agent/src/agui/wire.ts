@@ -224,7 +224,7 @@ export interface AgentState {
   /** When a summary last replaced older history (epoch ms); absent before one. */
   summarisedAt?: number;
   /** The chat's size at the last request's end, while a reply runs (`context_used`). */
-  context?: { tokens: number; cap?: number; model?: string; at: number };
+  context?: { tokens: number; cap?: number; model?: string; at: number } | null;
   /** Present only after the first successful `todo` set; normalized as stored. */
   plan?: PlanItem[];
 }

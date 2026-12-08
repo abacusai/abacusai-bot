@@ -713,6 +713,32 @@ describe("state", () => {
     ]);
   });
 
+  it("drops the size counted before a summary, so the ring does not show it again", () => {
+    const r = rig();
+    r.desktop({
+      type: "ready",
+      model: "fake/fake-1",
+      mode: "DEFAULT",
+      agentSessionId: "s",
+    });
+    r.agent({
+      type: "context_used",
+      tokens: 90_000,
+      cap: 94_372,
+      model: "fake/fake-1",
+      at: 1,
+    });
+    r.agent({ type: "context_summarised", at: 2 });
+    const last = r.out.at(-1) as unknown as {
+      delta: Array<{ op: string; path: string; value: unknown }>;
+    };
+    expect(last.delta).toContainEqual({
+      op: "replace",
+      path: "/context",
+      value: null,
+    });
+  });
+
   it("forgets the last conversation's size when a new one starts (a reset)", () => {
     const r = rig();
     const ready = (agentSessionId: string) =>

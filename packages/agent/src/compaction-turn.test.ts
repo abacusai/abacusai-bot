@@ -104,6 +104,24 @@ describe("a summary cut inside the running turn", () => {
     expect(stored).not.toContain("1 other tool result");
   });
 
+  it("names only files read: a file written is on disk, not gone from view", () => {
+    const entries = chat(4, 100);
+    entries.splice(
+      entries.length - 2,
+      0,
+      call("w1", "write", { path: "report.md" }),
+      result("rw", "ok")
+    );
+    const dropped = droppedReads(entries, "c4");
+    expect(dropped?.files).toEqual([
+      "log1.txt",
+      "log2.txt",
+      "log3.txt",
+      "extra3.txt",
+    ]);
+    expect(dropped?.files).not.toContain("report.md");
+  });
+
   it("does nothing when there is no older history to summarize instead", () => {
     const entries = chat(9, 8_000).slice(4);
     const prep = preparation(entries, "c8");
