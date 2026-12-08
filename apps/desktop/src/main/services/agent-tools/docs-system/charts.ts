@@ -119,13 +119,40 @@ export function drawCharts(doc: Document): {
   };
   // Categories only: no hue reads as an alarm (a red-orange part was taken
   // for a warning nobody gave).
+  // A colour as red, green and blue, drawn on a pixel: the accent may be
+  // any CSS colour (oklch too). null where nothing draws (no canvas).
+  const rgbOf = (colour: string): number[] | null => {
+    try {
+      const canvas = doc.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext("2d");
+      if (ctx == null) return null;
+      ctx.fillStyle = colour;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    } catch {
+      return null;
+    }
+  };
+  const accentRgb = rgbOf(accent);
+  // Each part its own colour: one too near the design's accent goes (live
+  // es: a plum accent and a plum part read as one).
   const palette = [
     accent,
-    "#3a3fb0",
-    "#2f7a3d",
-    "#7a2e6b",
-    "#8a6d1f",
-    "#2b6f8f",
+    ...["#3a3fb0", "#2f7a3d", "#7a2e6b", "#8a6d1f", "#2b6f8f", "#5b616b"]
+      .filter((c) => {
+        const rgb = rgbOf(c);
+        return (
+          accentRgb == null ||
+          rgb == null ||
+          Math.hypot(
+            rgb[0]! - accentRgb[0]!,
+            rgb[1]! - accentRgb[1]!,
+            rgb[2]! - accentRgb[2]!
+          ) > 60
+        );
+      })
+      .slice(0, 5),
   ];
   const chartFit =
     parseFloat(
