@@ -57,7 +57,8 @@ it("offers no Install on a page the install would refuse, and says why in its me
   await openMenu();
   await screen.findByText(/needs a server running on this computer/);
   expect(document.querySelector('[data-slot="install-app-button"]')).toBeNull();
-  expect(document.querySelector('[data-slot="send-copy-item"]')).toBeNull();
+  // A copy is one file, not an app: still offered.
+  expect(document.querySelector('[data-slot="send-copy-item"]')).not.toBeNull();
   expect(
     document
       .querySelector('[data-slot="install-app-why"]')

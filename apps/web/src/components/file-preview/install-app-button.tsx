@@ -237,17 +237,15 @@ const InstallApp = ({
               </span>
             </DropdownMenuItem>
           )}
-          {offerInstall && (
-            <DropdownMenuItem data-slot="send-copy-item" onClick={sendCopy}>
-              <FileDown aria-hidden />
-              <span className="flex flex-col">
-                {t("phase5.sendCopy")}
-                <span className="text-muted-foreground text-xs">
-                  {t("phase5.sendCopyHint")}
-                </span>
+          <DropdownMenuItem data-slot="send-copy-item" onClick={sendCopy}>
+            <FileDown aria-hidden />
+            <span className="flex flex-col">
+              {t("phase5.sendCopy")}
+              <span className="text-muted-foreground text-xs">
+                {t("phase5.sendCopyHint")}
               </span>
-            </DropdownMenuItem>
-          )}
+            </span>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </>

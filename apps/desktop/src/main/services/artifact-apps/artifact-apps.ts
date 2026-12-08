@@ -1011,24 +1011,37 @@ export interface AppStatus {
 
 /** A row asks on every change; the checks walk the page's files. */
 const KEEP_CHECK_MS = 10_000;
-const keepChecks = new Map<string, { at: number; why: string | null }>();
+const keepChecks = new Map<
+  string,
+  { at: number; why: Promise<string | null> }
+>();
 
 /** Why keeping this page would be refused, or null: the install's own checks, nothing written. */
-const keepRefusal = async (
+const keepRefusal = (
   source: Source,
   sessionId: string | null
 ): Promise<string | null> => {
-  const key = `${pageKey(source)}\0${sessionId ?? ""}`;
+  // The page's own time in the key: a page fixed and shown again is asked anew.
+  let changed = 0;
+  try {
+    changed = statSync(join(source.dir, source.entry)).mtimeMs;
+  } catch {
+    /* gone: the check says so */
+  }
+  const key = `${pageKey(source)}\0${sessionId ?? ""}\0${changed}`;
   const cached = keepChecks.get(key);
   if (cached != null && Date.now() - cached.at < KEEP_CHECK_MS)
     return cached.why;
-  let why: string | null = null;
-  try {
-    await planKeep(source, sessionId, () => madeInChat(source, sessionId));
-  } catch (error) {
-    if (!(error instanceof AppInstallError)) throw error;
-    why = error.message;
-  }
+  // One walk for the rows that ask at once.
+  const why = planKeep(source, sessionId, () =>
+    madeInChat(source, sessionId)
+  ).then(
+    () => null,
+    (error: unknown) => {
+      if (!(error instanceof AppInstallError)) throw error;
+      return error.message;
+    }
+  );
   if (keepChecks.size > 200) keepChecks.clear();
   keepChecks.set(key, { at: Date.now(), why });
   return why;
@@ -1100,7 +1113,16 @@ export const presentPage = async (
   withServer: string | null = null
 ): Promise<{ created: boolean; notKept?: string }> => {
   const source = await sourceOf(target).catch(() => null);
-  if (source == null) return { created: false };
+  if (source == null)
+    // A tool or game shown only at a local server's address (not one this
+    // app serves): what it shows lives in that server, so it is not kept,
+    // and the user hears why.
+    return keep && (kind === "tool" || kind === "game") && isLoopbackUrl(target)
+      ? {
+          created: false,
+          notKept: notKeptLine({ cause: "needs_server", file: target }),
+        }
+      : { created: false };
   const presented = readPresented();
   const key = pageKey(source);
   if (source.url != null)
@@ -1133,7 +1155,7 @@ export const presentPage = async (
     return { created: false };
   }
   // Only a tool or a game is kept by itself. A page shown with no kind is
-  // not, and its row still offers Install.
+  // not; its row offers Install where the install's checks pass.
   if (!keep || (kind !== "tool" && kind !== "game")) return { created: false };
   detachOthers(source, sessionId);
   try {
