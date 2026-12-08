@@ -175,7 +175,7 @@ export const describeIssues = (issues: PageIssue[]): string[] =>
           : issue.kind === "chart-alone"
             ? `Page ${issue.page} holds only a chart; keep it with its text.`
             : issue.kind === "short-last"
-              ? `The last of the ${issue.asked} pages asked for is only ${Math.round(issue.used * 100)}% full: spread the content over them (give the charts and tables more room, or add what the request supports), never filler.`
+              ? `The last of the ${issue.asked} pages asked for is only ${Math.round(issue.used * 100)}% full: spread the content over them.`
               : `It printed on ${issue.pages} pages; ${issue.asked === 1 ? "one was" : `${issue.asked} were`} asked for${issue.over == null ? "" : issue.over < 0.15 ? ", by a few lines: shorten to fit" : `, and about ${Math.round((issue.over / (1 + issue.over)) * 100)}% of the content must go to fit: drop or merge whole sections, not just words`}.`
   );
 
