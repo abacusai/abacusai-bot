@@ -83,6 +83,13 @@ const isUserFacingFile = (filePath: string): boolean =>
   USER_FACING_EXTS.has(extensionOf(filePath)) &&
   !SCRATCH_BASENAMES.has(basename(filePath).toLowerCase());
 
+/**
+ * An artifact row worth listing as the chat's file: a plain write or edit
+ * only when the file is user-facing (not a helper script or source file).
+ */
+export const isHandedOver = (toolName: string, location: string): boolean =>
+  !FILE_WRITE_TOOLS.has(toolName) || isUserFacingFile(location);
+
 function writtenPaths(tool: MessageTool): string[] {
   const base = componentToolBase(tool.name);
   if (base != null && base !== "present_deliverable") {

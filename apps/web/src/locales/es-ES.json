@@ -2028,7 +2028,8 @@
         "top": "Split above",
         "bottom": "Split below"
       },
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "activity": "Este chat"
     },
     "browser": {
       "activate": "Click to use this browser",
@@ -2345,6 +2346,20 @@
       "keptCommits": "Tiene commits que no están en ninguna rama, en {{path}}.",
       "keptIgnoredCleaned": "Tiene archivos ignorados que quizá quieras, como {{file}}, en {{path}}. Se han borrado sus dependencias instaladas y cachés para ahorrar espacio.",
       "keptNoHistory": "git no ha guardado su historial y su HEAD ha cambiado, así que puede haber commits solo ahí: {{path}}."
+    },
+    "activity": {
+      "empty": "Aquí aparece lo que este chat crea y ejecuta.",
+      "files": "Archivos",
+      "tasks": "Tareas",
+      "running": "En curso",
+      "finished": "Terminada",
+      "failed": "Ha fallado",
+      "stopped": "Detenida",
+      "timedOut": "Se ha agotado el tiempo",
+      "retry": "Pedir que lo intente de nuevo",
+      "retryText": "«{{task}}» no ha funcionado. Inténtalo de nuevo, por favor.",
+      "showAll": "Ver todo ({{n}})",
+      "code": "Proyecto"
     }
   },
   "terminalShells": {

@@ -2028,7 +2028,8 @@
         "top": "Split above",
         "bottom": "Split below"
       },
-      "pr": "プルリクエスト"
+      "pr": "プルリクエスト",
+      "activity": "このチャット"
     },
     "browser": {
       "activate": "Click to use this browser",
@@ -2345,6 +2346,20 @@
       "keptCommits": "{{path}} に、どのブランチにも含まれないコミットがあります。",
       "keptIgnoredCleaned": "{{path}} に {{file}} など残したい可能性のある無視されたファイルがあります。容量節約のため、インストール済みの依存関係とキャッシュは削除しました。",
       "keptNoHistory": "git が履歴を残しておらず HEAD が移動しているため、そこにしかないコミットがある可能性があります: {{path}}"
+    },
+    "activity": {
+      "empty": "このチャットで作成・実行したものがここに表示されます。",
+      "files": "ファイル",
+      "tasks": "タスク",
+      "running": "実行中",
+      "finished": "完了",
+      "failed": "失敗",
+      "stopped": "停止済み",
+      "timedOut": "タイムアウト",
+      "retry": "もう一度頼む",
+      "retryText": "「{{task}}」はうまくいきませんでした。もう一度試してください。",
+      "showAll": "すべて表示（{{n}}）",
+      "code": "プロジェクト"
     }
   },
   "terminalShells": {

@@ -1320,7 +1320,7 @@
   },
   {
     "prefix": "sessions.dock.",
-    "values": ["device"],
+    "values": ["activity", "device"],
     "sources": ["runtime template with finite families"]
   },
   {

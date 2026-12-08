@@ -4,6 +4,8 @@
  * output line and how far it says it has got, and each served page.
  */
 import {
+  type BackgroundExit,
+  type BackgroundJob,
   killBackgroundJob,
   listBackgroundJobs,
   notifyBackgroundActivity,
@@ -33,22 +35,38 @@ export const stopBackgroundTask = (id: string): boolean => {
   return true;
 };
 
+/** Ended jobs kept listed (the chat's activity panel shows them). */
+const ENDED_KEPT = 5;
+
+const outcomeOf = (exit: BackgroundExit): BackgroundTask["outcome"] =>
+  exit.timedOut
+    ? "timedOut"
+    : exit.killed
+      ? "stopped"
+      : exit.code === 0
+        ? "finished"
+        : "failed";
+
+const jobTask = (job: BackgroundJob): BackgroundTask => {
+  const tail = job.output.slice(-TAIL_BYTES);
+  return {
+    id: job.id,
+    kind: "job",
+    label: job.label,
+    command: job.command,
+    startedAt: job.startedAt,
+    lastOutputAt: job.lastOutputAt,
+    lastLine: short(lastLine(tail)),
+    progress: progressOf(tail),
+    ...(job.exit == null ? {} : { outcome: outcomeOf(job.exit) }),
+  };
+};
+
+/** Running jobs and served pages, then the last few jobs that ended. */
 export const backgroundTasks = (): BackgroundTask[] => [
   ...listBackgroundJobs()
     .filter((job) => job.exit == null)
-    .map((job): BackgroundTask => {
-      const tail = job.output.slice(-TAIL_BYTES);
-      return {
-        id: job.id,
-        kind: "job",
-        label: job.label,
-        command: job.command,
-        startedAt: job.startedAt,
-        lastOutputAt: job.lastOutputAt,
-        lastLine: short(lastLine(tail)),
-        progress: progressOf(tail),
-      };
-    }),
+    .map(jobTask),
   ...listServed().map((served): BackgroundTask => ({
     id: servedTaskId(served.port),
     kind: "serve",
@@ -59,4 +77,9 @@ export const backgroundTasks = (): BackgroundTask[] => [
     lastLine: "",
     progress: null,
   })),
+  ...listBackgroundJobs()
+    .filter((job) => job.exit != null)
+    .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0))
+    .slice(0, ENDED_KEPT)
+    .map(jobTask),
 ];

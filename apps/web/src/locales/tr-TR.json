@@ -2028,7 +2028,8 @@
         "top": "Yukarı böl",
         "bottom": "Aşağı böl"
       },
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "activity": "Bu sohbet"
     },
     "browser": {
       "activate": "Bu tarayıcıyı kullanmak için tıkla",
@@ -2345,6 +2346,20 @@
       "keptCommits": "{{path}} içinde hiçbir dalda olmayan commit’ler var.",
       "keptIgnoredCleaned": "{{path}} içinde {{file}} gibi isteyebileceğin yok sayılan dosyalar var. Yer açmak için kurulu bağımlılıklar ve önbellekler silindi.",
       "keptNoHistory": "git geçmişini tutmadı ve HEAD taşındı, bu yüzden bazı commit’ler yalnızca orada olabilir: {{path}}."
+    },
+    "activity": {
+      "empty": "Bu sohbetin oluşturduğu ve çalıştırdığı her şey burada görünür.",
+      "files": "Dosyalar",
+      "tasks": "Görevler",
+      "running": "Çalışıyor",
+      "finished": "Bitti",
+      "failed": "Başarısız",
+      "stopped": "Durduruldu",
+      "timedOut": "Süre doldu",
+      "retry": "Yeniden denemesini iste",
+      "retryText": "“{{task}}” işe yaramadı. Lütfen tekrar dene.",
+      "showAll": "Tümünü göster ({{n}})",
+      "code": "Proje"
     }
   },
   "terminalShells": {

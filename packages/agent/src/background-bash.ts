@@ -82,7 +82,9 @@ const VISIBILITY_GUIDANCE = [
   "",
   "Set label for anything that may take more than a few seconds: what it does, in a few words",
   'of the user\'s language ("Downloading Flutter, 1.8 GB", "Installing the app\'s packages").',
-  "The user sees it while the command runs. Never silence a download, install or build",
+  "The user sees it while the command runs and in the chat's task list after it ends, where the",
+  "app shows whether it is running, done, failed or stopped: the label names the work only, never",
+  'its state or how long it takes ("running", "90 s"). Never silence a download, install or build',
   "(curl -s, -q, --quiet, > /dev/null): its progress is how the user sees it is moving, and",
   "only each progress line's final state reaches you, so it costs you nothing.",
 ].join("\n");
@@ -211,7 +213,8 @@ export function withBackgroundOption<T extends BashLikeDefinition>(
       label: Type.Optional(
         Type.String({
           description:
-            "What this does, in a few words of the user's language. Shown to the user while it runs.",
+            "What this does, in a few words of the user's language: the work only, never its state or " +
+            "how long it takes. Shown to the user while it runs and after it ends, beside its state.",
         })
       ),
       background: Type.Optional(

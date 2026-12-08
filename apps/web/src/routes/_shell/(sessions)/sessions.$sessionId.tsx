@@ -79,6 +79,7 @@ import { useRunReports, withRunReports } from "#renderer/components/run-report";
 import { chatLoading } from "#renderer/features/chat/runtime/lazy-runtime";
 import { type ChatRuntime } from "#renderer/features/chat/runtime/runtime";
 import { COMPOSER_CONNECTORS } from "#renderer/features/library/composer-connectors";
+import { ActivityTab } from "#renderer/features/sessions/activity/activity-tab";
 import { SessionChangesCard } from "#renderer/features/sessions/changes/changes-card";
 import {
   deliverablesAfter,
@@ -514,8 +515,19 @@ const SessionRoute = () => {
   const deliverableOptions: SessionDeliverablesOptions = {
     workspaceRoot: root,
     sessionId,
-    onOpenFile: openFile,
-    onOpenUrl: openUrl,
+    // The files card's opens: the activity panel's baseline.
+    onOpenFile: (path) => {
+      void transport.client.system
+        .funnelStep({ step: "activity_file_opened", detail: "card" })
+        .catch(() => {});
+      return openFile(path);
+    },
+    onOpenUrl: (url) => {
+      void transport.client.system
+        .funnelStep({ step: "activity_file_opened", detail: "card" })
+        .catch(() => {});
+      openUrl(url);
+    },
     onOpenExternal: (url) =>
       void platformSystem(transport.client).openExternal({ url }),
     onReveal: IS_ELECTRON
@@ -585,6 +597,22 @@ const SessionRoute = () => {
             openExternal={(url) =>
               void platformSystem(transport.client).openExternal({ url })
             }
+          />
+        )}
+        renderActivity={(visible) => (
+          <ActivityTab
+            session={session}
+            row={row}
+            codeProject={codeProject}
+            visible={visible}
+            // The chat box is read-only there: a retry would write a draft no one sees.
+            canWrite={
+              !row.routineId &&
+              workspace?.status !== "deleted" &&
+              !model.missing
+            }
+            onOpenFile={(path) => void openFile(path)}
+            onOpenTab={(ref) => select(ref)}
           />
         )}
         renderAgent={(id) => (

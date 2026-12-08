@@ -65,6 +65,8 @@ export interface BackgroundJob {
   lastOutputAt: number | null;
   output: string;
   exit: BackgroundExit | null;
+  /** When it ended; null while it runs. */
+  endedAt: number | null;
   /** Whether finishing is reported at all: a job may be started to be left alone. */
   notifyOnExit: boolean;
 }
@@ -99,6 +101,7 @@ const snapshot = (job: Tracked): BackgroundJob => ({
   lastOutputAt: job.lastOutputAt,
   output: job.output,
   exit: job.exit,
+  endedAt: job.endedAt,
   notifyOnExit: job.notifyOnExit,
 });
 
@@ -254,6 +257,7 @@ export function killBackgroundJob(id: string): boolean {
   if (job == null || job.exit != null) return false;
 
   job.exit = { code: null, killed: true };
+  job.endedAt = Date.now();
   job.controller.abort();
   notifyBackgroundActivity();
 
@@ -354,6 +358,7 @@ export function startBackgroundJob(options: {
     lastOutputAt: null,
     output: "",
     exit: null,
+    endedAt: null,
     notifyOnExit: options.notifyOnExit,
     controller,
     lines: new Set(),
@@ -368,6 +373,7 @@ export function startBackgroundJob(options: {
     // it.
     const wasLive = job.exit == null;
     job.exit ??= exit;
+    job.endedAt ??= Date.now();
     if (wasLive) notifyBackgroundActivity();
 
     // A job forgotten while running must not report in afterwards. By identity,

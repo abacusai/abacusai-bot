@@ -2028,7 +2028,8 @@
         "top": "向上拆分",
         "bottom": "向下拆分"
       },
-      "pr": "拉取请求"
+      "pr": "拉取请求",
+      "activity": "本聊天"
     },
     "browser": {
       "activate": "点击以使用此浏览器",
@@ -2345,6 +2346,20 @@
       "keptCommits": "{{path}} 中有不在任何分支上的提交。",
       "keptIgnoredCleaned": "{{path}} 中有你可能需要的被忽略文件，例如 {{file}}。为节省空间，已删除其中安装的依赖和缓存。",
       "keptNoHistory": "git 没有保留它的历史且 HEAD 已移动，可能有只存在于那里的提交：{{path}}。"
+    },
+    "activity": {
+      "empty": "这里会显示本聊天创建和运行的内容。",
+      "files": "文件",
+      "tasks": "任务",
+      "running": "运行中",
+      "finished": "已完成",
+      "failed": "失败",
+      "stopped": "已停止",
+      "timedOut": "已超时",
+      "retry": "请它再试一次",
+      "retryText": "“{{task}}”没有成功。请再试一次。",
+      "showAll": "显示全部（{{n}}）",
+      "code": "项目"
     }
   },
   "terminalShells": {

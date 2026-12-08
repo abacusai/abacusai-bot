@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import {
+  Activity,
   Plus,
   Maximize,
   Minimize,
@@ -107,6 +108,7 @@ import {
   terminalTitle,
   updateTabs,
   focusTab,
+  userOpenedActivity,
   type PanelTab,
 } from "./panel-tabs-store";
 export interface SessionDockProps {
@@ -164,6 +166,7 @@ const terminalId = () => `terminal:terminal-${crypto.randomUUID()}`;
 /** A fresh panel's tab: the kinds it can open, until one is picked. */
 const LAUNCHER = "new";
 const KIND_ICONS: Record<string, typeof Terminal> = {
+  activity: Activity,
   browser: Globe,
   terminal: Terminal,
   files: Folder,
@@ -286,7 +289,9 @@ export const SessionDock = ({
     if (search.tab && search.tab !== "chat")
       updateTabs(key, (s) => ({ ...s, open: true }));
   }, [key, search.tab]);
-  const select = (tab: string | undefined) => {
+  // byUser false: shown by the dock itself (a close, a fix-up), not opened.
+  const select = (tab: string | undefined, byUser = true) => {
+    if (byUser && tab === "activity" && tab !== active) userOpenedActivity();
     updateTabs(key, (s) => ({
       ...s,
       open: tab != null && (expanded || tab !== "chat"),
@@ -301,7 +306,9 @@ export const SessionDock = ({
       transition: "none",
     });
   };
-  const normalizeSelection = useEffectEvent(select);
+  const normalizeSelection = useEffectEvent((tab?: string) =>
+    select(tab, false)
+  );
   // Picked by the user. A new chat keeps no "chat" selection (its tab store
   // holds the last panel tab): in full view, Chat leaves full view instead.
   const pick = (tab: string | undefined) => {
@@ -360,7 +367,7 @@ export const SessionDock = ({
     // The URL leaves the tab first: while it still names an open-once kind
     // (Files, Changes), the dock reopens that kind.
     const next = nextTab(key, ref);
-    void select(next).then(() => closeTab(key, ref));
+    void select(next, false).then(() => closeTab(key, ref));
     // Closed from its … menu or a question: the keys go to the terminal now
     // shown, or the chat box when the panel closed (not the menu's button).
     if (next?.startsWith("terminal:")) focusTerminal(next);
@@ -428,9 +435,15 @@ export const SessionDock = ({
       (!active.startsWith("terminal:") || terminalSnapshot === key)
     ) {
       if (
-        ["files", "changes", "agents", "device", "pr", LAUNCHER].includes(
-          active
-        ) ||
+        [
+          "activity",
+          "files",
+          "changes",
+          "agents",
+          "device",
+          "pr",
+          LAUNCHER,
+        ].includes(active) ||
         active.startsWith("browser:")
       )
         openTab(key, {
@@ -478,6 +491,8 @@ export const SessionDock = ({
   const kinds = draft
     ? [...(IS_ELECTRON ? ["browser"] : []), "terminal"]
     : [
+        // What the chat made and runs; not at phone width (a drawer there).
+        ...(narrow ? [] : ["activity"]),
         ...(IS_ELECTRON ? ["browser"] : []),
         "terminal",
         "files",
@@ -872,7 +887,9 @@ export const SessionDock = ({
                 select(
                   entries.open && active
                     ? undefined
-                    : (entries.last ?? LAUNCHER)
+                    : entries.tabs.length === 0 && !narrow
+                      ? "activity"
+                      : (entries.last ?? LAUNCHER)
                 )
               }
             />
