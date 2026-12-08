@@ -4389,6 +4389,7 @@
     "uninstallApp": "解除安裝應用程式",
     "installedApp": "已安裝，現在可以在應用程式選單中找到它。",
     "openApp": "開啟應用程式",
+    "keptInApps": "已儲存到你的應用程式",
     "sendCopy": "傳送副本（單一檔案）",
     "sendCopyHint": "不含你儲存的資料",
     "copySaved": "副本已儲存",

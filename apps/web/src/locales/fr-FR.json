@@ -4389,6 +4389,7 @@
     "uninstallApp": "Désinstaller l'app",
     "installedApp": "Installée. Elle est maintenant dans ton menu d'apps.",
     "openApp": "Ouvrir l'app",
+    "keptInApps": "Gardée dans Vos apps",
     "sendCopy": "Envoyer une copie (un fichier)",
     "sendCopyHint": "Sans tes données enregistrées",
     "copySaved": "Copie enregistrée",

@@ -4389,6 +4389,7 @@
     "uninstallApp": "Uninstall app",
     "installedApp": "Installed. It is in your apps menu now.",
     "openApp": "Open app",
+    "keptInApps": "Kept in Your apps",
     "sendCopy": "Send a copy (one file)",
     "sendCopyHint": "Without your saved data",
     "copySaved": "Copy saved",

@@ -1005,7 +1005,34 @@ export interface AppStatus {
   kind: "app" | "site";
   /** False: no kind was ever said for this page (made before kinds were recorded). */
   kindSaid: boolean;
+  /** Not installable: why, in one plain line for the user (the install's own refusal). */
+  why?: string;
 }
+
+/** A row asks on every change; the checks walk the page's files. */
+const KEEP_CHECK_MS = 10_000;
+const keepChecks = new Map<string, { at: number; why: string | null }>();
+
+/** Why keeping this page would be refused, or null: the install's own checks, nothing written. */
+const keepRefusal = async (
+  source: Source,
+  sessionId: string | null
+): Promise<string | null> => {
+  const key = `${pageKey(source)}\0${sessionId ?? ""}`;
+  const cached = keepChecks.get(key);
+  if (cached != null && Date.now() - cached.at < KEEP_CHECK_MS)
+    return cached.why;
+  let why: string | null = null;
+  try {
+    await planKeep(source, sessionId, () => madeInChat(source, sessionId));
+  } catch (error) {
+    if (!(error instanceof AppInstallError)) throw error;
+    why = error.message;
+  }
+  if (keepChecks.size > 200) keepChecks.clear();
+  keepChecks.set(key, { at: Date.now(), why });
+  return why;
+};
 
 export const appStatus = async (
   target: string,
@@ -1033,6 +1060,21 @@ export const appStatus = async (
       kindSaid: false,
     };
   const said = entry ? null : asAppKind(readPresented()[pageKey(source)]?.kind);
+  // Not kept yet: Install is offered only where it would work, the same
+  // checks an install runs, so a click is never the first to hear no.
+  const why =
+    entry == null
+      ? await keepRefusal(source, sessionId ?? null).catch(() => null)
+      : null;
+  if (why != null)
+    return {
+      installable: false,
+      appId: null,
+      installed: false,
+      kind: said ?? "site",
+      kindSaid: said != null,
+      why,
+    };
   return {
     installable: true,
     appId: entry ? entry.id : null,
@@ -1090,6 +1132,8 @@ export const presentPage = async (
     unfreeze(live);
     return { created: false };
   }
+  // Only a tool or a game is kept by itself. A page shown with no kind is
+  // not, and its row still offers Install.
   if (!keep || (kind !== "tool" && kind !== "game")) return { created: false };
   detachOthers(source, sessionId);
   try {
@@ -1097,7 +1141,7 @@ export const presentPage = async (
       madeInChat(source, sessionId)
     );
   } catch (error) {
-    // Said to the agent, which can fix it: the user is never told otherwise.
+    // Said to the agent, which tells the user in one line why.
     if (error instanceof AppInstallError && error.refusal != null)
       return refusalTold(false, error.refusal.cause)
         ? { created: false, notKept: notKeptLine(error.refusal) }
@@ -1223,21 +1267,25 @@ const pageServerNeed = (
   return null;
 };
 
-const registerApp = async (
+/** What keeping a page copies, once every check that can refuse it passed. */
+interface KeepPlan {
+  copies: "page" | "folder";
+  files: SourceFile[];
+  pageFiles?: string[];
+  linkedFiles?: string[];
+}
+
+/**
+ * Every check that can refuse keeping a page, run before anything is written:
+ * an install, a keep, and whether a row offers Install at all ask the same.
+ * Throws an AppInstallError with its refusal; nothing is counted here.
+ */
+const planKeep = async (
   source: Source,
   sessionId: string | null,
-  launcher: boolean,
-  /** The preview may hold rows the user typed: read them in. */
-  userRows: boolean,
-  kind?: DeliverableKind,
   /** The chat made the page as a new file: kept wherever it sits (asked only for a page outside its folder). */
   madeHere: boolean | (() => Promise<boolean>) = false
-): Promise<string> => {
-  // A fresh id for every app kept: a new page at a reused path never meets
-  // an older app's rows or data. One store per kept page.
-  const id = hash16(`${pageKey(source)}\0${Date.now()}\0${Math.random()}`);
-  const registry = readRegistry();
-
+): Promise<KeepPlan> => {
   let copies: "page" | "folder" = usesFilesBeside(
     join(source.dir, source.entry)
   )
@@ -1245,16 +1293,11 @@ const registerApp = async (
     : "page";
   // The message says what was found, not a guess at it.
   const refuse = (
-    reason: "too_broad" | "too_big",
+    _reason: "too_broad" | "too_big",
     key: string,
     values?: Record<string, string>,
     cause?: RefusalCause
   ): never => {
-    if (refusalTold(launcher, cause ?? "too_big"))
-      deps.funnel(
-        "installed_app_refused",
-        refusalDetail(launcher, reason, cause)
-      );
     const error = new AppInstallError(nativeT(key, values));
     error.refusal = {
       cause: cause ?? "too_big",
@@ -1351,6 +1394,47 @@ const registerApp = async (
       { file: server },
       "needs_server"
     );
+  return {
+    copies,
+    files: files!,
+    ...(pageFiles != null && { pageFiles }),
+    ...(linkedFiles != null && { linkedFiles }),
+  };
+};
+
+const registerApp = async (
+  source: Source,
+  sessionId: string | null,
+  launcher: boolean,
+  /** The preview may hold rows the user typed: read them in. */
+  userRows: boolean,
+  kind?: DeliverableKind,
+  /** The chat made the page as a new file: kept wherever it sits (asked only for a page outside its folder). */
+  madeHere: boolean | (() => Promise<boolean>) = false
+): Promise<string> => {
+  // A fresh id for every app kept: a new page at a reused path never meets
+  // an older app's rows or data. One store per kept page.
+  const id = hash16(`${pageKey(source)}\0${Date.now()}\0${Math.random()}`);
+  const registry = readRegistry();
+  let plan: KeepPlan;
+  try {
+    plan = await planKeep(source, sessionId, madeHere);
+  } catch (error) {
+    // Counted here, not in the check: a row asking whether to offer Install
+    // refuses nothing.
+    if (error instanceof AppInstallError && error.refusal != null) {
+      const { cause } = error.refusal;
+      if (refusalTold(launcher, cause))
+        deps.funnel(
+          "installed_app_refused",
+          cause === "too_big"
+            ? refusalDetail(launcher, "too_big")
+            : refusalDetail(launcher, "too_broad", cause)
+        );
+    }
+    throw error;
+  }
+  const { copies, files, pageFiles, linkedFiles } = plan;
   copyVersion(id, 1, source.dir, files);
 
   // Shown before as something else (or installed from a page): what its

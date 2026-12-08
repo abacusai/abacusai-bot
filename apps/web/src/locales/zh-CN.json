@@ -4389,6 +4389,7 @@
     "uninstallApp": "卸载应用",
     "installedApp": "已安装，现在可以在应用菜单中找到它。",
     "openApp": "打开应用",
+    "keptInApps": "已保存到你的应用",
     "sendCopy": "发送副本（单个文件）",
     "sendCopyHint": "不含你保存的数据",
     "copySaved": "副本已保存",

@@ -4389,6 +4389,7 @@
     "uninstallApp": "アプリをアンインストール",
     "installedApp": "インストールしました。アプリメニューから開けます。",
     "openApp": "アプリを開く",
+    "keptInApps": "「あなたのアプリ」に保存しました",
     "sendCopy": "コピーを送る（1ファイル）",
     "sendCopyHint": "保存したデータは含まれません",
     "copySaved": "コピーを保存しました",

@@ -78,6 +78,9 @@ const InstallApp = ({
   const [appId, setAppId] = useState<string | null>(null);
   const [installed, setInstalled] = useState(false);
   const [installable, setInstallable] = useState(false);
+  // Why it cannot be kept, when it cannot: said in the menu instead of an
+  // Install that would only fail.
+  const [why, setWhy] = useState<string | null>(null);
   // A page to read (a site, a document): Share stays the row's main action
   // and Install waits in its ⋯ menu. A tool or game shows the button.
   const [site, setSite] = useState(false);
@@ -127,6 +130,7 @@ const InstallApp = ({
         .then((status) => {
           if (!live) return;
           setInstallable(status.installable);
+          setWhy(status.installable ? null : (status.why ?? null));
           setAppId(status.appId);
           setInstalled(status.installed);
           // The host's one answer: the kind stored when the page was last
@@ -174,10 +178,20 @@ const InstallApp = ({
         if (saved) showInfo(t("phase5.copySaved"));
       })
       .catch(failed);
-  if (!installable && appId == null) return null;
+  if (!installable && appId == null && why == null) return null;
+  const offerInstall = installable || appId != null;
   return (
     <>
-      {asButton && (
+      {/* Kept by itself when shown (a tool or game): said, not silent. */}
+      {appId != null && !installed && (
+        <span
+          data-slot="kept-in-apps"
+          className="text-muted-foreground shrink-0 px-1 text-xs"
+        >
+          {t("phase5.keptInApps")}
+        </span>
+      )}
+      {offerInstall && asButton && (
         <Button
           variant={accent && !installed ? "default" : "outline"}
           size="sm"
@@ -208,21 +222,32 @@ const InstallApp = ({
           <MoreHorizontal aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {!asButton && (
+          {offerInstall && !asButton && (
             <DropdownMenuItem data-slot="install-app-item" onClick={run}>
               <AppWindow aria-hidden />
               {t("phase5.installApp")}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem data-slot="send-copy-item" onClick={sendCopy}>
-            <FileDown aria-hidden />
-            <span className="flex flex-col">
-              {t("phase5.sendCopy")}
-              <span className="text-muted-foreground text-xs">
-                {t("phase5.sendCopyHint")}
+          {!offerInstall && why != null && (
+            <DropdownMenuItem data-slot="install-app-why" disabled>
+              <AppWindow aria-hidden />
+              <span className="flex flex-col">
+                {t("phase5.installApp")}
+                <span className="text-muted-foreground text-xs">{why}</span>
               </span>
-            </span>
-          </DropdownMenuItem>
+            </DropdownMenuItem>
+          )}
+          {offerInstall && (
+            <DropdownMenuItem data-slot="send-copy-item" onClick={sendCopy}>
+              <FileDown aria-hidden />
+              <span className="flex flex-col">
+                {t("phase5.sendCopy")}
+                <span className="text-muted-foreground text-xs">
+                  {t("phase5.sendCopyHint")}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </>

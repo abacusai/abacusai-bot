@@ -4389,6 +4389,7 @@
     "uninstallApp": "Uygulamayı kaldır",
     "installedApp": "Yüklendi. Artık uygulamalar menünde.",
     "openApp": "Uygulamayı aç",
+    "keptInApps": "Uygulamalarına kaydedildi",
     "sendCopy": "Kopya gönder (tek dosya)",
     "sendCopyHint": "Kaydettiğin veriler olmadan",
     "copySaved": "Kopya kaydedildi",
