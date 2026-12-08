@@ -583,6 +583,14 @@ const AwayDivider = () => {
   );
 };
 
+/** What the reader does to scroll: any of them ends a held jump. */
+const READER_SCROLLS = [
+  "wheel",
+  "touchstart",
+  "keydown",
+  "pointerdown",
+] as const;
+
 export const Transcript = ({ messages, Message }: TranscriptProps) => {
   const { t } = useTranslation();
   const { session, slots, skin, focused } = useChatView();
@@ -761,19 +769,51 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
   }
   const { scrollToMessage } = useMessageScroller();
   const openedAt = useRef<string | null>(null);
+  const holding = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (awayIndex < 0 || awayAt == null || openedAt.current === awayAt) return;
-    const divider = viewportRef.current?.querySelector<HTMLElement>(
+    const viewport = viewportRef.current;
+    const divider = viewport?.querySelector<HTMLElement>(
       '[data-slot="away-divider"]'
     );
-    if (divider == null) return;
+    if (viewport == null || divider == null) return;
     openedAt.current = awayAt;
-    scrollToMessage(awayAt, {
-      align: "start",
-      behavior: "instant",
-      scrollMargin: divider.offsetHeight + 16,
-    });
+    const margin = divider.offsetHeight + 16;
+    const offset = () =>
+      divider.getBoundingClientRect().top -
+      viewport.getBoundingClientRect().top;
+    // Opened at the end: a line in view stays where it is (scrolling a
+    // short new part to the top would leave blank space under the end).
+    if (offset() >= 0) return;
+    const jump = () =>
+      scrollToMessage(awayAt, {
+        align: "start",
+        behavior: "instant",
+        scrollMargin: margin,
+      });
+    jump();
+    // Rows above take their real height as they draw (a long list, code),
+    // which moves the line: held at the top until that settles, or the
+    // reader scrolls themselves.
+    let frame = 0;
+    const until = performance.now() + 1500;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      for (const type of READER_SCROLLS)
+        viewport.removeEventListener(type, stop);
+    };
+    const hold = () => {
+      if (!divider.isConnected || performance.now() > until) return stop();
+      if (Math.abs(offset() - margin) > 24) jump();
+      frame = requestAnimationFrame(hold);
+    };
+    for (const type of READER_SCROLLS)
+      viewport.addEventListener(type, stop, { passive: true });
+    frame = requestAnimationFrame(hold);
+    holding.current = stop;
   });
+  // The hold outlives the commit that started it; only leaving ends it early.
+  useEffect(() => () => holding.current?.(), []);
   // Hold the end in the frame the content grows. The scroller follows a
   // frame later, so each streamed line would first paint under the composer.
   const contentRef = useRef<HTMLDivElement>(null);

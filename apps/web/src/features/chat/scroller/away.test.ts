@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   awayDividerAt,
   forgetLeft,
-  lastSeen,
+  markOf,
   noteLeft,
   peekLeft,
   sentSince,
@@ -121,16 +121,41 @@ describe("the New line goes when the user sends, and only then", () => {
   });
 });
 
-describe("the last message the user has read", () => {
-  it("is the last one when nothing is being written", () => {
-    expect(lastSeen([u("1"), a("2")], false)).toBe("2");
+describe("a mark taken while a reply is being written", () => {
+  const writing = (id: string, text: string) => ({
+    id,
+    role: "assistant",
+    parts: [{ type: "text", content: text }],
   });
 
-  it("is the one before a reply still being written", () => {
-    expect(lastSeen([u("1"), a("2")], true)).toBe("1");
+  it("is the last message alone when nothing is being written", () => {
+    expect(markOf([u("1"), a("2")], false)).toBe("2");
+  });
+
+  it("puts the line above the reply when it grew after the user left", () => {
+    const mark = markOf([u("1"), writing("2", "1 2 3")], true);
+    expect(awayDividerAt([u("1"), writing("2", "1 2 3 4 5 to 80")], mark)).toBe(
+      "2"
+    );
+  });
+
+  it("draws no line when the reply did not grow and nothing came after", () => {
+    const mark = markOf([u("1"), writing("2", "1 2 3")], true);
+    expect(awayDividerAt([u("1"), writing("2", "1 2 3")], mark)).toBeNull();
+  });
+
+  it("goes after the reply for what came after it, when the reply is unchanged", () => {
+    const mark = markOf([u("1"), writing("2", "done")], true);
+    expect(awayDividerAt([u("1"), writing("2", "done"), a("3")], mark)).toBe(
+      "3"
+    );
+  });
+
+  it("marks a first reply being written, with nothing before it", () => {
+    expect(markOf([writing("1", "Hel")], true)).not.toBeNull();
   });
 
   it("is the user's own message, even while a reply is due", () => {
-    expect(lastSeen([a("1"), u("2")], true)).toBe("2");
+    expect(markOf([a("1"), u("2")], true)).toBe("2");
   });
 });

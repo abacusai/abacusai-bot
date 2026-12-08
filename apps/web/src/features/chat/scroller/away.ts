@@ -12,7 +12,45 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { visibleThreadStore } from "#renderer/lib/navigation/visible-thread";
 
-type Row = { id: string; role: string };
+type Row = { id: string; role: string; parts?: readonly unknown[] };
+
+/** Between a mark's message id and the size it had (a mark taken mid-reply). */
+const SIZE = "\n";
+
+/** How much a message holds: its parts and their text, enough to tell it grew. */
+const sizeOf = (message: Row): number =>
+  (message.parts ?? []).reduce<number>((total, part) => {
+    const piece = part as { text?: unknown; content?: unknown };
+    const text =
+      typeof piece.text === "string"
+        ? piece.text
+        : typeof piece.content === "string"
+          ? piece.content
+          : "";
+    return total + 1 + text.length;
+  }, 0);
+
+const parseMark = (mark: string): { id: string; size: number | null } => {
+  const at = mark.indexOf(SIZE);
+  return at < 0
+    ? { id: mark, size: null }
+    : { id: mark.slice(0, at), size: Number(mark.slice(at + SIZE.length)) };
+};
+
+/**
+ * What the user leaves a chat at: its last message, and, when a reply is
+ * being written into it, how much of it they saw (the rest is new).
+ */
+export const markOf = (
+  messages: readonly Row[],
+  working: boolean
+): string | null => {
+  const last = messages.at(-1);
+  if (last == null) return null;
+  return working && last.role === "assistant"
+    ? `${last.id}${SIZE}${sizeOf(last)}`
+    : last.id;
+};
 
 const STORED = "chat.awayMarks";
 
@@ -66,7 +104,8 @@ export const forgetLeft = (threadId: string): void => {
 
 /**
  * The message the line goes before: the first one after `mark`, whoever sent
- * it (a queued send that went out while the user was away arrived too). None
+ * it (a queued send that went out while the user was away arrived too), or
+ * the mark's own message when it was being written and grew since. None
  * when nothing came or the mark is not among the loaded messages.
  */
 export const awayDividerAt = (
@@ -74,9 +113,15 @@ export const awayDividerAt = (
   mark: string | null
 ): string | null => {
   if (mark == null) return null;
-  const from = messages.findIndex((message) => message.id === mark);
-  return from < 0 ? null : (messages[from + 1]?.id ?? null);
+  const { id, size } = parseMark(mark);
+  const from = messages.findIndex((message) => message.id === id);
+  if (from < 0) return null;
+  if (size != null && sizeOf(messages[from]!) !== size) return id;
+  return messages[from + 1]?.id ?? null;
 };
+
+/** The message a mark names. */
+export const markedId = (mark: string): string => parseMark(mark).id;
 
 /**
  * Whether the user sent something after `settled`, the last message when the
@@ -95,18 +140,6 @@ export const sentSince = (
     messages.slice(from + 1).some((message) => message.role === "user")
   );
 };
-
-/**
- * The last message the user has read: the last one, unless a reply is being
- * written into it, whose rest comes after they leave (the line goes above it).
- */
-export const lastSeen = (
-  messages: readonly Row[],
-  working: boolean
-): string | null =>
-  working && messages.at(-1)?.role === "assistant"
-    ? (messages.at(-2)?.id ?? null)
-    : (messages.at(-1)?.id ?? null);
 
 type Visit = {
   shown: boolean;
@@ -127,14 +160,14 @@ export const useAwayDivider = (
   threadId: string,
   messages: readonly Row[],
   enabled: boolean,
-  /** A reply is being written now: its message is not read yet. */
+  /** A reply is being written now: what comes into it is new. */
   working = false
 ): { at: string | null; drawn: boolean } => {
   const shown = useSelector(
     visibleThreadStore,
     (current) => enabled && current === threadId
   );
-  const last = lastSeen(messages, working);
+  const last = markOf(messages, working);
   const lastRef = useRef(last);
   useLayoutEffect(() => {
     lastRef.current = last;
@@ -159,7 +192,7 @@ export const useAwayDivider = (
     shown &&
     visit.settled == null &&
     visit.mark != null &&
-    messages.some((message) => message.id === visit.mark)
+    messages.some((message) => message.id === markedId(visit.mark!))
   )
     setVisit({
       ...visit,

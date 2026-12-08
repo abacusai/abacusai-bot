@@ -121,7 +121,42 @@ describe("the New line", () => {
     expect(before(line()!, "1 2 3 4 5 6 to 80")).toBe(true);
   });
 
-  it("opens at the line on return, once, through the scroller", async () => {
+  it("opens at the line on return when it is above the view, once, through the scroller", async () => {
+    jumped.mockReset();
+    const relay = new FakeRelay();
+    await opened(relay);
+    leave();
+    act(() => relay.emitAll(b.text("a2", "assistant", "came while away")));
+    await screen.findByText("came while away");
+    const rect = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        const top =
+          this.getAttribute("data-slot") === "away-divider" ? -400 : 0;
+        return { top, bottom: top + 10, height: 10 } as DOMRect;
+      });
+    try {
+      back(relay);
+      await waitFor(() =>
+        expect(jumped).toHaveBeenCalledWith(
+          "a2",
+          expect.objectContaining({ align: "start" })
+        )
+      );
+      const calls = jumped.mock.calls.length;
+      act(() => relay.emitAll(b.text("a3", "assistant", "and more")));
+      await screen.findByText("and more");
+      // The next message does not start a second jump.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(jumped.mock.calls.slice(calls).every(([id]) => id === "a2")).toBe(
+        true
+      );
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it("leaves a line already in view where it is", async () => {
     jumped.mockReset();
     const relay = new FakeRelay();
     await opened(relay);
@@ -129,15 +164,8 @@ describe("the New line", () => {
     act(() => relay.emitAll(b.text("a2", "assistant", "came while away")));
     await screen.findByText("came while away");
     back(relay);
-    await waitFor(() =>
-      expect(jumped).toHaveBeenCalledWith(
-        "a2",
-        expect.objectContaining({ align: "start" })
-      )
-    );
-    act(() => relay.emitAll(b.text("a3", "assistant", "and more")));
-    await screen.findByText("and more");
-    expect(jumped).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(line()).not.toBeNull());
+    expect(jumped).not.toHaveBeenCalled();
   });
 
   it("stays at the end when nothing came", async () => {
