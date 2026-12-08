@@ -5,7 +5,7 @@ import {
   OPENLLM_ID,
   resolveConfiguredModel,
 } from "@abacus-ai/contract/models";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -115,24 +115,11 @@ export const useSessionComposerModel = (row?: SessionRow, draftId?: string) => {
     failed: catalog.isError || settings.isError,
     select: changeModel,
   });
-  // Going on with the free models at the credit wall is the account's
-  // choice, not this chat's: new chats start on them too, or the next one
-  // meets the same wall on the paid default. A chat's own pick never moves it.
-  const cache = useQueryClient();
-  const accountDefault = (modelId: string): Promise<unknown> =>
-    transport.client.settings
-      .setDefaultModel({ modelId })
-      .then(() =>
-        cache.invalidateQueries({
-          queryKey: transport.orpc.settings.get.queryKey({ input: {} }),
-        })
-      )
-      .catch(() => undefined);
   return {
     onResumeOnFreePool: async () => {
       if (!row) return;
+      // This chat only: the model new chats start on changes only in Settings.
       await setSessionModel(db, transport.client, row, OPENLLM_ID);
-      await accountDefault(OPENLLM_ID);
       if (row.status === "running")
         await confirmFreePoolModel(transport, {
           workspaceId: row.workspaceId,
