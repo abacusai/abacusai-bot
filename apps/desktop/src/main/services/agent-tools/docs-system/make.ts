@@ -51,6 +51,7 @@ import {
   ownStylesOnly,
   cvAside,
   repeatedNumbers,
+  keepPercentWithNumber,
   spaceGluedWords,
   tableColumns,
 } from "./layout";
@@ -494,6 +495,7 @@ const prepare = async (
     await run<number>(bundledOnly as never);
     // "Presented by<b>Group 4</b>" printed as one word (round 5).
     await run<number>(spaceGluedWords as never);
+    await run<number>(keepPercentWithNumber as never);
     // An agenda's numbers as text, for the .pptx (overnight).
     await run<number>(numberAgenda as never);
     // A document draws its own page numbers, in Inter (not Chromium's footer).

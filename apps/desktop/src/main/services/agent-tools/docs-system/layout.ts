@@ -158,6 +158,28 @@ export function repeatedNumbers(doc: Document): string[] {
 }
 
 /**
+ * A number and its "%" set apart by a space ("34 %", the way Spanish and
+ * French write it) are kept on one line: the space becomes a non-breaking one
+ * (Mac es: "(34" ended a line, "%)" began the next). In the text, tables and
+ * legends alike; a chart's own labels already have one.
+ * Self-contained: serialised with Function.prototype.toString.
+ */
+export function keepPercentWithNumber(doc: Document): number {
+  const walk = doc.createTreeWalker(doc.body, 4 /* SHOW_TEXT */);
+  let fixed = 0;
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.parentElement?.closest("style, script")) continue;
+    const text = n.textContent || "";
+    const kept = text.replace(/(\d)[ \t]+%/g, "$1\u00a0%");
+    if (kept !== text) {
+      n.textContent = kept;
+      fixed++;
+    }
+  }
+  return fixed;
+}
+
+/**
  * Words run together across an inline element ("Presented by<b>Group 4</b>"
  * printed "Presented byGroup 4", round 5): a space goes in where a lowercase
  * letter meets a capital, or a letter meets a digit. Sub- and superscripts,
