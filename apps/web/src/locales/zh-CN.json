@@ -5501,17 +5501,11 @@
     "title_other": "{{count}} 个任务仍在运行",
     "body_one": "现在退出，任务会被停止，未完成的工作将丢失。",
     "body_other": "现在退出，这些任务会被停止，未完成的工作将丢失。",
-    "wait_one": "等待完成",
-    "wait_other": "等待完成",
     "quitAnyway": "仍然退出",
     "cancel": "取消",
     "unnamed": "未命名聊天",
     "more_one": "还有 {{count}} 个",
-    "more_other": "还有 {{count}} 个",
-    "waitingOne": "“{{name}}”完成后应用将退出。",
-    "waitingMany_one": "{{count}} 个任务完成后应用将退出。",
-    "waitingMany_other": "{{count}} 个任务完成后应用将退出。",
-    "dontQuit": "不退出"
+    "more_other": "还有 {{count}} 个"
   },
   "native": {
     "aboutApp": "关于 {{app}}",
@@ -5544,8 +5538,7 @@
     "credits": "基于 MIT 许可证开源",
     "quitGuardTitleOne": "你的任务仍在运行",
     "quitGuardTitleMany": "仍有任务在运行",
-    "quitGuardDetail": "现在退出，未完成的工作将丢失。选择等待，工作完成后应用会自动退出。",
-    "quitGuardWait": "等待完成",
+    "quitGuardDetail": "现在退出，未完成的工作将丢失。",
     "quitGuardQuitAnyway": "仍然退出",
     "quitGuardCancel": "取消",
     "quitGuardUnnamed": "未命名聊天",

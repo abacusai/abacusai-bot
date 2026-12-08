@@ -5501,17 +5501,11 @@
     "title_other": "작업 {{count}}개가 아직 실행 중입니다",
     "body_one": "지금 종료하면 작업이 중지되고 끝나지 않은 내용은 사라집니다.",
     "body_other": "지금 종료하면 작업이 중지되고 끝나지 않은 내용은 사라집니다.",
-    "wait_one": "끝날 때까지 기다리기",
-    "wait_other": "끝날 때까지 기다리기",
     "quitAnyway": "종료하기",
     "cancel": "취소",
     "unnamed": "제목 없는 채팅",
     "more_one": "외 {{count}}개",
-    "more_other": "외 {{count}}개",
-    "waitingOne": "'{{name}}' 작업이 끝나면 앱이 종료됩니다.",
-    "waitingMany_one": "작업 {{count}}개가 끝나면 앱이 종료됩니다.",
-    "waitingMany_other": "작업 {{count}}개가 끝나면 앱이 종료됩니다.",
-    "dontQuit": "종료하지 않기"
+    "more_other": "외 {{count}}개"
   },
   "native": {
     "aboutApp": "{{app}} 소개",
@@ -5544,8 +5538,7 @@
     "credits": "MIT 라이선스에 따른 오픈 소스",
     "quitGuardTitleOne": "작업이 아직 실행 중입니다",
     "quitGuardTitleMany": "실행 중인 작업이 있습니다",
-    "quitGuardDetail": "지금 종료하면 끝나지 않은 내용은 사라집니다. 기다리면 작업이 끝난 뒤 앱이 자동으로 종료됩니다.",
-    "quitGuardWait": "끝날 때까지 기다리기",
+    "quitGuardDetail": "지금 종료하면 끝나지 않은 내용은 사라집니다.",
     "quitGuardQuitAnyway": "종료하기",
     "quitGuardCancel": "취소",
     "quitGuardUnnamed": "제목 없는 채팅",

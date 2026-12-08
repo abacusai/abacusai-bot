@@ -5501,17 +5501,11 @@
     "title_other": "{{count}} Aufgaben laufen noch",
     "body_one": "Wenn Sie jetzt beenden, wird sie gestoppt und alles Unfertige geht verloren.",
     "body_other": "Wenn Sie jetzt beenden, werden sie gestoppt und alles Unfertige geht verloren.",
-    "wait_one": "Warten, bis sie fertig ist",
-    "wait_other": "Warten, bis sie fertig sind",
     "quitAnyway": "Trotzdem beenden",
     "cancel": "Abbrechen",
     "unnamed": "Chat ohne Titel",
     "more_one": "und {{count}} weitere",
-    "more_other": "und {{count}} weitere",
-    "waitingOne": "Die App wird beendet, sobald „{{name}}“ fertig ist.",
-    "waitingMany_one": "Die App wird beendet, sobald {{count}} Aufgaben fertig sind.",
-    "waitingMany_other": "Die App wird beendet, sobald {{count}} Aufgaben fertig sind.",
-    "dontQuit": "Nicht beenden"
+    "more_other": "und {{count}} weitere"
   },
   "native": {
     "aboutApp": "Über {{app}}",
@@ -5544,8 +5538,7 @@
     "credits": "Open Source unter der MIT-Lizenz",
     "quitGuardTitleOne": "Ihre Aufgabe läuft noch",
     "quitGuardTitleMany": "Es laufen noch Aufgaben",
-    "quitGuardDetail": "Wenn Sie jetzt beenden, geht alles Unfertige verloren. Wenn Sie warten, beendet sich die App von selbst, sobald alles fertig ist.",
-    "quitGuardWait": "Warten, bis sie fertig ist",
+    "quitGuardDetail": "Wenn Sie jetzt beenden, geht alles Unfertige verloren.",
     "quitGuardQuitAnyway": "Trotzdem beenden",
     "quitGuardCancel": "Abbrechen",
     "quitGuardUnnamed": "Chat ohne Titel",

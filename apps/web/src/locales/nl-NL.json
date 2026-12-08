@@ -5501,17 +5501,11 @@
     "title_other": "{{count}} taken lopen nog",
     "body_one": "Als je nu afsluit, stopt de taak en gaat wat nog niet af is verloren.",
     "body_other": "Als je nu afsluit, stoppen de taken en gaat wat nog niet af is verloren.",
-    "wait_one": "Wachten tot hij klaar is",
-    "wait_other": "Wachten tot ze klaar zijn",
     "quitAnyway": "Toch afsluiten",
     "cancel": "Annuleren",
     "unnamed": "Chat zonder titel",
     "more_one": "en nog {{count}}",
-    "more_other": "en nog {{count}}",
-    "waitingOne": "De app sluit af zodra ‘{{name}}’ klaar is.",
-    "waitingMany_one": "De app sluit af zodra {{count}} taken klaar zijn.",
-    "waitingMany_other": "De app sluit af zodra {{count}} taken klaar zijn.",
-    "dontQuit": "Niet afsluiten"
+    "more_other": "en nog {{count}}"
   },
   "native": {
     "aboutApp": "Over {{app}}",
@@ -5544,8 +5538,7 @@
     "credits": "Open source onder de MIT-licentie",
     "quitGuardTitleOne": "Je taak loopt nog",
     "quitGuardTitleMany": "Er lopen nog taken",
-    "quitGuardDetail": "Als je nu afsluit, gaat wat nog niet af is verloren. Als je wacht, sluit de app vanzelf af zodra het werk klaar is.",
-    "quitGuardWait": "Wachten tot hij klaar is",
+    "quitGuardDetail": "Als je nu afsluit, gaat wat nog niet af is verloren.",
     "quitGuardQuitAnyway": "Toch afsluiten",
     "quitGuardCancel": "Annuleren",
     "quitGuardUnnamed": "Chat zonder titel",

@@ -5501,17 +5501,11 @@
     "title_other": "{{count}} attività sono ancora in corso",
     "body_one": "Se esci ora, si interrompe e il lavoro non finito va perso.",
     "body_other": "Se esci ora, si interrompono e il lavoro non finito va perso.",
-    "wait_one": "Attendi che finisca",
-    "wait_other": "Attendi che finiscano",
     "quitAnyway": "Esci comunque",
     "cancel": "Annulla",
     "unnamed": "Chat senza titolo",
     "more_one": "e {{count}} altra",
-    "more_other": "e altre {{count}}",
-    "waitingOne": "L'app si chiuderà quando «{{name}}» sarà finita.",
-    "waitingMany_one": "L'app si chiuderà quando {{count}} attività saranno finite.",
-    "waitingMany_other": "L'app si chiuderà quando {{count}} attività saranno finite.",
-    "dontQuit": "Non uscire"
+    "more_other": "e altre {{count}}"
   },
   "native": {
     "aboutApp": "Informazioni su {{app}}",
@@ -5544,8 +5538,7 @@
     "credits": "Open source sotto la licenza MIT",
     "quitGuardTitleOne": "La tua attività è ancora in corso",
     "quitGuardTitleMany": "Alcune attività sono ancora in corso",
-    "quitGuardDetail": "Se esci ora, il lavoro non finito va perso. Se attendi, l'app si chiuderà da sola quando il lavoro sarà finito.",
-    "quitGuardWait": "Attendi che finisca",
+    "quitGuardDetail": "Se esci ora, il lavoro non finito va perso.",
     "quitGuardQuitAnyway": "Esci comunque",
     "quitGuardCancel": "Annulla",
     "quitGuardUnnamed": "Chat senza titolo",

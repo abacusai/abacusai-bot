@@ -5501,17 +5501,11 @@
     "title_other": "{{count}} tareas siguen en curso",
     "body_one": "Si sales ahora, se detendrá y se perderá lo que no haya terminado.",
     "body_other": "Si sales ahora, se detendrán y se perderá lo que no hayan terminado.",
-    "wait_one": "Esperar a que termine",
-    "wait_other": "Esperar a que terminen",
     "quitAnyway": "Salir de todos modos",
     "cancel": "Cancelar",
     "unnamed": "Chat sin título",
     "more_one": "y {{count}} más",
-    "more_other": "y {{count}} más",
-    "waitingOne": "La app se cerrará cuando termine «{{name}}».",
-    "waitingMany_one": "La app se cerrará cuando terminen {{count}} tareas.",
-    "waitingMany_other": "La app se cerrará cuando terminen {{count}} tareas.",
-    "dontQuit": "No salir"
+    "more_other": "y {{count}} más"
   },
   "native": {
     "aboutApp": "Acerca de {{app}}",
@@ -5544,8 +5538,7 @@
     "credits": "Código abierto bajo la licencia MIT",
     "quitGuardTitleOne": "Tu tarea sigue en curso",
     "quitGuardTitleMany": "Hay tareas en curso",
-    "quitGuardDetail": "Si sales ahora, se perderá lo que no haya terminado. Si esperas, la app se cerrará sola cuando termine.",
-    "quitGuardWait": "Esperar a que termine",
+    "quitGuardDetail": "Si sales ahora, se perderá lo que no haya terminado.",
     "quitGuardQuitAnyway": "Salir de todos modos",
     "quitGuardCancel": "Cancelar",
     "quitGuardUnnamed": "Chat sin título",
