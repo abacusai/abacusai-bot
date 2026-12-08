@@ -3338,7 +3338,7 @@
       "includedIn": "Incluso in {{plan}}",
       "includedInPaid": "Incluso nei piani a pagamento",
       "commands": "Commands",
-      "commandFailed": "That didn't work. Try again.",
+      "commandFailed": "Non ha funzionato. Riprova.",
       "offline": "Scrivi ora. Verrà inviato appena torni online"
     },
     "day": {
@@ -3400,7 +3400,7 @@
       "spendCalls_other": "This task reached its limit of {{count}} steps, so it's wrapping up. Send a message to keep going.",
       "spendTime_one": "This task has worked for {{count}} minute, its limit, so it's wrapping up. Send a message to keep going.",
       "spendTime_other": "This task has worked for {{count}} minutes, its limit, so it's wrapping up. Send a message to keep going.",
-      "compacted": "Summarized older messages to keep this chat fast and cheap.",
+      "compacted": "Messaggi più vecchi riassunti per mantenere questa chat veloce ed economica.",
       "showInFolder": "Show in folder"
     },
     "part": {
@@ -3797,14 +3797,14 @@
       "permissions": "Choose what runs without asking",
       "copy": "Copy the last reply",
       "help": "Show every command",
-      "busy": "Wait for this reply to finish, then try again",
+      "busy": "Attendi la fine di questa risposta, poi riprova",
       "notRunning": "Send a message first, then try again",
       "invalid": "That value is not available here",
-      "contextUnknown": "Not measured yet. Send a message first.",
-      "contextPercent": "This chat is {{percent}}% full",
+      "contextUnknown": "Non ancora misurato. Invia prima un messaggio.",
+      "contextPercent": "Questa chat è piena al {{percent}}%",
       "compact": "Shorten this chat (uses credits)",
       "compactArgument": "what to keep",
-      "compactDone": "Chat shortened",
+      "compactDone": "Chat accorciata",
       "context": "How full this chat is",
       "effort": "Set how hard the model thinks",
       "effortArgument": "low, medium or high",
@@ -3841,7 +3841,25 @@
       "renameArgument": "new name",
       "diff": "See what changed",
       "addDir": "Add a folder",
-      "tooSmall": "This chat is too short to shorten yet"
+      "tooSmall": "Questa chat è ancora troppo breve per accorciarla"
+    },
+    "context": {
+      "full": "Questa chat è piena al {{percent}}",
+      "shorten": "Accorcia ora",
+      "nothingOlder": "I messaggi più recenti restano così come sono, quindi non c'è ancora niente di più vecchio da accorciare.",
+      "notOpen": "I dettagli compaiono quando questa chat è di nuovo aperta.",
+      "notMeasured": "Quanto è piena questa chat si vedrà dopo la prossima risposta.",
+      "free": "Libero finché non viene accorciata",
+      "tokens": "{{used}} di {{cap}} token.",
+      "note": "I messaggi più vecchi vengono riassunti quando è piena.",
+      "parts": {
+        "conversation": "La tua conversazione",
+        "results": "File, pagine e risultati letti",
+        "summary": "Riassunto dei messaggi precedenti",
+        "memory": "Memoria e le tue istruzioni",
+        "tools": "Strumenti e connettori",
+        "app": "Istruzioni dell'app"
+      }
     },
     "continuation": {
       "preparing": "Preparazione di una nuova chat con {{model}}…",

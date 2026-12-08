@@ -805,6 +805,12 @@ const ALWAYS_ON_WAIT_MS = 24 * 60 * 60_000;
 /** The longest an unattended run's agent may take to start. */
 const UNATTENDED_STARTUP_TIMEOUT_MS = 90_000;
 const AGENT_ACTION_TIMEOUT_MS = 5 * 60_000;
+/** Actions that start a chat's stopped agent rather than answer not-running. */
+const STARTS_AGENT: ReadonlySet<AgentActionRequest["action"]> = new Set([
+  "handoff",
+  "compact",
+  "context",
+]);
 
 /** The folder every hosted routine run works in: one, kept out of the pickers. */
 const HOSTED_RUNS_FOLDER = "hosted-runs";
@@ -6754,8 +6760,8 @@ export class ServiceHost {
 
   /**
    * A slash command run on the agent; `compact` and `handoff` call a model,
-   * so they get minutes. A hand-off reads a chat that may have sat idle long
-   * enough for its agent to stop: that one is started for it.
+   * so they get minutes. A hand-off, a shorten or a measure of a chat whose
+   * agent has stopped (idle long enough, or the app restarted) starts it.
    */
   async runAgentAction(
     request: AgentActionRequest
@@ -6764,7 +6770,7 @@ export class ServiceHost {
     const notRunning =
       !result.ok && "reason" in result && result.reason === "not-running";
     if (
-      request.action !== "handoff" ||
+      !STARTS_AGENT.has(request.action) ||
       !notRunning ||
       !(await this.startSessionAgent(request.sessionId))
     )

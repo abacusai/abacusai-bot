@@ -215,6 +215,11 @@ export class AguiEmitter {
   accept(event: DesktopEvent): AguiEvent[] {
     switch (event.type) {
       case "ready": {
+        // Another conversation (a reset): the last one's size is not its.
+        if (event.agentSessionId !== this.state.agentSessionId) {
+          delete this.state.context;
+          delete this.state.summarisedAt;
+        }
         this.state.model = event.model;
         this.state.mode = event.mode as AgentState["mode"];
         if (event.agentSessionId != null) {
@@ -561,6 +566,25 @@ export class AguiEmitter {
           { op: "replace", path: "/mode", value: event.mode },
           { op: "replace", path: "/modeSource", value: event.source },
         ]);
+
+      case "context_summarised":
+        this.state.summarisedAt = event.at;
+
+        return this.delta([
+          { op: "add", path: "/summarisedAt", value: event.at },
+        ]);
+
+      case "context_used": {
+        // A housekeeping turn's request is not the chat.
+        if (this.hiddenDepth > 0) return [];
+        const had = this.state.context != null;
+        const { type: _type, ...context } = event;
+        this.state.context = context;
+
+        return this.delta([
+          { op: had ? "replace" : "add", path: "/context", value: context },
+        ]);
+      }
 
       case "model_changed":
         this.state.model = event.model;

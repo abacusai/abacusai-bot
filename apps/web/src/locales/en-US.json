@@ -3843,6 +3843,24 @@
       "addDir": "Add a folder",
       "tooSmall": "This chat is too short to shorten yet"
     },
+    "context": {
+      "full": "This chat is {{percent}} full",
+      "shorten": "Shorten now",
+      "nothingOlder": "Its latest messages are kept as they are, so there is nothing older to shorten yet.",
+      "notOpen": "Details show once this chat is open again.",
+      "notMeasured": "How full this chat is shows after its next reply.",
+      "free": "Free until it is shortened",
+      "tokens": "{{used}} of {{cap}} tokens.",
+      "note": "Older messages are summarised when it fills.",
+      "parts": {
+        "conversation": "Your conversation",
+        "results": "Files, pages and results it read",
+        "summary": "Summary of earlier messages",
+        "memory": "Memory and your instructions",
+        "tools": "Tools and connectors",
+        "app": "App instructions"
+      }
+    },
     "continuation": {
       "preparing": "Preparing a new chat with {{model}}…",
       "failed": "Couldn't start the new chat. Try again."

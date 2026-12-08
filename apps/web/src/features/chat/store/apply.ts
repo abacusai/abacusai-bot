@@ -1,5 +1,7 @@
 import {
   complainedOf,
+  contextCapOf,
+  contextModelOf,
   contextTokensOf,
   creditsOf,
   networkWaitOf,
@@ -531,6 +533,8 @@ export const recordTerminal = (
   const freeLane = freeLaneOf(typed.metadata);
   const credits = creditsOf(typed.metadata);
   const contextTokens = contextTokensOf(typed.metadata);
+  const contextCap = contextCapOf(typed.metadata);
+  const contextModel = contextModelOf(typed.metadata);
   const waits = networkWaitOf(typed.metadata);
   const complained = complainedOf(typed.metadata);
   const kind: RunOutcomeRecord["kind"] =
@@ -553,6 +557,8 @@ export const recordTerminal = (
     ...(freeLane != null ? { freeLane } : {}),
     ...(kind === "success" && credits != null ? { credits } : {}),
     ...(contextTokens != null ? { contextTokens } : {}),
+    ...(contextCap != null ? { contextCap } : {}),
+    ...(contextModel != null ? { contextModel } : {}),
     ...waits,
     ...(kind === "success" && complained != null ? { complained } : {}),
     ...(kind === "error"

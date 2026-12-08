@@ -547,6 +547,14 @@ export class ForeverEngine {
             notificationKey: COMPACTED_ACTION,
           });
       },
+      onCompactedSeen: () =>
+        this.emitAgentEvent({
+          type: "notification",
+          severity: "info",
+          message: "",
+          notificationKey: COMPACTED_ACTION,
+          cleared: true,
+        }),
       summarizer: summarizerFrom(
         () => this.registry,
         () => this.modelRuntime,

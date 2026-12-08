@@ -16,6 +16,8 @@ import type {
 import { withoutNoReply } from "@abacus-ai/contract/contract/ai";
 import {
   complainedOf,
+  contextCapOf,
+  contextModelOf,
   contextTokensOf,
   creditsOf,
   networkWaitOf,
@@ -1374,6 +1376,8 @@ export class ThreadRelay {
     const endedAt =
       typeof event.timestamp === "number" ? event.timestamp : Date.now();
     const contextTokens = contextTokensOf(event.metadata);
+    const contextCap = contextCapOf(event.metadata);
+    const contextModel = contextModelOf(event.metadata);
     const waits = networkWaitOf(event.metadata);
     const base = {
       runId: active.runId,
@@ -1382,6 +1386,8 @@ export class ThreadRelay {
       steps: active.steps,
       afterMessageId: messages.at(-1)?.id ?? null,
       ...(contextTokens != null && { contextTokens }),
+      ...(contextCap != null && { contextCap }),
+      ...(contextModel != null && { contextModel }),
       ...waits,
     };
 

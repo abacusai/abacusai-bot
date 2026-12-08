@@ -3338,7 +3338,7 @@
       "includedIn": "{{plan}} に含まれます",
       "includedInPaid": "有料プランに含まれます",
       "commands": "Commands",
-      "commandFailed": "That didn't work. Try again.",
+      "commandFailed": "うまくいきませんでした。もう一度お試しください。",
       "offline": "今入力できます。オンラインに戻るとすぐ送信されます"
     },
     "day": {
@@ -3400,7 +3400,7 @@
       "spendCalls_other": "This task reached its limit of {{count}} steps, so it's wrapping up. Send a message to keep going.",
       "spendTime_one": "This task has worked for {{count}} minute, its limit, so it's wrapping up. Send a message to keep going.",
       "spendTime_other": "This task has worked for {{count}} minutes, its limit, so it's wrapping up. Send a message to keep going.",
-      "compacted": "Summarized older messages to keep this chat fast and cheap.",
+      "compacted": "このチャットを速く軽く保つため、古いメッセージを要約しました。",
       "showInFolder": "Show in folder"
     },
     "part": {
@@ -3797,14 +3797,14 @@
       "permissions": "Choose what runs without asking",
       "copy": "Copy the last reply",
       "help": "Show every command",
-      "busy": "Wait for this reply to finish, then try again",
+      "busy": "この返信が終わってから、もう一度お試しください",
       "notRunning": "Send a message first, then try again",
       "invalid": "That value is not available here",
-      "contextUnknown": "Not measured yet. Send a message first.",
-      "contextPercent": "This chat is {{percent}}% full",
+      "contextUnknown": "まだ計測されていません。先にメッセージを送ってください。",
+      "contextPercent": "このチャットは {{percent}}% 使用中",
       "compact": "Shorten this chat (uses credits)",
       "compactArgument": "what to keep",
-      "compactDone": "Chat shortened",
+      "compactDone": "チャットを短くしました",
       "context": "How full this chat is",
       "effort": "Set how hard the model thinks",
       "effortArgument": "low, medium or high",
@@ -3841,7 +3841,25 @@
       "renameArgument": "new name",
       "diff": "See what changed",
       "addDir": "Add a folder",
-      "tooSmall": "This chat is too short to shorten yet"
+      "tooSmall": "このチャットはまだ短すぎて短くできません"
+    },
+    "context": {
+      "full": "このチャットは {{percent}} 使用中",
+      "shorten": "今すぐ短くする",
+      "nothingOlder": "最新のメッセージはそのまま残るため、まだ短くできる古い部分がありません。",
+      "notOpen": "このチャットを再び開くと詳細が表示されます。",
+      "notMeasured": "このチャットの使用量は、次の返信のあとに表示されます。",
+      "free": "短くなるまでの空き",
+      "tokens": "{{cap}} トークン中 {{used}}。",
+      "note": "いっぱいになると古いメッセージが要約されます。",
+      "parts": {
+        "conversation": "あなたとの会話",
+        "results": "読み込んだファイル・ページ・結果",
+        "summary": "以前のメッセージの要約",
+        "memory": "メモリとあなたの指示",
+        "tools": "ツールとコネクタ",
+        "app": "アプリの指示"
+      }
     },
     "continuation": {
       "preparing": "{{model}} の新しいチャットを準備しています…",

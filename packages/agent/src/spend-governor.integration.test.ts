@@ -245,8 +245,9 @@ it("Stop during the summary before a run ends the turn, and sends nothing", asyn
   });
   const { session, turn, agentEvents } = await start();
   const paste = "log line with some detail ".repeat(5_400);
-  // Four of them stay under the ceiling; the fifth would pass it.
-  for (let i = 0; i < 4; i++) await turn(`Log ${i}:\n${paste}`);
+  // Three of them, with the prompt and tools, stay under the ceiling; the
+  // fourth would pass it.
+  for (let i = 0; i < 3; i++) await turn(`Log ${i}:\n${paste}`);
   const before = provider.calls.length;
   const closed = agentEvents().filter((e) => e.type === "turn_complete").length;
   const sending = session.send(`And this one:\n${paste}`);

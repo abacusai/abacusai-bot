@@ -31,6 +31,10 @@ export type TurnUsage = {
    * absent with no Abacus request, null when one's charge is unknown.
    */
   credits?: number | null;
+  /** Where the chat is summarised now (the spend governor's cap); the ring's 100%. */
+  contextCap?: number;
+  /** The model that cap is for (`provider/id`, as `model_changed` names it). */
+  contextModel?: string;
   /** Time the turn spent waiting for the user's internet; absent when none. */
   networkWaitMs?: number;
   /** Time it waited while the internet worked and Abacus did not answer. */

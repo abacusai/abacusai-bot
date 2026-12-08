@@ -3338,7 +3338,7 @@
       "includedIn": "In {{plan}} enthalten",
       "includedInPaid": "In bezahlten Tarifen enthalten",
       "commands": "Commands",
-      "commandFailed": "That didn't work. Try again.",
+      "commandFailed": "Das hat nicht geklappt. Versuche es erneut.",
       "offline": "Jetzt tippen. Wird gesendet, sobald du wieder online bist"
     },
     "day": {
@@ -3400,7 +3400,7 @@
       "spendCalls_other": "This task reached its limit of {{count}} steps, so it's wrapping up. Send a message to keep going.",
       "spendTime_one": "This task has worked for {{count}} minute, its limit, so it's wrapping up. Send a message to keep going.",
       "spendTime_other": "This task has worked for {{count}} minutes, its limit, so it's wrapping up. Send a message to keep going.",
-      "compacted": "Summarized older messages to keep this chat fast and cheap.",
+      "compacted": "Ältere Nachrichten wurden zusammengefasst, damit dieser Chat schnell und günstig bleibt.",
       "showInFolder": "Show in folder"
     },
     "part": {
@@ -3797,14 +3797,14 @@
       "permissions": "Choose what runs without asking",
       "copy": "Copy the last reply",
       "help": "Show every command",
-      "busy": "Wait for this reply to finish, then try again",
+      "busy": "Warte, bis diese Antwort fertig ist, und versuche es dann erneut",
       "notRunning": "Send a message first, then try again",
       "invalid": "That value is not available here",
-      "contextUnknown": "Not measured yet. Send a message first.",
-      "contextPercent": "This chat is {{percent}}% full",
+      "contextUnknown": "Noch nicht gemessen. Sende zuerst eine Nachricht.",
+      "contextPercent": "Dieser Chat ist zu {{percent}}% voll",
       "compact": "Shorten this chat (uses credits)",
       "compactArgument": "what to keep",
-      "compactDone": "Chat shortened",
+      "compactDone": "Chat gekürzt",
       "context": "How full this chat is",
       "effort": "Set how hard the model thinks",
       "effortArgument": "low, medium or high",
@@ -3841,7 +3841,25 @@
       "renameArgument": "new name",
       "diff": "See what changed",
       "addDir": "Add a folder",
-      "tooSmall": "This chat is too short to shorten yet"
+      "tooSmall": "Dieser Chat ist noch zu kurz zum Kürzen"
+    },
+    "context": {
+      "full": "Dieser Chat ist zu {{percent}} voll",
+      "shorten": "Jetzt kürzen",
+      "nothingOlder": "Die neuesten Nachrichten bleiben unverändert, daher gibt es noch nichts Älteres zu kürzen.",
+      "notOpen": "Details erscheinen, sobald dieser Chat wieder offen ist.",
+      "notMeasured": "Wie voll dieser Chat ist, siehst du nach der nächsten Antwort.",
+      "free": "Frei, bis er gekürzt wird",
+      "tokens": "{{used}} von {{cap}} Tokens.",
+      "note": "Ältere Nachrichten werden zusammengefasst, wenn er voll ist.",
+      "parts": {
+        "conversation": "Euer Gespräch",
+        "results": "Gelesene Dateien, Seiten und Ergebnisse",
+        "summary": "Zusammenfassung früherer Nachrichten",
+        "memory": "Erinnerungen und deine Anweisungen",
+        "tools": "Werkzeuge und Connectors",
+        "app": "Anweisungen der App"
+      }
     },
     "continuation": {
       "preparing": "Neuer Chat mit {{model}} wird vorbereitet…",

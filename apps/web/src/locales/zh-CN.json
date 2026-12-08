@@ -3400,7 +3400,7 @@
       "spendCalls_other": "This task reached its limit of {{count}} steps, so it's wrapping up. Send a message to keep going.",
       "spendTime_one": "This task has worked for {{count}} minute, its limit, so it's wrapping up. Send a message to keep going.",
       "spendTime_other": "This task has worked for {{count}} minutes, its limit, so it's wrapping up. Send a message to keep going.",
-      "compacted": "Summarized older messages to keep this chat fast and cheap.",
+      "compacted": "已总结较早的消息，让这个聊天保持流畅并节省额度。",
       "showInFolder": "在文件夹中显示"
     },
     "part": {
@@ -3842,6 +3842,24 @@
       "diff": "查看改动",
       "addDir": "添加文件夹",
       "tooSmall": "此聊天还太短，暂时无法精简"
+    },
+    "context": {
+      "full": "此聊天已用 {{percent}}",
+      "shorten": "立即精简",
+      "nothingOlder": "最新的消息会原样保留，所以还没有更早的内容可以精简。",
+      "notOpen": "重新打开此聊天后会显示详情。",
+      "notMeasured": "此对话的占用情况会在下一条回复后显示。",
+      "free": "精简前剩余空间",
+      "tokens": "已用 {{used}} / {{cap}} 个 token。",
+      "note": "用满时较早的消息会被汇总。",
+      "parts": {
+        "conversation": "你们的对话",
+        "results": "已读取的文件、网页和结果",
+        "summary": "较早消息的摘要",
+        "memory": "记忆和你的指示",
+        "tools": "工具和连接器",
+        "app": "应用指示"
+      }
     },
     "continuation": {
       "preparing": "正在用 {{model}} 准备新对话…",

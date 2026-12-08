@@ -294,6 +294,23 @@ export type AgentEvent =
       source: "startup" | "user" | "approval" | "bot";
     }
   | {
+      /** A summary replaced older history: the chat is shorter now (epoch ms). */
+      type: "context_summarised";
+      at: number;
+    }
+  | {
+      /**
+       * How long the chat was at a request's end, as the provider counted it
+       * (fresh input, cache reads and writes): the ring's figure mid-reply.
+       * `cap` is the summary point it is a share of, for `model`.
+       */
+      type: "context_used";
+      tokens: number;
+      cap?: number;
+      model?: string;
+      at: number;
+    }
+  | {
       type: "model_changed";
       model: string;
       /**
@@ -642,11 +659,24 @@ export interface BackgroundTask {
   serves?: string | null;
 }
 
+/** One part of what a chat's next request carries (the ring's breakdown). */
+export interface ContextPart {
+  kind: "conversation" | "results" | "summary" | "memory" | "tools" | "app";
+  tokens: number;
+}
+
 export type SessionActionResult =
   | {
       ok: true;
-      /** `context`: how full the chat is; null until the next reply measures it. */
+      /**
+       * `context`: how full the chat is, as a share of the point where it is
+       * summarised; null until the next reply measures it.
+       */
       percent?: number | null;
+      /** `context`: its size, that point, and what fills it. */
+      tokens?: number;
+      cap?: number;
+      parts?: ContextPart[];
       /** `effort`: the level now in force. */
       level?: string;
       /** `export`: the file written. */
