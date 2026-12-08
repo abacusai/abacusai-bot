@@ -19,9 +19,20 @@ import { openHostFile } from "../workspace/host-path";
 
 /** The width a card shows; twice its CSS size on a 2x screen. */
 const OUT_WIDTH = 480;
+/** The longest a page may take to load, or a capture to come back. */
 const LOAD_MS = 6_000;
+/** The longest a page's fonts may take before it is drawn as it is. */
+const FONTS_MS = 1_500;
+/** A beat after the fonts for the first paint. */
 const SETTLE_MS = 400;
+/** Pictures kept on disk; the oldest go first. */
 const KEEP = 400;
+/** A card's name is cut to this many characters. */
+const TITLE_MAX = 120;
+/** A title is looked for in the page's first bytes only. */
+const TITLE_SCAN_BYTES = 256 * 1024;
+/** JPEG quality for a card picture. */
+const JPEG_QUALITY = 82;
 
 export const thumbnailDir = (): string =>
   path.join(abacusBotHome(), "cache", "thumbnails");
@@ -145,7 +156,7 @@ export const titleOfPage = (html: string): string | null => {
   ]) {
     const found = pattern.exec(html)?.[1];
     const title = found == null ? "" : clean(found);
-    if (title !== "") return title.slice(0, 120);
+    if (title !== "") return title.slice(0, TITLE_MAX);
   }
   return null;
 };
@@ -154,7 +165,7 @@ const readTitle = async (page: string): Promise<string | null> => {
   const handle = await fs.open(page, "r").catch(() => null);
   if (handle == null) return null;
   try {
-    const buffer = Buffer.alloc(256 * 1024);
+    const buffer = Buffer.alloc(TITLE_SCAN_BYTES);
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
     return titleOfPage(buffer.subarray(0, bytesRead).toString("utf8"));
   } finally {
@@ -221,7 +232,7 @@ const draw = async (target: {
       contents
         .executeJavaScript("document.fonts.ready.then(() => true)")
         .catch(() => undefined),
-      sleep(1_500),
+      sleep(FONTS_MS),
     ]);
     await sleep(SETTLE_MS);
     // A renderer that never answers must not hold the queue.
@@ -230,7 +241,9 @@ const draw = async (target: {
       sleep(LOAD_MS).then(() => null),
     ]);
     if (image == null || image.isEmpty()) return null;
-    return image.resize({ width: OUT_WIDTH, quality: "good" }).toJPEG(82);
+    return image
+      .resize({ width: OUT_WIDTH, quality: "good" })
+      .toJPEG(JPEG_QUALITY);
   } catch {
     return null;
   } finally {

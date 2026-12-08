@@ -47,6 +47,8 @@ import {
   artifactSections,
   cardTime,
   chatsWithArtifacts,
+  DAY,
+  LOOPBACK,
   type ArtifactShow,
 } from "./data";
 import { artifactStressRows } from "./gallery";
@@ -200,8 +202,16 @@ export const ArtifactsSidebar = () => {
 
 /** Grid spacing; a card is its picture (16:10) and two lines under it. */
 const GAP = 16;
+/** The two text lines under a card's picture, in px. */
 const CARD_TEXT = 52;
+/** A date section's heading row, in px. */
 const HEADING = 44;
+/** Below this width (a phone), cards and app tiles get narrower minimums so two fit a row. */
+const NARROW = 440;
+const CARD_MIN = { narrow: 140, wide: 200 };
+const APP_TILE_MIN = { narrow: 150, wide: 210 };
+/** An app never opened and untouched this many days folds into "Older". */
+const OLDER_APP_DAYS = 30;
 
 type MenuItem = { label: string; run: () => void };
 
@@ -271,7 +281,7 @@ export const ArtifactsPage = ({
       !a.id.startsWith(KEPT_ROW) &&
       (a.kind === "file"
         ? /\.html?$/i.test(a.location)
-        : /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(a.location))
+        : LOOPBACK.test(a.location))
   );
   const pagePaths = pageRows
     .map((a) => `${a.sessionId}\t${a.location}`)
@@ -317,7 +327,7 @@ export const ArtifactsPage = ({
   // oxlint-disable-next-line exhaustive-deps -- only the triggers above.
   useEffect(refreshInstalled, [pagePaths, appsChanged]);
   // Phone widths fit two narrower cards instead of one stretched card.
-  const minCard = width < 440 ? 140 : 200;
+  const minCard = width < NARROW ? CARD_MIN.narrow : CARD_MIN.wide;
   const columns = Math.max(1, Math.floor((width + GAP) / (minCard + GAP)));
   const cardWidth = (width - GAP * (columns - 1)) / columns;
   const cardHeight = Math.round((cardWidth * 10) / 16 + CARD_TEXT + GAP);
@@ -347,7 +357,7 @@ export const ArtifactsPage = ({
     .toSorted((x, y) => lastUsed(y.app) - lastUsed(x.app));
   const isOlder = (app: KeptApp) =>
     app.openedAt == null &&
-    pageOpenedAt - (Date.parse(app.updatedAt) || 0) > 30 * 24 * 60 * 60_000;
+    pageOpenedAt - (Date.parse(app.updatedAt) || 0) > OLDER_APP_DAYS * DAY;
   const recentApps = yourApps.filter((x) => !isOlder(x.app));
   const olderApps = yourApps.filter((x) => isOlder(x.app));
   const listed = grouped
@@ -668,7 +678,7 @@ export const ArtifactsPage = ({
                 0,
                 Math.round(
                   (pageOpenedAt - (Date.parse(app.openedAt) || pageOpenedAt)) /
-                    86_400_000
+                    DAY
                 )
               ),
               "day"
@@ -822,7 +832,7 @@ export const ArtifactsPage = ({
                             role="list"
                             className="grid gap-2.5"
                             style={{
-                              gridTemplateColumns: `repeat(auto-fill,minmax(${width < 440 ? 150 : 210}px,1fr))`,
+                              gridTemplateColumns: `repeat(auto-fill,minmax(${width < NARROW ? APP_TILE_MIN.narrow : APP_TILE_MIN.wide}px,1fr))`,
                             }}
                           >
                             {group.map(renderAppTile)}

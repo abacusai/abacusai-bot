@@ -54,7 +54,9 @@ export const dirname = (path: string): string => {
   return index <= 0 ? path.slice(0, 1) : path.slice(0, index);
 };
 /** An address on this computer: a page the chat served, not one it found. */
-const LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i;
+/** A page served on this computer: 127.0.0.1, localhost or [::1]. */
+export const LOOPBACK =
+  /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i;
 export const formatForArtifact = (
   a: Pick<ArtifactRow, "kind" | "location">
 ): string => {
@@ -230,7 +232,11 @@ export const shownChips = (rows: readonly ArtifactRow[]): ArtifactShow[] => {
 
 const startOfDay = (date: Date): number =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
+
+/** Calendar days from `updatedAt` to `now` (0: today). */
+const daysAgo = (updatedAt: string, now: Date): number =>
+  Math.round((startOfDay(now) - startOfDay(new Date(updatedAt))) / DAY);
 
 /**
  * The section a card sits in: today, yesterday, earlier this week (2 to 6
@@ -238,7 +244,7 @@ const DAY = 86_400_000;
  */
 export const dateBucket = (updatedAt: string, now: Date): string => {
   const date = new Date(updatedAt);
-  const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY);
+  const days = daysAgo(updatedAt, now);
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
   if (days <= 6) return "thisWeek";
@@ -253,7 +259,7 @@ export const cardTime = (
   language: string
 ): string => {
   const date = new Date(updatedAt);
-  const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY);
+  const days = daysAgo(updatedAt, now);
   if (days <= 0)
     return date.toLocaleTimeString(language, {
       hour: "2-digit",
