@@ -255,6 +255,32 @@ describe("the app's own debug ports", () => {
   );
 });
 
+describe("the refusal for a command that is never run", () => {
+  it.each(["rm -rf ~", "rm -rf /", ":(){ :|:& };:", "pkill abacusai-bot"])(
+    "for %s, says it can't be done and why, and hands nobody the command",
+    async (command) => {
+      const { neverMessage } = await import("./shell-judge.js");
+      // The home as this machine spells it: the judge resolves paths by the
+      // host's rules, so a POSIX home never matches on a Windows runner.
+      const windowsHost = process.platform === "win32";
+      const home = windowsHost ? "C:\\Users\\me" : "/home/me";
+      const judgement = judgeCommand(command, {
+        cwd: home,
+        home,
+        platform: windowsHost ? "win32" : "linux",
+        shell: "posix",
+        app: () => linux,
+      });
+      expect(judgement.verdict).toBe("never");
+      const text = neverMessage(judgement);
+      expect(text).toMatch(/^Refused: this command .+\. That is never run/);
+      expect(text).toContain("can't be done here and why");
+      expect(text).toContain("never give them the command");
+      expect(text).not.toMatch(/run it themselves|exact command/);
+    }
+  );
+});
+
 describe("the refusal for stopping the app", () => {
   it("says how to stop the user's own processes, not to hand the user the command", async () => {
     const { neverMessage } = await import("./shell-judge.js");
