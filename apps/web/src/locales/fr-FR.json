@@ -2028,7 +2028,8 @@
         "top": "Split above",
         "bottom": "Split below"
       },
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "activity": "Cette discussion"
     },
     "browser": {
       "activate": "Click to use this browser",
@@ -2345,6 +2346,20 @@
       "keptCommits": "Elle contient des commits qui ne sont sur aucune branche, dans {{path}}.",
       "keptIgnoredCleaned": "Elle contient des fichiers ignorés utiles, comme {{file}}, dans {{path}}. Ses dépendances installées et ses caches ont été supprimés pour gagner de la place.",
       "keptNoHistory": "git n’en a gardé aucun historique et son HEAD a bougé : des commits n’existent peut-être que là : {{path}}."
+    },
+    "activity": {
+      "empty": "Ce que cette discussion crée et exécute s’affiche ici.",
+      "files": "Fichiers",
+      "tasks": "Tâches",
+      "running": "En cours",
+      "finished": "Terminée",
+      "failed": "Échec",
+      "stopped": "Arrêtée",
+      "timedOut": "Délai dépassé",
+      "retry": "Demander de réessayer",
+      "retryText": "« {{task}} » n’a pas fonctionné. Réessaie, s’il te plaît.",
+      "showAll": "Tout afficher ({{n}})",
+      "code": "Projet"
     }
   },
   "terminalShells": {

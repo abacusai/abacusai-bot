@@ -157,7 +157,8 @@ export default function (pi: ExtensionAPI) {
     id: string;
     text: string;
     sent: boolean;
-    report: BackgroundReport;
+    /** Null for one the person stopped: they know. */
+    report: BackgroundReport | null;
   }> = [];
   let busy = false;
   /** Jobs a fetch_background_output call is waiting on: its answer carries their end. */
@@ -165,7 +166,8 @@ export default function (pi: ExtensionAPI) {
 
   /** Nothing running will mention these, so the person hears from the app. */
   const tellThePerson = (): void => {
-    for (const notice of pending.splice(0)) reportBackgroundJob(notice.report);
+    for (const notice of pending.splice(0))
+      if (notice.report != null) reportBackgroundJob(notice.report);
   };
 
   /** Hands over what has not gone yet: into the running turn, or onto the record. */
@@ -222,6 +224,17 @@ export default function (pi: ExtensionAPI) {
   });
 
   const unsubscribe = onBackgroundJobSettled((job) => {
+    // The person stopped it from the chat's panel: the agent cannot know.
+    if (job.exit?.byUser === true) {
+      pending.push({
+        id: job.id,
+        sent: false,
+        report: null,
+        text: `Background command ${job.id} was stopped by the user: ${job.command}`,
+      });
+      flush();
+      return;
+    }
     // Only jobs whose caller asked to be told, and not ones the agent killed
     // on purpose: it knows, it asked.
     if (!job.notifyOnExit) return;

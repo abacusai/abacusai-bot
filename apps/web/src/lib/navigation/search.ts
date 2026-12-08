@@ -34,7 +34,15 @@ const SidePanelTab = v.picklist(SIDE_PANEL_TABS);
 export type SidePanelTabId = v.InferOutput<typeof SidePanelTab>;
 
 export const SessionTabRef = v.union([
-  v.picklist(["chat", "changes", "files", "agents", "device", "pr"]),
+  v.picklist([
+    "chat",
+    "activity",
+    "changes",
+    "files",
+    "agents",
+    "device",
+    "pr",
+  ]),
   v.pipe(
     v.string(),
     v.regex(/^(terminal|browser|preview):[A-Za-z0-9._-]{1,80}$/)

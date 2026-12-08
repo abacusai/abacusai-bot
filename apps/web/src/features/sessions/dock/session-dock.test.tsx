@@ -86,29 +86,27 @@ it("normalizes an absent terminal URL after the initial terminal snapshot", asyn
   }
 });
 
-it("a fresh panel opens on one closable launcher, and the kind picked there takes its place", async () => {
+it("a fresh panel opens on This chat, and a kind picked from + opens beside it", async () => {
   const key = sessionConversationKey("abacusai-bot", "compress-installers");
   const harness = await renderApp("/sessions/compress-installers");
   const tabs = () =>
     screen.queryAllByRole("tab").map((tab) => tab.getAttribute("aria-label"));
   try {
     fireEvent.click(await screen.findByTestId("panel-toggle"));
-    await waitFor(() => expect(tabs()).toEqual(["New tab"]));
-    const launcher = await waitFor(() => {
-      const element = document.querySelector<HTMLElement>(
-        '[data-slot="dock-launcher"]'
-      );
-      expect(element).not.toBeNull();
-      return element!;
-    });
-    fireEvent.click(within(launcher).getByRole("button", { name: "Changes" }));
-    await waitFor(() => expect(tabs()).toEqual(["Changes"]));
+    await waitFor(() => expect(tabs()).toEqual(["This chat"]));
+    fireEvent.click(screen.getByRole("button", { name: "Add tab" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Changes" }));
+    await waitFor(() => expect(tabs()).toContain("Changes"));
     expect(panelTabsStore.state[key]!.tabs.map((tab) => tab.ref)).toEqual([
+      "activity",
       "changes",
     ]);
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Changes" }), {
-      key: "Delete",
-    });
+    for (const name of ["Changes", "This chat"]) {
+      fireEvent.keyDown(await screen.findByRole("tab", { name }), {
+        key: "Delete",
+      });
+      await waitFor(() => expect(tabs()).not.toContain(name));
+    }
     await waitFor(() => expect(panelTabsStore.state[key]!.tabs).toEqual([]));
   } finally {
     harness.view.unmount();
@@ -116,31 +114,14 @@ it("a fresh panel opens on one closable launcher, and the kind picked there take
   }
 });
 
-it("outside a code project, the launcher leaves the developer tools to the + menu", async () => {
+it("outside a code project, the + menu lists the developer tools after the rest", async () => {
   const harness = await renderApp("/sessions/compress-installers", {
     notGit: true,
   });
   try {
     fireEvent.click(await screen.findByTestId("panel-toggle"));
-    const launcher = await waitFor(() => {
-      const element = document.querySelector<HTMLElement>(
-        '[data-slot="dock-launcher"]'
-      );
-      expect(element).not.toBeNull();
-      return element!;
-    });
-    await waitFor(() =>
-      expect(
-        within(launcher).queryByRole("button", { name: "Changes" })
-      ).toBeNull()
-    );
-    for (const name of ["Terminal", "Files"])
-      expect(within(launcher).queryByRole("button", { name })).toBeNull();
-    expect(
-      within(launcher).getByRole("button", { name: "Agents" })
-    ).toBeTruthy();
-    // Still there, after the rest.
-    fireEvent.click(screen.getByRole("button", { name: "Add tab" }));
+    // The developer tools are still in the + menu, after the rest.
+    fireEvent.click(await screen.findByRole("button", { name: "Add tab" }));
     const items = await screen.findAllByRole("menuitem");
     const names = items.map((item) => item.textContent);
     expect(names.indexOf("Changes")).toBeGreaterThan(names.indexOf("Agents"));

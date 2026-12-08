@@ -104,6 +104,7 @@ it("mounted workspace gives each preview and Files viewer a stable distinct loca
     chat: null,
     incarnation: null,
     renderAgent: () => null,
+    renderActivity: () => null,
     renderSession: () => null,
     renderMarkdown: () => null,
     registerHotkeys: () => null,

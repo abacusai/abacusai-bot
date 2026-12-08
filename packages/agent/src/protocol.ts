@@ -698,6 +698,8 @@ export interface BackgroundTask {
   lastLine: string;
   /** 0 to 100 when its output says how far it has got. */
   progress: number | null;
+  /** Set once a job has ended (the last few stay listed); absent while it runs. */
+  outcome?: "finished" | "failed" | "stopped" | "timedOut";
   /** A job that said where it listens (a local address or port): that address. */
   serves?: string | null;
 }

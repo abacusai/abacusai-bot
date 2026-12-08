@@ -86,7 +86,9 @@ const TaskRow = ({ task, now }: { task: BackgroundTask; now: number }) => {
 export const RunningStrip = () => {
   const { t } = useTranslation();
   const { session } = useChatView();
-  const tasks = useThreadStore(session, (state) => state.backgroundTasks);
+  const all = useThreadStore(session, (state) => state.backgroundTasks);
+  // Ended jobs stay listed for the activity panel; the strip is what runs.
+  const tasks = all.filter((task) => task.outcome == null);
   const now = useSeconds(tasks.length > 0);
   if (tasks.length === 0) return null;
   return (
