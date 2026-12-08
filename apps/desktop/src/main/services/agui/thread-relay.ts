@@ -459,6 +459,11 @@ export class ThreadRelay {
     return this.#queue;
   }
 
+  /** What the agent last said still runs past its turn (`background.tasks`). */
+  get backgroundTasks(): readonly BackgroundTask[] {
+    return this.#backgroundTasks;
+  }
+
   /**
    * `ai.send` wrote `run` for `runId` with `messageId` as its newest user
    * message. If the transcript already holds that id when the run starts (a

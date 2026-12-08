@@ -31,7 +31,10 @@
  */
 import * as path from "node:path";
 
-import type { UserTextTags } from "@abacus-ai/contract/agent-types";
+import type {
+  BackgroundTask,
+  UserTextTags,
+} from "@abacus-ai/contract/agent-types";
 import type {
   AiHydration,
   AiSendAck,
@@ -649,6 +652,11 @@ export class AguiRelayService implements AguiSource {
   /** Whether one thread has a run open, its last message possibly mid-stream. */
   runOpen(threadId: string): boolean {
     return this.#threads.get(threadId)?.activeRunId != null;
+  }
+
+  /** What still runs past its turn in `threadId`, as its agent last said. */
+  backgroundTasks(threadId: string): readonly BackgroundTask[] {
+    return this.#threads.get(threadId)?.backgroundTasks ?? [];
   }
 
   /**
