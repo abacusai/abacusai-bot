@@ -53,10 +53,12 @@ export const dirname = (path: string): string => {
   const index = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return index <= 0 ? path.slice(0, 1) : path.slice(0, index);
 };
+/** An address on this computer: a page the chat served, not one it found. */
+const LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i;
 export const formatForArtifact = (
   a: Pick<ArtifactRow, "kind" | "location">
 ): string => {
-  if (a.kind === "link") return "web";
+  if (a.kind === "link") return LOOPBACK.test(a.location) ? "page" : "web";
   if (a.kind === "image") return "image";
   const extension = a.location.split(".").at(-1)?.toLowerCase();
   const formats: Record<string, string> = {
@@ -134,7 +136,7 @@ export const artifactTarget = (
   source: ArtifactSource,
   sessionId: string
 ): ChatTarget | null => chatTarget(source.session, sessionId);
-/** The chips above the grid; links (found, not made) are never in All. */
+/** The chips above the grid; links (found on the web, not made) are never in All. */
 export type ArtifactShow = "pages" | "documents" | "images" | "links";
 
 /** Which chip a row belongs to; `null`: All only (audio, an archive, code). */
@@ -152,7 +154,6 @@ export const showOf = (
     : null;
 };
 
-const LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i;
 const SCRIPT = /\.(py|js|mjs|cjs|ts|sh|bash|ps1|bat|rb|pl)$/i;
 
 /**

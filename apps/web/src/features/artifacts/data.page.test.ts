@@ -45,6 +45,19 @@ describe("which chip a thing is under", () => {
     expect(showOf(row("https://example.com"))).toBe("links");
     expect(showOf(row("/w/song.mp3"))).toBeNull();
   });
+
+  it("puts a page the chat served on this computer under pages, never links", () => {
+    // Mac: three served sites sat under Links, badged "Web".
+    for (const url of [
+      "http://127.0.0.1:41234/menu.html",
+      "http://localhost:3000/",
+      "http://[::1]:8080/index.html",
+    ]) {
+      expect(showOf(row(url))).toBe("pages");
+      expect(itemFormat(row(url))).toBe("page");
+    }
+    expect(showOf(row("https://127.0.0.1.example.com/"))).toBe("links");
+  });
 });
 
 describe("what the page lists", () => {
