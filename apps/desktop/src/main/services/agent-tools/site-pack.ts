@@ -484,7 +484,11 @@ export const walkPage = async (
   handedOverAt: number,
   signal: AbortSignal,
   progress: (files: number) => void,
-  /** False: only a file outside the folder stops it; any other file in trouble is left out. */
+  /**
+   * False (a page kept as an app): only a file outside the folder stops it;
+   * any other file in trouble is left out, and the other pages it links go
+   * too, whoever wrote them, with what they use: the app is the whole site.
+   */
   strict = true
 ): Promise<PageWalk | { problem: PageProblem }> => {
   const folder = realDir(path.dirname(page));
@@ -508,7 +512,8 @@ export const walkPage = async (
     relative: string,
     others: readonly string[],
     /** One of the chat's own files: over the limits, it is left out, not the whole zip. */
-    optional = false
+    optional = false,
+    viaPage = false
   ): Promise<string | PageProblem["kind"]> => {
     if (referencedPath(folder, relative, []) == null) return "not-sent";
     const absolute = referencedPath(folder, relative, others);
@@ -542,6 +547,7 @@ export const walkPage = async (
       absolute,
       size: stat.size,
       modified: stat.mtime,
+      ...(viaPage && { viaPage }),
     });
     progress(out.files.length);
     return absolute;
@@ -564,7 +570,13 @@ export const walkPage = async (
     })
   );
   // `guess`: read out of a script, so a miss is left alone, never refused.
-  const queue = [
+  /** `viaPage`: reached through another page, so left out over the limits (not strict). */
+  const queue: {
+    ref: string;
+    from: string;
+    guess: boolean;
+    viaPage?: boolean;
+  }[] = [
     ...refs.map((ref) => ({ ref, from: "", guess: false })),
     ...scripts
       .flatMap(scriptReferences)
@@ -582,7 +594,13 @@ export const walkPage = async (
   };
   for (let next = take(); next != null; next = take()) {
     signal.throwIfAborted();
-    const reference = pageReference(next.ref, next.from);
+    // Not strict: a link to a folder ("blog/") opens its index.html, as the
+    // app serves it.
+    const folderLink =
+      !strict && /^[^?#]*\/(?:[?#].*)?$/s.test(next.ref.trim())
+        ? next.ref.trim().replace(/\/(?:[?#].*)?$/s, "/index.html")
+        : null;
+    const reference = pageReference(folderLink ?? next.ref, next.from);
     if (reference.kind === "skip") continue;
     if (reference.kind === "outside") {
       if (next.guess) continue;
@@ -590,19 +608,32 @@ export const walkPage = async (
     }
     if (reference.path === own) continue;
     if (seen.has(reference.path)) continue;
-    // Another page goes only when this chat wrote it.
-    if (PAGE_FILE.test(reference.path) && !written.has(reference.path)) {
-      if (next.guess || !strict) continue;
+    // For a zip, another page goes only when this chat wrote it.
+    if (
+      strict &&
+      PAGE_FILE.test(reference.path) &&
+      !written.has(reference.path)
+    ) {
+      if (next.guess) continue;
       return problem("not-sent", reference.path);
     }
-    const file = await add(reference.path, elsewhere, next.guess);
+    // Not strict: another page, and all it uses, comes as a part of the
+    // site: left out over the limits, never the reason the page can't go.
+    const viaPage =
+      !strict && (next.viaPage === true || PAGE_FILE.test(reference.path));
+    const file = await add(
+      reference.path,
+      elsewhere,
+      next.guess || viaPage,
+      viaPage
+    );
     if (!path.isAbsolute(file)) {
       if (next.guess || (!strict && file !== "outside")) continue;
       return problem(file as PageProblem["kind"], reference.path);
     }
     seen.add(reference.path);
-    // Another page of this chat's: what it links to goes too, as a guess (a
-    // miss there is left alone, as the chat's own files were before).
+    // Another page that went: what it links to goes too, as a guess (a miss
+    // there is left alone, as the chat's own files were before).
     if (PAGE_FILE.test(reference.path)) {
       const linked = htmlReferences(await fs.readFile(file, "utf8"));
       const from = folderOf(reference.path);
@@ -610,18 +641,23 @@ export const walkPage = async (
         ...linked.refs,
         ...linked.scripts.flatMap(scriptReferences),
       ])
-        queue.push({ ref, from, guess: true });
+        queue.push({ ref, from, guess: true, viaPage });
     }
     if (/\.css$/i.test(reference.path) || css.has(reference.path))
       for (const ref of cssReferences(await fs.readFile(file, "utf8")))
         // A guessed sheet's own refs are guesses too: a miss there is left alone.
-        queue.push({ ref, from: folderOf(reference.path), guess: next.guess });
+        queue.push({
+          ref,
+          from: folderOf(reference.path),
+          guess: next.guess,
+          viaPage,
+        });
     if (/\.m?js$/i.test(reference.path))
       for (const ref of scriptReferences(await fs.readFile(file, "utf8")))
         // An import is the module's; a fetch is the page's: either may be meant.
         queue.push(
-          { ref, from: folderOf(reference.path), guess: true },
-          { ref, from: "", guess: true }
+          { ref, from: folderOf(reference.path), guess: true, viaPage },
+          { ref, from: "", guess: true, viaPage }
         );
   }
   const fromReferences = out.files.length;
@@ -657,7 +693,14 @@ const pageName = async (page: string): Promise<string> => {
 };
 
 interface Walked {
-  files: { relative: string; absolute: string; size: number; modified: Date }[];
+  files: {
+    relative: string;
+    absolute: string;
+    size: number;
+    modified: Date;
+    /** Not strict: reached through another page (that page, or what it uses). */
+    viaPage?: boolean;
+  }[];
   leftOut: Set<string>;
   heldBack: string[];
 }
