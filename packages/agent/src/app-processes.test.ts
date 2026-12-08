@@ -255,6 +255,22 @@ describe("the app's own debug ports", () => {
   );
 });
 
+describe("the refusal for a command that is never run", () => {
+  it.each(["rm -rf ~", "rm -rf /", ":(){ :|:& };:", "pkill abacusai-bot"])(
+    "for %s, says it can't be done and why, and hands nobody the command",
+    async (command) => {
+      const { neverMessage } = await import("./shell-judge.js");
+      const judgement = judged(command, linux);
+      expect(judgement.verdict).toBe("never");
+      const text = neverMessage(judgement);
+      expect(text).toMatch(/^Refused: this command .+\. That is never run/);
+      expect(text).toContain("can't be done here and why");
+      expect(text).toContain("never give them the command");
+      expect(text).not.toMatch(/run it themselves|exact command/);
+    }
+  );
+});
+
 describe("the refusal for stopping the app", () => {
   it("says how to stop the user's own processes, not to hand the user the command", async () => {
     const { neverMessage } = await import("./shell-judge.js");
