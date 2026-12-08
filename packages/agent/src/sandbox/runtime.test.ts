@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { SandboxPolicy } from "./policy.js";
 import {
   agentSockets,
+  askableDenials,
   baseConfig,
   commandConfig,
   configuredHosts,
@@ -128,6 +129,28 @@ describe("what the runtime refused", () => {
       { kind: "write", path: "/Users/dev/Desktop/out.txt" },
       { kind: "read", path: "/Users/dev/Library/Keychains" },
       { kind: "host", host: "example.com", port: 443 },
+    ]);
+  });
+
+  it("never offers a read inside a store hidden without a prompt", () => {
+    // TLS trust on macOS reads the login keychain in passing (curl, node).
+    const secrets = {
+      denied: ["/Users/dev/.ssh", "/Users/dev/Library/Keychains"],
+      allowed: [],
+      promptable: ["/Users/dev/.ssh"],
+    };
+    expect(
+      askableDenials(
+        parseDenials([
+          "curl(3) deny(1) file-read-data /Users/dev/Library/Keychains/login.keychain-db",
+          "cat(4) deny(1) file-read-data /Users/dev/.ssh/id_ed25519",
+          "bash(1) deny(1) file-write-create /Users/dev/Desktop/out.txt",
+        ]),
+        secrets
+      )
+    ).toEqual([
+      { kind: "read", path: "/Users/dev/.ssh/id_ed25519" },
+      { kind: "write", path: "/Users/dev/Desktop/out.txt" },
     ]);
   });
 
