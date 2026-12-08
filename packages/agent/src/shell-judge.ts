@@ -1766,7 +1766,7 @@ const wildcard = (name: string): RegExp =>
       .toLowerCase()
       .replace(/\.exe$/, "")
       .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-      .replace(/\*/g, ".*")
+      .replace(/\*+/g, ".*")
       .replace(/\?/g, ".")}$`
   );
 
@@ -1877,7 +1877,7 @@ function judgeWindowsAppKill(
       if (next != null && !next.startsWith("-")) names.push(...valuesAfter(at));
     }
     // `/FI "IMAGENAME eq x"`
-    const filter = /^imagename\s+eq\s+(.+)$/i.exec(token);
+    const filter = /^imagename\s+eq\s+(\S.*)$/i.exec(token);
     if (filter != null) names.push(filter[1]!);
   });
   const kills = tokens.some((token) => KILLS.test(token));

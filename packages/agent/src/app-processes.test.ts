@@ -215,6 +215,25 @@ describe("a kill that would stop the app", () => {
   });
 });
 
+describe("a long filter", () => {
+  it("is judged at once, however many tabs it has", () => {
+    const tabs = "\t".repeat(50_000);
+    const started = performance.now();
+    judged(`taskkill /FI "IMAGENAME eq${tabs}"`, windows);
+    judged(`taskkill /IM ${"*".repeat(5_000)}x`, windows);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("still reads IMAGENAME eq <name>", () => {
+    expect(
+      judged(
+        'taskkill /F /FI "IMAGENAME eq AbacusAI Bot.exe"',
+        windows
+      ).findings.map((f) => f.rule)
+    ).toContain("appProcess");
+  });
+});
+
 describe("the app's own debug ports", () => {
   it.each([
     "curl http://127.0.0.1:9333/json/version",
