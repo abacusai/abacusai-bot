@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { useAppContext } from "#renderer/lib/use-app-context";
 
-import { dirname, formatForArtifact } from "./data";
+import { dirname, itemFormat } from "./data";
 
 /** A format's glyph and tint, for the badge and for a card with no picture. */
 const LOOK: Record<string, { Icon: ComponentType; tint: string }> = {
@@ -63,10 +63,16 @@ export const ArtifactTitle = ({ artifact }: { artifact: ArtifactRow }) => {
   return <>{own.data?.title || artifact.title}</>;
 };
 
-/** The small type badge: a tinted glyph and a plain word. */
-export const ArtifactBadge = ({ artifact }: { artifact: ArtifactRow }) => {
+/** The small type badge: a tinted glyph and a plain word; what the item is, with its other formats. */
+export const ArtifactBadge = ({
+  artifact,
+  twins,
+}: {
+  artifact: ArtifactRow;
+  twins?: readonly ArtifactRow[];
+}) => {
   const { t } = useTranslation();
-  const format = formatForArtifact(artifact);
+  const format = itemFormat(artifact, twins);
   const { Icon, tint } = lookOf(format);
   return (
     <span
@@ -88,9 +94,12 @@ export const ArtifactBadge = ({ artifact }: { artifact: ArtifactRow }) => {
  */
 export const ArtifactThumbnail = ({
   artifact,
+  twins,
   className = "aspect-[16/10] w-full",
 }: {
   artifact: ArtifactRow;
+  /** Its other formats: the glyph, like the badge, is what the item is. */
+  twins?: readonly ArtifactRow[];
   className?: string;
 }) => {
   const { transport } = useAppContext();
@@ -133,7 +142,7 @@ export const ArtifactThumbnail = ({
     retry: false,
   });
   const src = isImage ? image.data?.dataUrl : picture.data?.dataUrl;
-  const { Icon, tint } = lookOf(formatForArtifact(artifact));
+  const { Icon, tint } = lookOf(itemFormat(artifact, twins));
   return (
     <div
       ref={ref}
