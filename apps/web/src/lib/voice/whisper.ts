@@ -97,10 +97,26 @@ const configure = (transformers: Transformers, device: WhisperDevice): void => {
   }
 };
 
+/**
+ * The devices to try, in order: WebGPU only when the browser hands out an
+ * adapter. The runtime's WebGPU and WebAssembly backends share one
+ * initialisation, so a failed WebGPU start (no adapter: a machine without a
+ * usable GPU, a VM, a blocklisted driver) fails the WebAssembly try after it
+ * too, and dictation never works.
+ */
+export const whisperDevices = async (
+  gpu: { requestAdapter(): Promise<unknown> } | undefined
+): Promise<WhisperDevice[]> => {
+  if (gpu == null) return ["wasm"];
+  const adapter = await gpu.requestAdapter().catch(() => null);
+  return adapter == null ? ["wasm"] : ["webgpu", "wasm"];
+};
+
 const load = async (model: WhisperModelId): Promise<Loaded> => {
   const transformers = await import("@huggingface/transformers");
-  const devices: WhisperDevice[] =
-    "gpu" in navigator ? ["webgpu", "wasm"] : ["wasm"];
+  const devices = await whisperDevices(
+    (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
+  );
   let lastError: unknown;
   for (const device of devices) {
     configure(transformers, device);
