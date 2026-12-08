@@ -3,7 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 
-import { SITE_ZIP_CONVERSATION } from "@abacus-ai/contract/site-deploy";
+import {
+  SITE_ZIP_CONVERSATION,
+  SITE_ZIP_LIMITS,
+} from "@abacus-ai/contract/site-deploy";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -930,14 +933,76 @@ describe("walkPage for an installed app (not strict)", () => {
       "style.css": "body { background: url(bg.jpg) }",
       "logo.png": "png",
       "bg.jpg": "jpg",
-      "other.html": "<p>another chat's page</p>",
+      "other.html": "<p>another page of the site</p>",
       ".env": "KEY=1",
       "notes.txt": "private",
     });
     const walked = await walk(root);
     expect(
       "walked" in walked && walked.walked.files.map((f) => f.relative).sort()
-    ).toEqual(["bg.jpg", "index.html", "logo.png", "style.css"]);
+    ).toEqual(["bg.jpg", "index.html", "logo.png", "other.html", "style.css"]);
+  });
+
+  it("brings the site's other pages, through every page they link, with what each uses", async () => {
+    const root = tree({
+      "index.html":
+        '<link href="estilos.css" rel="stylesheet"><a href="precios.html">Precios</a><a href="contacto.html#mapa">Contacto</a><a href="https://example.com/x.html">fuera</a>',
+      "estilos.css": "body { color: green }",
+      "precios.html":
+        '<link href="estilos.css" rel="stylesheet"><script src="precios.js"></script><a href="galeria/index.html">Galería</a><a href="index.html">Inicio</a>',
+      "precios.js": 'fetch("ramos.json")',
+      "ramos.json": "[]",
+      "contacto.html": '<img src="mapa.svg"><a href="borrador.html">x</a>',
+      "mapa.svg": "<svg/>",
+      "galeria/index.html":
+        '<img src="ramo1.svg"><a href="../index.html">Inicio</a>',
+      "galeria/ramo1.svg": "<svg/>",
+      "suelto.html": "<p>linked from nowhere</p>",
+      "notas.txt": "private",
+    });
+    const walked = await walk(root);
+    expect(
+      "walked" in walked && walked.walked.files.map((f) => f.relative).sort()
+    ).toEqual(
+      [
+        "index.html",
+        "estilos.css",
+        "precios.html",
+        "precios.js",
+        "ramos.json",
+        "contacto.html",
+        "mapa.svg",
+        "galeria/index.html",
+        "galeria/ramo1.svg",
+      ].sort()
+    );
+  });
+
+  it("marks what came through another page, opens a folder link's index, and leaves a linked page's oversized file out instead of failing", async () => {
+    const root = tree({
+      "index.html":
+        '<link href="a.css" rel="stylesheet"><a href="blog/">Blog</a><a href="big.html">Big</a>',
+      "a.css": "p{}",
+      "blog/index.html": '<img src="foto.png">',
+      "blog/foto.png": "png",
+      "big.html": '<img src="huge.bin">',
+    });
+    fs.writeFileSync(
+      path.join(root, "bakery", "huge.bin"),
+      Buffer.alloc(SITE_ZIP_LIMITS.fileBytes + 1)
+    );
+    const walked = await walk(root);
+    if (!("walked" in walked)) throw new Error(JSON.stringify(walked));
+    const marks = Object.fromEntries(
+      walked.walked.files.map((f) => [f.relative, f.viaPage === true])
+    );
+    expect(marks).toEqual({
+      "index.html": false,
+      "a.css": false,
+      "blog/index.html": true,
+      "blog/foto.png": true,
+      "big.html": true,
+    });
   });
 
   it("reads '/x' as the app serves it (the page's folder) and skips links that only lead somewhere", async () => {

@@ -139,6 +139,13 @@ export interface InstalledApp {
    * files it uses, copied with it, as paths from its folder.
    */
   pageFiles?: string[];
+  /**
+   * The site's other pages the page links, and what they use, as paths from
+   * its folder: copied into its versions, so the app's links open, but never
+   * written back to the folder nor opened to other chats (they may be
+   * another chat's, or the user's).
+   */
+  linkedFiles?: string[];
   sessionId: string | null;
   installedAt: string;
   versions: number[];
@@ -390,6 +397,7 @@ export interface AgentApp {
  */
 const restoreSource = (entry: InstalledApp): void => {
   const from = versionDir(entry.id, entry.current);
+  // The page and its own files: the linked pages stay as they are.
   const files = listFiles(
     from,
     false,
@@ -617,18 +625,27 @@ const sourceFiles = (entry: InstalledApp): SourceFile[] =>
     entry.dir,
     entry.artifact,
     entry.copies === "page" ? entry.entry : null,
-    entry.pageFiles
+    entry.pageFiles,
+    false,
+    entry.linkedFiles
   );
+
+/** The files a page uses: its own, and the linked pages' (with what they use). */
+interface PageUse {
+  own: string[];
+  linked: string[];
+}
 
 /**
  * The files a page uses, for a page whose folder is too broad to copy:
  * deploy's walk (site-pack.ts), where only a file outside the folder stops
- * it; a file missing or never sent is left out.
+ * it; a file missing or never sent is left out. The other pages it links
+ * come too, with what they use, as far as the app's limits allow.
  */
 const filesOfPage = async (
   dir: string,
   entry: string
-): Promise<string[] | PageProblem | "too_big"> => {
+): Promise<PageUse | PageProblem | "too_big"> => {
   try {
     const walked = await walkPage(
       join(dir, entry),
@@ -640,9 +657,22 @@ const filesOfPage = async (
       false
     );
     if ("problem" in walked) return walked.problem;
-    return walked.walked.files
-      .map((f) => f.relative)
-      .filter((rel) => rel !== entry);
+    const files = walked.walked.files.filter((f) => f.relative !== entry);
+    const own = files.filter((f) => f.viaPage !== true);
+    let bytes = own.reduce((sum, f) => sum + f.size, 0);
+    let count = own.length + 1;
+    const linked: string[] = [];
+    for (const file of files)
+      if (
+        file.viaPage === true &&
+        bytes + file.size <= MAX_BYTES &&
+        count < MAX_FILES
+      ) {
+        bytes += file.size;
+        count += 1;
+        linked.push(file.relative);
+      }
+    return { own: own.map((f) => f.relative), linked };
   } catch (error) {
     if (error instanceof SiteTooBigError) return "too_big";
     throw error;
@@ -659,12 +689,14 @@ const listFiles = (
   /** With `onlyPage`: the files it uses, those still there. */
   pageFiles: readonly string[] = [],
   /** A kept version: every file in it, hidden ones a page uses too. */
-  all = false
+  all = false,
+  /** With `onlyPage`: the linked pages' files, those still there and within the limits. */
+  linkedFiles: readonly string[] = []
 ): SourceFile[] => {
   const files: SourceFile[] = [];
   let bytes = 0;
   if (onlyPage != null)
-    for (const rel of [onlyPage, ...pageFiles]) {
+    for (const rel of [onlyPage, ...pageFiles, ...linkedFiles]) {
       const at = join(dir, rel);
       // The page must be there; a file it uses may have gone, and a link
       // put in its place is never followed.
@@ -679,6 +711,13 @@ const listFiles = (
         continue;
       }
       if (!stat?.isFile()) continue;
+      const linked = rel !== onlyPage && !pageFiles.includes(rel);
+      // A linked page's file past the limits is left out, never the app.
+      if (
+        linked &&
+        (bytes + stat.size > MAX_BYTES || files.length + 1 > MAX_FILES)
+      )
+        continue;
       bytes += stat.size;
       files.push({ rel, size: stat.size, mtimeMs: stat.mtimeMs });
       if (bytes > MAX_BYTES || files.length > MAX_FILES)
@@ -1259,11 +1298,12 @@ const registerApp = async (
     if (!(error instanceof AppInstallError)) throw error;
   }
   let pageFiles: string[] | undefined;
+  let linkedFiles: string[] | undefined;
   if (files == null) {
     copies = "page";
     const used = await filesOfPage(source.dir, source.entry);
     // Only the page's own check is strict: a link (not a file) or gone.
-    if (!Array.isArray(used))
+    if (used === "too_big" || "kind" in used)
       return used === "too_big"
         ? refuse("too_big", "installedAppTooBig")
         : refuse(
@@ -1276,9 +1316,17 @@ const registerApp = async (
             { file: used.file },
             walkCause(used.kind)
           );
-    pageFiles = used;
+    pageFiles = used.own;
+    linkedFiles = used.linked;
     try {
-      files = listFiles(source.dir, source.artifact, source.entry, pageFiles);
+      files = listFiles(
+        source.dir,
+        source.artifact,
+        source.entry,
+        pageFiles,
+        false,
+        linkedFiles
+      );
     } catch (error) {
       linkedOut(error);
       if (error instanceof AppInstallError)
@@ -1288,11 +1336,12 @@ const registerApp = async (
   }
   // A front end of a server is no app: it opens with no server behind it.
   // Only what the page loads is read: a folder copied whole also holds the
-  // agent's own test scripts (one that opens http://localhost:8000).
+  // agent's own test scripts (one that opens http://localhost:8000). A page
+  // it links to asks from its own folder: its own files only.
   const reached =
     pageFiles ??
     (await filesOfPage(source.dir, source.entry).then((used) =>
-      Array.isArray(used) ? used : []
+      typeof used === "object" && "own" in used ? used.own : []
     ));
   const server = pageServerNeed(source, reached);
   if (server != null)
@@ -1326,6 +1375,7 @@ const registerApp = async (
     artifact: source.artifact,
     copies,
     ...(pageFiles != null && { pageFiles }),
+    ...(linkedFiles != null && linkedFiles.length > 0 && { linkedFiles }),
     sessionId,
     installedAt: new Date().toISOString(),
     versions: [1],
@@ -1436,7 +1486,15 @@ const writeBack = (
       (f) => f.rel
     )
   );
+  // The linked pages and their files are copied for the app's links only:
+  // never written back over what another chat or the user has there now.
+  const linked = new Set(
+    (entry.linkedFiles ?? []).map((rel) =>
+      sep === "\\" ? rel.replaceAll("/", "\\") : rel
+    )
+  );
   for (const rel of kept) {
+    if (linked.has(rel)) continue;
     const to = join(entry.dir, rel);
     // Never through a folder that has become a link out of the page's.
     if (!staysIn(entry.dir, to)) continue;
@@ -1449,6 +1507,7 @@ const writeBack = (
   // page walk's form: "/" between folders, on Windows too.
   if (entry.pageFiles != null)
     entry.pageFiles = [...kept]
+      .filter((rel) => !linked.has(rel))
       .map((rel) => (sep === "\\" ? rel.replaceAll("\\", "/") : rel))
       .filter((rel) => rel !== entry.entry);
   else
@@ -1721,10 +1780,12 @@ const runUpdate = (id: string): void => {
     const began = switches.get(id);
     void filesOfPage(entry.dir, entry.entry)
       .then((used) => {
-        if (!Array.isArray(used))
+        if (used === "too_big" || "kind" in used)
           console.warn("[installed-app] its page's files not read:", id, used);
         else if (began === switches.get(id)) {
-          entry.pageFiles = used;
+          entry.pageFiles = used.own;
+          if (used.linked.length > 0) entry.linkedFiles = used.linked;
+          else delete entry.linkedFiles;
           // Watched by its files' folders (a broad folder): a new folder
           // its page now uses is watched too.
           stopWatching(id);
@@ -1770,9 +1831,11 @@ const watchSource = (entry: InstalledApp): void => {
   const folders = broad
     ? [
         ...new Set(
-          [entry.entry, ...(entry.pageFiles ?? [])].map((rel) =>
-            dirname(join(entry.dir, rel))
-          )
+          [
+            entry.entry,
+            ...(entry.pageFiles ?? []),
+            ...(entry.linkedFiles ?? []),
+          ].map((rel) => dirname(join(entry.dir, rel)))
         ),
       ].filter((folder) => existsSync(folder))
     : [entry.dir];
