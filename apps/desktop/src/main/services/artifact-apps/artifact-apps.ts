@@ -1058,7 +1058,16 @@ export const presentPage = async (
   withServer: string | null = null
 ): Promise<{ created: boolean; notKept?: string }> => {
   const source = await sourceOf(target).catch(() => null);
-  if (source == null) return { created: false };
+  if (source == null)
+    // A tool or game shown only at a local server's address (not one this
+    // app serves): what it shows lives in that server, so it is not kept,
+    // and the user hears why.
+    return keep && (kind === "tool" || kind === "game") && isLoopbackUrl(target)
+      ? {
+          created: false,
+          notKept: notKeptLine({ cause: "needs_server", file: target }),
+        }
+      : { created: false };
   const presented = readPresented();
   const key = pageKey(source);
   if (source.url != null)
@@ -1097,7 +1106,7 @@ export const presentPage = async (
       madeInChat(source, sessionId)
     );
   } catch (error) {
-    // Said to the agent, which can fix it: the user is never told otherwise.
+    // Said to the agent, which tells the user in one line why.
     if (error instanceof AppInstallError && error.refusal != null)
       return refusalTold(false, error.refusal.cause)
         ? { created: false, notKept: notKeptLine(error.refusal) }

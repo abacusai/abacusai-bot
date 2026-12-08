@@ -5617,7 +5617,7 @@
     "installedAppMissing": "De bestanden van deze app ontbreken. Verwijder hem en installeer hem opnieuw vanuit de chat.",
     "installedAppOutsideChat": "Deze pagina is niet in deze chat gemaakt en kan hier dus niet worden geïnstalleerd. Vraag de agent de app in deze chat te maken.",
     "installedAppUsesOutside": "Deze pagina gebruikt {{file}}, dat buiten haar map staat, dus ze kan niet worden geïnstalleerd. Vraag de agent om dat bestand naast de pagina te kopiëren.",
-    "installedAppNeedsServer": "Deze pagina heeft een server nodig die op deze computer draait, dus ze kan niet als app worden geïnstalleerd. Vraag de agent om haar zelfstandig te laten werken, zonder server.",
+    "installedAppNeedsServer": "Deze pagina heeft een server nodig die op deze computer draait, dus ze kan niet als app worden geïnstalleerd.",
     "installedAppPageLinked": "Deze pagina is een link naar een bestand buiten haar map, dus ze kan niet worden geïnstalleerd. Vraag de agent om de pagina zelf in deze chat op te slaan.",
     "installedAppSavedNotice": "Opgeslagen op deze computer · dagelijks geback-upt",
     "installedAppLastBackup": "Laatste back-up: {{time}}",

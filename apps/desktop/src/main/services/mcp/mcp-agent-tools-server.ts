@@ -399,7 +399,7 @@ export interface McpAgentToolsServerOptions {
    * A page was presented with this kind: noted (the one answer to tool or site
    * for its row and list_my_apps), and a tool or game kept when `keep`.
    * `created` when this call kept it: the install offer comes then, once per
-   * app. `notKept`: one line for the agent on why a keep was refused.
+   * app. `notKept`: the line the agent tells the user on why a keep was refused.
    * `withServer`: shown with the address of a local server not `serve`'s,
    * so the page is that server's front end, never an app.
    */
@@ -2592,7 +2592,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         "",
         "No kind was given, so no page was kept as an app. Present them again with kind (each item's own kind when they differ)."
       );
-    // A tool or game the app could not keep: the agent can fix what stopped it.
+    // A tool or game the app could not keep: the user hears why, in one line.
     if (notKept.length > 0) lines.push("", ...new Set(notKept));
     // The files card and the artifacts ledger read these, not the arguments.
     lines.push("", ...valid.map((item) => artifactPathLine(item.target)));

@@ -57,20 +57,24 @@ export interface Refusal {
   file?: string;
 }
 
-/** One plain line for the agent: why a page it presented was not kept as an app, and what to do. */
+/**
+ * Why a page the agent presented was not kept as an app, for the agent to
+ * tell the user in one line. Only why: the page is the user's to have as it
+ * is (a server's front end works with its server), not the agent's to
+ * rewrite so it can be kept.
+ */
 export const notKeptLine = (refusal: Refusal): string => {
   const file = refusal.file ?? "a file";
   const why: Record<Refusal["cause"], string> = {
     outside_chat: "it is not a page this chat made",
-    page_link:
-      "the page file is a link to somewhere outside its folder; save the page itself",
-    uses_outside: `it uses ${file}, which is outside its folder; put that file inside the page's folder and link it from there`,
-    not_sent: `the page (${file}) is a link, a protected file, or in a folder that is never copied; save it as an ordinary file in an ordinary folder`,
+    page_link: "the page file is a link to somewhere outside its folder",
+    uses_outside: `it uses ${file}, which is outside its folder`,
+    not_sent: `the page (${file}) is a link, a protected file, or in a folder that is never copied`,
     missing: "the page is gone",
     other_chat: "it lies in another chat's folder",
     changed: "it changed since it was shown",
-    needs_server: `it needs a server running on this computer (${file}), and an app opens with none behind it; make the page work by itself, keeping its data in the page, and present it without the server's address`,
+    needs_server: `it needs its server running on this computer (${file})`,
     too_big: "it and the files it uses are over 100 MB (or 5,000 files)",
   };
-  return `Not kept as an app: ${why[refusal.cause]}. Fix that and present it again.`;
+  return `Not kept as an app: ${why[refusal.cause]}. Tell the user that in one line, in their language; don't change the page just so it can be kept.`;
 };

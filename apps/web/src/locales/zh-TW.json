@@ -5617,7 +5617,7 @@
     "installedAppMissing": "找不到這個應用程式的檔案。請解除安裝後，從它的聊天重新安裝。",
     "installedAppOutsideChat": "此頁面不是在這個對話中製作的，因此無法從這裡安裝。請讓代理在這個對話中製作應用程式。",
     "installedAppUsesOutside": "這個頁面用到了它資料夾之外的 {{file}}，所以無法安裝。請讓代理把那個檔案複製到頁面旁邊。",
-    "installedAppNeedsServer": "這個頁面需要在這台電腦上執行的伺服器，所以無法安裝為應用程式。請讓代理把它做成不需要伺服器也能單獨運作。",
+    "installedAppNeedsServer": "這個頁面需要在這台電腦上執行的伺服器，所以無法安裝為應用程式。",
     "installedAppPageLinked": "這個頁面是指向它資料夾之外某個檔案的連結，所以無法安裝。請讓代理把頁面本身儲存在這個聊天中。",
     "installedAppSavedNotice": "已儲存在這台電腦上 · 每天備份",
     "installedAppLastBackup": "上次備份：{{time}}",

@@ -5617,7 +5617,7 @@
     "installedAppMissing": "Les fichiers de cette app sont introuvables. Désinstalle-la puis réinstalle-la depuis son chat.",
     "installedAppOutsideChat": "Cette page n'a pas été créée dans cette discussion, elle ne peut donc pas être installée d'ici. Demandez à l'agent de créer l'app dans cette discussion.",
     "installedAppUsesOutside": "Cette page utilise {{file}}, qui est hors de son dossier, elle ne peut donc pas être installée. Demande à l'agent de copier ce fichier à côté de la page.",
-    "installedAppNeedsServer": "Cette page a besoin d'un serveur qui tourne sur cet ordinateur, elle ne peut donc pas être installée comme app. Demande à l'agent de la faire fonctionner seule, sans serveur.",
+    "installedAppNeedsServer": "Cette page a besoin d'un serveur qui tourne sur cet ordinateur, elle ne peut donc pas être installée comme app.",
     "installedAppPageLinked": "Cette page est un lien vers un fichier hors de son dossier, elle ne peut donc pas être installée. Demande à l'agent d'enregistrer la page elle-même dans ce chat.",
     "installedAppSavedNotice": "Enregistré sur cet ordinateur · sauvegardé chaque jour",
     "installedAppLastBackup": "Dernière sauvegarde : {{time}}",
