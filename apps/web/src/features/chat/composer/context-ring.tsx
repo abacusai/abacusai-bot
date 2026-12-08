@@ -116,7 +116,7 @@ export const ContextRing = ({
   busy,
 }: {
   session: ThreadSession;
-  target: { workspaceId: string; sessionId: string };
+  target: { workspaceId: string; sessionId: string; model?: string | null };
   busy: boolean;
 }) => {
   const { t, i18n } = useTranslation();
@@ -146,12 +146,25 @@ export const ContextRing = ({
   const last = outcomes.findLast((outcome) => outcome.contextTokens != null);
   const after = outcomes.at(-1)?.endedAt ?? 0;
   const now = useThreadStore(session, (state) => state.agent?.context);
-  const figure =
+  const counted =
     now?.cap != null && now.at > after
-      ? { tokens: now.tokens, cap: now.cap }
+      ? { tokens: now.tokens, cap: now.cap, model: now.model }
       : last?.contextTokens != null && last.contextCap != null
-        ? { tokens: last.contextTokens, cap: last.contextCap }
+        ? {
+            tokens: last.contextTokens,
+            cap: last.contextCap,
+            model: last.contextModel,
+          }
         : null;
+  // A figure is a share of its model's point: with the chat set to another
+  // model since, it says nothing until that model counts the chat.
+  const figure =
+    counted != null &&
+    counted.model != null &&
+    target.model != null &&
+    counted.model !== target.model
+      ? null
+      : counted;
   const percent = figure == null ? null : (figure.tokens / figure.cap) * 100;
 
   const funnel = (step: FunnelStep, detail: string) =>

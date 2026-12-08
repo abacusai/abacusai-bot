@@ -93,7 +93,12 @@ export interface ComposerConfig {
   showModeChip: boolean;
   model: ModelChipBinding | null;
   /** The user's own chat: the ring of how full it is, beside the model picker. */
-  contextRing?: { workspaceId: string; sessionId: string };
+  /** The chat whose ring shows, and the model it is set to (`provider/id`). */
+  contextRing?: {
+    workspaceId: string;
+    sessionId: string;
+    model?: string | null;
+  };
   mentions?: MentionSource;
   /**
    * The + menu's Add connectors: `panel` opens beside the button, `overlay`

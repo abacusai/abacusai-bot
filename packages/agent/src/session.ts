@@ -90,7 +90,6 @@ import {
   SPEND_LIMIT_ACTION,
   laneOfModel,
   paysNothing,
-  requestTokens,
   SpendGovernor,
   spendLimitNotice,
   spendStopReason,
@@ -3416,9 +3415,11 @@ export class AbacusBotSession {
     );
   }
 
-  /** The chat's size at this request's end, from the provider's own count: the ring mid-reply. */
+  /** The chat's size after a request: the ring mid-reply, the same figure the send check uses. */
   private reportContextUsed(message: unknown): void {
-    this.reportContext(requestTokens(message, this.session?.messages ?? []));
+    if (this.session == null) return;
+    this.governor.noteRequest(message, this.session.messages);
+    this.reportContext(this.governor.chatSize(this.session));
   }
 
   /** The ring's figure: the chat's size against where it is summarised now. */
@@ -4662,8 +4663,8 @@ export class AbacusBotSession {
       this.ownedTurn?.noteError(event.error);
     this.options.emit({ type: "event", event });
     // Another model sets another point: the same chat is a different share.
-    if (event.type === "model_changed" && this.contextFigure != null)
-      this.reportContext(this.contextFigure);
+    if (event.type === "model_changed" && this.session?.messages != null)
+      this.reportContext(this.governor.chatSize(this.session));
   }
 
   /** The desktop's answer to a `host_service_request`. */

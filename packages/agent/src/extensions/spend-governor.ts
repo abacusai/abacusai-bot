@@ -51,7 +51,7 @@ import {
   turnsLeft,
   unaskedCredits,
 } from "../spend-policy.js";
-import { messageTokens, textTokens } from "../text-tokens.js";
+import { countScale, messageTokens, textTokens } from "../text-tokens.js";
 
 /** How far short of the call cap each warning lands. */
 const WRAP_UP_MARGIN = 100;
@@ -498,10 +498,15 @@ export class SpendGovernor {
   private reserveBucket = -2;
   /** Provider-stated limits, per model, for this session. */
   private readonly learned = new Map<string, number>();
-  /** The last request's context, from the provider's usage. */
-  private lastContextTokens = 0;
-  /** The last request's size (requestTokens) and the reply it was counted on. */
-  private lastRequest: { tokens: number; reply: unknown } | null = null;
+  /**
+   * The last request's size (requestTokens), the reply it was counted on and
+   * how long the history was then: what `chatSize` starts from.
+   */
+  private lastRequest: {
+    tokens: number;
+    reply: unknown;
+    length: number;
+  } | null = null;
   /**
    * The history a send's summary left, in the governor's own count: the
    * next one frees only what came after it. For that conversation and
@@ -562,7 +567,6 @@ export class SpendGovernor {
     if (this.compactSoon) this.costCompactedThisTurn = true;
     this.compactSoon = false;
     if (reason !== "manual") this.afterSummary = null;
-    this.lastContextTokens = 0;
     this.lastRequest = null;
     this.recoveryCompacted = true;
     // Only a summary the ceiling chose is said, as the next request starts (a
@@ -695,10 +699,11 @@ export class SpendGovernor {
       learned: this.learned.get(modelKey(model)) ?? null,
       kept,
     });
-    if (!this.compactSoon || this.lastContextTokens <= 0) return cap;
+    const last = this.lastRequest?.tokens ?? 0;
+    if (!this.compactSoon || last <= 0) return cap;
     return Math.min(
       cap,
-      Math.max(kept + CONTEXT_CAP_FLOOR, Math.floor(this.lastContextTokens / 2))
+      Math.max(kept + CONTEXT_CAP_FLOOR, Math.floor(last / 2))
     );
   }
 
@@ -759,6 +764,22 @@ export class SpendGovernor {
    * after it. With no usable count (none yet, a summary since, a count
    * smaller than the prompt and tools alone), the whole is estimated.
    */
+  /**
+   * A request's reply arrived: its size is where `chatSize` starts. The same
+   * reply noted twice (each listener of the same event) counts once.
+   */
+  noteRequest(reply: unknown, messages: readonly unknown[]): void {
+    if (this.lastRequest?.reply === reply) return;
+    const tokens = requestTokens(reply, messages);
+    if (tokens <= 0) return;
+    const at = messages.lastIndexOf(reply);
+    this.lastRequest = {
+      tokens,
+      reply,
+      length: at === -1 ? messages.length : at,
+    };
+  }
+
   chatSize(session: {
     messages: readonly unknown[];
     systemPrompt?: string;
@@ -773,7 +794,15 @@ export class SpendGovernor {
         : 0;
     const messages = session.messages;
     const last = this.lastRequest;
-    const at = last == null ? -1 : messages.lastIndexOf(last.reply);
+    // The reply, or where it goes when it is not in the history yet; a
+    // shorter history than then is another conversation (a reset).
+    const found = last == null ? -1 : messages.lastIndexOf(last.reply);
+    const at =
+      found !== -1
+        ? found
+        : last != null && messages.length >= last.length
+          ? last.length
+          : -1;
     if (last == null || at === -1 || last.tokens <= fixed)
       return fixed + historyTokens(messages);
     return last.tokens + historyTokens(messages.slice(at));
@@ -1101,14 +1130,7 @@ export class SpendGovernor {
         (usage?.input ?? 0) +
         (usage?.cacheRead ?? 0) +
         (usage?.cacheWrite ?? 0);
-      if (context > 0) this.lastContextTokens = context;
-      this.lastRequest = {
-        tokens: requestTokens(
-          event.message,
-          this.governed?.session()?.messages ?? []
-        ),
-        reply: event.message,
-      };
+      this.noteRequest(event.message, this.governed?.session()?.messages ?? []);
       // Memory upkeep's requests are not the chat's: they never trigger a summary.
       if (this.kind !== "memory" && typeof message.abacusCredits === "number")
         this.noteOwnRequest(context, message.abacusCredits);
@@ -1257,12 +1279,7 @@ export const fixedTokens = (session: {
 /** Scales measured so far, by the request (assistant message) they were measured on. */
 const scales = new WeakMap<object, number>();
 
-/**
- * The provider's tokens per estimated token, from the last request that
- * reported its size: what estimates by script still miss (a tokenizer's own
- * drift; tool schemas run nearer three characters a token than four). Never below 1 (an estimate never shrinks), at
- * most 2; 1 before any request reported.
- */
+/** `countScale` of the last request that reported its size; 1 before any did. */
 export const tokenScale = (session: {
   systemPrompt: string;
   messages: readonly unknown[];
@@ -1283,8 +1300,7 @@ export const tokenScale = (session: {
     if (known != null) return known;
     const estimated =
       fixedTokens(session) + historyTokens(session.messages.slice(0, index));
-    const scale =
-      estimated > 0 ? Math.min(2, Math.max(1, sent / estimated)) : 1;
+    const scale = countScale(sent, estimated);
     scales.set(message, scale);
     return scale;
   }
@@ -1310,6 +1326,8 @@ export const oneTurnTokens = (session: {
  * What a request carried, from its reply's usage: fresh input, cache reads and
  * writes. A count with no fresh input at all left out the request's newest
  * message (nothing new is ever all cached), so that message is estimated in.
+ * Judged by the count's shape, for any provider: one that reports a whole,
+ * correct prompt as cached is counted a message high, the safe side.
  * Zero when the reply carries no usage.
  */
 export const requestTokens = (

@@ -128,3 +128,12 @@ export const messageTokens = (message: Message): number => {
   const rest = Math.max(0, estimateTokens(message) - Math.ceil(chars / 4));
   return rest + texts.reduce((sum, text) => sum + textTokens(text), 0);
 };
+
+/**
+ * The provider's count over our estimate of the same request: what estimates
+ * by script still miss (a tokenizer's own drift; tool schemas run nearer
+ * three characters a token than four). Never below 1 (an estimate never
+ * shrinks), at most 2.
+ */
+export const countScale = (sent: number, estimated: number): number =>
+  estimated > 0 ? Math.min(2, Math.max(1, sent / estimated)) : 1;

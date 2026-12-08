@@ -19,7 +19,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 
 import { openTurnStart } from "../compaction-anchor.js";
-import { messageTokens } from "../text-tokens.js";
+import { countScale, messageTokens } from "../text-tokens.js";
 
 /** Tool results longer than this are replaced. Shorter ones ride along free. */
 const PRUNE_OVER_CHARS = 2_000;
@@ -65,9 +65,9 @@ const estimate = (messages: unknown[]): number =>
   );
 
 /**
- * How far the provider's count of the last request ran over our estimate of
- * the history it carried. The system prompt and tools are in the provider's
- * count and not in ours, so this errs on the big side. 1 to 3.
+ * `countScale` of the last request over our estimate of the history it
+ * carried. The prompt and tools are in the provider's count and not in ours,
+ * so this errs on the big side.
  */
 function realScale(entries: SessionEntry[]): number {
   for (let index = entries.length - 1; index >= 0; index--) {
@@ -90,7 +90,7 @@ function realScale(entries: SessionEntry[]): number {
         break;
       }
     const estimated = estimate(contextMessages(entries.slice(from, index)));
-    return estimated <= 0 ? 1 : Math.min(3, Math.max(1, sent / estimated));
+    return countScale(sent, estimated);
   }
   return 1;
 }
