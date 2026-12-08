@@ -3843,6 +3843,23 @@
       "addDir": "Map toevoegen",
       "tooSmall": "Deze chat is nog te kort om in te korten"
     },
+    "context": {
+      "full": "Deze chat is voor {{percent}} vol",
+      "shorten": "Nu inkorten",
+      "nothingOlder": "De nieuwste berichten blijven zoals ze zijn, dus er is nog niets ouders om in te korten.",
+      "notOpen": "Details verschijnen zodra deze chat weer open is.",
+      "free": "Vrij tot hij wordt ingekort",
+      "tokens": "{{used}} van {{cap}} tokens.",
+      "note": "Oudere berichten worden samengevat als hij vol is.",
+      "parts": {
+        "conversation": "Je gesprek",
+        "results": "Gelezen bestanden, pagina's en resultaten",
+        "summary": "Samenvatting van eerdere berichten",
+        "memory": "Geheugen en je instructies",
+        "tools": "Tools en connectors",
+        "app": "Instructies van de app"
+      }
+    },
     "continuation": {
       "preparing": "Nieuwe chat met {{model}} wordt voorbereid…",
       "failed": "De nieuwe chat kon niet worden gestart. Probeer het opnieuw."

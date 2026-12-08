@@ -89,6 +89,7 @@ import {
 } from "./attachments";
 import { ModeChip, ModelChip, type ModelChipHandle } from "./chips";
 import { composerCommands } from "./commands";
+import { ContextRing } from "./context-ring";
 import { useNextSuggestion } from "./next-suggestion";
 import { OtherProviderNotice } from "./other-provider-notice";
 import { setQueueEditing } from "./queue-editing";
@@ -1517,6 +1518,14 @@ export const ThreadComposer = () => {
                   {mode}
                   <span className="flex-1" />
                   {model}
+                  {config.contextRing != null ? (
+                    <ContextRing
+                      key={config.contextRing.sessionId}
+                      session={session}
+                      target={config.contextRing}
+                      busy={busy}
+                    />
+                  ) : null}
                   <Dictate />
                   <SendOrStop />
                 </motion.fieldset>

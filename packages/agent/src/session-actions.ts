@@ -48,7 +48,9 @@ export const runSessionAction = async (
   action: SessionAction,
   value: string | undefined,
   summarizerFor: (tokens: number) => Promise<Summarizer | null> = () =>
-    Promise.resolve(null)
+    Promise.resolve(null),
+  /** The ring's measure (context-breakdown.ts); null when the model's window is unknown. */
+  measure?: () => Extract<SessionActionResult, { ok: true }> | null
 ): Promise<SessionActionResult> => {
   if (action === "tasks")
     return { ok: true, live: liveBackgroundJobCount() + listServed().length };
@@ -65,7 +67,12 @@ export const runSessionAction = async (
       }
       return { ok: true };
     case "context":
-      return { ok: true, percent: session.getContextUsage()?.percent ?? null };
+      return (
+        measure?.() ?? {
+          ok: true,
+          percent: session.getContextUsage()?.percent ?? null,
+        }
+      );
     case "effort": {
       if (value != null) {
         const level = session

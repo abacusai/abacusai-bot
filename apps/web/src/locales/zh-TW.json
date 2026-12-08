@@ -3400,7 +3400,7 @@
       "spendCalls_other": "This task reached its limit of {{count}} steps, so it's wrapping up. Send a message to keep going.",
       "spendTime_one": "This task has worked for {{count}} minute, its limit, so it's wrapping up. Send a message to keep going.",
       "spendTime_other": "This task has worked for {{count}} minutes, its limit, so it's wrapping up. Send a message to keep going.",
-      "compacted": "Summarized older messages to keep this chat fast and cheap.",
+      "compacted": "已摘要較早的訊息，讓這個聊天保持快速又省額度。",
       "showInFolder": "在資料夾中顯示"
     },
     "part": {
@@ -3842,6 +3842,23 @@
       "diff": "查看變更",
       "addDir": "新增資料夾",
       "tooSmall": "此聊天還太短，暫時無法精簡"
+    },
+    "context": {
+      "full": "此聊天已使用 {{percent}}",
+      "shorten": "立即精簡",
+      "nothingOlder": "最新的訊息會原樣保留，所以還沒有更早的內容可以精簡。",
+      "notOpen": "重新開啟此聊天後會顯示詳細資訊。",
+      "free": "精簡前剩餘空間",
+      "tokens": "已用 {{used}} / {{cap}} 個 token。",
+      "note": "用滿時較早的訊息會整理成摘要。",
+      "parts": {
+        "conversation": "你們的對話",
+        "results": "已讀取的檔案、網頁和結果",
+        "summary": "較早訊息的摘要",
+        "memory": "記憶和你的指示",
+        "tools": "工具和連接器",
+        "app": "應用程式指示"
+      }
     },
     "continuation": {
       "preparing": "正在用 {{model}} 準備新對話…",

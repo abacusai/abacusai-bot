@@ -51,6 +51,7 @@ import {
   type AbacusBotConfig,
 } from "./config.js";
 import { hostConnectivity, hostIsGone } from "./connectivity.js";
+import { contextBreakdown } from "./context-breakdown.js";
 import { setCreditRefresher } from "./credit-balance.js";
 import { creditWallActive, freeLaneChosen } from "./credit-wall.js";
 import { setCurrentMode, setUnattendedPolicy } from "./current-mode.js";
@@ -797,6 +798,8 @@ export class AbacusBotSession {
   private malformedContinuations = 0;
   /** The provider's usage for the turn so far, added to at each `agent_end`. */
   private lastTurnUsage: TurnUsage | null = null;
+  /** The system prompt's blocks that are the user's own: profile, memory, instructions, persona. */
+  private promptPersonal: (string | null | undefined)[] = [];
   /** The Abacus credits of every run in the turn so far, added at each `agent_end`. */
   private turnCreditsSoFar: TurnCredits;
   /** The context failure to compact around, with the turn it ended, set at `agent_end`. */
@@ -860,6 +863,14 @@ export class AbacusBotSession {
         message: COMPACTED_NOTICE,
         actions: [{ type: COMPACTED_ACTION }],
         notificationKey: COMPACTED_ACTION,
+      }),
+    onCompactedSeen: () =>
+      this.emitAgentEvent({
+        type: "notification",
+        severity: "info",
+        message: "",
+        notificationKey: COMPACTED_ACTION,
+        cleared: true,
       }),
     summarizer: summarizerFrom(
       () => this.registry,
@@ -1097,6 +1108,7 @@ export class AbacusBotSession {
         // A bot's own persona, after the shared blocks so they stay a common prefix.
         const persona = personaPrompt();
         const instructions = customInstructionsPrompt(unattended);
+        this.promptPersonal = [userProfile, memory, instructions, persona];
         // The check at agent_end catches language drift; this prevents it.
         const language = accountReplyLanguagePrompt();
         this.promptUserLanguage = language;
@@ -2908,6 +2920,7 @@ export class AbacusBotSession {
           }
         : this.lastTurnUsage;
     const credits = this.turnCreditsSoFar;
+    const contextCap = this.contextCap();
     const waited = this.networkWait.waitedMs;
     const abacusWaited = this.networkWait.abacusWaitedMs;
     this.lastTurnUsage = null;
@@ -2921,6 +2934,9 @@ export class AbacusBotSession {
               usage: {
                 ...usage,
                 ...(credits !== undefined ? { credits } : {}),
+                ...(contextCap != null
+                  ? { contextCap, contextModel: this.currentModelReference() }
+                  : {}),
                 ...(waited > 0 ? { networkWaitMs: waited } : {}),
                 ...(abacusWaited > 0 ? { abacusWaitMs: abacusWaited } : {}),
               },
@@ -3378,8 +3394,26 @@ export class AbacusBotSession {
       this.options.cwd,
       action,
       value,
-      (tokens) => this.governor.handoffSummarizer(tokens, this.session?.model)
+      (tokens) => this.governor.handoffSummarizer(tokens, this.session?.model),
+      () => {
+        const cap = this.contextCap();
+        return this.session == null || cap == null
+          ? null
+          : {
+              ok: true,
+              ...contextBreakdown(this.session, cap, this.promptPersonal),
+            };
+      }
     );
+  }
+
+  /** Where this chat is summarised now: the ring's 100%; null with no known window. */
+  private contextCap(): number | null {
+    const model = this.session?.model;
+    const window = model?.contextWindow;
+    return window != null && window > 0
+      ? this.governor.summaryPoint(window, model)
+      : null;
   }
 
   /** Start a fresh conversation, discarding the transcript but keeping the process. */
@@ -3457,8 +3491,11 @@ export class AbacusBotSession {
     if (
       event.type === "compaction_end" &&
       (event as { result?: unknown }).result != null
-    )
+    ) {
       this.governor.noteCompacted((event as { reason?: string }).reason);
+      // The ring measures again, even when the turn already reported its size.
+      this.emitAgentEvent({ type: "context_summarised", at: Date.now() });
+    }
 
     switch (event.type) {
       case "agent_start":
@@ -4687,7 +4724,7 @@ const COMPACTION_CONTINUATION_TYPE = "abacusai-bot:context-compaction";
  * an unexplained gap reads as work undone.
  */
 const COMPACTION_CONTINUATION_PROMPT =
-  "The conversation was too long for your context window, so the history above was summarized to fit. Continue the task from it. Do not restart it or repeat work that already completed.";
+  "The conversation was too long for your context window, so the history above was summarized to fit. Continue the task from it. Do not restart it or repeat work that already completed, but read again any file the summary says is no longer in view.";
 
 /** Marks an OpenLLM model switch in the session log as ours. */
 /**

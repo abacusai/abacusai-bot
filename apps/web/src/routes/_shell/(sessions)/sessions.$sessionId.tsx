@@ -739,6 +739,7 @@ const SessionRoute = () => {
               connectors: COMPOSER_CONNECTORS,
               commands,
               model: model.model,
+              contextRing: { workspaceId: row.workspaceId, sessionId: row.id },
               onResumeOnFreePool: model.onResumeOnFreePool,
               onNewChat: () =>
                 void navigate({

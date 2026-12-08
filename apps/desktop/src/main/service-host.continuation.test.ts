@@ -88,7 +88,7 @@ describe("the summary a continued chat's first message carries", () => {
   });
 });
 
-describe("a hand-off of a chat whose agent has stopped", () => {
+describe("a hand-off, shorten or measure of a chat whose agent has stopped", () => {
   const run = (results: Array<{ ok: boolean; reason?: string }>) => {
     const started: string[] = [];
     const self = {
@@ -117,8 +117,8 @@ describe("a hand-off of a chat whose agent has stopped", () => {
 
   it("leaves other commands, and other refusals, as they are", async () => {
     for (const [action, reason] of [
-      ["compact", "not-running"],
-      ["handoff", "busy"],
+      ["export", "not-running"],
+      ["compact", "busy"],
     ] as const) {
       const { self, started } = run([{ ok: false, reason }]);
       const result = await ServiceHost.prototype.runAgentAction.call(

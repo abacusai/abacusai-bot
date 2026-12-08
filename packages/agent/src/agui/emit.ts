@@ -562,6 +562,13 @@ export class AguiEmitter {
           { op: "replace", path: "/modeSource", value: event.source },
         ]);
 
+      case "context_summarised":
+        this.state.summarisedAt = event.at;
+
+        return this.delta([
+          { op: "add", path: "/summarisedAt", value: event.at },
+        ]);
+
       case "model_changed":
         this.state.model = event.model;
 

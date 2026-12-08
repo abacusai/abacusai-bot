@@ -221,6 +221,8 @@ export interface AgentState {
   agentSessionId?: string;
   agentSessionFile?: string;
   incarnation: string;
+  /** When a summary last replaced older history (epoch ms); absent before one. */
+  summarisedAt?: number;
   /** Present only after the first successful `todo` set; normalized as stored. */
   plan?: PlanItem[];
 }

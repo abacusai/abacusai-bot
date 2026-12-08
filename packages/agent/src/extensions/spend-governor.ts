@@ -51,6 +51,7 @@ import {
   turnsLeft,
   unaskedCredits,
 } from "../spend-policy.js";
+import { messageTokens, textTokens } from "../text-tokens.js";
 
 /** How far short of the call cap each warning lands. */
 const WRAP_UP_MARGIN = 100;
@@ -122,6 +123,8 @@ export interface SpendGovernorOptions {
   onCloseOut?: (hit: SpendLimitHit) => void;
   /** The history was summarized. */
   onCompacted?: () => void;
+  /** The user's next turn after the summary ended: the chat takes the line back. */
+  onCompactedSeen?: () => void;
   /** A model whose window holds `tokens`, for a summary the current one cannot hold, paid as `lane` pays. */
   summarizer?: (
     tokens: number,
@@ -159,9 +162,6 @@ export interface FitHost {
    */
   beyondCompaction(need: { need: number; oneTurnFits: boolean }): void;
 }
-
-/** Rough tokens for text: four characters each, as pi estimates. */
-const tokensOfText = (text: string): number => Math.ceil(text.length / 4);
 
 const modelKey = (model: GovernedModel | undefined): string =>
   model == null ? "" : `${model.provider}/${model.id}`;
@@ -305,6 +305,13 @@ export const spendLimitNotice = (hit: SpendLimitHit): string => {
       return `This task has worked for ${hit.amount} minutes, its limit, so it's wrapping up. Send a message to keep going.`;
   }
 };
+
+/**
+ * What a send must leave under the ceiling for the reply: a tenth of it, at
+ * most 16k tokens. Less, and the history is summarized first.
+ */
+export const replyRoom = (cap: number): number =>
+  Math.min(Math.floor(cap * 0.1), 16_000);
 
 export const COMPACTED_ACTION = "compacted";
 export const COMPACTED_NOTICE =
@@ -493,6 +500,17 @@ export class SpendGovernor {
   private readonly learned = new Map<string, number>();
   /** The last request's context, from the provider's usage. */
   private lastContextTokens = 0;
+  /**
+   * The history a send's summary left, in the governor's own count: the
+   * next one frees only what came after it. For that conversation and
+   * model only; pi's own summary in between (a threshold or overflow one,
+   * of a size not known here) clears it.
+   */
+  private afterSummary: {
+    session: object;
+    model: string;
+    tokens: number;
+  } | null = null;
   /** One request billed past the costly share: summarize before the next. */
   private compactSoon = false;
   /** This turn's cost-triggered summary is spent: one per user turn. */
@@ -506,6 +524,8 @@ export class SpendGovernor {
   private memoryCredits = 0;
   /** A summary was made and the chat has not said so yet. */
   private compactedUntold = false;
+  /** The chat's summary line: said this turn, or kept through the user's next one. */
+  private compactedLine: "none" | "said" | "next" = "none";
   /** The fit ladder is compacting after a refusal: not news to the user. */
   private recovering = false;
   /** This turn's recovery compaction is spent. */
@@ -539,6 +559,7 @@ export class SpendGovernor {
   noteCompacted(reason?: string): void {
     if (this.compactSoon) this.costCompactedThisTurn = true;
     this.compactSoon = false;
+    if (reason !== "manual") this.afterSummary = null;
     this.lastContextTokens = 0;
     this.recoveryCompacted = true;
     // Only a summary the ceiling chose is said, as the next request starts (a
@@ -658,15 +679,17 @@ export class SpendGovernor {
   /**
    * The context ceiling for the model now running: the policy's cap by who
    * pays, a provider-stated limit, and, after a costly request, the history
-   * summarized before the next one.
+   * summarized before the next one. `current`: the chat's model now, which
+   * wins over the last one a turn ran on (a switch since).
    */
-  contextCapFor(window: number): number {
+  contextCapFor(window: number, current?: GovernedModel): number {
+    const model = current ?? this.model;
     const kept = this.keptTokens();
     const cap = contextCap({
       window,
-      lane: this.lane(),
+      lane: this.options.laneOf(model),
       kind: this.options.kind,
-      learned: this.learned.get(modelKey(this.model)) ?? null,
+      learned: this.learned.get(modelKey(model)) ?? null,
       kept,
     });
     if (!this.compactSoon || this.lastContextTokens <= 0) return cap;
@@ -674,6 +697,15 @@ export class SpendGovernor {
       cap,
       Math.max(kept + CONTEXT_CAP_FLOOR, Math.floor(this.lastContextTokens / 2))
     );
+  }
+
+  /**
+   * Where a send summarizes the chat first: the ceiling less the reply's
+   * room. The ring's 100%.
+   */
+  summaryPoint(window: number, current?: GovernedModel): number {
+    const cap = this.contextCapFor(window, current);
+    return cap - replyRoom(cap);
   }
 
   /**
@@ -736,14 +768,46 @@ export class SpendGovernor {
     this.model = session.model;
     const outgoing =
       Math.max(this.lastContextTokens, historyTokens(session.messages)) +
-      tokensOfText(text);
-    if (outgoing <= this.contextCapFor(window)) return;
+      textTokens(text);
+    // Under the ceiling is not enough: a chat at 159k of 160k sends a short
+    // message and has no room left to answer, summary after summary.
+    const cap = this.contextCapFor(window);
+    if (outgoing <= cap - replyRoom(cap)) return;
+    // Under the ceiling, a summary that cannot free the reply's room (what it
+    // keeps is most of the chat: a small window) only costs a call.
+    if (outgoing <= cap && outgoing - this.keptTokens() < replyRoom(cap))
+      return;
+    // Nor one that frees less than that since the last: what a summary
+    // keeps can sit above this point (Hindi or Chinese turns, counted by
+    // their script, are larger than pi's kept share suggests).
+    // A history pi summarized since is smaller still: that is the floor.
+    const history = historyTokens(session.messages);
+    const key = modelKey(session.model);
+    if (
+      this.afterSummary?.model !== key ||
+      this.afterSummary.session !== session
+    )
+      this.afterSummary = null;
+    else this.afterSummary.tokens = Math.min(this.afterSummary.tokens, history);
+    if (
+      this.afterSummary != null &&
+      history + textTokens(text) - this.afterSummary.tokens < replyRoom(cap)
+    )
+      return;
     try {
       await session.compact();
+      this.afterSummary = {
+        session,
+        model: key,
+        tokens: historyTokens(session.messages),
+      };
     } catch (error) {
       // Stop during the summary ends the turn; nothing old enough to
       // summarize lets the request go, and a refusal climbs the fit ladder.
       if (/cancel|abort/i.test(String(error))) return "stopped";
+      console.warn(
+        `[spend-governor] the summary before sending failed (${outgoing} tokens, ceiling ${cap}): ${String(error)}`
+      );
     }
   }
 
@@ -951,6 +1015,7 @@ export class SpendGovernor {
     pi.on("input", (event) => {
       if ((event as { streamingBehavior?: unknown }).streamingBehavior != null)
         return;
+      if (this.compactedLine === "said") this.compactedLine = "next";
       const own = this.turnCredits - this.memoryCredits;
       if (own > 0) this.turnCosts.push(own);
       this.turnCredits = 0;
@@ -965,6 +1030,13 @@ export class SpendGovernor {
     pi.on("agent_start", () => {
       this.turns = 0;
       stoppedBecause = null;
+    });
+
+    // The line stays through the user's next turn, then goes.
+    pi.on("agent_end", () => {
+      if (this.compactedLine !== "next") return;
+      this.compactedLine = "none";
+      this.options.onCompactedSeen?.();
     });
 
     pi.on("message_end", (event) => {
@@ -1015,6 +1087,7 @@ export class SpendGovernor {
       this.turns++;
       if (this.compactedUntold) {
         this.compactedUntold = false;
+        this.compactedLine = "said";
         this.options.onCompacted?.();
       }
       this.reserve(pi, () => ctx.sessionManager.getBranch());
@@ -1101,7 +1174,7 @@ export class SpendGovernor {
         typeof estimateTokens
       >[0][];
       const tokens = messages.reduce(
-        (sum, message) => sum + estimateTokens(message),
+        (sum, message) => sum + messageTokens(message),
         0
       );
       const window = this.model?.contextWindow ?? 0;
@@ -1139,10 +1212,10 @@ export const fixedTokens = (session: {
   const tools = session.agent.state.tools ?? [];
   let measured = toolTokens.get(tools);
   if (measured == null) {
-    measured = tools.length === 0 ? 0 : tokensOfText(JSON.stringify(tools));
+    measured = tools.length === 0 ? 0 : textTokens(JSON.stringify(tools));
     toolTokens.set(tools, measured);
   }
-  return tokensOfText(session.systemPrompt) + measured;
+  return textTokens(session.systemPrompt) + measured;
 };
 
 /** Scales measured so far, by the request (assistant message) they were measured on. */
@@ -1150,8 +1223,8 @@ const scales = new WeakMap<object, number>();
 
 /**
  * The provider's tokens per estimated token, from the last request that
- * reported its size: estimates run four characters a token, and tool
- * schemas run nearer three. Never below 1 (an estimate never shrinks), at
+ * reported its size: what estimates by script still miss (a tokenizer's own
+ * drift; tool schemas run nearer three characters a token than four). Never below 1 (an estimate never shrinks), at
  * most 2; 1 before any request reported.
  */
 export const tokenScale = (session: {
@@ -1192,13 +1265,13 @@ export const oneTurnTokens = (session: {
     .reverse()
     .find((message) => (message as { role?: string }).role === "user");
   return (
-    fixedTokens(session) + (last == null ? 0 : estimateTokens(last as never))
+    fixedTokens(session) + (last == null ? 0 : messageTokens(last as never))
   );
 };
 
 /** Rough tokens of the whole history as it would be sent. */
 export const historyTokens = (messages: readonly unknown[]): number =>
   messages.reduce<number>(
-    (sum, message) => sum + estimateTokens(message as never),
+    (sum, message) => sum + messageTokens(message as never),
     0
   );
