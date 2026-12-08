@@ -126,6 +126,7 @@ import {
   type RoutineTiming,
 } from "../agent-tools/routine-timing";
 import {
+  previewDirectory,
   revivePreview,
   servePreview,
   stopPreview,
@@ -396,15 +397,19 @@ export interface McpAgentToolsServerOptions {
   ) => Promise<{ title: string }>;
   /**
    * A page was presented with this kind: noted (the one answer to tool or site
-   * for its row and list_my_apps), and a tool or game kept when `keep`. True
-   * when this call kept it: the install offer comes then, once per app.
+   * for its row and list_my_apps), and a tool or game kept when `keep`.
+   * `created` when this call kept it: the install offer comes then, once per
+   * app. `notKept`: one line for the agent on why a keep was refused.
+   * `withServer`: shown with the address of a local server not `serve`'s,
+   * so the page is that server's front end, never an app.
    */
   presentPage?: (
     target: string,
     kind: string | undefined,
     sessionId: string | null,
-    keep: boolean
-  ) => Promise<boolean>;
+    keep: boolean,
+    withServer: string | null
+  ) => Promise<{ created: boolean; notKept?: string }>;
   /**
    * Every kept app; `restore` puts back the folder of the one about to change.
    * The asking chat may change any of them: its rows show them from now on.
@@ -2505,6 +2510,16 @@ export class McpAgentToolsServer extends McpHttpServer {
     // A tool or game is kept now, before the pane shows it: what the user
     // enters in the preview is saved with the app from the first row.
     let keptNow = false;
+    const notKept: string[] = [];
+    // A server the agent runs itself (not `serve`'s), shown with the pages:
+    // they are its front end.
+    const withServer =
+      valid.find(
+        (item) =>
+          isPageItem(item) &&
+          item.isUrl &&
+          previewDirectory(item.target) == null
+      )?.target ?? null;
     if (!forBot && channel.pane && this.options.presentPage != null)
       for (const page of valid.filter(isPageItem)) {
         const kept = await this.options
@@ -2513,13 +2528,15 @@ export class McpAgentToolsServer extends McpHttpServer {
             page.kind ??
               (typeof args.kind === "string" ? args.kind : undefined),
             callerSession ?? null,
-            unanswered.length === 0
+            unanswered.length === 0,
+            withServer
           )
           .catch((error: unknown) => {
             console.warn("[present] not kept:", (error as Error)?.message);
-            return false;
+            return { created: false, notKept: undefined };
           });
-        keptNow ||= kept;
+        keptNow ||= kept.created;
+        if (kept.notKept != null) notKept.push(kept.notKept);
       }
     const pane =
       !forBot && channel.pane
@@ -2575,6 +2592,8 @@ export class McpAgentToolsServer extends McpHttpServer {
         "",
         "No kind was given, so no page was kept as an app. Present them again with kind (each item's own kind when they differ)."
       );
+    // A tool or game the app could not keep: the agent can fix what stopped it.
+    if (notKept.length > 0) lines.push("", ...new Set(notKept));
     // The files card and the artifacts ledger read these, not the arguments.
     lines.push("", ...valid.map((item) => artifactPathLine(item.target)));
 

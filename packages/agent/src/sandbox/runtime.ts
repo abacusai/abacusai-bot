@@ -19,6 +19,7 @@ import { trashSocket } from "../trash.js";
 import type { Denial } from "./approvals.js";
 import type { SandboxPolicy } from "./policy.js";
 import { probeVerdict, type ProbeExec } from "./probe.js";
+import { isWithin } from "./secrets.js";
 import { POSIX_SHELL } from "./shell.js";
 
 /** Hosts a coding task reaches without asking: registries and code hosts. */
@@ -348,6 +349,26 @@ export function parseDenials(lines: readonly string[]): Denial[] {
   }
 
   return found;
+}
+
+/**
+ * The refusals a card may offer. A read inside a store hidden without a
+ * prompt (the keychain, browser cookies, the app's keys) is never offered:
+ * system libraries touch them in passing (TLS trust on macOS reads the
+ * login keychain), and allowing one would unhide it.
+ */
+export function askableDenials(
+  refused: readonly Denial[],
+  secrets: SandboxPolicy["secrets"]
+): Denial[] {
+  return refused.filter(
+    (denial) =>
+      denial.kind !== "read" ||
+      !secrets.denied.some(
+        (store) =>
+          !secrets.promptable.includes(store) && isWithin(denial.path, store)
+      )
+  );
 }
 
 export function denials(commandId: string): Denial[] {

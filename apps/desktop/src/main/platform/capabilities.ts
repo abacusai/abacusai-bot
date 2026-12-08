@@ -24,6 +24,8 @@ export const WEB_HOST_DENIED = [
   "system.restart",
   // Answers the window's own quit dialog; a hosted computer has no window.
   "system.answerQuitGuard",
+  // The chat box's next-message guess is a desktop chat's, on the user's key.
+  "agent.suggestNext",
   "system.deleteAllData",
   "system.openPath",
   "system.showItemInFolder",

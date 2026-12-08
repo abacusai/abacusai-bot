@@ -29,7 +29,7 @@ export const collapseProgress = (text: string): string => {
     .join("\n");
 };
 
-const ESCAPE =
+export const ESCAPE =
   // oxlint-disable-next-line no-control-regex -- an escape sequence starts with ESC
   /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-_])/g;
 // oxlint-disable-next-line no-control-regex -- erase in line: to its end (K, 0K) or all of it (2K)

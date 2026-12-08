@@ -342,7 +342,7 @@ it("shares an automatic resume across a double mount and navigates the current m
   }
 }, 20000);
 
-it("starts a new session on the model 1.0.85 kept for its workspace", async () => {
+it("starts a new session on the default, not a model 1.0.85 kept for its workspace", async () => {
   startDraftStore.setState(() => ({
     ...newStartDraft(),
     workspaceId: "default",
@@ -376,7 +376,9 @@ it("starts a new session on the model 1.0.85 kept for its workspace", async () =
     );
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() => expect(sends).toHaveBeenCalledOnce());
-    expect(sends.mock.calls[0]![0].input.forwardedProps).toMatchObject({
+    // The default changes in Settings > Models only: an old per-folder pick
+    // no longer overrides it.
+    expect(sends.mock.calls[0]![0].input.forwardedProps).not.toMatchObject({
       model: "deepseek/deepseek-v4-pro",
     });
   } finally {

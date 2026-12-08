@@ -124,6 +124,8 @@ interface TurnFacts {
   files: Set<string>;
   /** Something it left on that is not a site: a server or a routine. */
   keep: Keep | null;
+  /** Servers the turn started in the background, in order: each checked for listening at its end. */
+  servers: Keep[];
   /** billing_plan went through with `ask: "cheaper"`: the user asked for something free or cheaper. */
   planAsked: boolean;
 }
@@ -136,7 +138,33 @@ interface Keep {
   name: string | null;
   /** A site handed over as one HTML file: that file. */
   page?: string | null;
+  /** A server: the background job it runs as (`bg-n`), checked when the turn ends. */
+  job?: string | null;
 }
+
+/**
+ * When a job its turn left running is checked again: still alive then (a
+ * polling bot, a server still starting), it gets the card; one that ended
+ * by then (a backup, a build, one the user stopped) does not. A server that
+ * says where it listens before then gets it at once.
+ */
+export const SERVER_WAIT_MS = 5 * 60_000;
+
+/** The offer for something left on: once per thing. */
+const keepSignal = (keep: Keep): Signal => ({
+  trigger: "keep_running",
+  moment: keep.kind,
+  lead: "agents",
+  name: keep.name,
+  once: {
+    list: "keepOffered",
+    item: keepThingKey(keep.kind, keep.dir ?? keep.name),
+  },
+});
+
+/** The job id in a background `bash` result ("Started bg-3 in the background: …"). */
+const startedJob = (content: string): string | null =>
+  /^Started (bg-\d+) in the background/.exec(content)?.[1] ?? null;
 
 /** Chats whose totals are kept: the most recent ones. */
 const CHATS_KEPT = 50;
@@ -189,7 +217,25 @@ export interface SuccessPitchDeps {
   ) => void;
   /** Someone's own words reached `sessionId` (any chat). */
   userWrote?: (sessionId: string) => void;
+  /**
+   * A background job of `sessionId` now: "serving" while it runs and has
+   * said where it listens, "running" while it runs, null once it ended (or
+   * is unknown).
+   */
+  jobState?: (sessionId: string, job: string) => "serving" | "running" | null;
   now?: () => number;
+  /** Runs `run` after `ms` (a timer; tests run it by hand). */
+  later?: (ms: number, run: () => void) => void;
+}
+
+/** Jobs one turn left running, still to be checked: each turn's apart, with its own deadline. */
+interface PendingJobs {
+  turnId: string;
+  servers: Keep[];
+  where: "app" | "chat";
+  at: number;
+  /** Its wait ran out (the timer said so: it may fire a few ms early). */
+  due?: boolean;
 }
 
 /** How a turn the user opened ended, for "your work is waiting" (work-waiting.ts). */
@@ -268,6 +314,8 @@ const ROUTINE_NAME_WORDS = 6;
 
 export class SuccessPitchWatch {
   private readonly turns = new Map<string, TurnFacts>();
+  /** Jobs a turn left running, not yet listening when it ended, by chat: checked again later. */
+  private readonly pendingServers = new Map<string, PendingJobs[]>();
   private readonly lastReply = new Map<string, LastReply>();
   /** Per chat: the files it has written so far, for the big-build card. */
   private readonly chats = new Map<string, Set<string>>();
@@ -299,6 +347,7 @@ export class SuccessPitchWatch {
         endedOnNextStep: false,
         files: new Set(),
         keep: null,
+        servers: [],
         planAsked: false,
       };
       this.turns.set(sessionId, facts);
@@ -413,11 +462,12 @@ export class SuccessPitchWatch {
     ) {
       const folder = commandFolder(input.command);
       const dir = folder != null ? resolve(folder) : workspace;
-      facts.keep = {
+      facts.servers.push({
         kind: "server",
         dir,
         name: dir != null ? path.basename(dir) : null,
-      };
+        job: startedJob(event.result.content),
+      });
       return;
     }
     if (
@@ -507,17 +557,50 @@ export class SuccessPitchWatch {
     const previous = this.lastReply.get(record.sessionId) ?? null;
     this.lastReply.delete(record.sessionId);
     if (facts?.byUser === true) this.tellTurnEnded(record, facts);
+    // Jobs earlier turns left running, whose check fell in this turn or
+    // which say where they listen now: settled whatever this turn was. Their
+    // offer joins this turn's, so one card is chosen and only it counted.
+    const carried = this.settlePending(record.sessionId);
+    const offerCarried = (): Promise<void> =>
+      this.offerAll(record.sessionId, carried);
     if (
       record.kind !== "reply" ||
       facts == null ||
       !facts.byUser ||
       !this.deps.pitchable(record.sessionId)
     )
-      return Promise.resolve();
+      return offerCarried();
     // The turn did work, untroubled, and the reply does not say it failed;
     // a result also had no tool fail along the way.
     const settled =
       facts.tools > 0 && !facts.troubled && isCleanReply(facts.reply);
+    // "Keep it running 24/7" is for what a turn left running: a server that
+    // says where it listens gets it now; any other job still alive when
+    // checked again (a polling bot, a slow start) gets it then
+    // (serversChanged, aliveCheck). One that ended by then does not.
+    const where =
+      record.channel == null ? "app" : record.channel.owner ? "chat" : null;
+    if (facts.keep == null && facts.servers.length > 0) {
+      facts.keep =
+        facts.servers.find(
+          (each) => this.jobState(record.sessionId, each) === "serving"
+        ) ?? null;
+      const alive = facts.servers.filter(
+        (each) => this.jobState(record.sessionId, each) != null
+      );
+      // A contact's chat is never pitched nor marked: nothing to wait for.
+      if (facts.keep == null && alive.length > 0 && settled && where != null) {
+        this.pendingServers.set(record.sessionId, [
+          ...(this.pendingServers.get(record.sessionId) ?? []),
+          { turnId: record.turnId, servers: alive, where, at: this.now() },
+        ]);
+        this.later(SERVER_WAIT_MS, () => {
+          void this.aliveCheck(record.sessionId, record.turnId).catch(
+            () => undefined
+          );
+        });
+      }
+    }
     const clean = settled && !facts.failed;
     // A site leads with apps; otherwise what the turn worked on, if anything.
     const lead = facts.delivered === "site" ? "apps" : facts.lead;
@@ -527,9 +610,7 @@ export class SuccessPitchWatch {
       lead,
     });
     // A contact's chat is never pitched, nor counted.
-    const where =
-      record.channel == null ? "app" : record.channel.owner ? "chat" : null;
-    if (where == null) return Promise.resolve();
+    if (where == null) return offerCarried();
     // A page from the `artifact` tool apart from a served or hand-written one.
     const made =
       facts.delivered === "site" && facts.artifact
@@ -537,28 +618,31 @@ export class SuccessPitchWatch {
         : facts.delivered;
     if (made != null)
       this.deps.funnel("result_made", clean ? made : `${made}_rough`);
-    if (settled)
-      this.markKeep(record.sessionId, record.turnId, this.keepOf(facts));
+    // What this turn left on, else what an earlier one left that was offered
+    // now: a clean result with nothing on would clear that mark.
+    const carriedKeep = carried[0]?.keep ?? null;
+    if (settled || carriedKeep != null)
+      this.markKeep(
+        record.sessionId,
+        record.turnId,
+        settled ? (this.keepOf(facts) ?? carriedKeep) : carriedKeep
+      );
     const nextStep = this.deps.nextStep();
     if (clean && made != null) this.deps.funnel("result_delivered", made);
     const signals: Signal[] = [];
     // Asked about plans, with nothing else on screen: the plan's card, ahead of the rest.
     if (facts.planAsked && !facts.troubled && where === "app")
       signals.push({ trigger: "plan_ask", moment: "plan_ask", lead: null });
+    // An earlier turn's job, offered now: in the same choice as this turn's,
+    // or on its own when this turn is answered elsewhere (the owner's chat).
+    const apart: typeof carried = [];
+    for (const each of carried)
+      if (each.entry.where === "app" && where === "app")
+        signals.push(keepSignal(each.keep));
+      else apart.push(each);
     if (settled && where === "app") {
       // A served site is mostly a preview: only a server or a routine is offered.
-      const keep = facts.keep;
-      if (keep != null)
-        signals.push({
-          trigger: "keep_running",
-          moment: keep.kind,
-          lead: "agents",
-          name: keep.name,
-          once: {
-            list: "keepOffered",
-            item: keepThingKey(keep.kind, keep.dir ?? keep.name),
-          },
-        });
+      if (facts.keep != null) signals.push(keepSignal(facts.keep));
       if (isBigBuild(files))
         signals.push({
           trigger: "big_task",
@@ -586,7 +670,9 @@ export class SuccessPitchWatch {
         moment: "reaction",
         lead: previous.lead ?? facts.lead,
       });
-    return this.decide(record.sessionId, where, signals, record.turnId);
+    return this.offerAll(record.sessionId, apart).then(() =>
+      this.decide(record.sessionId, where, signals, record.turnId)
+    );
   }
 
   /** The distinct files the chat has written so far, with this turn's added. */
@@ -601,6 +687,100 @@ export class SuccessPitchWatch {
       this.chats.delete(old);
     }
     return files.size;
+  }
+
+  /**
+   * A chat's background jobs changed: a job a turn left running that now
+   * says where it listens gets what it would have had at the turn's end (the
+   * deploy steps' mark, and the offer). While a turn runs, its end decides.
+   */
+  serversChanged(sessionId: string): Promise<void> {
+    if (this.deps.turnOpen(sessionId)) return Promise.resolve();
+    return this.offerAll(sessionId, this.settlePending(sessionId));
+  }
+
+  /**
+   * A turn's wait is over (its timer): a job it left running that is still
+   * alive (a polling bot, a server) gets the offer; one that ended does not.
+   * While a turn runs, its end decides.
+   */
+  aliveCheck(sessionId: string, turnId: string): Promise<void> {
+    for (const entry of this.pendingServers.get(sessionId) ?? [])
+      if (entry.turnId === turnId) entry.due = true;
+    return this.serversChanged(sessionId);
+  }
+
+  /** The chat's agent runtime ended: its job ids start over, so nothing it ran is waited on. */
+  forgetJobs(sessionId: string): void {
+    this.pendingServers.delete(sessionId);
+  }
+
+  /**
+   * The chat's pending jobs, each turn's checked: one serving is offered
+   * now; past its wait, one still alive is; a turn's jobs all ended, or
+   * offered, are done with. The rest wait on. Returns what to offer.
+   */
+  private settlePending(
+    sessionId: string
+  ): { entry: PendingJobs; keep: Keep }[] {
+    const entries = this.pendingServers.get(sessionId);
+    if (entries == null) return [];
+    const offers: { entry: PendingJobs; keep: Keep }[] = [];
+    const left: PendingJobs[] = [];
+    for (const entry of entries) {
+      const state = (each: Keep) => this.jobState(sessionId, each);
+      const keep =
+        entry.servers.find((each) => state(each) === "serving") ??
+        (entry.due === true || this.now() - entry.at >= SERVER_WAIT_MS
+          ? entry.servers.find((each) => state(each) != null)
+          : undefined);
+      if (keep != null) offers.push({ entry, keep });
+      else if (entry.servers.some((each) => state(each) != null))
+        left.push(entry);
+    }
+    if (left.length > 0) this.pendingServers.set(sessionId, left);
+    else this.pendingServers.delete(sessionId);
+    return offers;
+  }
+
+  private offerAll(
+    sessionId: string,
+    offers: { entry: PendingJobs; keep: Keep }[]
+  ): Promise<void> {
+    return offers.reduce(
+      (chain, each) =>
+        chain.then(() => this.offerKept(sessionId, each.entry, each.keep)),
+      Promise.resolve()
+    );
+  }
+
+  private offerKept(
+    sessionId: string,
+    pending: PendingJobs,
+    keep: Keep
+  ): Promise<void> {
+    this.markKeep(sessionId, pending.turnId, keep);
+    if (pending.where !== "app") return Promise.resolve();
+    return this.decide(
+      sessionId,
+      "app",
+      [keepSignal(keep)],
+      `${pending.turnId}:server`,
+      false
+    );
+  }
+
+  private jobState(
+    sessionId: string,
+    keep: Keep
+  ): "serving" | "running" | null {
+    if (keep.job == null || this.deps.jobState == null) return null;
+    return this.deps.jobState(sessionId, keep.job);
+  }
+
+  private later(ms: number, run: () => void): void {
+    if (this.deps.later != null) this.deps.later(ms, run);
+    else setTimeout(run, ms).unref?.();
   }
 
   /** What a turn left on, for the deploy steps: a server or routine it started, else the site it served. */

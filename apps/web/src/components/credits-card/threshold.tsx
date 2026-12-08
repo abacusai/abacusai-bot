@@ -523,9 +523,9 @@ export const CreditThresholdHost = ({
                   throw error;
                 }
                 answer("switch_cheaper");
-                // A model picked in the picker became the app's default, so
-                // every new chat started on it; new chats start on the router
-                // again. The hand-off already moved the user: a refused write
+                // The card says new chats start on the cheaper model too, so
+                // this answer sets the app's default (a pick in a chat never
+                // does). The hand-off already moved the user: a refused write
                 // is logged, not shown.
                 await transport.client.settings
                   .setDefaultModel({ modelId: cheaper.target.id })

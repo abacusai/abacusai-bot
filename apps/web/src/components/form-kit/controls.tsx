@@ -1,18 +1,28 @@
 import type { ComponentProps } from "react";
 
-import { NativeSelect, NativeSelectOption } from "#renderer/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOptGroup,
+  NativeSelectOption,
+} from "#renderer/ui/native-select";
 import { Switch } from "#renderer/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "#renderer/ui/toggle-group";
 export const Choice = ({
   id,
   value,
   options,
+  groups,
   onChange,
   disabled,
 }: {
   id: string;
   value: string;
-  options: readonly { value: string; label: string }[];
+  options?: readonly { value: string; label: string }[];
+  /** Options under headings (a provider's models): shown in this order. */
+  groups?: readonly {
+    label: string;
+    options: readonly { value: string; label: string }[];
+  }[];
   onChange(value: string): void;
   disabled?: boolean;
 }) => (
@@ -24,10 +34,19 @@ export const Choice = ({
     disabled={disabled}
     onChange={(e) => onChange(e.target.value)}
   >
-    {options.map((o) => (
+    {(options ?? []).map((o) => (
       <NativeSelectOption key={o.value} value={o.value}>
         {o.label}
       </NativeSelectOption>
+    ))}
+    {(groups ?? []).map((group) => (
+      <NativeSelectOptGroup key={group.label} label={group.label}>
+        {group.options.map((o) => (
+          <NativeSelectOption key={o.value} value={o.value}>
+            {o.label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelectOptGroup>
     ))}
   </NativeSelect>
 );

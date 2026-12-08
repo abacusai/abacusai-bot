@@ -60,6 +60,11 @@ interface AbacusModel {
 const FREE_MODEL_NOTE = "Free: doesn't use credits";
 
 let cache: ModelAvailability[] | null = null;
+/** The catalog's models marked free (no credits), as the API names them; from the last read. */
+let freeModelIds: string[] = [];
+
+/** The models the last catalog read marked free, as the API names them (no "abacus/"). */
+export const abacusFreeModelIds = (): readonly string[] => freeModelIds;
 
 /**
  * The account's last fetched list on disk, so a start without a network shows
@@ -316,6 +321,9 @@ export const fetchAbacusModels = async (): Promise<ModelAvailability[]> => {
     const body = (await response.json()) as { data?: AbacusModel[] };
 
     const usable = (body.data ?? []).filter(canDriveTheAgent);
+    freeModelIds = (body.data ?? [])
+      .filter((model) => model.free === true && isTextModel(model))
+      .map((model) => model.id);
     // Free-tier catalogs carry the low code router but never route-llm-code;
     // that presence test is the tier signal, with no extra endpoint.
     const freeTierAccount =
@@ -582,6 +590,8 @@ export const accountMovedPlan = (plan: string | null): void => {
 
 export const clearAbacusCache = (): void => {
   cache = null;
+  // Another key's free models are not this one's.
+  freeModelIds = [];
   accountCache = null;
   streakNote = null;
   // A new key deserves a fresh verdict.

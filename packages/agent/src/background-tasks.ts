@@ -58,6 +58,7 @@ const jobTask = (job: BackgroundJob): BackgroundTask => {
     lastOutputAt: job.lastOutputAt,
     lastLine: short(lastLine(tail)),
     progress: progressOf(tail),
+    serves: job.serves,
     ...(job.exit == null ? {} : { outcome: outcomeOf(job.exit) }),
   };
 };

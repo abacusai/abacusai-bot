@@ -154,6 +154,36 @@ export function turnReplyText(assistantMessages: readonly UIMessage[]): string {
   return reply;
 }
 
+/** A tool whose card under the reply is the reply's own next step (an offer, a hand-off, a connect). */
+const isReplyCardTool = (name: string): boolean =>
+  isSuggestTasksTool(name) ||
+  isSessionOfferTool(name) ||
+  isHandOffTool(name) ||
+  isPaidFeatureTool(name) ||
+  isBotHelpTool(name) ||
+  name === "connect_connector" ||
+  name.endsWith("_connect_connector");
+
+/**
+ * The last words the turn said: the text after its last tool, or, when only
+ * cards (an offer, a hand-off) came after them, the text before those. Words
+ * followed by work (a read, a write) are narration, not the reply: "".
+ */
+export function turnLastWords(assistantMessages: readonly UIMessage[]): string {
+  let last = "";
+  let now = "";
+  for (const message of assistantMessages)
+    for (const part of message.parts) {
+      if (part.type === "tool-call") {
+        if (!isReplyCardTool(part.name)) last = "";
+        else if (now.trim() !== "") last = now;
+        now = "";
+      } else if (part.type === "text" && kindOf(part) === null)
+        now += (part as { content: string }).content;
+    }
+  return now.trim() !== "" ? now : last;
+}
+
 /** A turn that said nothing and made nothing. */
 export function turnIsSilent(
   assistantMessages: readonly UIMessage[],

@@ -177,8 +177,11 @@ export const keepThingKey = (
 ): string => `${kind}:${where ?? ""}`;
 
 /**
- * A backgrounded command that is meant to keep running (a server, a bot's
- * loop, a poller), not one-off work set aside: installs, builds, tests.
+ * A backgrounded command that may keep running (a server, a bot's loop, a
+ * poller), not one-off work set aside: installs, builds, tests. Only a
+ * candidate: "Keep it running 24/7" also needs the job to say where it
+ * listens, or to be still alive a while after its turn (success-pitch.ts
+ * in main).
  */
 const ONE_OFF_COMMAND =
   /\b(?:install|i|add|ci|build|test|tests|lint|compile|tsc|pytest|jest|vitest|playwright|sleep|wait|download|curl|wget|tar|unzip|zip|cp|mv|rm|git|docker\s+(?:build|pull|push))\b/i;

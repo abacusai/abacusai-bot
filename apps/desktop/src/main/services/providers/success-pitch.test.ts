@@ -7,7 +7,11 @@ import { SUCCESS_PITCH_GAP_MS } from "@abacus-ai/contract/success-pitch";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TurnRecord } from "../session/turn-ledger";
-import { SuccessPitchWatch, type SuccessPitchDeps } from "./success-pitch";
+import {
+  SERVER_WAIT_MS,
+  SuccessPitchWatch,
+  type SuccessPitchDeps,
+} from "./success-pitch";
 
 const KEY = "org-1:user-1";
 const FREE: AbacusAccountInfo = {
@@ -67,6 +71,10 @@ const setup = (
   let now = 100 * SUCCESS_PITCH_GAP_MS;
   const funnel = vi.fn();
   const tellInChat = vi.fn(async () => options.told ?? true);
+  const servingJobs = new Set(["bg-1"]);
+  /** Still running, never said where it listens (a polling bot, a backup). */
+  const runningJobs = new Set<string>();
+  const timers: (() => void)[] = [];
   const deps: SuccessPitchDeps = {
     prefs: () => ({
       get: () => row,
@@ -82,6 +90,16 @@ const setup = (
     funnel,
     nextStep: () => false,
     now: () => now,
+    // A job still running that said where it listens (a server), or just running.
+    jobState: (_session, job) =>
+      servingJobs.has(job)
+        ? "serving"
+        : runningJobs.has(job)
+          ? "running"
+          : null,
+    later: (_ms, run) => {
+      timers.push(run);
+    },
     ...options.deps,
   };
   const watch = new SuccessPitchWatch(deps);
@@ -108,6 +126,14 @@ const setup = (
     watch,
     run,
     funnel,
+    servingJobs,
+    runningJobs,
+    /** The wait after a turn runs out: its checks run (and are awaited). */
+    wait: async (early = 0) => {
+      now += SERVER_WAIT_MS + early;
+      for (const run of timers.splice(0)) run();
+      await new Promise((done) => setTimeout(done, 0));
+    },
     tellInChat,
     mark: () => row.successPitch?.[KEY],
     sites: () => row.siteReady,
@@ -562,8 +588,12 @@ describe("SuccessPitchWatch: a big build", () => {
   });
 });
 
-const background = (command: string, content = "Started in the background.") =>
-  tool("bash", { command, background: true }, content);
+const background = (command: string, job = "bg-1") =>
+  tool(
+    "bash",
+    { command, background: true },
+    `Started ${job} in the background: ${command}`
+  );
 const createRoutine = (
   input: Record<string, unknown>,
   content = "Created. ..."
@@ -594,6 +624,274 @@ describe("SuccessPitchWatch: keep it running", () => {
       text(LONG_REPLY),
     ]);
     expect(t.offer()).toBeNull();
+  });
+
+  it("for a job still alive when checked after its turn (a polling bot, no port); never for one that ended by then", async () => {
+    const poll =
+      "cd tg-bot && while true; do curl -s https://api.example.com/updates; sleep 30; done";
+    const bot = setup();
+    bot.servingJobs.clear();
+    bot.runningJobs.add("bg-2");
+    await bot.run("Start my bot", [background(poll, "bg-2"), text(LONG_REPLY)]);
+    // Not at the turn's end: it may yet end on its own.
+    expect(bot.offer()).toBeNull();
+    await bot.wait();
+    expect(bot.offer()).toMatchObject({
+      trigger: "keep_running",
+      moment: "server",
+      name: "tg-bot",
+    });
+    expect(bot.sites()?.s1).toMatchObject({ kind: "server", name: "tg-bot" });
+
+    // A 90 s backup: alive at the turn's end, ended before the check.
+    const backup = setup();
+    backup.servingJobs.clear();
+    backup.runningJobs.add("bg-3");
+    await backup.run("Back up my photos", [
+      background("rsync -a ~/photos /mnt/backup", "bg-3"),
+      text(LONG_REPLY),
+    ]);
+    backup.runningJobs.delete("bg-3");
+    await backup.watch.serversChanged("s1");
+    await backup.wait();
+    expect(backup.offer()).toBeNull();
+
+    // Stopped by the user before the check.
+    const stopped = setup();
+    stopped.servingJobs.clear();
+    stopped.runningJobs.add("bg-4");
+    await stopped.run("Start my bot", [
+      background(poll, "bg-4"),
+      text(LONG_REPLY),
+    ]);
+    stopped.runningJobs.delete("bg-4");
+    await stopped.wait();
+    expect(stopped.offer()).toBeNull();
+
+    // Ended already when its turn closed, and a start never reported.
+    const ended = setup();
+    ended.servingJobs.clear();
+    await ended.run("Serve it", [
+      background("python3 -m http.server 8765", "bg-5"),
+      text(LONG_REPLY),
+    ]);
+    await ended.wait();
+    expect(ended.offer()).toBeNull();
+    const unknown = setup();
+    await unknown.run("Run it", [
+      tool("bash", { command: "node server.js", background: true }, "Started."),
+      text(LONG_REPLY),
+    ]);
+    await unknown.wait();
+    expect(unknown.offer()).toBeNull();
+  });
+
+  it("a polling bot whose check fell in a later, long turn: that turn's end offers it", async () => {
+    const options: { turnOpen?: boolean } = {};
+    const t = setup(options);
+    t.servingJobs.clear();
+    t.runningJobs.add("bg-2");
+    await t.run("Start my bot", [
+      background("cd tg-bot && python bot.py", "bg-2"),
+      text(LONG_REPLY),
+    ]);
+    // The wait runs out while the next turn is still working: nothing yet.
+    options.turnOpen = true;
+    await t.wait();
+    expect(t.offer()).toBeNull();
+    options.turnOpen = false;
+    await t.run("Now add a /help command", [text(LONG_REPLY)]);
+    expect(t.offer()).toMatchObject({
+      trigger: "keep_running",
+      name: "tg-bot",
+    });
+  });
+
+  it("a server that starts listening during a follow-up with no tools still gets the card", async () => {
+    const t = setup();
+    t.servingJobs.clear();
+    t.runningJobs.add("bg-5");
+    await t.run("Install and start it", [
+      background("cd shop && npm install && npm run dev", "bg-5"),
+      text(LONG_REPLY),
+    ]);
+    t.servingJobs.add("bg-5");
+    // Not settled (no tools used), yet the earlier turn's server is offered.
+    await t.run("Is it up yet?", [text("Yes.")]);
+    expect(t.offer()).toMatchObject({ trigger: "keep_running", name: "shop" });
+  });
+
+  it("a timer that fires a few ms early still checks its turn's jobs", async () => {
+    const t = setup();
+    t.servingJobs.clear();
+    t.runningJobs.add("bg-2");
+    await t.run("Start my bot", [
+      background("cd tg-bot && python bot.py", "bg-2"),
+      text(LONG_REPLY),
+    ]);
+    // The clock reads a little under the wait when the timer fires.
+    await t.wait(-5);
+    expect(t.offer()).toMatchObject({
+      trigger: "keep_running",
+      name: "tg-bot",
+    });
+  });
+
+  it("an earlier turn's job offered at a turn's end joins its choice: one card, the one counted", async () => {
+    const options: { turnOpen?: boolean } = {};
+    const t = setup(options);
+    t.servingJobs.clear();
+    t.runningJobs.add("bg-2");
+    await t.run("Start my bot", [
+      background("cd tg-bot && python bot.py", "bg-2"),
+      text(LONG_REPLY),
+    ]);
+    options.turnOpen = true;
+    await t.wait();
+    options.turnOpen = false;
+    // The next turn ends with a clean result and nothing left on: the bot's
+    // card is offered, and its deploy mark stays.
+    await t.run("Add a /help command", [
+      tool("write", { path: "bot.py" }),
+      text(LONG_REPLY),
+    ]);
+    expect(t.offer()).toMatchObject({
+      trigger: "keep_running",
+      name: "tg-bot",
+    });
+    expect(t.sites()?.s1).toMatchObject({ kind: "server", name: "tg-bot" });
+  });
+
+  it("a contact's chat waits on nothing, and a runtime that ended forgets its jobs", async () => {
+    const contact = setup();
+    contact.servingJobs.clear();
+    contact.runningJobs.add("bg-2");
+    await contact.run(
+      "Start it",
+      [background("cd tg-bot && python bot.py", "bg-2"), text(LONG_REPLY)],
+      { channel: { owner: false } as never }
+    );
+    await contact.wait();
+    expect(contact.sites()?.s1).toBeUndefined();
+    const restarted = setup();
+    restarted.servingJobs.clear();
+    restarted.runningJobs.add("bg-2");
+    await restarted.run("Start my bot", [
+      background("cd tg-bot && python bot.py", "bg-2"),
+      text(LONG_REPLY),
+    ]);
+    restarted.watch.forgetJobs("s1");
+    await restarted.wait();
+    expect(restarted.offer()).toBeNull();
+  });
+
+  it("a polling bot whose chat went on: the next turn's end carries it, and the check comes when the wait is up", async () => {
+    const t = setup();
+    t.servingJobs.clear();
+    t.runningJobs.add("bg-2");
+    await t.run("Start my bot", [
+      background("cd tg-bot && python bot.py", "bg-2"),
+      text(LONG_REPLY),
+    ]);
+    await t.run("What does it answer to /start?", [text(LONG_REPLY)]);
+    expect(t.offer()).toBeNull();
+    await t.wait();
+    expect(t.offer()).toMatchObject({
+      trigger: "keep_running",
+      name: "tg-bot",
+    });
+  });
+
+  it("for a server that says where it listens only after its turn: then, within the wait", async () => {
+    const t = setup();
+    t.servingJobs.clear();
+    // Running, installing first: not listening yet.
+    t.runningJobs.add("bg-5");
+    await t.run("Install and start it", [
+      background("cd shop && npm install && npm run dev", "bg-5"),
+      text(LONG_REPLY),
+    ]);
+    expect(t.offer()).toBeNull();
+    expect(t.sites()?.s1).toBeUndefined();
+    // Still installing: nothing yet.
+    await t.watch.serversChanged("s1");
+    expect(t.offer()).toBeNull();
+    t.servingJobs.add("bg-5");
+    await t.watch.serversChanged("s1");
+    expect(t.offer()).toMatchObject({
+      trigger: "keep_running",
+      moment: "server",
+      name: "shop",
+    });
+    expect(t.sites()?.s1).toMatchObject({ kind: "server", name: "shop" });
+
+    const late = setup();
+    late.servingJobs.clear();
+    await late.run("Start it", [
+      background("cd shop && npm run dev", "bg-5"),
+      text(LONG_REPLY),
+    ]);
+    // Ended before the wait was up: nothing, even if a job of that id speaks later.
+    await late.wait();
+    late.servingJobs.add("bg-5");
+    await late.watch.serversChanged("s1");
+    expect(late.offer()).toBeNull();
+
+    const moved = setup();
+    moved.servingJobs.clear();
+    await moved.run("Start it", [
+      background("cd shop && npm run dev", "bg-5"),
+      text(LONG_REPLY),
+    ]);
+    // The chat went on, and the job ended meanwhile: nothing.
+    await moved.run("What time is it?", [text(LONG_REPLY)]);
+    await moved.wait();
+    expect(moved.offer()).toBeNull();
+  });
+
+  it("a server among other jobs is found; a loop after it, or after a routine, does not take its place", async () => {
+    const t = setup();
+    t.servingJobs.clear();
+    t.servingJobs.add("bg-1");
+    await t.run("Run the app and the css watcher", [
+      background("cd app && python app.py", "bg-1"),
+      background("npx tailwindcss -i in.css -o out.css --watch", "bg-2"),
+      text(LONG_REPLY),
+    ]);
+    expect(t.offer()).toMatchObject({
+      trigger: "keep_running",
+      moment: "server",
+      name: "app",
+    });
+
+    const r = setup();
+    await r.run("Check prices daily and tail the log", [
+      createRoutine({
+        name: "Price check",
+        schedule: "0 9 * * *",
+        prompt: "x",
+      }),
+      background("tail -f prices.log", "bg-9"),
+      text(LONG_REPLY),
+    ]);
+    expect(r.offer()).toMatchObject({
+      trigger: "keep_running",
+      moment: "routine",
+    });
+  });
+
+  it("for a server that still runs and said where it listens, under any job id", async () => {
+    const t = setup();
+    t.servingJobs.add("bg-7");
+    await t.run("Serve the site", [
+      background("cd site && python3 -m http.server 8765", "bg-7"),
+      text(LONG_REPLY),
+    ]);
+    expect(t.offer()).toMatchObject({
+      trigger: "keep_running",
+      moment: "server",
+    });
+    expect(t.sites()?.s1).toMatchObject({ kind: "server", name: "site" });
   });
 
   it("never for a served site, which is mostly a preview: that stays the deploy steps' mark", async () => {

@@ -7,7 +7,8 @@
  */
 import type { BashOperations } from "@earendil-works/pi-coding-agent";
 
-import { collapseProgress } from "./terminal-progress.js";
+import { servingAddress } from "./serving-address.js";
+import { ESCAPE, collapseProgress } from "./terminal-progress.js";
 
 /** Kept small: this is "did it work", not a log aggregator. */
 const MAX_OUTPUT_BYTES = 64_000;
@@ -64,6 +65,8 @@ export interface BackgroundJob {
   /** When it last printed anything; null until it does. */
   lastOutputAt: number | null;
   output: string;
+  /** Where it said it listens (serving-address.ts); null until it does. */
+  serves: string | null;
   exit: BackgroundExit | null;
   /** When it ended; null while it runs. */
   endedAt: number | null;
@@ -100,6 +103,7 @@ const snapshot = (job: Tracked): BackgroundJob => ({
   startedAt: job.startedAt,
   lastOutputAt: job.lastOutputAt,
   output: job.output,
+  serves: job.serves,
   exit: job.exit,
   endedAt: job.endedAt,
   notifyOnExit: job.notifyOnExit,
@@ -357,6 +361,7 @@ export function startBackgroundJob(options: {
     startedAt: Date.now(),
     lastOutputAt: null,
     output: "",
+    serves: null,
     exit: null,
     endedAt: null,
     notifyOnExit: options.notifyOnExit,
@@ -391,7 +396,9 @@ export function startBackgroundJob(options: {
   };
 
   void options.operations
-    .exec(options.command, options.cwd, {
+    // Python holds a piped stdout back in a buffer, so a server's "Serving on
+    // …" line (and any progress) would show only when it quits.
+    .exec(`export PYTHONUNBUFFERED=1; ${options.command}`, options.cwd, {
       onData: (data: Buffer) => {
         const text = data.toString();
         // Every finished line is indexed before the kept output trims it.
@@ -405,6 +412,8 @@ export function startBackgroundJob(options: {
           const line = outputText(part);
           if (line.length === 0 || line.length > MAX_INDEXED_LINE_CHARS)
             continue;
+          // Colours split an address ("localhost:\x1b[1m5173"): read it plain.
+          job.serves = servingAddress([part.replace(ESCAPE, "")]) ?? job.serves;
           // Most recent first out last: a line seen again moves to the end,
           // and past the cap the oldest goes.
           job.lines.delete(line);
