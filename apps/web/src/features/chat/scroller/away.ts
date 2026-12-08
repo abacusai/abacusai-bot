@@ -1,7 +1,7 @@
 /**
  * The "New" line: when the user leaves a chat for another one and the chat
  * keeps going, what it received meanwhile sits under the line when they come
- * back (as in Claude Code). Only the primary pane's chat counts as being in
+ * back. Only the primary pane's chat counts as being in
  * it (lib/navigation/visible-thread.ts); the mark is kept in memory.
  */
 import { useSelector } from "@tanstack/react-store";
