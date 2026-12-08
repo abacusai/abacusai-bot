@@ -2,8 +2,9 @@
  * The chat box's suggested next message (designs: auto-suggest): after a
  * clean reply in a chat that offers it, one short guess at what the user
  * writes next shows faintly in the empty box, after every finished reply,
- * whatever cards sit under it. Tab or → puts it in the
- * box (never sends); typing, Esc, a new turn or another chat clears it.
+ * whatever cards sit under it, in any app language. Tab or → puts it in
+ * the box (never sends); typing, Esc or a new turn clears it. It stays the
+ * chat's while the user is in another chat and shows again on their return.
  */
 import type { UIMessage } from "@tanstack/ai-client";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +15,28 @@ import { hiddenUserMessage, userMessageText } from "#renderer/lib/user-message";
 
 import type { ThreadSession } from "../runtime/session";
 import { useThreadStore } from "../store/selectors";
+
+/** Each chat's guess, kept while the user is in another chat: chat → its run and text. */
+const kept = new Map<string, { runId: string; text: string }>();
+/** Chats whose guess is kept: the most recent ones. */
+const KEPT_CHATS = 50;
+const keep = (threadId: string, runId: string, text: string): void => {
+  kept.delete(threadId);
+  kept.set(threadId, { runId, text });
+  for (const old of kept.keys()) {
+    if (kept.size <= KEPT_CHATS) break;
+    kept.delete(old);
+  }
+};
+/** Guesses counted shown: each once, however often its chat is opened again. */
+const counted = new Set<string>();
+/** True the first time `key` (a guess's `key`) is on screen. */
+export const firstShown = (key: string): boolean => {
+  if (counted.has(key)) return false;
+  counted.add(key);
+  if (counted.size > 500) counted.delete(counted.values().next().value!);
+  return true;
+};
 
 /** A moment for a queued message or a note main holds to land before the call. */
 const SETTLE_MS = 400;
@@ -42,7 +65,7 @@ export const suggestionTurn = (
 
 export interface NextSuggestion {
   text: string | null;
-  /** The turn it answers, to count it shown once. */
+  /** The chat and turn it answers, to count it shown once. */
   key: string | null;
   clear(): void;
 }
@@ -70,7 +93,7 @@ export const useNextSuggestion = ({
     runId: string;
     text: string;
   } | null>(null);
-  // Taken away (the app left English): no call, nothing shown.
+  // Taken away (a routine's chat, a web build): no call, nothing shown.
   const suggestNow = useRef(suggest);
   // Queued, read-only or offline by now: read when the call goes and returns.
   const blockedNow = useRef(blocked);
@@ -100,7 +123,6 @@ export const useNextSuggestion = ({
       outcome.kind !== "success" ||
       // On the free models after the credit wall: no credits for the guess.
       outcome.freeLane != null ||
-      outcome.complained === true ||
       blocked
     )
       return;
@@ -138,6 +160,7 @@ export const useNextSuggestion = ({
             running()
           )
             return;
+          keep(threadId, ended, text);
           setShown({ threadId, runId: ended, text });
         })
         .catch(() => undefined);
@@ -149,20 +172,26 @@ export const useNextSuggestion = ({
     const drafts = draftStore.subscribe(() => {
       if ((draftStore.state[threadId]?.text ?? "") === "") return;
       typedAfter.current = seen.current.runId;
+      kept.delete(threadId);
       setShown(null);
     });
     return () => drafts.unsubscribe();
   }, [threadId]);
+  // This chat's guess: the one just shown, or the one kept while the user
+  // was elsewhere. A new turn leaves it behind.
+  const mine =
+    shown != null && shown.threadId === threadId ? shown : kept.get(threadId);
+  const live =
+    mine != null &&
+    suggest != null &&
+    mine.runId === runId &&
+    (draftStore.state[threadId]?.text ?? "") === "";
   return {
-    // A new turn or another chat leaves it behind.
-    text:
-      shown != null &&
-      suggest != null &&
-      shown.threadId === threadId &&
-      shown.runId === runId
-        ? shown.text
-        : null,
-    key: shown?.runId ?? null,
-    clear: () => setShown(null),
+    text: live ? mine.text : null,
+    key: live ? `${threadId}:${mine.runId}` : null,
+    clear: () => {
+      kept.delete(threadId);
+      setShown(null);
+    },
   };
 };
