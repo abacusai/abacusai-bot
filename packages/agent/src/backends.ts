@@ -30,6 +30,7 @@ import {
 import {
   allowHostForSession,
   allowHostOnce,
+  askableDenials,
   backendPresent,
   decide,
   mentionedSecretPaths,
@@ -476,7 +477,13 @@ function localSandboxedOperations(
     // for a hidden store.
     const refused =
       decision.kind === "confined"
-        ? await settledDenials(commandId, { exitCode: result.exitCode, tail })
+        ? askableDenials(
+            await settledDenials(commandId, {
+              exitCode: result.exitCode,
+              tail,
+            }),
+            policy.secrets
+          )
         : [];
     if (decision.kind === "confined") {
       const denied = violations(commandId);
