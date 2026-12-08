@@ -3684,7 +3684,9 @@
       "olderFailed": "Couldn't load earlier messages",
       "retry": "Coba lagi",
       "showEarlier": "Show earlier",
-      "showLater": "Show later"
+      "showLater": "Show later",
+      "away": "Baru",
+      "awayLabel": "Pesan baru"
     },
     "view": {
       "gone": "This conversation no longer exists.",

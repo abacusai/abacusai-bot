@@ -3684,7 +3684,9 @@
       "olderFailed": "Couldn't load earlier messages",
       "retry": "Retry",
       "showEarlier": "Show earlier",
-      "showLater": "Show later"
+      "showLater": "Show later",
+      "away": "New",
+      "awayLabel": "New messages"
     },
     "view": {
       "gone": "This conversation no longer exists.",

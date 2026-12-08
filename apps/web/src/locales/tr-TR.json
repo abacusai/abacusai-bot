@@ -3684,7 +3684,9 @@
       "olderFailed": "Önceki mesajlar yüklenemedi",
       "retry": "Yeniden dene",
       "showEarlier": "Öncekileri göster",
-      "showLater": "Sonrakileri göster"
+      "showLater": "Sonrakileri göster",
+      "away": "Yeni",
+      "awayLabel": "Yeni mesajlar"
     },
     "view": {
       "gone": "Bu konuşma artık yok.",

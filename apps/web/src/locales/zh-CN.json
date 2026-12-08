@@ -3684,7 +3684,9 @@
       "olderFailed": "无法加载较早的消息",
       "retry": "重试",
       "showEarlier": "显示较早内容",
-      "showLater": "显示较新内容"
+      "showLater": "显示较新内容",
+      "away": "新消息",
+      "awayLabel": "新消息"
     },
     "view": {
       "gone": "此对话已不存在。",

@@ -63,6 +63,7 @@ import { TopModelRetryRow } from "../kit/top-model-retry";
 import { outOfAbacusCredits, UpgradeTriggers } from "../kit/upgrade-triggers";
 import { useHost, useThreadStore } from "../store/selectors";
 import type { RunOutcomeRecord } from "../store/thread-store";
+import { useAwayDivider } from "./away";
 import { coalesceToolRuns, isToolOnly } from "./coalesce";
 import { toolRows, ToolWindowProvider } from "./row-context";
 import {
@@ -562,9 +563,29 @@ function useHold(
   );
 }
 
+/**
+ * The "New" line (scroller/away.ts): a wave in the accent on both sides of a
+ * short label, above what came while the user was in another chat.
+ */
+const AwayDivider = () => {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="separator"
+      aria-label={t("chat.transcript.awayLabel")}
+      data-slot="away-divider"
+      className="flex items-center gap-2 py-3 text-xs font-medium"
+    >
+      <span aria-hidden data-away-wave="" />
+      <span aria-hidden>{t("chat.transcript.away")}</span>
+      <span aria-hidden data-away-wave="" />
+    </div>
+  );
+};
+
 export const Transcript = ({ messages, Message }: TranscriptProps) => {
   const { t } = useTranslation();
-  const { session, slots, skin } = useChatView();
+  const { session, slots, skin, focused } = useChatView();
   const active = useThreadStore(session, (s) => s.runs.active != null);
   const outcomes = useThreadStore(session, (s) => s.runs.outcomes);
   const fresh = useThreadStore(session, (s) => s.fresh);
@@ -582,15 +603,34 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
     slots.isMessageHidden,
     active
   );
+  // What came while the user was in another chat (sessions, the main pane;
+  // the pane beside one is not focused).
+  const newLine = useAwayDivider(
+    session.threadId,
+    shownMessages,
+    skin === "session" && focused
+  );
+  const awayAt = newLine.at;
   // Sessions: consecutive tool steps, spread over several assistant
-  // messages, read as one group in one row.
-  const { visible, hostOf } =
-    skin === "bot"
-      ? { visible: shownMessages, hostOf: new Map<string, string>() }
-      : (({ messages: merged, hostOf: hosts }) => ({
-          visible: merged,
-          hostOf: hosts,
-        }))(coalesceToolRuns(shownMessages));
+  // messages, read as one group in one row; a group is split at the "New"
+  // line, so steps the user saw stay above it.
+  const { visible, hostOf } = (() => {
+    if (skin === "bot")
+      return { visible: shownMessages, hostOf: new Map<string, string>() };
+    const cut =
+      awayAt == null
+        ? -1
+        : shownMessages.findIndex((message) => message.id === awayAt);
+    const parts =
+      cut > 0
+        ? [shownMessages.slice(0, cut), shownMessages.slice(cut)]
+        : [shownMessages];
+    const merged = parts.map((part) => coalesceToolRuns(part));
+    return {
+      visible: merged.flatMap((part) => part.messages),
+      hostOf: new Map(merged.flatMap((part) => [...part.hostOf])),
+    };
+  })();
   const items = transcriptItems(visible, outcomes);
   const itemsById = new Map(items.map((item) => [item.id, item]));
   const placeholderHeight = (from: number, to: number) =>
@@ -855,6 +895,8 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
       rows.push(<DaySeparator key={`day-${message.id}`} date={time} />);
       lastDay = key;
     }
+    if (newLine.drawn && awayAt === message.id)
+      rows.push(<AwayDivider key="away-divider" />);
     if (marker.id === message.id)
       rows.push(
         <Marker
