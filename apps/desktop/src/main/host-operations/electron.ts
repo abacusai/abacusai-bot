@@ -1,5 +1,6 @@
 import { app } from "electron";
 
+import { allowOwnQuit } from "../app-quit-state";
 import type { HostPlatformOperations } from "../handler";
 import { registerLoginItem } from "../login-item";
 import {
@@ -25,6 +26,9 @@ export const electronHostPlatform: HostPlatformOperations = {
   requestMicrophoneAccess,
   relaunch: () => {
     app.relaunch();
+    // The app's own restart (a sign-in's profile switch): never a question,
+    // which could leave it half switched.
+    allowOwnQuit("profile switch");
     app.quit();
   },
 };

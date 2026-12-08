@@ -26,3 +26,18 @@ export function isQuitting(): boolean {
 export function clearQuitting(): void {
   quitting = false;
 }
+
+let allower: ((reason: string) => void) | null = null;
+
+/** index.ts hands in the quit guard's `allow` (quit-guard.ts). */
+export function setQuitAllower(allow: (reason: string) => void): void {
+  allower = allow;
+}
+
+/**
+ * The app quits for itself next (a sign-in's profile switch relaunching): the
+ * quit guard lets it through, as nobody asked to quit.
+ */
+export function allowOwnQuit(reason: string): void {
+  allower?.(reason);
+}
