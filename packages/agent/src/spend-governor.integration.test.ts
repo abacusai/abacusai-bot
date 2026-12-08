@@ -195,6 +195,10 @@ it("a billed chat never sends more than 160k tokens, however long it grows", asy
         event.actions?.some((action) => action.type === "compacted")
     )
   ).toBe(true);
+  // The ring's figure follows: each reply reports the chat's size, and each
+  // summary reports it again at once, before any request has counted it.
+  const used = agentEvents().filter((event) => event.type === "context_used");
+  expect(used.length).toBeGreaterThan(16);
 }, 300_000);
 
 it("a flat price per request is never made dearer by summaries: 12 turns cost what they cost before", async () => {
