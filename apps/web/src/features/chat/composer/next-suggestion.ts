@@ -2,7 +2,7 @@
  * The chat box's suggested next message (designs: auto-suggest): after a
  * clean reply in a chat that offers it, one short guess at what the user
  * writes next shows faintly in the empty box, after every finished reply,
- * whatever cards sit under it (like Claude Code's). Tab or → puts it in the
+ * whatever cards sit under it. Tab or → puts it in the
  * box (never sends); typing, Esc, a new turn or another chat clears it.
  */
 import type { UIMessage } from "@tanstack/ai-client";
