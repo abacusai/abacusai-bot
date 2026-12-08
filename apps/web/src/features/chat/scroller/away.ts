@@ -2,7 +2,10 @@
  * The "New" line: when the user leaves a chat for another one and the chat
  * keeps going, what it received meanwhile sits under the line when they come
  * back. Only the primary pane's chat counts as being in
- * it (lib/navigation/visible-thread.ts); the mark is kept in memory.
+ * it (lib/navigation/visible-thread.ts). The marks are kept across a quit
+ * (this window's storage), so what came after the app closed on a chat, or
+ * while the user was in another, still has its line; with nothing new after
+ * the mark there is none.
  */
 import { useSelector } from "@tanstack/react-store";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -11,14 +14,45 @@ import { visibleThreadStore } from "#renderer/lib/navigation/visible-thread";
 
 type Row = { id: string; role: string };
 
+const STORED = "chat.awayMarks";
+
+/** Storage can be missing or refuse (a private window): the marks then live in memory only. */
+const readStored = (): Map<string, string> => {
+  try {
+    const raw = globalThis.localStorage?.getItem(STORED);
+    const parsed: unknown = raw == null ? null : JSON.parse(raw);
+    return new Map(
+      Array.isArray(parsed)
+        ? parsed.filter(
+            (entry): entry is [string, string] =>
+              Array.isArray(entry) &&
+              typeof entry[0] === "string" &&
+              typeof entry[1] === "string"
+          )
+        : []
+    );
+  } catch {
+    return new Map();
+  }
+};
+
 /** The last message each chat showed when the user left it. */
-const leftAt = new Map<string, string>();
+const leftAt = readStored();
+
+const store = (): void => {
+  try {
+    globalThis.localStorage?.setItem(STORED, JSON.stringify([...leftAt]));
+  } catch {
+    /* kept in memory */
+  }
+};
 
 export const noteLeft = (threadId: string, lastId: string | null): void => {
   if (lastId == null) return;
   leftAt.delete(threadId);
   leftAt.set(threadId, lastId);
   if (leftAt.size > 500) leftAt.delete(leftAt.keys().next().value!);
+  store();
 };
 
 /** The mark left for `threadId`, if the user left it. */
@@ -27,7 +61,7 @@ export const peekLeft = (threadId: string): string | null =>
 
 /** The visit that came back has read the mark. */
 export const forgetLeft = (threadId: string): void => {
-  leftAt.delete(threadId);
+  if (leftAt.delete(threadId)) store();
 };
 
 /**
@@ -121,7 +155,14 @@ export const useAwayDivider = (
   useEffect(() => {
     if (!shown) return;
     forgetLeft(threadId);
-    return () => noteLeft(threadId, lastRef.current);
+    // Quitting closes the window without unmounting: the chat on screen is
+    // left then too.
+    const closing = () => noteLeft(threadId, lastRef.current);
+    globalThis.addEventListener("pagehide", closing);
+    return () => {
+      globalThis.removeEventListener("pagehide", closing);
+      noteLeft(threadId, lastRef.current);
+    };
   }, [shown, threadId]);
   return {
     at: visit.at,
