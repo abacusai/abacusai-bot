@@ -1,3 +1,5 @@
+import { hasLargeContext } from "@abacus-ai/agent/spend-policy";
+import { creditMilestonePlan } from "@abacus-ai/contract/credit-thresholds";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -25,3 +27,14 @@ export const useAccount = () => {
     refetchIntervalInBackground: verifyRecent(verifiedAt),
   });
 };
+
+/**
+ * A chat that runs long (a paid plan on Opus or GPT), the rule the agent's
+ * 400k ceiling uses: where the app shows how full the chat is. Nothing while
+ * the plan or the model is not known yet.
+ */
+export const useLargeContext = (model: string | null | undefined): boolean =>
+  hasLargeContext(
+    model ?? "",
+    creditMilestonePlan(useAccount().data) === "paid"
+  );
