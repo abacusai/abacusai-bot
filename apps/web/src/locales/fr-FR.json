@@ -42,7 +42,7 @@
     "unknownSession": "Session supprimée",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "Documents, decks, images and code the agent makes collect here."
+      "emptyDescription": "Les pages, documents, présentations et images que crée l’agent se rassemblent ici."
     },
     "sidebar": {
       "label": "Artefacts",

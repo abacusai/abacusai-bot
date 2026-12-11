@@ -42,7 +42,7 @@
     "unknownSession": "已刪除的工作階段",
     "page": {
       "emptyTitle": "還沒有任何成果",
-      "emptyDescription": "AI 代理製作的文件、簡報、圖片和程式碼都會集中在這裡。"
+      "emptyDescription": "AI 代理製作的頁面、文件、簡報和圖片都會集中在這裡。"
     },
     "sidebar": {
       "label": "成果",

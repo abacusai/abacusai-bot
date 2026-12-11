@@ -42,7 +42,7 @@
     "unknownSession": "Silinmiş oturum",
     "page": {
       "emptyTitle": "Henüz bir şey üretilmedi",
-      "emptyDescription": "Ajanın ürettiği belgeler, sunumlar, görseller ve kodlar burada toplanır."
+      "emptyDescription": "Ajanın ürettiği sayfalar, belgeler, sunumlar ve görseller burada toplanır."
     },
     "sidebar": {
       "label": "Çıktılar",

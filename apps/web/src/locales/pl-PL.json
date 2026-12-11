@@ -44,7 +44,7 @@
     "unknownSession": "Usunięta sesja",
     "page": {
       "emptyTitle": "Nic jeszcze nie powstało",
-      "emptyDescription": "Tutaj zbierają się dokumenty, prezentacje, obrazy i kod tworzone przez agenta."
+      "emptyDescription": "Tutaj zbierają się strony, dokumenty, prezentacje i obrazy tworzone przez agenta."
     },
     "sidebar": {
       "label": "Artefakty",
