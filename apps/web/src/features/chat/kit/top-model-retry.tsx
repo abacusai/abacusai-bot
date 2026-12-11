@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 
 import { useDb } from "#renderer/data/db";
 import { usePrefs } from "#renderer/data/db/prefs";
+import { cn } from "#renderer/lib/cn";
 import { creditsTier } from "#renderer/lib/credits";
 import { showError } from "#renderer/lib/toast";
 import { upgradeSeen } from "#renderer/lib/upgrade";
@@ -25,6 +26,7 @@ import {
 } from "#renderer/lib/upgrade-dialog";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
+import { wrappingLabel } from "#renderer/lib/wrapping-label";
 import { Button } from "#renderer/ui/button";
 
 import { useHost, useThreadStore } from "../store/selectors";
@@ -177,7 +179,10 @@ export const TopModelRetryRow = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
-            className="bg-violet-600 text-white hover:bg-violet-700"
+            className={cn(
+              wrappingLabel,
+              "bg-violet-600 text-white hover:bg-violet-700"
+            )}
             data-action="retry"
             onClick={retry}
           >
