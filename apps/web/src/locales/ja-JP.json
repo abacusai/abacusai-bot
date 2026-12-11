@@ -3357,16 +3357,16 @@
       "commandFailed": "うまくいきませんでした。もう一度お試しください。",
       "offline": "今入力できます。オンラインに戻るとすぐ送信されます",
       "voiceMode": {
-        "start": "Talk with voice",
-        "stop": "End voice (stops the reply)",
-        "starting": "Getting voice ready…",
-        "listening": "Listening — just talk",
-        "hearing": "Hearing you…",
-        "thinking": "Thinking…",
-        "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it.",
-        "downloading": "Getting voice ready… {{percent}}%"
+        "start": "音声で話す",
+        "stop": "音声を終了（返答も止まります）",
+        "starting": "音声を準備中…",
+        "listening": "聞いています。そのまま話してください",
+        "hearing": "聞き取り中…",
+        "thinking": "考え中…",
+        "speaking": "話しています。話しかけると中断します",
+        "interrupt": "停止",
+        "notSent": "話した内容を送信できませんでした。もう一度試すか、入力してください。",
+        "downloading": "音声を準備中… {{percent}}%"
       }
     },
     "day": {

@@ -3357,16 +3357,16 @@
       "commandFailed": "Não funcionou. Tente de novo.",
       "offline": "Digite agora. Envia assim que você voltar a ficar online",
       "voiceMode": {
-        "start": "Talk with voice",
-        "stop": "End voice (stops the reply)",
-        "starting": "Getting voice ready…",
-        "listening": "Listening — just talk",
-        "hearing": "Hearing you…",
-        "thinking": "Thinking…",
-        "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it.",
-        "downloading": "Getting voice ready… {{percent}}%"
+        "start": "Falar por voz",
+        "stop": "Encerrar voz (para a resposta)",
+        "starting": "Preparando a voz…",
+        "listening": "Ouvindo — é só falar",
+        "hearing": "Ouvindo você…",
+        "thinking": "Pensando…",
+        "speaking": "Falando — fale para interromper",
+        "interrupt": "Parar",
+        "notSent": "Não foi possível enviar o que você disse. Tente de novo ou digite.",
+        "downloading": "Preparando a voz… {{percent}}%"
       }
     },
     "day": {

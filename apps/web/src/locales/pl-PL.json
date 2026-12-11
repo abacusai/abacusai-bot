@@ -3403,16 +3403,16 @@
       "commandFailed": "Nie udało się. Spróbuj ponownie.",
       "offline": "Pisz teraz. Wyśle się, gdy tylko wrócisz online",
       "voiceMode": {
-        "start": "Talk with voice",
-        "stop": "End voice (stops the reply)",
-        "starting": "Getting voice ready…",
-        "listening": "Listening — just talk",
-        "hearing": "Hearing you…",
-        "thinking": "Thinking…",
-        "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it.",
-        "downloading": "Getting voice ready… {{percent}}%"
+        "start": "Rozmawiaj głosem",
+        "stop": "Zakończ rozmowę głosową (zatrzymuje odpowiedź)",
+        "starting": "Przygotowuję głos…",
+        "listening": "Słucham — po prostu mów",
+        "hearing": "Słyszę cię…",
+        "thinking": "Myślę…",
+        "speaking": "Mówię — zacznij mówić, aby przerwać",
+        "interrupt": "Zatrzymaj",
+        "notSent": "Nie udało się wysłać tego, co powiedziałeś. Spróbuj ponownie lub wpisz to.",
+        "downloading": "Przygotowuję głos… {{percent}}%"
       }
     },
     "day": {

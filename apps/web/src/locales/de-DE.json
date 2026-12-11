@@ -3357,16 +3357,16 @@
       "commandFailed": "Das hat nicht geklappt. Versuche es erneut.",
       "offline": "Jetzt tippen. Wird gesendet, sobald du wieder online bist",
       "voiceMode": {
-        "start": "Talk with voice",
-        "stop": "End voice (stops the reply)",
-        "starting": "Getting voice ready…",
-        "listening": "Listening — just talk",
-        "hearing": "Hearing you…",
-        "thinking": "Thinking…",
-        "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it.",
-        "downloading": "Getting voice ready… {{percent}}%"
+        "start": "Per Sprache sprechen",
+        "stop": "Sprachmodus beenden (stoppt die Antwort)",
+        "starting": "Sprache wird vorbereitet…",
+        "listening": "Ich höre zu – sprich einfach",
+        "hearing": "Ich höre dich…",
+        "thinking": "Denke nach…",
+        "speaking": "Spreche – sprich, um zu unterbrechen",
+        "interrupt": "Stopp",
+        "notSent": "Das Gesagte konnte nicht gesendet werden. Versuche es erneut oder tippe es.",
+        "downloading": "Sprache wird vorbereitet… {{percent}}%"
       }
     },
     "day": {

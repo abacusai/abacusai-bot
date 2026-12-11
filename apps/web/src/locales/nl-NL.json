@@ -3357,16 +3357,16 @@
       "commandFailed": "Dat is niet gelukt. Probeer het opnieuw.",
       "offline": "Typ nu. Het wordt verzonden zodra je weer online bent",
       "voiceMode": {
-        "start": "Talk with voice",
-        "stop": "End voice (stops the reply)",
-        "starting": "Getting voice ready…",
-        "listening": "Listening — just talk",
-        "hearing": "Hearing you…",
-        "thinking": "Thinking…",
-        "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it.",
-        "downloading": "Getting voice ready… {{percent}}%"
+        "start": "Praten met spraak",
+        "stop": "Spraak beëindigen (stopt het antwoord)",
+        "starting": "Spraak wordt voorbereid…",
+        "listening": "Ik luister, praat gewoon",
+        "hearing": "Ik hoor je…",
+        "thinking": "Even denken…",
+        "speaking": "Aan het praten: praat om te onderbreken",
+        "interrupt": "Stoppen",
+        "notSent": "Wat je zei kon niet worden verzonden. Probeer het opnieuw of typ het.",
+        "downloading": "Spraak wordt voorbereid… {{percent}}%"
       }
     },
     "day": {

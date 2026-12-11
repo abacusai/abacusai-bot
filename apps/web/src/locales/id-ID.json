@@ -3357,16 +3357,16 @@
       "commandFailed": "Itu tidak berhasil. Coba lagi.",
       "offline": "Ketik sekarang. Akan terkirim begitu Anda online lagi",
       "voiceMode": {
-        "start": "Talk with voice",
-        "stop": "End voice (stops the reply)",
-        "starting": "Getting voice ready…",
-        "listening": "Listening — just talk",
-        "hearing": "Hearing you…",
-        "thinking": "Thinking…",
-        "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it.",
-        "downloading": "Getting voice ready… {{percent}}%"
+        "start": "Bicara dengan suara",
+        "stop": "Akhiri suara (menghentikan balasan)",
+        "starting": "Menyiapkan suara…",
+        "listening": "Mendengarkan — bicara saja",
+        "hearing": "Mendengar Anda…",
+        "thinking": "Berpikir…",
+        "speaking": "Berbicara — bicara untuk menyela",
+        "interrupt": "Hentikan",
+        "notSent": "Ucapan Anda tidak dapat dikirim. Coba lagi, atau ketikkan.",
+        "downloading": "Menyiapkan suara… {{percent}}%"
       }
     },
     "day": {

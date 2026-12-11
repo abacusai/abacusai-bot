@@ -3357,16 +3357,16 @@
       "commandFailed": "작동하지 않았습니다. 다시 시도하세요.",
       "offline": "지금 입력하세요. 온라인이 되면 바로 전송됩니다",
       "voiceMode": {
-        "start": "Talk with voice",
-        "stop": "End voice (stops the reply)",
-        "starting": "Getting voice ready…",
-        "listening": "Listening — just talk",
-        "hearing": "Hearing you…",
-        "thinking": "Thinking…",
-        "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it.",
-        "downloading": "Getting voice ready… {{percent}}%"
+        "start": "음성으로 대화",
+        "stop": "음성 종료(답변도 멈춤)",
+        "starting": "음성 준비 중…",
+        "listening": "듣고 있어요. 말씀하세요",
+        "hearing": "듣는 중…",
+        "thinking": "생각 중…",
+        "speaking": "말하는 중. 말하면 끊을 수 있어요",
+        "interrupt": "중지",
+        "notSent": "말씀하신 내용을 보내지 못했어요. 다시 시도하거나 입력해 주세요.",
+        "downloading": "음성 준비 중… {{percent}}%"
       }
     },
     "day": {

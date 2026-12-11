@@ -3357,16 +3357,16 @@
       "commandFailed": "Bu işe yaramadı. Tekrar deneyin.",
       "offline": "Şimdi yazın. Tekrar çevrimiçi olduğunuzda gönderilir",
       "voiceMode": {
-        "start": "Talk with voice",
-        "stop": "End voice (stops the reply)",
-        "starting": "Getting voice ready…",
-        "listening": "Listening — just talk",
-        "hearing": "Hearing you…",
-        "thinking": "Thinking…",
-        "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it.",
-        "downloading": "Getting voice ready… {{percent}}%"
+        "start": "Sesle konuş",
+        "stop": "Sesli modu bitir (yanıtı durdurur)",
+        "starting": "Ses hazırlanıyor…",
+        "listening": "Dinliyorum, konuşmanız yeterli",
+        "hearing": "Sizi duyuyorum…",
+        "thinking": "Düşünüyorum…",
+        "speaking": "Konuşuyorum, araya girmek için konuşun",
+        "interrupt": "Durdur",
+        "notSent": "Söyledikleriniz gönderilemedi. Tekrar deneyin veya yazın.",
+        "downloading": "Ses hazırlanıyor… %{{percent}}"
       }
     },
     "day": {
