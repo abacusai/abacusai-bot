@@ -86,7 +86,8 @@ export const formatForArtifact = (
     mp4: "video",
     mov: "video",
   };
-  return formats[extension ?? ""] ?? "code";
+  // Any other kind is a file: no guess at what it holds.
+  return formats[extension ?? ""] ?? "file";
 };
 /**
  * What a card is, for its badge: one in several formats (mergeFormats) is
@@ -144,7 +145,7 @@ export const artifactTarget = (
 /** The chips above the grid; All holds everything, links included. */
 export type ArtifactShow = "pages" | "documents" | "images" | "links";
 
-/** Which chip a row belongs to; `null`: All only (audio, an archive, code). */
+/** Which chip a row belongs to; `null`: All only (audio, an archive, any other file). */
 export const showOf = (
   a: Pick<ArtifactRow, "kind" | "location">
 ): ArtifactShow | null => {

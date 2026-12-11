@@ -755,7 +755,7 @@
       "archive",
       "audio",
       "video",
-      "code",
+      "file",
       "image",
       "web",
       "page"
@@ -1371,7 +1371,7 @@
       "formats.archive",
       "formats.audio",
       "formats.video",
-      "formats.code",
+      "formats.file",
       "formats.image",
       "formats.web",
       "imports.claude",
