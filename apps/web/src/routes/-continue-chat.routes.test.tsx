@@ -144,6 +144,8 @@ it("a stuck chat on a paid plan continues in a new chat on Opus, and the two lin
       },
       agent: {
         action: os.agent.action.handler(({ input }) => {
+          // The ring measures a chat with no figure when it opens.
+          if (input.action !== "handoff") return { ok: true };
           handoffs.push(input);
           return { ok: true, summary: SUMMARY };
         }),

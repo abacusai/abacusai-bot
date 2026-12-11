@@ -20,7 +20,7 @@ import { Button } from "#renderer/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "#renderer/ui/popover";
 
 import type { ThreadSession } from "../runtime/session";
-import { useThreadStore } from "../store/selectors";
+import { useHost, useThreadStore } from "../store/selectors";
 
 /** Each part's colour, mid-light so it reads on both themes. */
 const COLOURS: Record<ContextPart["kind"], string> = {
@@ -94,25 +94,28 @@ const RingIcon = ({ shown }: { shown: number }) => {
   );
 };
 
-/** A chat not started yet: its ring, empty. Nothing to open or measure. */
-export const EmptyContextRing = () => {
-  const { t, i18n } = useTranslation();
-  const label = t("chat.context.full", {
-    percent: new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language, {
-      style: "percent",
-    }).format(0),
-  });
-  return (
-    <span
-      role="img"
-      data-slot="context-ring"
-      aria-label={label}
-      title={label}
-      className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center"
-    >
-      <RingIcon shown={0} />
-    </span>
-  );
+type Figure = { tokens: number; cap: number; model?: string | null };
+
+/** A figure is a share of its model's point: one counted on another model does not fit. */
+const fitsModel = (counted: Figure | null, model: string | null | undefined) =>
+  counted != null &&
+  (counted.model == null || model == null || counted.model === model);
+
+/**
+ * What the ring shows: the chat's count when it fits the chat's model, else
+ * the measure taken when the chat opened (for the model it is set to now),
+ * else, while that is measured or when it cannot be, the last count even for
+ * another model: an empty ring would say the chat is empty.
+ */
+export const shownFigure = (
+  counted: Figure | null,
+  model: string | null | undefined,
+  opened: Pick<Measure, "tokens" | "cap"> | null | undefined
+): Figure | null => {
+  if (fitsModel(counted, model)) return counted;
+  if (opened?.tokens != null && opened.cap != null)
+    return { tokens: opened.tokens, cap: opened.cap, model };
+  return counted;
 };
 
 /** The chat whose fill is shown, and whether its agent is in a turn. */
@@ -144,11 +147,17 @@ export const useContextFigure = ({ session, target, busy }: FigureInput) => {
   const live = useThreadStore(session, (state) => state.agent?.model || null);
   const [shortening, setShortening] = useState(false);
 
+  // Right after a switch the session can still be the previous chat's: its
+  // figure is not this chat's, so none is shown until this one's loads.
+  const own = session.threadId === target.sessionId;
+  /** The ring shows once the chat has its first message. */
+  const started = useHost(session, (host) => host.messages.length > 0);
   const last = outcomes.findLast((outcome) => outcome.contextTokens != null);
   const after = outcomes.at(-1)?.endedAt ?? 0;
   const now = useThreadStore(session, (state) => state.agent?.context);
-  const counted =
-    now?.cap != null && now.at > after
+  const counted = !own
+    ? null
+    : now?.cap != null && now.at > after
       ? { tokens: now.tokens, cap: now.cap, model: now.model }
       : last?.contextTokens != null && last.contextCap != null
         ? {
@@ -157,28 +166,18 @@ export const useContextFigure = ({ session, target, busy }: FigureInput) => {
             model: last.contextModel,
           }
         : null;
-  // Measured once per chat and model; the ring and the tab share the answer.
+  const fits = fitsModel(counted, target.model);
+  // A chat with no figure for its model now (made before the ring, or set
+  // to another model since) is measured once when it opens; the ring and the
+  // tab share the answer.
   const { data: opened } = useQuery({
     queryKey: ["context-opened", target.sessionId, target.model ?? null],
     queryFn: async () => (await measureNow()) ?? null,
-    enabled: counted == null && outcomes.length > 0 && !busy,
+    enabled: own && !fits && outcomes.length > 0 && !busy,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
-  const known =
-    counted ??
-    (opened?.tokens == null || opened.cap == null
-      ? null
-      : { tokens: opened.tokens, cap: opened.cap, model: target.model });
-  // A figure is a share of its model's point: with the chat set to another
-  // model since, it says nothing until that model counts the chat.
-  const figure =
-    known != null &&
-    known.model != null &&
-    target.model != null &&
-    known.model !== target.model
-      ? null
-      : known;
+  const figure = shownFigure(counted, target.model, own ? opened : null);
   const percent = figure == null ? null : (figure.tokens / figure.cap) * 100;
 
   const funnel = (step: FunnelStep, detail: string) =>
@@ -242,6 +241,10 @@ export const useContextFigure = ({ session, target, busy }: FigureInput) => {
     funnel,
     measureNow,
     shorten,
+    /** The measure taken when a chat with no figure opened (its parts too). */
+    opened: own ? (opened ?? null) : null,
+    /** No ring before the chat's first message. */
+    started: own && started,
   };
 };
 
@@ -394,14 +397,26 @@ export const ContextRing = (input: FigureInput) => {
     // oxlint-disable-next-line exhaustive-deps -- per opening, and on a first measure
   }, [open, measured, opens]);
 
-  const onOpenChange = (next: boolean) => {
+  // Opens on hover, a click, a tap or keyboard focus; a click never closes
+  // it (it does what hovering does). Leaving both the ring and the popover,
+  // Escape or a press outside closes it.
+  const onOpenChange = (next: boolean, details?: { reason?: string }) => {
+    if (next === open) return;
+    if (!next && details?.reason === "trigger-press") return;
     setOpen(next);
     if (next) setOpens((n) => n + 1);
   };
 
+  if (!figure.started) return null;
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
+        openOnHover
+        delay={150}
+        closeDelay={250}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(":focus-visible")) onOpenChange(true);
+        }}
         render={
           <Button
             variant="ghost"
@@ -409,7 +424,6 @@ export const ContextRing = (input: FigureInput) => {
             data-slot="context-ring"
             className="h-[30px] w-[30px] rounded-full"
             aria-label={label}
-            title={label}
           />
         }
       >
