@@ -218,7 +218,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * A picture; "blank" when the page loaded and drew nothing (not drawn again
- * until it changes); null when it could not be drawn this time (it did not
+ * until it changes or the app starts again); null when it could not be drawn this time (it did not
  * load or answer in time, or failed), asked again next time.
  */
 type Drawn = Buffer | "blank" | null;
@@ -453,6 +453,9 @@ export const artifactTitles = async (
   return out;
 };
 
+/** Pictures that drew nothing, this run only. */
+const blanks = new Set<string>();
+
 const picture = async (
   realFile: string,
   stat: { mtimeMs: number; size: number },
@@ -469,25 +472,25 @@ const picture = async (
   );
   const dir = thumbnailDir();
   const cached = path.join(dir, `${key}.jpg`);
-  const blank = path.join(dir, `${key}.none`);
   if (await exists(cached)) {
     // Used again: kept over pictures nobody looks at (prune drops the oldest).
     const now = new Date();
     void fs.utimes(cached, now, now).catch(() => undefined);
     return pictureUrl(key);
   }
-  // A page that drew nothing is not drawn again until it changes.
-  if (await exists(blank)) return null;
+  // A page that drew nothing is not drawn again until it changes, or the
+  // app starts again (what failed may work next time).
+  if (blanks.has(key)) return null;
   return inTurn(
     key,
     async () => {
       const jpeg = await draw(target);
       if (jpeg == null) return null;
-      await fs.mkdir(dir, { recursive: true });
       if (jpeg === "blank") {
-        await fs.writeFile(blank, "").catch(() => undefined);
+        blanks.add(key);
         return null;
       }
+      await fs.mkdir(dir, { recursive: true });
       await fs.writeFile(cached, jpeg);
       void prune(dir);
       return pictureUrl(key);
