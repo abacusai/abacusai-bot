@@ -5412,7 +5412,7 @@
       "offer": "Przejdź na {{plan}} — {{price}}",
       "upgradeCta": "Przejdź na {{plan}}",
       "continueFree": "Kontynuuj z darmowymi modelami (niższa jakość)",
-      "continueOwnKey": "Kontynuuj na własnym kluczu ({{model}})"
+      "continueOwnKey": "Kontynuuj z własnym kluczem ({{model}})"
     },
     "plan": {
       "introPrice": "{{first}} za pierwszy miesiąc, potem {{monthly}}/mies.",
@@ -5589,7 +5589,7 @@
       "title": "Wykorzystano połowę darmowych kredytów",
       "body": "Zostało ci {{left}} z {{total}}.",
       "paidTitle": "Wykorzystano połowę kredytów na ten miesiąc",
-      "paidBody": "W tym miesiącu zostało Ci {{left}} z {{total}}.",
+      "paidBody": "W tym miesiącu zostało ci {{left}} z {{total}}.",
       "estimateBuilds_one": "To wystarczy jeszcze na mniej więcej {{count}} kompilację podobną do dzisiejszej.",
       "estimateBuilds_other": "To wystarczy jeszcze na mniej więcej {{count}} kompilacji podobnych do dzisiejszych.",
       "estimateBuilds_few": "To wystarczy jeszcze na mniej więcej {{count}} kompilacje podobne do dzisiejszych.",
@@ -5608,9 +5608,9 @@
       "urge": "Przejdź na wyższy plan teraz, żeby Twoja praca nie stanęła w połowie.",
       "urgeProject": "Przejdź na wyższy plan teraz, żeby praca nad „{{project}}” nie stanęła w połowie.",
       "urgeProjectModel": "Przejdź teraz na wyższy plan, żeby „{{project}}” nie zatrzymał się w połowie, i dokończ go z {{model}}.",
-      "paidTitle": "W tym miesiącu zostało tylko {{left}} kredytów",
-      "paidUrgeBoth": "Doładuj kredyty lub przejdź na {{plan}}, żeby Twoja praca nie stanęła w połowie.",
-      "paidUrgeBothProject": "Doładuj kredyty lub przejdź na {{plan}}, żeby praca nad „{{project}}” nie stanęła w połowie.",
+      "paidTitle": "Zostało tylko {{left}} kredytów w tym miesiącu",
+      "paidUrgeBoth": "Doładuj kredyty albo przejdź na {{plan}}, żeby Twoja praca nie stanęła w połowie.",
+      "paidUrgeBothProject": "Doładuj kredyty albo przejdź na {{plan}}, żeby praca nad „{{project}}” nie stanęła w połowie.",
       "paidUrgeNext": "Przejdź na {{plan}}, żeby Twoja praca nie stanęła w połowie.",
       "paidUrgeNextProject": "Przejdź na {{plan}}, żeby praca nad „{{project}}” nie stanęła w połowie.",
       "paidUrgeMore": "Dokup kredyty, żeby Twoja praca nie stanęła w połowie.",
