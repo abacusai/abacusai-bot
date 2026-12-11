@@ -31,6 +31,7 @@ import { updateDraft } from "#renderer/lib/continuity/composer-drafts";
 import { formatWhen } from "#renderer/lib/format-time";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError } from "#renderer/lib/toast";
+import { useLargeContext } from "#renderer/lib/use-account";
 import { useNow } from "#renderer/lib/use-now";
 import { Button } from "#renderer/ui/button";
 
@@ -230,6 +231,7 @@ export const ActivityTab = ({
   model: string | null;
 }) => {
   const { t, i18n } = useTranslation();
+  const largeContext = useLargeContext(model);
   const transport = useSessionsTransport();
   const collections = useCollections();
   const [allFiles, setAllFiles] = useState(false);
@@ -330,12 +332,15 @@ export const ActivityTab = ({
       data-slot="activity-tab"
       className="flex size-full min-h-0 flex-col gap-4 overflow-y-auto p-3"
     >
-      <ContextSection
-        session={session}
-        row={row}
-        model={model}
-        visible={visible}
-      />
+      {/* How full a chat is shows where it runs long (useLargeContext). */}
+      {largeContext && (
+        <ContextSection
+          session={session}
+          row={row}
+          model={model}
+          visible={visible}
+        />
+      )}
       <Section title={t("sessions.activity.environment")}>
         <Row>
           <Folder
