@@ -3849,6 +3849,7 @@
       "nothingOlder": "Pesan terbarunya disimpan apa adanya, jadi belum ada yang lebih lama untuk dipersingkat.",
       "notOpen": "Detail muncul setelah obrolan ini dibuka lagi.",
       "notMeasured": "Seberapa penuh obrolan ini akan terlihat setelah balasan berikutnya.",
+      "untilSummary": "{{left}} token lagi sampai diringkas.",
       "free": "Kosong sampai dipersingkat",
       "tokens": "{{used}} dari {{cap}} token.",
       "note": "Pesan lama diringkas saat penuh.",

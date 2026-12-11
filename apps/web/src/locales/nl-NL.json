@@ -3849,6 +3849,7 @@
       "nothingOlder": "De nieuwste berichten blijven zoals ze zijn, dus er is nog niets ouders om in te korten.",
       "notOpen": "Details verschijnen zodra deze chat weer open is.",
       "notMeasured": "Hoe vol deze chat is, zie je na het volgende antwoord.",
+      "untilSummary": "Nog {{left}} tokens tot hij wordt samengevat.",
       "free": "Vrij tot hij wordt ingekort",
       "tokens": "{{used}} van {{cap}} tokens.",
       "note": "Oudere berichten worden samengevat als hij vol is.",

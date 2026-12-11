@@ -3993,6 +3993,7 @@
       "nothingOlder": "Najnowsze wiadomości zostają bez zmian, więc nie ma jeszcze nic starszego do skrócenia.",
       "notOpen": "Szczegóły pojawią się, gdy ten czat będzie znów otwarty.",
       "notMeasured": "Zapełnienie tej rozmowy pokaże się po następnej odpowiedzi.",
+      "untilSummary": "Jeszcze {{left}} tokenów do podsumowania.",
       "free": "Wolne do skrócenia",
       "tokens": "{{used}} z {{cap}} tokenów.",
       "note": "Starsze wiadomości są podsumowywane, gdy się zapełni.",
