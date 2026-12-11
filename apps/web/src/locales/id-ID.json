@@ -3820,9 +3820,9 @@
       "invalid": "That value is not available here",
       "contextUnknown": "Belum diukur. Kirim pesan terlebih dahulu.",
       "contextPercent": "Obrolan ini {{percent}}% penuh",
-      "compact": "Shorten this chat (uses credits)",
+      "compact": "Padatkan chat ini (memakai kredit)",
       "compactArgument": "what to keep",
-      "compactDone": "Chat dipersingkat",
+      "compactDone": "Chat dipadatkan",
       "context": "How full this chat is",
       "effort": "Set how hard the model thinks",
       "effortArgument": "low, medium or high",
@@ -3859,12 +3859,12 @@
       "renameArgument": "new name",
       "diff": "See what changed",
       "addDir": "Add a folder",
-      "tooSmall": "Chat ini masih terlalu pendek untuk dipersingkat"
+      "tooSmall": "Chat ini masih terlalu pendek untuk dipadatkan"
     },
     "context": {
       "full": "Obrolan ini {{percent}} penuh",
-      "shorten": "Persingkat sekarang",
-      "nothingOlder": "Pesan terbarunya disimpan apa adanya, jadi belum ada yang lebih lama untuk dipersingkat.",
+      "shorten": "Padatkan",
+      "nothingOlder": "Pesan terbarunya disimpan apa adanya, jadi belum ada yang lebih lama untuk dipadatkan.",
       "notOpen": "Detail muncul setelah obrolan ini dibuka lagi.",
       "notMeasured": "Seberapa penuh obrolan ini akan terlihat setelah balasan berikutnya.",
       "untilSummary": "{{left}} token lagi sampai diringkas.",

@@ -3820,9 +3820,9 @@
       "invalid": "That value is not available here",
       "contextUnknown": "Not measured yet. Send a message first.",
       "contextPercent": "This chat is {{percent}}% full",
-      "compact": "Shorten this chat (uses credits)",
+      "compact": "Compact this chat (uses credits)",
       "compactArgument": "what to keep",
-      "compactDone": "Chat shortened",
+      "compactDone": "Chat compacted",
       "context": "How full this chat is",
       "effort": "Set how hard the model thinks",
       "effortArgument": "low, medium or high",
@@ -3859,12 +3859,12 @@
       "renameArgument": "new name",
       "diff": "See what changed",
       "addDir": "Add a folder",
-      "tooSmall": "This chat is too short to shorten yet"
+      "tooSmall": "This chat is too short to compact yet"
     },
     "context": {
       "full": "This chat is {{percent}} full",
-      "shorten": "Shorten now",
-      "nothingOlder": "Its latest messages are kept as they are, so there is nothing older to shorten yet.",
+      "shorten": "Compact",
+      "nothingOlder": "Its latest messages are kept as they are, so there is nothing older to compact yet.",
       "notOpen": "Details show once this chat is open again.",
       "notMeasured": "How full this chat is shows after its next reply.",
       "untilSummary": "{{left}} tokens until it's summarized.",

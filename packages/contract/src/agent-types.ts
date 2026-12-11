@@ -676,7 +676,7 @@ export type SessionActionResult =
       tokens?: number;
       cap?: number;
       parts?: ContextPart[];
-      /** `context`: whether Shorten now would cut anything. */
+      /** `context`: whether Compact would cut anything. */
       canShorten?: boolean;
       /** `effort`: the level now in force. */
       level?: string;

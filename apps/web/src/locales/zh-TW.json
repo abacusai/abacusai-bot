@@ -3820,9 +3820,9 @@
       "invalid": "這裡無法使用這個值",
       "contextUnknown": "尚未統計。請先傳送一則訊息。",
       "contextPercent": "此聊天已使用 {{percent}}%",
-      "compact": "精簡此聊天（會使用點數）",
+      "compact": "壓縮此聊天（會使用點數）",
       "compactArgument": "要保留的內容",
-      "compactDone": "聊天已精簡",
+      "compactDone": "聊天已壓縮",
       "context": "此聊天已使用多少",
       "effort": "設定模型的思考強度",
       "effortArgument": "low、medium 或 high",
@@ -3859,12 +3859,12 @@
       "renameArgument": "新名稱",
       "diff": "查看變更",
       "addDir": "新增資料夾",
-      "tooSmall": "此聊天還太短，暫時無法精簡"
+      "tooSmall": "此聊天還太短，暫時無法壓縮"
     },
     "context": {
       "full": "此聊天已使用 {{percent}}",
-      "shorten": "立即精簡",
-      "nothingOlder": "最新的訊息會原樣保留，所以還沒有更早的內容可以精簡。",
+      "shorten": "壓縮",
+      "nothingOlder": "最新的訊息會原樣保留，所以還沒有更早的內容可以壓縮。",
       "notOpen": "重新開啟此聊天後會顯示詳細資訊。",
       "notMeasured": "此對話的使用量會在下一則回覆後顯示。",
       "untilSummary": "距離自動摘要還有 {{left}} 個 token。",

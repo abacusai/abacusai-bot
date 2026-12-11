@@ -2,7 +2,7 @@
  * How full the chat is, beside the model picker, from the chat's start: an
  * empty ring that fills toward the point where the app summarises it, amber
  * past 80%. A click shows what fills it (the agent's `context` action) and
- * Shorten now (its `compact`). A chat not measured yet (new, or from before
+ * Compact (its `compact`). A chat not measured yet (new, or from before
  * the ring) shows it empty and starts no agent to measure it.
  */
 import type {
@@ -129,7 +129,7 @@ type FigureInput = {
  * How full a chat is, as the ring and the Activity tab show it: the agent's
  * one figure (its latest count after each request, summary or model change,
  * else the one the last run ended with), its label, the parts on demand, and
- * Shorten now. A chat whose runs carry no figure (made before the ring) is
+ * Compact. A chat whose runs carry no figure (made before the ring) is
  * measured once when it opens, by an agent started for that alone.
  */
 export const useContextFigure = ({ session, target, busy }: FigureInput) => {
@@ -201,7 +201,7 @@ export const useContextFigure = ({ session, target, busy }: FigureInput) => {
       ? t("chat.context.full", { percent: percentOf.format(shown / 100) })
       : t("chat.context.notMeasured");
 
-  /** Shorten now: true when the chat was summarised. */
+  /** Compact: true when the chat was summarised. */
   const shorten = async (): Promise<boolean> => {
     setShortening(true);
     const result = await transport.client.agent
@@ -252,7 +252,7 @@ export type ContextFigure = ReturnType<typeof useContextFigure>;
 
 /**
  * What fills the chat, as a breakdown (`measure`: undefined while measuring,
- * null when the agent is not running to say), with Shorten now. Shared by the
+ * null when the agent is not running to say), with Compact. Shared by the
  * ring's popover and the Activity tab.
  */
 export const ContextDetails = ({

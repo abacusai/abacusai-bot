@@ -91,15 +91,42 @@ describe("the summary a continued chat's first message carries", () => {
 describe("a hand-off, shorten or measure of a chat whose agent has stopped", () => {
   const run = (results: Array<{ ok: boolean; reason?: string }>) => {
     const started: string[] = [];
+    const host = ServiceHost.prototype as unknown as Record<string, unknown>;
     const self = {
       sendAgentAction: vi.fn(async () => results.shift()),
       startSessionAgent: vi.fn(async (id: string) => {
         started.push(id);
         return true;
       }),
+      stopUnusedAgent: vi.fn(),
+      measuresInFlight: new Map<string, number>(),
+      startedToMeasure: new Set<string>(),
+      measureAgent: host.measureAgent,
+      startOrRunAgentAction: host.startOrRunAgentAction,
     };
     return { self, started };
   };
+
+  it("an agent started only to measure is stopped again; a running one is left", async () => {
+    const stopped = run([
+      { ok: false, reason: "not-running" },
+      { ok: true, percent: 40 } as never,
+    ]);
+    await ServiceHost.prototype.runAgentAction.call(stopped.self as never, {
+      workspaceId: "w1",
+      sessionId: "s1",
+      action: "context",
+    });
+    expect(stopped.self.stopUnusedAgent).toHaveBeenCalledWith("w1", "s1");
+
+    const running = run([{ ok: true, percent: 40 } as never]);
+    await ServiceHost.prototype.runAgentAction.call(running.self as never, {
+      workspaceId: "w1",
+      sessionId: "s1",
+      action: "context",
+    });
+    expect(running.self.stopUnusedAgent).not.toHaveBeenCalled();
+  });
 
   it("starts the agent and asks again", async () => {
     const { self, started } = run([

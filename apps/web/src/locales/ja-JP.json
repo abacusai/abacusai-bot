@@ -3820,9 +3820,9 @@
       "invalid": "That value is not available here",
       "contextUnknown": "まだ計測されていません。先にメッセージを送ってください。",
       "contextPercent": "このチャットは {{percent}}% 使用中",
-      "compact": "Shorten this chat (uses credits)",
+      "compact": "このチャットを圧縮（クレジットを使用）",
       "compactArgument": "what to keep",
-      "compactDone": "チャットを短くしました",
+      "compactDone": "チャットを圧縮しました",
       "context": "How full this chat is",
       "effort": "Set how hard the model thinks",
       "effortArgument": "low, medium or high",
@@ -3859,12 +3859,12 @@
       "renameArgument": "new name",
       "diff": "See what changed",
       "addDir": "Add a folder",
-      "tooSmall": "このチャットはまだ短すぎて短くできません"
+      "tooSmall": "このチャットはまだ短すぎて圧縮できません"
     },
     "context": {
       "full": "このチャットは {{percent}} 使用中",
-      "shorten": "今すぐ短くする",
-      "nothingOlder": "最新のメッセージはそのまま残るため、まだ短くできる古い部分がありません。",
+      "shorten": "圧縮",
+      "nothingOlder": "最新のメッセージはそのまま残るため、まだ圧縮できる古い部分がありません。",
       "notOpen": "このチャットを再び開くと詳細が表示されます。",
       "notMeasured": "このチャットの使用量は、次の返信のあとに表示されます。",
       "untilSummary": "要約されるまであと {{left}} トークン。",

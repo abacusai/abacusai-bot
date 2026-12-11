@@ -81,7 +81,7 @@ const carried = (entry: Entry): boolean =>
   entry.type === "branch_summary";
 
 /**
- * Whether Shorten now would cut anything: pi's own rule (prepareCompaction,
+ * Whether Compact would cut anything: pi's own rule (prepareCompaction,
  * not exported), with no model call. The newest `keepRecentTokens` are always
  * kept, so a short chat, or one whose latest message is most of it, has
  * nothing older.
