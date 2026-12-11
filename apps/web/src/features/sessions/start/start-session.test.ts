@@ -64,6 +64,28 @@ it("accepts a managed draft once and removes only that draft when another compos
       await collection.cleanup();
   }
 });
+it("a new chat never reuses an unsent draft that continues another chat", () => {
+  const left = {
+    ...newStartDraft(),
+    workspaceId: "w",
+    continuation: {
+      sessionId: "habit-tracker",
+      summary: "Made a habit tracker.",
+    },
+  };
+  startDraftStore.setState(() => left);
+  try {
+    const next = openStartDraft();
+    expect(next).not.toBe(left.id);
+    expect(startDraftStore.state.continuation).toBeUndefined();
+    expect(
+      optimisticSession({ ...startDraftStore.state, workspaceId: "w" })
+        .continuedFrom
+    ).toBeUndefined();
+  } finally {
+    startDraftStore.setState(newStartDraft);
+  }
+});
 it("R4-T12/R4-T13 resumes an attached checkout after failure and persists model/mode", async () => {
   const fixture = new FixtureDb();
   const db = createDb(fixtureTransport(fixture));
