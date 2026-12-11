@@ -3802,9 +3802,9 @@
       "invalid": "That value is not available here",
       "contextUnknown": "Henüz ölçülmedi. Önce bir mesaj gönderin.",
       "contextPercent": "Bu sohbet %{{percent}} dolu",
-      "compact": "Shorten this chat (uses credits)",
+      "compact": "Bu sohbeti sıkıştır (kredi kullanır)",
       "compactArgument": "what to keep",
-      "compactDone": "Sohbet kısaltıldı",
+      "compactDone": "Sohbet sıkıştırıldı",
       "context": "How full this chat is",
       "effort": "Set how hard the model thinks",
       "effortArgument": "low, medium or high",
@@ -3841,12 +3841,12 @@
       "renameArgument": "new name",
       "diff": "See what changed",
       "addDir": "Add a folder",
-      "tooSmall": "Bu sohbet henüz kısaltmak için çok kısa"
+      "tooSmall": "Bu sohbet henüz sıkıştırmak için çok kısa"
     },
     "context": {
       "full": "Bu sohbet {{percent}} dolu",
-      "shorten": "Şimdi kısalt",
-      "nothingOlder": "En son mesajlar olduğu gibi tutulur, bu yüzden henüz kısaltılacak daha eski bir şey yok.",
+      "shorten": "Sıkıştır",
+      "nothingOlder": "En son mesajlar olduğu gibi tutulur, bu yüzden henüz sıkıştırılacak daha eski bir şey yok.",
       "notOpen": "Ayrıntılar bu sohbet yeniden açıldığında görünür.",
       "notMeasured": "Bu sohbetin ne kadar dolu olduğu bir sonraki yanıttan sonra görünür.",
       "untilSummary": "Özetlenmesine {{left}} token kaldı.",

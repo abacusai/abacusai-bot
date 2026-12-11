@@ -206,7 +206,7 @@ export const FUNNEL_STEPS = [
   "server_removed",
   // The ring of how full a chat is (context-ring.tsx): shown (detail: 50 or
   // 80, once per chat and band), opened (the largest part: conversation,
-  // results, summary, memory, tools or app) and Shorten now's result (ok,
+  // results, summary, memory, tools or app) and Compact's result (ok,
   // too_small, busy, not_running, invalid, failed).
   "context_ring_shown",
   "context_ring_opened",
