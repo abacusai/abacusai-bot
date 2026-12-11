@@ -3923,6 +3923,7 @@
       "dialogBody": "Nasz najmocniejszy model do trudnych zadań, w ramach {{plan}}."
     },
     "routerAfterUpgrade": {
+      "costly": "Ten czat z {{model}} zużywa około {{credits}} kredytów na wiadomość. {{router}} kosztuje znacznie mniej.",
       "stay": "Zostań przy {{model}}"
     },
     "ratingPrompt": {

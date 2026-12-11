@@ -3779,6 +3779,7 @@
       "dialogBody": "어려운 작업을 위한 가장 강력한 모델, {{plan}}에 포함되어 있습니다."
     },
     "routerAfterUpgrade": {
+      "costly": "{{model}}을(를) 쓰는 이 채팅은 메시지당 약 {{credits}} 크레딧을 사용합니다. {{router}}는 훨씬 저렴합니다.",
       "stay": "{{model}} 계속 사용"
     },
     "ratingPrompt": {

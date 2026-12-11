@@ -6,7 +6,9 @@
  * while the app's default is not one (a continuation, a welcome's first task,
  * the user's own pick). The line offers the plan's own router in a new chat
  * from a summary (cheaper-model.ts), so the credits last, or to stay. Someone
- * whose default is a top model chose it and is never asked. Answers are kept
+ * whose default is a top model chose it and is never asked. A third: any
+ * chat on a top model whose reply billed more than the plan's costly share
+ * (costlyTurn) is told, once, what a message costs there. Answers are kept
  * in memory: a restart can bring the line back under that same reply, never
  * under a later one.
  */
@@ -15,6 +17,7 @@ import {
   cheaperModelOffer,
   isTopModel,
 } from "@abacus-ai/contract/cheaper-model";
+import { costlyTurn } from "@abacus-ai/contract/credit-thresholds";
 import { resolveConfiguredModel } from "@abacus-ai/contract/models";
 import { isCleanReply } from "@abacus-ai/contract/success-pitch";
 import type { UIMessage } from "@tanstack/ai-client";
@@ -42,6 +45,8 @@ interface RouterOfferMark {
   replyId?: string;
   /** Continued or stayed: never again in this chat. */
   answered?: boolean;
+  /** The reply it showed under cost this many credits: the line says so. */
+  costly?: number;
 }
 
 /** Per chat: the upgrade's resume and the offer's answer. */
@@ -64,7 +69,7 @@ export const RouterAfterUpgradeRow = ({
   messages: readonly UIMessage[];
   active: boolean;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { session, composer } = useChatView();
   const { transport } = useAppContext();
   const { data: account } = useAccount();
@@ -82,9 +87,15 @@ export const RouterAfterUpgradeRow = ({
   const pinned = composer.model?.value ?? null;
   const firstPinned = turns.length === 1 && pinned != null;
   const tier = creditsTier(account);
+  // A reply past the plan's costly share: said once, whoever chose the model.
+  const costly =
+    own?.costly ??
+    (own?.replyId == null && costlyTurn(outcome?.credits, account)
+      ? Math.round(outcome!.credits!)
+      : undefined);
   const ready =
     own?.answered !== true &&
-    (own?.resumed === true || firstPinned) &&
+    (own?.resumed === true || firstPinned || costly != null) &&
     reply != null &&
     !active &&
     outcome?.kind === "success" &&
@@ -120,6 +131,7 @@ export const RouterAfterUpgradeRow = ({
   const defaultRow = catalog?.find((model) => model.id === defaultId);
   const asked =
     own?.resumed === true ||
+    costly != null ||
     (defaultId !== undefined &&
       (defaultRow == null || !isTopModel(defaultRow, planIds)));
   const offer =
@@ -134,8 +146,12 @@ export const RouterAfterUpgradeRow = ({
       : null;
   const showing = offer != null && reply != null ? reply.id : null;
   useEffect(() => {
-    if (showing != null) mark(session.threadId, { replyId: showing });
-  }, [session.threadId, showing]);
+    if (showing != null)
+      mark(session.threadId, {
+        replyId: showing,
+        ...(costly != null ? { costly } : {}),
+      });
+  }, [session.threadId, showing, costly]);
   useTailCardClaim(session.threadId, showing);
   if (offer == null || showing == null) return null;
 
@@ -158,6 +174,18 @@ export const RouterAfterUpgradeRow = ({
       aria-label={t("creditThreshold.switchCheaper", { model: target.label })}
       className="my-2 flex w-full max-w-[520px] flex-wrap items-center gap-1.5"
     >
+      {costly != null && (
+        <p
+          className="text-muted-foreground w-full text-sm text-pretty"
+          data-slot="router-after-upgrade-cost"
+        >
+          {t("chat.routerAfterUpgrade.costly", {
+            model: current.label,
+            credits: new Intl.NumberFormat(i18n.language).format(costly),
+            router: target.label,
+          })}
+        </p>
+      )}
       <Button
         size="sm"
         variant="outline"

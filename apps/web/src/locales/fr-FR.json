@@ -3779,6 +3779,7 @@
       "dialogBody": "Notre modèle le plus puissant pour les tâches difficiles, inclus dans {{plan}}."
     },
     "routerAfterUpgrade": {
+      "costly": "Cette discussion avec {{model}} utilise environ {{credits}} crédits par message. {{router}} coûte beaucoup moins cher.",
       "stay": "Rester sur {{model}}"
     },
     "ratingPrompt": {

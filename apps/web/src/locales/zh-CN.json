@@ -3779,6 +3779,7 @@
       "dialogBody": "我们处理难题最强的模型，包含在 {{plan}} 中。"
     },
     "routerAfterUpgrade": {
+      "costly": "这个使用 {{model}} 的聊天每条消息大约消耗 {{credits}} 积分。{{router}} 便宜得多。",
       "stay": "继续使用 {{model}}"
     },
     "ratingPrompt": {

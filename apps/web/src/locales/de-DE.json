@@ -3779,6 +3779,7 @@
       "dialogBody": "Unser stärkstes Modell für schwierige Aufgaben, enthalten in {{plan}}."
     },
     "routerAfterUpgrade": {
+      "costly": "Dieser Chat mit {{model}} verbraucht etwa {{credits}} Credits pro Nachricht. {{router}} kostet viel weniger.",
       "stay": "Bei {{model}} bleiben"
     },
     "ratingPrompt": {

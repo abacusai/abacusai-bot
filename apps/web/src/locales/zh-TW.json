@@ -3779,6 +3779,7 @@
       "dialogBody": "我們處理難題最強的模型，包含在 {{plan}} 中。"
     },
     "routerAfterUpgrade": {
+      "costly": "這個使用 {{model}} 的聊天每則訊息大約消耗 {{credits}} 點數。{{router}} 便宜得多。",
       "stay": "繼續使用 {{model}}"
     },
     "ratingPrompt": {
