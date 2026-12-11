@@ -41,6 +41,7 @@ import {
   CONTEXT_CAP_FLOOR,
   COSTLY_REQUEST_SHARE,
   contextCap,
+  hasLargeContext,
   MEMORY_CREDITS,
   reserveStarts,
   SPEND_LIMITS,
@@ -123,6 +124,16 @@ export interface SpendGovernorOptions {
   onCloseOut?: (hit: SpendLimitHit) => void;
   /** The history was summarized. */
   onCompacted?: () => void;
+  /**
+   * A request billed past COSTLY_REQUEST_SHARE of the plan in a chat that
+   * runs long (hasLargeContext), which is not summarized for it: the chat may
+   * say so. Once per user turn.
+   */
+  onCostlyRequest?: (request: {
+    tokens: number;
+    credits: number;
+    planCredits: number;
+  }) => void;
   /** The user's next turn after the summary ended: the chat takes the line back. */
   onCompactedSeen?: () => void;
   /** A model whose window holds `tokens`, for a summary the current one cannot hold, paid as `lane` pays. */
@@ -520,7 +531,7 @@ export class SpendGovernor {
   } | null = null;
   /** One request billed past the costly share: summarize before the next. */
   private compactSoon = false;
-  /** This turn's cost-triggered summary is spent: one per user turn. */
+  /** This turn's cost trigger (a summary, or onCostlyRequest) is spent: one per user turn. */
   private costCompactedThisTurn = false;
   /**
    * The session's own billed requests (context tokens, credits): whether the
@@ -669,6 +680,13 @@ export class SpendGovernor {
       !this.priceFollowsContext()
     )
       return;
+    if (
+      hasLargeContext(this.model?.id ?? "", hostCreditBalance()?.paid === true)
+    ) {
+      this.costCompactedThisTurn = true;
+      this.options.onCostlyRequest?.({ tokens, credits, planCredits: plan });
+      return;
+    }
     this.compactSoon = true;
   }
 

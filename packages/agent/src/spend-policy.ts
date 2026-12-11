@@ -76,23 +76,25 @@ export const turnsBucket = (turns: number | null): number =>
 export const BILLED_CONTEXT_CAP = 160_000;
 /** The ceiling on the large-context models. */
 export const LARGE_CONTEXT_CAP = 400_000;
-/** The models that run long (Opus, GPT), by their id's leading words. */
-const LARGE_CONTEXT_MODELS = ["claude-opus", "gpt"] as const;
-
 /**
- * A chat that runs long: a paid plan on an Opus or GPT model
- * (`claude-opus-5-5`, `abacus/gpt-5.6-terra`). The agent's ceiling and the
- * app's "how full" both read this; a small window still bounds the ceiling.
+ * The models that run long: Opus and GPT, by the id's last segment
+ * (`abacus/claude-opus-5-5`, `openai/gpt-5.6-sol`). The one definition the
+ * agent and the app read.
  */
-export const hasLargeContext = (modelId: string, paid: boolean): boolean => {
+export const isLargeContextModel = (modelId: string): boolean => {
   const name = (modelId.split("/").at(-1) ?? "").toLowerCase();
-  return (
-    paid &&
-    LARGE_CONTEXT_MODELS.some(
-      (prefix) => name === prefix || name.startsWith(`${prefix}-`)
-    )
+  return ["claude-opus", "gpt"].some(
+    (prefix) => name === prefix || name.startsWith(`${prefix}-`)
   );
 };
+
+/**
+ * A chat that runs long: a paid plan on one of those models. It gets the
+ * 400k ceiling, no early summary for a costly request, and the app's "how
+ * full"; a small window still bounds the ceiling.
+ */
+export const hasLargeContext = (modelId: string, paid: boolean): boolean =>
+  paid && isLargeContextModel(modelId);
 /** A routine's: its whole chat replays every run. */
 export const ROUTINE_CONTEXT_CAP = 80_000;
 /** The share of a model's window kept free in every lane. */
@@ -142,7 +144,10 @@ export const contextCap = ({
   return Math.max(Math.min(CONTEXT_CAP_FLOOR, window), cap);
 };
 
-/** One request that billed more than this share of the plan summarizes before the next. */
+/**
+ * One request that billed more than this share of the plan summarizes before
+ * the next, except in a chat that runs long (hasLargeContext).
+ */
 export const COSTLY_REQUEST_SHARE = 0.02;
 
 /**

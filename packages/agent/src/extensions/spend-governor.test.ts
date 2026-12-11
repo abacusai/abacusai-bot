@@ -656,6 +656,47 @@ describe("the context ceiling, by who pays", () => {
     expect(manager.getCompactionSettings().reserveTokens).toBe(940_000);
   });
 
+  it("never summarizes a paid plan's Opus chat for a costly request, and tells the chat once a turn", async () => {
+    const opus = {
+      provider: "abacus",
+      id: "claude-opus-5-5",
+      contextWindow: 1_000_000,
+    };
+    await balance(2000, 3000, 3000, true);
+    const pi = fakePi();
+    const costly: unknown[] = [];
+    const governor = new SpendGovernor({
+      kind: "attended",
+      laneOf: () => "abacus-billed",
+      onCostlyRequest: (request) => costly.push(request),
+    });
+    governor.extension(pi.api as never);
+    const manager = holder();
+    governor.governContext(manager, () => on(opus));
+    expect(manager.getCompactionSettings().reserveTokens).toBe(600_000);
+    await pi.fire("input", { text: "go", source: "interactive" });
+    await request(pi, 40_000, 20);
+    await request(pi, 100_000, 70);
+    expect(manager.getCompactionSettings().reserveTokens).toBe(600_000);
+    await request(pi, 120_000, 80);
+    expect(costly).toEqual([
+      { tokens: 100_000, credits: 70, planCredits: 3000 },
+    ]);
+    await pi.fire("input", { text: "more", source: "interactive" });
+    await request(pi, 120_000, 80);
+    expect(costly).toHaveLength(2);
+    // On a plan not paid for, the same chat summarizes as before.
+    await balance(2000, 3000, 3000);
+    const free = governed("attended");
+    const f = holder();
+    free.governor.governContext(f, () => on(opus));
+    f.getCompactionSettings();
+    await free.pi.fire("input", { text: "go", source: "interactive" });
+    await request(free.pi, 40_000, 20);
+    await request(free.pi, 100_000, 70);
+    expect(f.getCompactionSettings().reserveTokens).toBe(950_000);
+  });
+
   it("never summarizes below the floor, nor on a flat price, nor for requests not the chat's own", async () => {
     await balance(2000, 3000);
     const floor = governed("attended");
