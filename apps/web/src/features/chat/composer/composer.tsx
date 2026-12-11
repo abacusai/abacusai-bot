@@ -764,7 +764,11 @@ const VoiceModeBar = () => {
       >
         <span className="bg-primary size-2 shrink-0 animate-pulse rounded-full" />
         <span className="flex-1">
-          {t(`chat.composer.voiceMode.${voiceMode.state}`)}
+          {voiceMode.state === "starting" && voiceMode.progress != null
+            ? t("chat.composer.voiceMode.downloading", {
+                percent: voiceMode.progress,
+              })
+            : t(`chat.composer.voiceMode.${voiceMode.state}`)}
         </span>
         {voiceMode.state === "speaking" || voiceMode.state === "thinking" ? (
           <Button size="sm" variant="ghost" onClick={voiceMode.interrupt}>

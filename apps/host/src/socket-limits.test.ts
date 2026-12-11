@@ -237,7 +237,7 @@ it("cancels a real socket subscription and releases listeners and flow state", a
 it("denies whisper RPC before loading model bytes", async () => {
   const fetchFile = vi.fn();
   const { server, socket } = await setup({
-    whisperModelService: { fetchFile },
+    voiceModelService: { fetchFile },
   });
   const client: any = createORPCClient(
     new RPCLink({ websocket: socket as never })

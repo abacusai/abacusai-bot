@@ -732,7 +732,7 @@ import { TurnStoppedError } from "./services/session/turn-stopped";
 import { StatusBoard } from "./services/status/status-board";
 import { VaultClient } from "./services/vault/vault-client";
 import { Vault } from "./services/vault/vault-tools";
-import { WhisperModelService } from "./services/voice/whisper-model-service";
+import { VoiceModelService } from "./services/voice/voice-model-service";
 import { CheckoutService } from "./services/workspace/checkout-service";
 import {
   FileSearchService,
@@ -1933,7 +1933,7 @@ export class ServiceHost {
     };
   }
   private readonly deviceService = new DeviceService();
-  readonly whisperModelService = new WhisperModelService({
+  readonly voiceModelService = new VoiceModelService({
     emitEvent: (event) => this.emitEvent(event),
   });
   private readonly deviceMirrorService = new DeviceMirrorService(

@@ -4,7 +4,7 @@ import * as v from "valibot";
 import {
   type DictationLanguage,
   WHISPER_MODEL_IDS,
-  type WhisperDownloadProgress,
+  type VoiceDownloadProgress,
   type WhisperFileResult,
 } from "../voice";
 import { mutation, query, subscription } from "./base";
@@ -27,7 +27,7 @@ export const voice = {
       .output(type<boolean>()),
     progress: subscription
       .input(NoInput)
-      .output(eventIterator(type<WhisperDownloadProgress>())),
+      .output(eventIterator(type<VoiceDownloadProgress>())),
   },
   /** The user's language, which breaks a tie in the spoken language. */
   language: query.input(NoInput).output(type<DictationLanguage>()),

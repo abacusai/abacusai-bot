@@ -3358,14 +3358,15 @@
       "offline": "Type now. It sends as soon as you are back online",
       "voiceMode": {
         "start": "Talk with voice",
-        "stop": "End voice",
+        "stop": "End voice (stops the reply)",
         "starting": "Getting voice ready…",
         "listening": "Listening — just talk",
         "hearing": "Hearing you…",
         "thinking": "Thinking…",
         "speaking": "Speaking — talk to cut in",
         "interrupt": "Stop",
-        "notSent": "Couldn't send what you said. Try again, or type it."
+        "notSent": "Couldn't send what you said. Try again, or type it.",
+        "downloading": "Getting voice ready… {{percent}}%"
       }
     },
     "day": {

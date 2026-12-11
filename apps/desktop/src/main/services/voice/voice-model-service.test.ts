@@ -14,7 +14,7 @@ import {
 } from "@abacus-ai/contract/voice";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { modelFileFor, WhisperModelService } from "./whisper-model-service";
+import { modelFileFor, VoiceModelService } from "./voice-model-service";
 
 const REPO = "https://huggingface.co/onnx-community/whisper-base/resolve/main/";
 const SMALL_REPO =
@@ -26,8 +26,8 @@ let requests: string[];
 
 const service = (
   respond: (url: string) => Response | Promise<Response>
-): WhisperModelService =>
-  new WhisperModelService({
+): VoiceModelService =>
+  new VoiceModelService({
     emitEvent: (event) => events.push(event),
     modelsDir: dir,
     fetch: async (input) => {
@@ -113,10 +113,12 @@ describe("downloading", () => {
     expect(new Uint8Array(second.data!)).toEqual(bytes);
     expect(requests).toHaveLength(1);
     expect(
-      fs.readFileSync(path.join(dir, WHISPER_BASE_MODEL_ID, "config.json"))
+      fs.readFileSync(
+        path.join(dir, "whisper", WHISPER_BASE_MODEL_ID, "config.json")
+      )
     ).toEqual(Buffer.from(bytes));
     const progress = events.flatMap((event) =>
-      event.type === "whisper-download-progress" ? [event.progress] : []
+      event.type === "voice-download-progress" ? [event.progress] : []
     );
     expect(progress[0]).toMatchObject({
       model: WHISPER_BASE_MODEL_ID,
@@ -149,7 +151,12 @@ describe("downloading", () => {
     expect(result.status).toBe(404);
     expect(
       fs.existsSync(
-        path.join(dir, WHISPER_BASE_MODEL_ID, "processor_config.json")
+        path.join(
+          dir,
+          "whisper",
+          WHISPER_BASE_MODEL_ID,
+          "processor_config.json"
+        )
       )
     ).toBe(false);
   });
@@ -163,7 +170,7 @@ describe("downloading", () => {
     // The renderer's download notice learns this file failed.
     expect(
       events.flatMap((event) =>
-        event.type === "whisper-download-progress" ? [event.progress] : []
+        event.type === "voice-download-progress" ? [event.progress] : []
       )
     ).toEqual([
       expect.objectContaining({
@@ -192,7 +199,7 @@ describe("downloading", () => {
       WHISPER_MODEL_FILES.map((file) => `${SMALL_REPO}${file}`).sort()
     );
     const progress = events.flatMap((event) =>
-      event.type === "whisper-download-progress" ? [event.progress] : []
+      event.type === "voice-download-progress" ? [event.progress] : []
     );
     // No file says ready before the set is complete; the last one does.
     expect(progress.find((entry) => entry.modelReady && !entry.done)).toBe(

@@ -11,7 +11,7 @@ import { expect, it, vi } from "vitest";
 
 import { ConnectorFlowService } from "#main/services/connectors/connector-flow-service";
 import { HostedMcpConnect } from "#main/services/mcp/hosted-mcp-connect";
-import { WhisperModelService } from "#main/services/voice/whisper-model-service";
+import { VoiceModelService } from "#main/services/voice/voice-model-service";
 
 import { createNodeAppOperations } from "./app-operations";
 import { createHostHttpServer } from "./http";
@@ -36,7 +36,7 @@ it("health reveals only readiness; uploads authenticate and save raw and multipa
   const fetchModel = vi.fn(
     async () => new Response(new Uint8Array(2 * 1024 * 1024))
   );
-  const whisper = new WhisperModelService({
+  const whisper = new VoiceModelService({
     modelsDir: join(home, "models"),
     emitEvent: () => {},
     fetch: fetchModel,

@@ -3,7 +3,7 @@
  * worker's file requests through main, and turns its messages into promises.
  * The worker loads its one model at once; `ready` settles when it has.
  */
-import { fetchWhisperModel } from "./whisper";
+import { fetchVoiceModel } from "./whisper";
 
 type Done = { text?: string; audio?: Float32Array; rate?: number };
 
@@ -42,7 +42,7 @@ export const startModelWorker = (
       | ({ type: "done"; id: number } & Done)
       | { type: "failed"; id: number; error: string };
     if (message.type === "fetch") {
-      void fetchWhisperModel(message.url)
+      void fetchVoiceModel(message.url)
         .then(async (response) => ({
           status: response.status,
           data: response.ok ? await response.arrayBuffer() : null,

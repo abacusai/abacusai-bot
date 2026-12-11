@@ -11,7 +11,7 @@ import {
 import ortWasmUrl from "ort-dist/ort-wasm-simd-threaded.asyncify.wasm?url";
 
 import { FRAME_SAMPLES } from "./turn-taking";
-import { fetchWhisperModel } from "./whisper";
+import { fetchVoiceModel } from "./whisper";
 
 type Ort = typeof import("onnxruntime-web/webgpu");
 
@@ -36,7 +36,7 @@ const loadSession = () => {
     ort.env.wasm.wasmPaths = { wasm: ortWasmUrl };
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.proxy = false;
-    const response = await fetchWhisperModel(
+    const response = await fetchVoiceModel(
       `${WHISPER_REMOTE_HOST}${SILERO_VAD_MODEL_ID}/resolve/main/${SILERO_VAD_FILE}`
     );
     if (!response.ok) throw new Error(`VAD model: HTTP ${response.status}`);

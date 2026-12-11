@@ -26,13 +26,21 @@ export const SILERO_VAD_FILE = "onnx/model.onnx";
 export const MOONSHINE_MODEL_ID = "onnx-community/moonshine-base-ONNX";
 /** Voice mode's in-app English voice (MMS VITS). */
 export const SPEECH_VOICE_MODEL_ID = "Xenova/mms-tts-eng";
-/** Every repo the renderer may fetch voice files from, through main. */
-export const VOICE_MODEL_IDS = [
-  ...WHISPER_MODEL_IDS,
+/** Voice mode's models: the turn detector, speech to text, the voice. */
+export const VOICE_MODE_MODEL_IDS = [
   SILERO_VAD_MODEL_ID,
   MOONSHINE_MODEL_ID,
   SPEECH_VOICE_MODEL_ID,
 ] as const;
+/** Every repo the renderer may fetch voice files from, through main. */
+export const VOICE_MODEL_IDS = [
+  ...WHISPER_MODEL_IDS,
+  ...VOICE_MODE_MODEL_IDS,
+] as const;
+export type VoiceModelId = (typeof VOICE_MODEL_IDS)[number];
+
+export const isWhisperModel = (model: string): model is WhisperModelId =>
+  (WHISPER_MODEL_IDS as readonly string[]).includes(model);
 /** The files the transcriber loads (q8); a model is ready when all are on disk. */
 export const WHISPER_MODEL_FILES = [
   "config.json",
@@ -60,8 +68,9 @@ export interface WhisperFileResult {
   error?: string;
 }
 
-export interface WhisperDownloadProgress {
-  model: WhisperModelId;
+/** A voice model file's download, as main fetches it. */
+export interface VoiceDownloadProgress {
+  model: VoiceModelId;
   /** Path inside the model repo, e.g. `onnx/encoder_model_quantized.onnx`. */
   file: string;
   loadedBytes: number;

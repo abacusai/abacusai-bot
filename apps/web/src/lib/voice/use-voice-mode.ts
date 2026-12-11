@@ -1,4 +1,5 @@
 import {
+  isWhisperModel,
   MOONSHINE_MODEL_ID,
   SPEECH_VOICE_MODEL_ID,
 } from "@abacus-ai/contract/voice";
@@ -31,11 +32,13 @@ import {
  */
 import { useEffect, useRef, useState } from "react";
 
+import { followNotices } from "#renderer/data/queries/notices";
 import type { Transport } from "#renderer/data/transport";
 import { cardQuestions } from "#renderer/features/chat/kit/permissions/decisions";
 import type { ThreadSession } from "#renderer/features/chat/runtime/session";
 import { pendingQuestion } from "#renderer/features/chat/store/selectors";
 
+import { voiceModeDownloadPercent } from "./download-status";
 import { startMicFrames, type MicFrames } from "./mic-frames";
 import { startModelWorker, type ModelWorker } from "./model-client";
 import { VOICE_ERROR_KEYS, type VoiceError } from "./operation";
@@ -130,6 +133,8 @@ class VoiceLoop {
       send: () => (text: string) => Promise<VoiceSent>;
       state: (state: VoiceModeState) => void;
       error: (error: VoiceModeError | null) => void;
+      /** How far its first-time model downloads are, or null. */
+      progress: (percent: number | null) => void;
     }
   ) {
     // On the click: the reply's sound plays without another gesture.
@@ -144,9 +149,35 @@ class VoiceLoop {
     if (this.alive) this.deps.state(state);
   }
 
+  /** Voice mode's model downloads, followed until it is ready. */
+  #downloads = new AbortController();
+
+  #followDownloads(): void {
+    const files = new Map<
+      string,
+      { loaded: number; total: number; done: boolean }
+    >();
+    void followNotices(
+      this.transport,
+      ({ signal }) =>
+        this.transport.client.voice.whisper.progress({}, { signal }),
+      (event) => {
+        if (isWhisperModel(event.model)) return;
+        files.set(`${event.model}/${event.file}`, {
+          loaded: event.loadedBytes,
+          total: event.totalBytes,
+          done: event.done,
+        });
+        this.deps.progress(voiceModeDownloadPercent(files));
+      },
+      this.#downloads.signal
+    ).catch(() => undefined);
+  }
+
   async start(): Promise<void> {
     configureVoice(this.transport);
     this.#set("starting");
+    this.#followDownloads();
     try {
       const voice = await chooseVoice();
       if (!this.alive) return;
@@ -173,6 +204,8 @@ class VoiceLoop {
       this.#mic = mic;
       await Promise.all([this.#listener.ready, this.#speaker?.ready]);
       if (!this.alive) return;
+      this.#downloads.abort();
+      this.deps.progress(null);
       this.#log(`ready (voice ${voice})`);
     } catch (thrown) {
       console.warn("[voice] could not start", thrown);
@@ -194,6 +227,8 @@ class VoiceLoop {
   stop(): void {
     if (!this.alive) return;
     this.alive = false;
+    this.#downloads.abort();
+    this.deps.progress(null);
     this.#mic?.stop();
     this.#turn?.speaker.stop();
     if (this.#turn?.runId != null) this.#cancel(this.#turn.runId);
@@ -491,6 +526,7 @@ export const useVoiceMode = ({
 }) => {
   const [state, setState] = useState<VoiceModeState>("off");
   const [error, setError] = useState<VoiceModeError | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const loop = useRef<VoiceLoop | null>(null);
   // The composer's latest send: it reads its current state.
   const sendRef = useRef(send);
@@ -515,6 +551,7 @@ export const useVoiceMode = ({
         if (value === "off" && loop.current === next) loop.current = null;
       },
       error: setError,
+      progress: setProgress,
     });
     loop.current = next;
     void next.start();
@@ -525,6 +562,8 @@ export const useVoiceMode = ({
     available: transport != null,
     state,
     error,
+    /** First-time model downloads while it starts: how far, or null. */
+    progress,
     start,
     stop,
     /** The Stop button: the same as talking over the reply. */

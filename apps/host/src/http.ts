@@ -9,7 +9,7 @@ import { CONTRACT_VERSION } from "@abacus-ai/contract/contract";
 
 import type { AppOperations } from "#main/rpc/deps";
 import type { HostedMcpConnect } from "#main/services/mcp/hosted-mcp-connect";
-import type { WhisperModelService } from "#main/services/voice/whisper-model-service";
+import type { VoiceModelService } from "#main/services/voice/voice-model-service";
 import { openHostFile } from "#main/services/workspace/host-path";
 
 import { authenticate, mcpProofFailure, type HostIdentity } from "./auth";
@@ -28,7 +28,7 @@ export const createHostHttpServer = (
   app: AppOperations,
   lease: HostLease,
   uploadFolder: (workspaceId: string, sessionId: string) => string | null,
-  whisper: Pick<WhisperModelService, "prepareFile">,
+  whisper: Pick<VoiceModelService, "prepareFile">,
   mcp: Pick<HostedMcpConnect, "route"> | null = null,
   now: () => number = Date.now
 ) =>
