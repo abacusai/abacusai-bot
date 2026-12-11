@@ -142,9 +142,12 @@ export interface AppOperations {
     error?: string;
   }>;
   /** A card picture (services/artifact-apps/thumbnails.ts); null for no page to draw. */
-  artifactThumbnail(args: HostFileArgs): Promise<{
+  artifactThumbnail(
+    args: HostFileArgs,
+    signal?: AbortSignal
+  ): Promise<{
     success: boolean;
-    dataUrl?: string | null;
+    url?: string | null;
     error?: string;
   }>;
   /** What each file's page calls itself (thumbnails.ts), in order. */

@@ -159,12 +159,11 @@ export const files = {
     .input(HostFileInput)
     .output(type<{ dataUrl: string; mimeType: string; sizeBytes: number }>()),
   /**
-   * A card picture of an artifact: a web page, or a document or deck the app
-   * printed (from its kept source). `null` for a kind with no page to draw.
+   * A card picture of an artifact (a web page, an image, or a document or
+   * deck the app printed, from its kept source), as a URL the page shows
+   * (`abacus-picture://`). `null` for a kind with no page to draw.
    */
-  thumbnail: query
-    .input(HostFileInput)
-    .output(type<{ dataUrl: string | null }>()),
+  thumbnail: query.input(HostFileInput).output(type<{ url: string | null }>()),
   /**
    * What each file's page calls itself (its title, else its first heading),
    * in order; null for one with no page or no name. One call per page of

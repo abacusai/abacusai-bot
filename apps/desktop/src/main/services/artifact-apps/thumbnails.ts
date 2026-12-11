@@ -1,17 +1,19 @@
 /**
  * A picture of an artifact for its card on the Artifacts page: a web page
- * drawn as it opens, and a document or deck the app printed drawn from the
- * HTML it keeps beside the file (page 1, slide 1). Drawn one at a time in a
- * hidden, sealed window, kept under the app's home by path, time and size,
- * so a card that comes back on screen costs nothing.
+ * drawn as it opens, a document or deck the app printed drawn from the HTML
+ * it keeps beside the file (page 1, slide 1), and an image scaled down to the
+ * card. Drawn one at a time in a hidden, sealed window, newest ask first (a
+ * card scrolled past is dropped), kept under the app's home by path, time
+ * and size, and served to the page by URL (PICTURE_SCHEME), so a card that
+ * comes back on screen costs nothing.
  */
 import crypto from "node:crypto";
 import { realpathSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { BrowserWindow, session, type Session } from "electron";
+import { BrowserWindow, net, protocol, session, type Session } from "electron";
 
 import { abacusBotHome } from "../../paths";
 import { isInsideRoot } from "../browser/local-preview-file";
@@ -37,6 +39,22 @@ const JPEG_QUALITY = 82;
 export const thumbnailDir = (): string =>
   path.join(abacusBotHome(), "cache", "thumbnails");
 
+/** Card pictures reach the page by URL, never as data in a reply. */
+export const PICTURE_SCHEME = "abacus-picture";
+const PICTURE_NAME = /^\/([0-9a-f]{40})\.jpg$/;
+const pictureUrl = (key: string): string =>
+  `${PICTURE_SCHEME}://card/${key}.jpg`;
+
+/** Serves the kept pictures by name; nothing else. Call after ready. */
+export const handlePictureScheme = (): void => {
+  protocol.handle(PICTURE_SCHEME, (request) => {
+    const name = PICTURE_NAME.exec(new URL(request.url).pathname)?.[0];
+    return name == null
+      ? new Response("Not found", { status: 404 })
+      : net.fetch(pathToFileURL(path.join(thumbnailDir(), name)).href);
+  });
+};
+
 /** A changed file is a new picture: the key is its path, time and size. */
 export const thumbnailKey = (
   realFile: string,
@@ -56,16 +74,21 @@ const exists = (file: string): Promise<boolean> =>
     .catch(() => false);
 
 /**
- * The page to draw and its window size: a web page itself; a PDF, Word file
- * or deck the app made, from its kept source (<name>-source/<name>.print.html
+ * The page to draw and its window size: a web page or an image itself; a
+ * PDF, Word file or deck the app made, from its kept source (<name>-source/<name>.print.html
  * or .html, or <name>-deck/deck.html). Anything else has no picture.
  */
-export const pageToDraw = async (
-  realFile: string
-): Promise<{ page: string; width: number; height: number } | null> => {
+type Target = { page: string; width: number; height: number; image?: true };
+
+/** Images a window shows; drawn at the card's 16:10, covering it. */
+const IMAGE = /^\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/;
+
+export const pageToDraw = async (realFile: string): Promise<Target | null> => {
   const ext = path.extname(realFile).toLowerCase();
   if (ext === ".html" || ext === ".htm")
     return { page: realFile, width: 1280, height: 800 };
+  if (IMAGE.test(ext))
+    return { page: realFile, width: 800, height: 500, image: true };
   if (ext !== ".pdf" && ext !== ".pptx" && ext !== ".docx") return null;
   const dir = path.dirname(realFile);
   const base = path.basename(realFile, path.extname(realFile));
@@ -199,11 +222,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 type Drawn = Buffer | "blank" | null;
 
-const draw = async (target: {
-  page: string;
-  width: number;
-  height: number;
-}): Promise<Drawn> => {
+/** An image's own page: the image covering the window, as a card shows it. */
+const COVER =
+  "(() => { const img = document.querySelector('img'); if (!img) return;" +
+  " document.body.style.margin = '0'; img.style.cssText =" +
+  " 'width:100vw;height:100vh;object-fit:cover;object-position:top'; })()";
+
+const draw = async (target: Target): Promise<Drawn> => {
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
@@ -240,6 +265,8 @@ const draw = async (target: {
       sleep(LOAD_MS).then(() => false),
     ]);
     if (!loaded) return null;
+    if (target.image)
+      await contents.executeJavaScript(COVER).catch(() => undefined);
     // Fonts and a first paint; a page that never settles is drawn as it is.
     await Promise.race([
       contents
@@ -285,23 +312,100 @@ const prune = async (dir: string): Promise<void> => {
     await fs.rm(path.join(dir, name), { force: true });
 };
 
+/** A picture asked for: drawn once, for as long as a card still wants it. */
+type Job = {
+  wanted: number;
+  started: boolean;
+  start: () => void;
+  drop: () => void;
+  result: Promise<string | null>;
+};
+const jobs = new Map<string, Job>();
+/** Not started yet; the last is the newest ask, drawn first. */
+const waiting: Job[] = [];
+let drawing = false;
+
 /** Pictures are drawn one at a time: a page of cards must not open twenty windows. */
-let queue: Promise<unknown> = Promise.resolve();
-const inFlight = new Map<string, Promise<string | null>>();
+const pump = async (): Promise<void> => {
+  if (drawing) return;
+  drawing = true;
+  try {
+    for (let job = waiting.pop(); job != null; job = waiting.pop()) {
+      job.started = true;
+      job.start();
+      await job.result.catch(() => undefined);
+    }
+  } finally {
+    drawing = false;
+  }
+};
 
 /**
- * The picture for a file as a data URL, or null when it has none (a kind
- * with no page to draw, or a page that drew nothing).
+ * Runs `make` in its turn: the newest ask first, and never once every card
+ * that asked has gone (scrolled past, its page closed).
+ */
+export const inTurn = (
+  key: string,
+  make: () => Promise<string | null>,
+  signal?: AbortSignal
+): Promise<string | null> => {
+  let job = jobs.get(key);
+  if (job == null) {
+    let start = () => {};
+    let drop = () => {};
+    const go = new Promise<boolean>((resolve) => {
+      start = () => resolve(true);
+      drop = () => resolve(false);
+    });
+    const created: Job = {
+      wanted: 0,
+      started: false,
+      start,
+      drop,
+      result: go
+        .then((yes) => (yes ? make() : null))
+        .finally(() => jobs.delete(key)),
+    };
+    jobs.set(key, created);
+    job = created;
+  }
+  const mine = job;
+  if (!mine.started) {
+    const at = waiting.indexOf(mine);
+    if (at >= 0) waiting.splice(at, 1);
+    waiting.push(mine);
+  }
+  mine.wanted += 1;
+  signal?.addEventListener(
+    "abort",
+    () => {
+      mine.wanted -= 1;
+      if (mine.started || mine.wanted > 0) return;
+      const at = waiting.indexOf(mine);
+      if (at >= 0) waiting.splice(at, 1);
+      mine.drop();
+    },
+    { once: true }
+  );
+  void pump();
+  return mine.result;
+};
+
+/**
+ * The picture for a file, as a URL the page can show, or null when it has
+ * none (a kind with no page to draw, a page that drew nothing, or a card that
+ * stopped asking).
  */
 export const artifactThumbnail = async (
   filePath: string,
-  hostRoot: string
-): Promise<{ dataUrl: string | null }> => {
+  hostRoot: string,
+  signal?: AbortSignal
+): Promise<{ url: string | null }> => {
   const file = await openHostFile(filePath, hostRoot);
   if (file.ok === false) throw new Error(file.error);
   const target = await pageToDraw(file.realFile);
-  if (target == null) return { dataUrl: null };
-  return { dataUrl: await picture(file.realFile, file.stat, target) };
+  if (target == null) return { url: null };
+  return { url: await picture(file.realFile, file.stat, target, signal) };
 };
 
 /** Titles read, by the page drawn and its time and size. */
@@ -313,7 +417,8 @@ const titleOf = async (filePath: string, hostRoot: string) => {
   const file = await openHostFile(filePath, hostRoot);
   if (file.ok === false) return null;
   const target = await pageToDraw(file.realFile);
-  if (target == null) return null;
+  // An image names nothing; its bytes are not read for a title.
+  if (target == null || target.image) return null;
   const source =
     target.page === file.realFile
       ? file.stat
@@ -350,7 +455,8 @@ export const artifactTitles = async (
 const picture = async (
   realFile: string,
   stat: { mtimeMs: number; size: number },
-  target: { page: string; width: number; height: number }
+  target: Target,
+  signal?: AbortSignal
 ): Promise<string | null> => {
   // The source can change without the file (a "Try another look"): both count.
   const sourceStat =
@@ -363,31 +469,28 @@ const picture = async (
   const dir = thumbnailDir();
   const cached = path.join(dir, `${key}.jpg`);
   const blank = path.join(dir, `${key}.none`);
-  const hit = await fs.readFile(cached).catch(() => null);
-  if (hit != null) {
+  if (await exists(cached)) {
     // Used again: kept over pictures nobody looks at (prune drops the oldest).
     const now = new Date();
     void fs.utimes(cached, now, now).catch(() => undefined);
-    return `data:image/jpeg;base64,${hit.toString("base64")}`;
+    return pictureUrl(key);
   }
   // A page that drew nothing is not drawn again until it changes.
   if (await exists(blank)) return null;
-  const running = inFlight.get(key);
-  if (running != null) return running;
-  const job = (async () => {
-    const turn = queue.then(() => draw(target));
-    queue = turn.catch(() => undefined);
-    const jpeg = await turn;
-    if (jpeg == null) return null;
-    await fs.mkdir(dir, { recursive: true });
-    if (jpeg === "blank") {
-      await fs.writeFile(blank, "").catch(() => undefined);
-      return null;
-    }
-    await fs.writeFile(cached, jpeg);
-    void prune(dir);
-    return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
-  })().finally(() => inFlight.delete(key));
-  inFlight.set(key, job);
-  return job;
+  return inTurn(
+    key,
+    async () => {
+      const jpeg = await draw(target);
+      if (jpeg == null) return null;
+      await fs.mkdir(dir, { recursive: true });
+      if (jpeg === "blank") {
+        await fs.writeFile(blank, "").catch(() => undefined);
+        return null;
+      }
+      await fs.writeFile(cached, jpeg);
+      void prune(dir);
+      return pictureUrl(key);
+    },
+    signal
+  );
 };

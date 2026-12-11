@@ -4,7 +4,12 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("electron", () => ({ BrowserWindow: class {}, session: {} }));
+vi.mock("electron", () => ({
+  BrowserWindow: class {},
+  session: {},
+  net: {},
+  protocol: {},
+}));
 
 const { pageToDraw, thumbnailKey } = await import("./thumbnails");
 
@@ -38,6 +43,16 @@ describe("what is drawn for a card", () => {
     expect(
       await pageToDraw(path.join(dir, "tracker", "index.html"))
     ).toMatchObject({ page: path.join(dir, "tracker", "index.html") });
+  });
+
+  it("draws an image at the card's size, covering it", async () => {
+    const dir = await folder(["photo.JPG"]);
+    expect(await pageToDraw(path.join(dir, "photo.JPG"))).toEqual({
+      page: path.join(dir, "photo.JPG"),
+      width: 800,
+      height: 500,
+      image: true,
+    });
   });
 
   it("draws a printed PDF or Word file from its kept source", async () => {
@@ -109,5 +124,47 @@ describe("what a page calls itself", () => {
     expect(titleOfPage("<title>Plan &#99999999; &#x41;</title>")).toBe(
       "Plan &#99999999; A"
     );
+  });
+});
+
+const { inTurn } = await import("./thumbnails");
+describe("the order pictures are drawn in", () => {
+  it("draws the newest ask first, and never one every card stopped asking for", async () => {
+    const order: string[] = [];
+    let finishFirst = () => {};
+    const first = inTurn(
+      "k-first",
+      () =>
+        new Promise((resolve) => {
+          order.push("first");
+          finishFirst = () => resolve("first");
+        })
+    );
+    const gone = new AbortController();
+    const older = inTurn(
+      "k-older",
+      async () => {
+        order.push("older");
+        return "older";
+      },
+      gone.signal
+    );
+    const newer = inTurn("k-newer", async () => {
+      order.push("newer");
+      return "newer";
+    });
+    const kept = inTurn("k-kept", async () => {
+      order.push("kept");
+      return "kept";
+    });
+    gone.abort();
+    expect(await older).toBeNull();
+    finishFirst();
+    expect(await Promise.all([first, newer, kept])).toEqual([
+      "first",
+      "newer",
+      "kept",
+    ]);
+    expect(order).toEqual(["first", "kept", "newer"]);
   });
 });

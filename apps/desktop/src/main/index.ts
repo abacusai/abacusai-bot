@@ -1480,7 +1480,7 @@ const openLocalPath = async (filePath: string): Promise<OpenFilePathResult> => {
  */
 const appOperations: AppOperations = {
   ...nodeFileOperations,
-  async artifactThumbnail(args) {
+  async artifactThumbnail(args, signal) {
     if (!args?.filePath || !args?.hostRoot)
       return { success: false, error: "filePath and hostRoot are required" };
     try {
@@ -1488,7 +1488,7 @@ const appOperations: AppOperations = {
         await import("./services/artifact-apps/thumbnails");
       return {
         success: true,
-        ...(await artifactThumbnail(args.filePath, args.hostRoot)),
+        ...(await artifactThumbnail(args.filePath, args.hostRoot, signal)),
       };
     } catch (err) {
       return {
@@ -2212,6 +2212,11 @@ app
 
     app.setAppUserModelId("ai.abacus.bot");
     if (legacyInstall && process.platform === "linux") seedLinuxNativeFrame();
+
+    // Card pictures on the Artifacts page, by URL (thumbnails.ts).
+    void import("./services/artifact-apps/thumbnails").then((pictures) =>
+      pictures.handlePictureScheme()
+    );
 
     // Serve the renderer CSP as a response header too (see renderer-csp.ts).
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

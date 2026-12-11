@@ -30,7 +30,7 @@ const LOOK: Record<string, { Icon: ComponentType; tint: string }> = {
 const lookOf = (format: string) =>
   LOOK[format] ?? { Icon: File, tint: "oklch(0.55 0.02 260)" };
 
-/** The picture main draws for a file (files.thumbnail); null: none. */
+/** The picture main draws for a file (files.thumbnail), by URL; null: none. */
 const pictureQuery = (
   transport: ReturnType<typeof useAppContext>["transport"],
   artifact: ArtifactRow
@@ -70,9 +70,10 @@ export const ArtifactBadge = ({
 };
 
 /**
- * A card's picture (16:10): an image as it is, a page or a printed document
- * as main draws it (files.thumbnail), else its tinted glyph. Asked for only
- * once the card is near the screen.
+ * A card's picture (16:10): an image scaled down, a page or a printed
+ * document as main draws it (files.thumbnail), else its tinted glyph. Asked
+ * for only once the card is near the screen; a card scrolled past stops
+ * asking (main drops its draw).
  */
 export const ArtifactThumbnail = ({
   artifact,
@@ -87,9 +88,11 @@ export const ArtifactThumbnail = ({
   const { transport } = useAppContext();
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const isImage = artifact.kind === "image";
-  // Main says which files have a picture (a page, a printed document).
-  const drawn = IS_ELECTRON && artifact.kind === "file";
+  // On the desktop main draws every picture and says which files have one.
+  const drawn =
+    IS_ELECTRON && (artifact.kind === "file" || artifact.kind === "image");
+  // In a browser an image is read as it is.
+  const isImage = !IS_ELECTRON && artifact.kind === "image";
   useEffect(() => {
     const element = ref.current;
     if (!element || (!isImage && !drawn)) return;
@@ -123,7 +126,7 @@ export const ArtifactThumbnail = ({
     staleTime: 60_000,
     retry: false,
   });
-  const src = isImage ? image.data?.dataUrl : picture.data?.dataUrl;
+  const src = isImage ? image.data?.dataUrl : picture.data?.url;
   const { Icon, tint } = lookOf(itemFormat(artifact, twins));
   return (
     <div
