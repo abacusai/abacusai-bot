@@ -3866,10 +3866,10 @@
       "nothingOlder": "Sus mensajes más recientes se conservan tal cual, así que todavía no hay nada más antiguo que compactar.",
       "notOpen": "Los detalles aparecen cuando este chat vuelva a estar abierto.",
       "notMeasured": "Qué tan lleno está este chat se verá después de la próxima respuesta.",
-      "untilSummary": "Faltan {{left}} tokens para que se resuma.",
-      "free": "Libre hasta que se acorte",
+      "untilSummary": "Faltan {{left}} tokens para que se compacte.",
+      "free": "Libre hasta que se compacte",
       "tokens": "{{used}} de {{cap}} tokens.",
-      "note": "Los mensajes anteriores se resumen cuando se llena.",
+      "note": "Los mensajes anteriores se compactan en un resumen cuando se llena.",
       "parts": {
         "conversation": "Tu conversación",
         "results": "Archivos, páginas y resultados que leyó",

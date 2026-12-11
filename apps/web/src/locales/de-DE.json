@@ -3866,10 +3866,10 @@
       "nothingOlder": "Die neuesten Nachrichten bleiben unverändert, daher gibt es noch nichts Älteres zu komprimieren.",
       "notOpen": "Details erscheinen, sobald dieser Chat wieder offen ist.",
       "notMeasured": "Wie voll dieser Chat ist, siehst du nach der nächsten Antwort.",
-      "untilSummary": "Noch {{left}} Tokens, bis er zusammengefasst wird.",
-      "free": "Frei, bis er gekürzt wird",
+      "untilSummary": "Noch {{left}} Tokens, bis er komprimiert wird.",
+      "free": "Frei, bis er komprimiert wird",
       "tokens": "{{used}} von {{cap}} Tokens.",
-      "note": "Ältere Nachrichten werden zusammengefasst, wenn er voll ist.",
+      "note": "Ältere Nachrichten werden zu einer Zusammenfassung komprimiert, wenn er voll ist.",
       "parts": {
         "conversation": "Euer Gespräch",
         "results": "Gelesene Dateien, Seiten und Ergebnisse",

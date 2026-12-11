@@ -3866,10 +3866,10 @@
       "nothingOlder": "Ses derniers messages sont conservés tels quels, il n'y a donc encore rien de plus ancien à compacter.",
       "notOpen": "Les détails s'affichent quand cette conversation est de nouveau ouverte.",
       "notMeasured": "Le remplissage de cette conversation s’affichera après la prochaine réponse.",
-      "untilSummary": "Encore {{left}} jetons avant qu’elle soit résumée.",
-      "free": "Libre avant qu'elle soit raccourcie",
+      "untilSummary": "Encore {{left}} jetons avant qu'elle soit compactée.",
+      "free": "Libre avant qu'elle soit compactée",
       "tokens": "{{used}} sur {{cap}} tokens.",
-      "note": "Les anciens messages sont résumés quand elle est pleine.",
+      "note": "Les anciens messages sont compactés en un résumé quand elle est pleine.",
       "parts": {
         "conversation": "Votre conversation",
         "results": "Fichiers, pages et résultats lus",
