@@ -10,6 +10,7 @@ import type {
   SessionActionResult,
 } from "@abacus-ai/contract/agent-types";
 import type { FunnelStep } from "@abacus-ai/contract/funnel";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -145,8 +146,9 @@ export const ContextRing = ({
   const measure = taken?.at === opens ? taken.measure : undefined;
 
   // One figure, the agent's: its latest count (after each request, summary
-  // or model change), else the one the last run ended with. A run from before
-  // the ring has no cap: unknown until its next reply.
+  // or model change), else the one the last run ended with. A chat whose runs
+  // carry no figure (made before the ring) is measured once when it opens, by
+  // an agent started for that alone.
   const last = outcomes.findLast((outcome) => outcome.contextTokens != null);
   const after = outcomes.at(-1)?.endedAt ?? 0;
   const now = useThreadStore(session, (state) => state.agent?.context);
@@ -160,15 +162,28 @@ export const ContextRing = ({
             model: last.contextModel,
           }
         : null;
+  // Measured once per chat and model.
+  const { data: opened } = useQuery({
+    queryKey: ["context-opened", target.sessionId, target.model ?? null],
+    queryFn: async () => (await measureNow()) ?? null,
+    enabled: counted == null && outcomes.length > 0 && !busy,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+  const known =
+    counted ??
+    (opened?.tokens == null || opened.cap == null
+      ? null
+      : { tokens: opened.tokens, cap: opened.cap, model: target.model });
   // A figure is a share of its model's point: with the chat set to another
   // model since, it says nothing until that model counts the chat.
   const figure =
-    counted != null &&
-    counted.model != null &&
+    known != null &&
+    known.model != null &&
     target.model != null &&
-    counted.model !== target.model
+    known.model !== target.model
       ? null
-      : counted;
+      : known;
   const percent = figure == null ? null : (figure.tokens / figure.cap) * 100;
 
   const funnel = (step: FunnelStep, detail: string) =>
