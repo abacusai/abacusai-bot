@@ -108,7 +108,8 @@ let drawRoot: string | null = null;
 /**
  * What a page being drawn may load: files in its own folder (never another
  * folder, nor a network share by file://host/...), inline data, and a few
- * font and library hosts.
+ * font and library hosts (the deck templates take their charts from
+ * jsdelivr).
  */
 export const drawRequestAllowed = (
   root: string | null,
@@ -116,7 +117,7 @@ export const drawRequestAllowed = (
 ): boolean => {
   if (/^(data|blob):/.test(url)) return true;
   if (
-    /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//.test(
+    /^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//.test(
       url
     )
   )

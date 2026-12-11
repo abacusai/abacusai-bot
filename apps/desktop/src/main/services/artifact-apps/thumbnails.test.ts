@@ -101,6 +101,14 @@ describe("what a page being drawn may load", () => {
       drawRequestAllowed(root, "file://attacker.example/share/a.png")
     ).toBe(false);
     expect(drawRequestAllowed(root, "https://example.com/x.js")).toBe(false);
+    for (const lib of [
+      "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js",
+      "https://unpkg.com/react@18.3.1/umd/react.production.min.js",
+    ])
+      expect(drawRequestAllowed(root, lib)).toBe(true);
+    expect(
+      drawRequestAllowed(root, "https://cdn.jsdelivr.net.example.com/x.js")
+    ).toBe(false);
     expect(drawRequestAllowed(null, "file:///w/tip/index.html")).toBe(false);
   });
 });
