@@ -161,14 +161,17 @@ it("turns titles, icons and cards off without fetching", async () => {
 it("opens on focus after 250ms, fetches on first focus, and closes on Escape", async () => {
   const fetch = await start();
   const link = [...intersections.keys()][0]!;
+  const focusedAt = performance.now();
   fireEvent.focus(link);
-  await new Promise((resolve) => setTimeout(resolve, 100));
   expect(document.querySelector('[data-slot="hover-card-content"]')).toBeNull();
   await waitFor(() =>
     expect(
       document.querySelector('[data-slot="hover-card-content"]')
     ).not.toBeNull()
   );
+  // Timed from the focus, not by a sleep: a loaded runner can outlast any
+  // sleep, so only "never before 250ms" is fixed. A timer never fires early.
+  expect(performance.now() - focusedAt).toBeGreaterThanOrEqual(249);
   expect(fetch).toHaveBeenCalledTimes(1);
   fireEvent.keyDown(link, { key: "Escape" });
   await waitFor(() =>
