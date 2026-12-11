@@ -2359,8 +2359,6 @@
       "context": "Contexte",
       "environment": "Environnement",
       "outputs": "Résultats",
-      "noOutputs": "Les fichiers et pages créés par cette conversation apparaissent ici.",
-      "noTasks": "Les commandes que cette conversation laisse tourner apparaissent ici.",
       "showDetails": "Voir le détail",
       "showAll": "Tout afficher ({{n}})"
     }

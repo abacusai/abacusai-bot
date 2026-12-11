@@ -2359,8 +2359,6 @@
       "context": "Context",
       "environment": "Omgeving",
       "outputs": "Resultaten",
-      "noOutputs": "Bestanden en pagina's die deze chat maakt, verschijnen hier.",
-      "noTasks": "Opdrachten die deze chat laat draaien, verschijnen hier.",
       "showDetails": "Details tonen",
       "showAll": "Alles tonen ({{n}})"
     }

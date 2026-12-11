@@ -2359,8 +2359,6 @@
       "context": "上下文",
       "environment": "环境",
       "outputs": "产出",
-      "noOutputs": "此对话创建的文件和页面会显示在这里。",
-      "noTasks": "此对话保持运行的命令会显示在这里。",
       "showDetails": "查看详情",
       "showAll": "显示全部（{{n}}）"
     }

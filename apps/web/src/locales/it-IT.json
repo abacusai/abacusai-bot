@@ -2359,8 +2359,6 @@
       "context": "Contesto",
       "environment": "Ambiente",
       "outputs": "Risultati",
-      "noOutputs": "Qui compaiono i file e le pagine creati da questa chat.",
-      "noTasks": "Qui compaiono i comandi che questa chat lascia in esecuzione.",
       "showDetails": "Mostra dettagli",
       "showAll": "Mostra tutto ({{n}})"
     }

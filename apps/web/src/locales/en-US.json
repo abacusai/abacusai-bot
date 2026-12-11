@@ -2359,8 +2359,6 @@
       "context": "Context",
       "environment": "Environment",
       "outputs": "Outputs",
-      "noOutputs": "Files and pages this chat makes show up here.",
-      "noTasks": "Commands this chat leaves running show up here.",
       "showDetails": "Show details",
       "showAll": "Show all ({{n}})"
     }

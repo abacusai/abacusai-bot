@@ -2359,8 +2359,6 @@
       "context": "Bağlam",
       "environment": "Ortam",
       "outputs": "Çıktılar",
-      "noOutputs": "Bu sohbetin oluşturduğu dosyalar ve sayfalar burada görünür.",
-      "noTasks": "Bu sohbetin çalışır bıraktığı komutlar burada görünür.",
       "showDetails": "Ayrıntıları göster",
       "showAll": "Tümünü göster ({{n}})"
     }

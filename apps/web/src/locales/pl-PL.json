@@ -2383,8 +2383,6 @@
       "context": "Kontekst",
       "environment": "Środowisko",
       "outputs": "Wyniki",
-      "noOutputs": "Tu pojawią się pliki i strony utworzone w tej rozmowie.",
-      "noTasks": "Tu pojawią się polecenia, które ta rozmowa zostawi uruchomione.",
       "showDetails": "Pokaż szczegóły",
       "showAll": "Pokaż wszystko ({{n}})"
     }

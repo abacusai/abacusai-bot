@@ -2359,8 +2359,6 @@
       "context": "컨텍스트",
       "environment": "환경",
       "outputs": "결과물",
-      "noOutputs": "이 채팅에서 만든 파일과 페이지가 여기에 표시됩니다.",
-      "noTasks": "이 채팅이 실행 중으로 둔 명령이 여기에 표시됩니다.",
       "showDetails": "자세히 보기",
       "showAll": "모두 보기 ({{n}})"
     }

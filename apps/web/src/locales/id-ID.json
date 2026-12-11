@@ -2359,8 +2359,6 @@
       "context": "Konteks",
       "environment": "Lingkungan",
       "outputs": "Hasil",
-      "noOutputs": "File dan halaman yang dibuat obrolan ini muncul di sini.",
-      "noTasks": "Perintah yang dibiarkan berjalan oleh obrolan ini muncul di sini.",
       "showDetails": "Lihat detail",
       "showAll": "Tampilkan semua ({{n}})"
     }

@@ -384,107 +384,112 @@ export const ActivityTab = ({
           </Row>
         ) : null}
       </Section>
-      <Section title={t("sessions.activity.outputs")}>
-        {files.length === 0 ? (
-          <p className="text-muted-foreground px-2 text-[13px]">
-            {t("sessions.activity.noOutputs")}
-          </p>
-        ) : null}
-        {(allFiles ? files : files.slice(0, FILES_SHOWN)).map((file) => {
-          const Icon = file.kind === "link" ? Link : File;
-          return (
-            <Button
-              key={file.id}
-              variant="ghost"
-              className="h-auto min-h-9 justify-start gap-2 px-2 py-1.5 text-[13px] font-normal"
-              title={file.location}
-              onClick={() => {
-                funnel("activity_file_opened", "panel");
-                onOpenFile(file.location);
-              }}
-            >
-              <Icon
-                aria-hidden
-                className="text-muted-foreground size-4 shrink-0"
-              />
-              <span className="flex min-w-0 flex-1 flex-col text-start">
-                <span className="truncate">{file.title}</span>
-                <span className="text-muted-foreground truncate text-xs">
-                  {formatWhen(file.updatedAt, now, i18n.language)}
-                  {/\.html?$/i.test(file.location) ? (
-                    <KeptMark target={file.location} sessionId={row.id} />
-                  ) : null}
-                </span>
-              </span>
-            </Button>
-          );
-        })}
-        {!allFiles && files.length > FILES_SHOWN ? (
-          <Button
-            variant="link"
-            size="sm"
-            className="self-start"
-            onClick={() => setAllFiles(true)}
-          >
-            {t("sessions.activity.showAll", { n: files.length })}
-          </Button>
-        ) : null}
-      </Section>
-      <Section title={t("sessions.activity.tasks")}>
-        {tasks.length === 0 ? (
-          <p className="text-muted-foreground px-2 text-[13px]">
-            {t("sessions.activity.noTasks")}
-          </p>
-        ) : null}
-        {tasks.map((task) => {
-          const label =
-            task.kind === "serve"
-              ? t("chat.tasks.serving", { url: task.command })
-              : (task.label ?? task.command);
-          return (
-            <Row key={task.id}>
-              <span
-                aria-hidden
-                className={
-                  task.outcome == null
-                    ? "size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--chat-status-running)]"
-                    : task.outcome === "finished"
-                      ? "size-1.5 shrink-0 rounded-full bg-[var(--bots-done)]"
-                      : task.outcome === "stopped"
-                        ? "bg-muted-foreground/50 size-1.5 shrink-0 rounded-full"
-                        : "bg-destructive size-1.5 shrink-0 rounded-full"
-                }
-              />
-              <span className="flex min-w-0 flex-1 flex-col py-1.5">
-                <span className="truncate" title={task.command}>
-                  {label}
-                </span>
-                <span className="text-muted-foreground truncate text-xs">
-                  {task.outcome == null
-                    ? t("sessions.activity.running")
-                    : task.endedAt != null
-                      ? `${outcome(task.outcome)} · ${formatWhen(new Date(task.endedAt).toISOString(), now, i18n.language)}`
-                      : outcome(task.outcome)}
-                </span>
-              </span>
-              {task.outcome == null ? (
-                <Button size="sm" variant="ghost" onClick={() => stop(task.id)}>
-                  {t("chat.tasks.stop")}
-                </Button>
-              ) : canWrite &&
-                (task.outcome === "failed" || task.outcome === "timedOut") ? (
+      {/* Shown only when there is something in it. */}
+      {files.length === 0 ? null : (
+        <>
+          <Section title={t("sessions.activity.outputs")}>
+            {(allFiles ? files : files.slice(0, FILES_SHOWN)).map((file) => {
+              const Icon = file.kind === "link" ? Link : File;
+              return (
                 <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => retry(label)}
+                  key={file.id}
+                  variant="ghost"
+                  className="h-auto min-h-9 justify-start gap-2 px-2 py-1.5 text-[13px] font-normal"
+                  title={file.location}
+                  onClick={() => {
+                    funnel("activity_file_opened", "panel");
+                    onOpenFile(file.location);
+                  }}
                 >
-                  {t("sessions.activity.retry")}
+                  <Icon
+                    aria-hidden
+                    className="text-muted-foreground size-4 shrink-0"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col text-start">
+                    <span className="truncate">{file.title}</span>
+                    <span className="text-muted-foreground truncate text-xs">
+                      {formatWhen(file.updatedAt, now, i18n.language)}
+                      {/\.html?$/i.test(file.location) ? (
+                        <KeptMark target={file.location} sessionId={row.id} />
+                      ) : null}
+                    </span>
+                  </span>
                 </Button>
-              ) : null}
-            </Row>
-          );
-        })}
-      </Section>
+              );
+            })}
+            {!allFiles && files.length > FILES_SHOWN ? (
+              <Button
+                variant="link"
+                size="sm"
+                className="self-start"
+                onClick={() => setAllFiles(true)}
+              >
+                {t("sessions.activity.showAll", { n: files.length })}
+              </Button>
+            ) : null}
+          </Section>
+        </>
+      )}
+      {/* Shown only when there is something in it. */}
+      {tasks.length === 0 ? null : (
+        <>
+          <Section title={t("sessions.activity.tasks")}>
+            {tasks.map((task) => {
+              const label =
+                task.kind === "serve"
+                  ? t("chat.tasks.serving", { url: task.command })
+                  : (task.label ?? task.command);
+              return (
+                <Row key={task.id}>
+                  <span
+                    aria-hidden
+                    className={
+                      task.outcome == null
+                        ? "size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--chat-status-running)]"
+                        : task.outcome === "finished"
+                          ? "size-1.5 shrink-0 rounded-full bg-[var(--bots-done)]"
+                          : task.outcome === "stopped"
+                            ? "bg-muted-foreground/50 size-1.5 shrink-0 rounded-full"
+                            : "bg-destructive size-1.5 shrink-0 rounded-full"
+                    }
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col py-1.5">
+                    <span className="truncate" title={task.command}>
+                      {label}
+                    </span>
+                    <span className="text-muted-foreground truncate text-xs">
+                      {task.outcome == null
+                        ? t("sessions.activity.running")
+                        : task.endedAt != null
+                          ? `${outcome(task.outcome)} · ${formatWhen(new Date(task.endedAt).toISOString(), now, i18n.language)}`
+                          : outcome(task.outcome)}
+                    </span>
+                  </span>
+                  {task.outcome == null ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => stop(task.id)}
+                    >
+                      {t("chat.tasks.stop")}
+                    </Button>
+                  ) : canWrite &&
+                    (task.outcome === "failed" ||
+                      task.outcome === "timedOut") ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => retry(label)}
+                    >
+                      {t("sessions.activity.retry")}
+                    </Button>
+                  ) : null}
+                </Row>
+              );
+            })}
+          </Section>
+        </>
+      )}
     </div>
   );
 };
