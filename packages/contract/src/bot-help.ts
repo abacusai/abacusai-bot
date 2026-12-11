@@ -199,7 +199,10 @@ export const BOT_HELP_CONTROLS: readonly BotHelpControl[] = [
   },
   {
     id: "voice-mode",
-    label: { key: "chat.composer.voiceMode.start", text: "Talk with voice" },
+    label: {
+      key: "chat.composer.voiceMode.start",
+      text: "Voice chat (English)",
+    },
     states: [
       {
         key: "chat.composer.voiceMode.stop",

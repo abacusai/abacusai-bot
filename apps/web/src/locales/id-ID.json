@@ -3357,7 +3357,7 @@
       "commandFailed": "Itu tidak berhasil. Coba lagi.",
       "offline": "Ketik sekarang. Akan terkirim begitu Anda online lagi",
       "voiceMode": {
-        "start": "Bicara dengan suara",
+        "start": "Obrolan suara (English)",
         "stop": "Akhiri suara (menghentikan balasan)",
         "starting": "Menyiapkan suara…",
         "listening": "Mendengarkan — bicara saja",

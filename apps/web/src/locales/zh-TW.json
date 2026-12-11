@@ -3357,7 +3357,7 @@
       "commandFailed": "操作沒有成功，請再試一次。",
       "offline": "現在可以輸入。你重新上線後就會送出",
       "voiceMode": {
-        "start": "語音對話",
+        "start": "語音聊天（English）",
         "stop": "結束語音（會停止回覆）",
         "starting": "正在準備語音…",
         "listening": "正在聽，直接說話即可",

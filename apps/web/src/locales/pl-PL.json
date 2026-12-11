@@ -3403,7 +3403,7 @@
       "commandFailed": "Nie udało się. Spróbuj ponownie.",
       "offline": "Pisz teraz. Wyśle się, gdy tylko wrócisz online",
       "voiceMode": {
-        "start": "Rozmawiaj głosem",
+        "start": "Czat głosowy (English)",
         "stop": "Zakończ rozmowę głosową (zatrzymuje odpowiedź)",
         "starting": "Przygotowuję głos…",
         "listening": "Słucham — po prostu mów",

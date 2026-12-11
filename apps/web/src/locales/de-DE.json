@@ -3357,7 +3357,7 @@
       "commandFailed": "Das hat nicht geklappt. Versuche es erneut.",
       "offline": "Jetzt tippen. Wird gesendet, sobald du wieder online bist",
       "voiceMode": {
-        "start": "Per Sprache sprechen",
+        "start": "Sprachchat (English)",
         "stop": "Sprachmodus beenden (stoppt die Antwort)",
         "starting": "Sprache wird vorbereitet…",
         "listening": "Ich höre zu – sprich einfach",

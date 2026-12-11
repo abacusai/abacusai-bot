@@ -3357,7 +3357,7 @@
       "commandFailed": "작동하지 않았습니다. 다시 시도하세요.",
       "offline": "지금 입력하세요. 온라인이 되면 바로 전송됩니다",
       "voiceMode": {
-        "start": "음성으로 대화",
+        "start": "음성 채팅(English)",
         "stop": "음성 종료(답변도 멈춤)",
         "starting": "음성 준비 중…",
         "listening": "듣고 있어요. 말씀하세요",

@@ -3357,7 +3357,7 @@
       "commandFailed": "That didn't work. Try again.",
       "offline": "Type now. It sends as soon as you are back online",
       "voiceMode": {
-        "start": "Talk with voice",
+        "start": "Voice chat (English)",
         "stop": "End voice (stops the reply)",
         "starting": "Getting voice ready…",
         "listening": "Listening — just talk",

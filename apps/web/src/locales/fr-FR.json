@@ -3357,7 +3357,7 @@
       "commandFailed": "Cela n'a pas fonctionné. Réessayez.",
       "offline": "Écrivez maintenant. Le message s’envoie dès que vous êtes de nouveau en ligne",
       "voiceMode": {
-        "start": "Parler à voix haute",
+        "start": "Chat vocal (English)",
         "stop": "Quitter la voix (arrête la réponse)",
         "starting": "Préparation de la voix…",
         "listening": "J’écoute, parlez simplement",

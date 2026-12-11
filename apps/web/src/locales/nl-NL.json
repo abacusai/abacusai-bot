@@ -3357,7 +3357,7 @@
       "commandFailed": "Dat is niet gelukt. Probeer het opnieuw.",
       "offline": "Typ nu. Het wordt verzonden zodra je weer online bent",
       "voiceMode": {
-        "start": "Praten met spraak",
+        "start": "Spraakchat (English)",
         "stop": "Spraak beëindigen (stopt het antwoord)",
         "starting": "Spraak wordt voorbereid…",
         "listening": "Ik luister, praat gewoon",
