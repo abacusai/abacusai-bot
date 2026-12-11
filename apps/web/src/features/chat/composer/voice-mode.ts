@@ -373,9 +373,11 @@ class VoiceLoop {
         if (!this.alive || !this.#ready || this.#vad == null) return;
         const probability = await this.#vad.probability(frame);
         const turn = this.#turn;
-        // Any sound voice mode makes (a reply, a notice) is not the user.
+        // Any sound voice mode makes (a reply, a notice) is not the user;
+        // a piece still being made is silence, and speech in it is theirs.
         const sounding =
-          turn?.speaker.busy() === true || this.#notice?.busy() === true;
+          turn?.speaker.sounding() === true ||
+          this.#notice?.sounding() === true;
         for (const event of this.#turns.frame(probability, frame, sounding)) {
           if (event.type === "barge-in") continue;
           if (event.type === "speech-start") {

@@ -118,6 +118,26 @@ describe("TurnTaking", () => {
       ).toBe(true);
     }
   });
+
+  it("the user's own words never raise the bar they must clear: quiet edges and dips still cut in", () => {
+    const loud = (amplitude: number) =>
+      new Float32Array(FRAME_SAMPLES).map(
+        (_, i) => Math.sin(i / 3) * amplitude
+      );
+    const t = new TurnTaking();
+    const events: string[] = [];
+    // A second of the leak, quiet.
+    for (let i = 0; i < 32; i++)
+      events.push(...t.frame(0.99, loud(0.01), true).map((e) => e.type));
+    // The user: loud frames with a quieter one (the leak's level) every third.
+    for (let i = 0; i < 30; i++)
+      events.push(
+        ...t
+          .frame(0.99, loud(i % 3 === 2 ? 0.01 : 0.2), true)
+          .map((e) => e.type)
+      );
+    expect(events).toEqual(["barge-in", "speech-start"]);
+  });
 });
 
 describe("soundsFinished", () => {

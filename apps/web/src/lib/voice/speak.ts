@@ -60,6 +60,8 @@ export interface Speaker {
   release(): void;
   /** Sound is playing, or about to (queued). */
   busy(): boolean;
+  /** Sound is coming out now (not a piece still being made). */
+  sounding(): boolean;
   /** When the first sound of this reply started, for latency. */
   firstSoundAt(): number | null;
   /** Called each time the queue runs dry. */
@@ -86,6 +88,7 @@ export const createSpeaker = (
   let firstSound: number | null = null;
   let idle: () => void = () => undefined;
   let source: AudioBufferSourceNode | null = null;
+  let sounding = false;
 
   const playApp = async (piece: Piece, mine: number) => {
     const started = performance.now();
@@ -102,8 +105,12 @@ export const createSpeaker = (
       source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);
-      source.onended = () => resolve();
+      source.onended = () => {
+        sounding = false;
+        resolve();
+      };
       firstSound ??= performance.now();
+      sounding = true;
       source.start();
     });
   };
@@ -120,9 +127,12 @@ export const createSpeaker = (
       utterance.lang = voice?.lang ?? "en";
       utterance.onstart = () => {
         firstSound ??= performance.now();
+        sounding = true;
       };
-      utterance.onend = () => resolve();
-      utterance.onerror = () => resolve();
+      utterance.onend = utterance.onerror = () => {
+        sounding = false;
+        resolve();
+      };
       speechSynthesis.speak(utterance);
     });
 
@@ -161,6 +171,7 @@ export const createSpeaker = (
   const silence = () => {
     generation++;
     running = false;
+    sounding = false;
     try {
       source?.stop();
     } catch {
@@ -198,6 +209,7 @@ export const createSpeaker = (
       else idle();
     },
     busy: () => running || queue.length > 0,
+    sounding: () => sounding,
     firstSoundAt: () => firstSound,
     onIdle(callback) {
       idle = callback;

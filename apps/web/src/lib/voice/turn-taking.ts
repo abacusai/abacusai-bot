@@ -11,9 +11,13 @@
  *   and speech in that time continues the same turn.
  * - While the reply plays, its own voice can leak into the microphone, and
  *   the VAD hears that as speech at any level (it is speech). So a barge-in
- *   needs speech (`bargeOn` for `bargeFrames` frames) that is also
- *   `bargeMarginDb` louder than the leak, whose level is learned from the
- *   last `echoWindowFrames` frames of the reply (the 90th percentile).
+ *   needs speech (`bargeOn`) that is also `bargeMarginDb` louder than the
+ *   leak, whose level is learned from the last `echoWindowFrames` frames of
+ *   the reply (the 90th percentile). Such frames count up to `bargeFrames`;
+ *   one that falls short counts one down (a word's quiet edge does not
+ *   restart it). While the count is up, its frames are kept out of the leak's
+ *   level, so the user talking never raises the bar they must clear; if it
+ *   falls back to none, they were the leak after all and are learned.
  */
 export const FRAME_SAMPLES = 512;
 export const FRAME_MS = 32;
@@ -60,6 +64,8 @@ export class TurnTaking {
   #onset = 0;
   #quiet = 0;
   #barge = 0;
+  /** Levels held out of the leak's while a barge-in builds. */
+  #held: number[] = [];
   /** The latest pause: only its transcript may settle the turn. */
   #pauseId = 0;
   /** Loudness of the reply's recent frames that were not the user (dB). */
@@ -93,13 +99,15 @@ export class TurnTaking {
         probability >= o.bargeOn &&
         this.#echo.length >= Math.min(16, o.echoWindowFrames) &&
         level >= echo + o.bargeMarginDb;
-      this.#barge = user ? this.#barge + 1 : 0;
-      if (!user) {
-        this.#echo.push(level);
-        if (this.#echo.length > o.echoWindowFrames) this.#echo.shift();
-      }
+      if (user) this.#barge++;
+      else if (this.#barge > 0) {
+        this.#barge--;
+        this.#held.push(level);
+        if (this.#barge === 0) this.#learn(this.#held.splice(0));
+      } else this.#learn([level]);
       if (this.#barge < o.bargeFrames) return [];
       this.#barge = 0;
+      this.#held = [];
       this.#echo = [];
       const heard = this.#preroll;
       this.#reset();
@@ -108,6 +116,7 @@ export class TurnTaking {
       return [{ type: "barge-in" }, { type: "speech-start" }];
     }
     this.#barge = 0;
+    this.#held = [];
     this.#echo = [];
     if (this.#phase === "waiting") {
       this.#preroll.push(samples);
@@ -138,6 +147,13 @@ export class TurnTaking {
     return [];
   }
 
+  /** The leak's level learns these frames (the last `echoWindowFrames`). */
+  #learn(levels: readonly number[]): void {
+    this.#echo.push(...levels);
+    const over = this.#echo.length - this.options.echoWindowFrames;
+    if (over > 0) this.#echo.splice(0, over);
+  }
+
   /**
    * After pause `id`: its words read finished (end now) or not (wait
    * `extendMs` more). A pause the user has talked past since is ignored.
@@ -161,6 +177,7 @@ export class TurnTaking {
   reset(): void {
     this.#reset();
     this.#barge = 0;
+    this.#held = [];
   }
 
   #end(): TurnEvent {
