@@ -4009,10 +4009,10 @@
       "nothingOlder": "Najnowsze wiadomości zostają bez zmian, więc nie ma jeszcze nic starszego do skompaktowania.",
       "notOpen": "Szczegóły pojawią się, gdy ten czat będzie znów otwarty.",
       "notMeasured": "Zapełnienie tej rozmowy pokaże się po następnej odpowiedzi.",
-      "untilSummary": "Jeszcze {{left}} tokenów do podsumowania.",
-      "free": "Wolne do skrócenia",
+      "untilSummary": "Jeszcze {{left}} tokenów do skompaktowania.",
+      "free": "Wolne do skompaktowania",
       "tokens": "{{used}} z {{cap}} tokenów.",
-      "note": "Starsze wiadomości są podsumowywane, gdy się zapełni.",
+      "note": "Starsze wiadomości są kompaktowane w podsumowanie, gdy się zapełni.",
       "parts": {
         "conversation": "Twoja rozmowa",
         "results": "Przeczytane pliki, strony i wyniki",

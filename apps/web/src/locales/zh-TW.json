@@ -3865,10 +3865,10 @@
       "nothingOlder": "最新的訊息會原樣保留，所以還沒有更早的內容可以壓縮。",
       "notOpen": "重新開啟此聊天後會顯示詳細資訊。",
       "notMeasured": "此對話的使用量會在下一則回覆後顯示。",
-      "untilSummary": "距離自動摘要還有 {{left}} 個 token。",
-      "free": "精簡前剩餘空間",
+      "untilSummary": "距離自動壓縮還有 {{left}} 個 token。",
+      "free": "壓縮前剩餘空間",
       "tokens": "已用 {{used}} / {{cap}} 個 token。",
-      "note": "用滿時較早的訊息會整理成摘要。",
+      "note": "用滿時較早的訊息會壓縮成摘要。",
       "parts": {
         "conversation": "你們的對話",
         "results": "已讀取的檔案、網頁和結果",

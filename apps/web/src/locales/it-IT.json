@@ -3865,10 +3865,10 @@
       "nothingOlder": "I messaggi più recenti restano così come sono, quindi non c'è ancora niente di più vecchio da compattare.",
       "notOpen": "I dettagli compaiono quando questa chat è di nuovo aperta.",
       "notMeasured": "Quanto è piena questa chat si vedrà dopo la prossima risposta.",
-      "untilSummary": "Mancano {{left}} token prima che venga riassunta.",
-      "free": "Libero finché non viene accorciata",
+      "untilSummary": "Mancano {{left}} token prima che venga compattata.",
+      "free": "Libero finché non viene compattata",
       "tokens": "{{used}} di {{cap}} token.",
-      "note": "I messaggi più vecchi vengono riassunti quando è piena.",
+      "note": "I messaggi più vecchi vengono compattati in un riassunto quando è piena.",
       "parts": {
         "conversation": "La tua conversazione",
         "results": "File, pagine e risultati letti",

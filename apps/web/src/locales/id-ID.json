@@ -3865,10 +3865,10 @@
       "nothingOlder": "Pesan terbarunya disimpan apa adanya, jadi belum ada yang lebih lama untuk dipadatkan.",
       "notOpen": "Detail muncul setelah obrolan ini dibuka lagi.",
       "notMeasured": "Seberapa penuh obrolan ini akan terlihat setelah balasan berikutnya.",
-      "untilSummary": "{{left}} token lagi sampai diringkas.",
-      "free": "Kosong sampai dipersingkat",
+      "untilSummary": "{{left}} token lagi sampai dipadatkan.",
+      "free": "Kosong sampai dipadatkan",
       "tokens": "{{used}} dari {{cap}} token.",
-      "note": "Pesan lama diringkas saat penuh.",
+      "note": "Pesan lama dipadatkan menjadi ringkasan saat penuh.",
       "parts": {
         "conversation": "Percakapan Anda",
         "results": "File, halaman, dan hasil yang dibaca",
