@@ -68,7 +68,7 @@ export interface Speaker {
 
 interface Piece {
   text: string;
-  /** The in-app voice's sound, asked for when the piece is queued. */
+  /** The in-app voice's sound, asked for when the piece is next or playing. */
   sound: Promise<{ audio: Float32Array; rate: number }> | null;
 }
 
@@ -132,8 +132,12 @@ export const createSpeaker = (
     const mine = generation;
     while (queue.length > 0 && mine === generation) {
       current = queue.shift()!;
+      // The in-app voice makes the next piece's sound while this one plays;
+      // only one ahead, so a reply cut short leaves the voice nothing to finish.
+      prepare(current);
+      if (queue[0] != null) prepare(queue[0]);
       try {
-        await (current.sound != null
+        await (synth != null
           ? playApp(current, mine)
           : playSystem(current.text, mine));
       } catch (error) {
@@ -145,6 +149,12 @@ export const createSpeaker = (
     if (mine !== generation) return;
     running = false;
     idle();
+  };
+
+  const prepare = (piece: Piece) => {
+    if (synth == null || piece.sound != null) return;
+    piece.sound = synth(piece.text);
+    piece.sound.catch(() => undefined);
   };
 
   /** Whatever is sounding stops; the loop that played it ends. */
@@ -163,11 +173,9 @@ export const createSpeaker = (
     say(text) {
       // Nothing to say (a lone dash or quote): the model fails on no letters.
       if (!/[\p{L}\p{N}]/u.test(text)) return;
-      // The in-app voice makes each piece's sound as soon as it is queued,
-      // while the one before it plays.
-      const sound = synth?.(text) ?? null;
-      sound?.catch(() => undefined);
-      queue.push({ text, sound });
+      queue.push({ text, sound: null });
+      // The one after the piece playing now starts its sound at once.
+      if (running && queue.length === 1) prepare(queue[0]!);
       void run();
     },
     stop() {
