@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 import { INSTALLED_APPS_CHANGED } from "#renderer/components/file-preview/install-app-button";
 import { useCollections } from "#renderer/data/db";
 /**
- * The dock's "This chat" tab, top to bottom: how full the chat is (the
+ * The dock's "Activity" tab, top to bottom: how full the chat is (the
  * ring's figure and breakdown), where it runs (folder, model, access, this
  * computer or a container, a code chat's branch and PR), what it made (its
  * files and links, the pages kept as apps marked) and what it runs or ran

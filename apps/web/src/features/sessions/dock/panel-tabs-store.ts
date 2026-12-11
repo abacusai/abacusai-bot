@@ -37,7 +37,7 @@ export const EMPTY_TABS: PanelTabs = { tabs: [], last: null };
  */
 export const draftViewStore = new Store<"full" | "split">("split");
 /**
- * When the user last opened the "This chat" tab themselves (its tab, the +
+ * When the user last opened the "Activity" tab themselves (its tab, the +
  * menu, the toggle): the tab's next showing counts as an opening, a chat
  * switch does not. Here so the shell's toggle can mark it.
  */

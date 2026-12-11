@@ -73,7 +73,7 @@ export const SessionWorkspace = ({
   chat: ReactNode;
   incarnation: string | null;
   renderAgent: (id: string | undefined) => ReactNode;
-  /** The "This chat" tab (`ActivityTab`), which needs the chat's thread. */
+  /** The "Activity" tab (`ActivityTab`), which needs the chat's thread. */
   renderActivity: (visible: boolean) => ReactNode;
   renderSession: (id: string) => ReactNode;
   /** The chat's Markdown, for text the tabs show (a PR's description). */

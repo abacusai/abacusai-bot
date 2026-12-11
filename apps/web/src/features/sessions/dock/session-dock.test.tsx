@@ -93,7 +93,7 @@ it("a fresh panel opens on This chat, and a kind picked from + opens beside it",
     screen.queryAllByRole("tab").map((tab) => tab.getAttribute("aria-label"));
   try {
     fireEvent.click(await screen.findByTestId("panel-toggle"));
-    await waitFor(() => expect(tabs()).toEqual(["This chat"]));
+    await waitFor(() => expect(tabs()).toEqual(["Activity"]));
     fireEvent.click(screen.getByRole("button", { name: "Add tab" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Changes" }));
     await waitFor(() => expect(tabs()).toContain("Changes"));
@@ -101,7 +101,7 @@ it("a fresh panel opens on This chat, and a kind picked from + opens beside it",
       "activity",
       "changes",
     ]);
-    for (const name of ["Changes", "This chat"]) {
+    for (const name of ["Changes", "Activity"]) {
       fireEvent.keyDown(await screen.findByRole("tab", { name }), {
         key: "Delete",
       });

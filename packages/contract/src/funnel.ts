@@ -313,7 +313,7 @@ export const FUNNEL_STEPS = [
   "feature_intro_tried",
   "feature_intro_closed",
   "feature_intro_skipped",
-  // A chat's "This chat" panel tab: opened (detail: files, tasks,
+  // A chat's "Activity" panel tab: opened (detail: files, tasks,
   // files_tasks or empty), a file opened from it (panel) or from the files
   // card (card), a task action (stop or retry), and closed within 3 s of
   // opening (detail as opened).
