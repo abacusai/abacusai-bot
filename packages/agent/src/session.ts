@@ -128,6 +128,7 @@ import {
 } from "./memory/chat.js";
 import { MidRunMessages } from "./mid-run-message.js";
 import { refreshLiveModelIds } from "./model-catalog.js";
+import { modelGroup } from "./model-group.js";
 import { MODEL_PATH_RESOURCES, modelPath } from "./model-path.js";
 import {
   BUSY_RETRY_PROMPT,
@@ -3544,6 +3545,7 @@ export class AbacusBotSession {
       this.options.emit({
         type: "context_summarized",
         by: this.userCompacting ? "user" : "auto",
+        group: modelGroup(this.currentModelReference()),
       });
     }
 

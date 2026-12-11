@@ -91,8 +91,10 @@ export const FUNNEL_STEPS = [
   // Then its answer; detail: quit, cancel, or done (the work ended first).
   "quit_question_shown",
   "quit_question_answer",
-  // A chat summarized to make room; detail: user (/compact) or auto (before
-  // a send that would not fit, or the agent's own threshold).
+  // A chat summarized to make room; detail: who and the model's group
+  // (chatSummarizedDetail): user (/compact) or auto (before a send that would
+  // not fit, or the agent's own threshold), then router, opus_gpt, deepseek
+  // or other, e.g. auto_router. Never the model.
   "chat_summarized",
   // A model picked in a chat's picker, and Settings' model for new chats
   // changed; detail: the model's provider (abacus, openrouter, ...), never the model.
@@ -411,6 +413,13 @@ export const featureIntroAccountStep = (
 /** A template or connector id as a detail: "abacus-gmailuser" is gmailuser, "personal-admin" personal_admin. */
 export const funnelId = (id: string): string =>
   id.replace(/^abacus-/, "").replace(/-/g, "_");
+
+/** chat_summarized's detail: who, then the model's group when the agent says it. */
+export const chatSummarizedDetail = (event: {
+  by: string;
+  group?: string;
+}): string =>
+  funnelDetail(event.group == null ? event.by : `${event.by}_${event.group}`);
 
 export const funnelDetail = (value: unknown): string =>
   typeof value === "string"
