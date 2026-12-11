@@ -6767,6 +6767,14 @@ export class ServiceHost {
   async runAgentAction(
     request: AgentActionRequest
   ): Promise<SessionActionResult> {
+    return request.action === "context"
+      ? this.measureAgent(request)
+      : this.startOrRunAgentAction(request);
+  }
+
+  private async startOrRunAgentAction(
+    request: AgentActionRequest
+  ): Promise<SessionActionResult> {
     const result = await this.sendAgentAction(request);
     const notRunning =
       !result.ok && "reason" in result && result.reason === "not-running";
@@ -6776,13 +6784,38 @@ export class ServiceHost {
       !(await this.startSessionAgent(request.sessionId))
     )
       return result;
-    const answer = await this.sendAgentAction(request);
-    // A measure needs the agent only for its answer: one started for it
-    // stops again unless something came to use it, so looking through old
-    // chats leaves no agent behind.
     if (request.action === "context")
-      this.stopUnusedAgent(request.workspaceId, request.sessionId);
-    return answer;
+      this.startedToMeasure.add(request.sessionId);
+    return this.sendAgentAction(request);
+  }
+
+  /**
+   * A measure needs the agent only for its answer: one started for it stops
+   * once no measure of that chat is in flight (the ring's and the Activity
+   * tab's can overlap), unless something came to use it.
+   */
+  private readonly startedToMeasure = new Set<string>();
+  private readonly measuresInFlight = new Map<string, number>();
+
+  private async measureAgent(
+    request: AgentActionRequest
+  ): Promise<SessionActionResult> {
+    const { sessionId } = request;
+    this.measuresInFlight.set(
+      sessionId,
+      (this.measuresInFlight.get(sessionId) ?? 0) + 1
+    );
+    try {
+      return await this.startOrRunAgentAction(request);
+    } finally {
+      const left = (this.measuresInFlight.get(sessionId) ?? 1) - 1;
+      if (left > 0) this.measuresInFlight.set(sessionId, left);
+      else {
+        this.measuresInFlight.delete(sessionId);
+        if (this.startedToMeasure.delete(sessionId))
+          this.stopUnusedAgent(request.workspaceId, sessionId);
+      }
+    }
   }
 
   private stopUnusedAgent(workspaceId: string, sessionId: string): void {

@@ -60,8 +60,9 @@ export const runSessionAction = async (
       try {
         await session.compact(value);
       } catch (error) {
-        // pi's own wording is all that tells a short chat from a failed call.
-        if (String(error).includes("Nothing to compact"))
+        // pi's own wording is all that tells a short chat (or one just
+        // summarised) from a failed call.
+        if (/Nothing to compact|Already compacted/.test(String(error)))
           return { ok: false, reason: "too-small" };
         throw error;
       }
