@@ -282,11 +282,14 @@ export const ContextDetails = ({
     <>
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{label}</span>
-        {measured ? (
+        {/* Only when a summary would cut something; its place is kept while
+            the measure runs, so nothing jumps under the pointer. */}
+        {measured && (measure === undefined || measure?.canShorten === true) ? (
           <Button
             size="sm"
             variant="secondary"
-            disabled={busy || shortening}
+            className={measure === undefined ? "invisible" : undefined}
+            disabled={busy || shortening || measure === undefined}
             onClick={() =>
               void figure.shorten().then((done) => {
                 if (done) onShortened();

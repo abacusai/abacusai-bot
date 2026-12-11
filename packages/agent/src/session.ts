@@ -51,7 +51,7 @@ import {
   type AbacusBotConfig,
 } from "./config.js";
 import { hostConnectivity, hostIsGone } from "./connectivity.js";
-import { contextBreakdown } from "./context-breakdown.js";
+import { canShorten, contextBreakdown } from "./context-breakdown.js";
 import { setCreditRefresher } from "./credit-balance.js";
 import { creditWallActive, freeLaneChosen } from "./credit-wall.js";
 import { setCurrentMode, setUnattendedPolicy } from "./current-mode.js";
@@ -3409,6 +3409,11 @@ export class AbacusBotSession {
                 cap,
                 this.promptPersonal,
                 this.governor.chatSize(this.session)
+              ),
+              canShorten: canShorten(
+                this.session.sessionManager.getBranch(),
+                this.session.settingsManager.getCompactionSettings()
+                  .keepRecentTokens
               ),
             };
       }
