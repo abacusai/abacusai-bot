@@ -25,8 +25,10 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Spinner } from "#renderer/components/spinner";
+import { cn } from "#renderer/lib/cn";
 import { lastUserText } from "#renderer/lib/upgrade-dialog";
 import { useAppContext } from "#renderer/lib/use-app-context";
+import { wrappingLabel } from "#renderer/lib/wrapping-label";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -271,6 +273,7 @@ export const useModelSwitchGuard = (
           {newChat != null && (
             <Button
               autoFocus
+              className={cn(wrappingLabel, "min-h-7")}
               disabled={preparing}
               data-action="model-switch-new-chat"
               onClick={() => void continueThere()}
@@ -287,6 +290,7 @@ export const useModelSwitchGuard = (
           )}
           <Button
             variant="secondary"
+            className={cn(wrappingLabel, "min-h-7")}
             disabled={preparing}
             data-action="model-switch-here"
             {...(newChat == null && { autoFocus: true })}

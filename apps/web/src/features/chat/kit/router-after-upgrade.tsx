@@ -25,10 +25,12 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { turnReplyText, turnsOf } from "#renderer/lib/bot-turns/turns";
+import { cn } from "#renderer/lib/cn";
 import { creditsTier } from "#renderer/lib/credits";
 import { showError } from "#renderer/lib/toast";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
+import { wrappingLabel } from "#renderer/lib/wrapping-label";
 import { Button } from "#renderer/ui/button";
 
 import { useThreadStore } from "../store/selectors";
@@ -161,7 +163,7 @@ export const RouterAfterUpgradeRow = ({
       <Button
         size="sm"
         variant="outline"
-        className="h-auto rounded-full py-1.5 text-left whitespace-normal"
+        className={cn(wrappingLabel, "rounded-full py-1.5")}
         data-action="switch-cheaper"
         disabled={preparing}
         onClick={switchDown}
