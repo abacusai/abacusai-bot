@@ -5,6 +5,8 @@
  * shows it (the spend governor's `chatSize`), so the parts add up to it.
  */
 
+import { findCutPoint } from "@earendil-works/pi-coding-agent";
+
 import { fixedTokens } from "./extensions/spend-governor.js";
 import type { ContextPart } from "./protocol.js";
 import { messageTokens, textTokens } from "./text-tokens.js";
@@ -68,4 +70,44 @@ export const contextBreakdown = (
     .filter((part) => part.tokens > 0);
   const tokens = parts.reduce((sum, part) => sum + part.tokens, 0);
   return { percent: (tokens / cap) * 100, tokens, cap, parts };
+};
+
+type Entry = Parameters<typeof findCutPoint>[0][number];
+
+/** Entries a summary carries (pi's `sessionEntryToContextMessages`). */
+const carried = (entry: Entry): boolean =>
+  entry.type === "message" ||
+  entry.type === "custom_message" ||
+  entry.type === "branch_summary";
+
+/**
+ * Whether Shorten now would cut anything: pi's own rule (prepareCompaction,
+ * not exported), with no model call. The newest `keepRecentTokens` are always
+ * kept, so a short chat, or one whose latest message is most of it, has
+ * nothing older.
+ */
+export const canShorten = (
+  entries: readonly Entry[],
+  keepRecentTokens: number
+): boolean => {
+  if (entries.at(-1)?.type === "compaction") return false;
+  let start = 0;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]!;
+    if (entry.type !== "compaction") continue;
+    const kept = entries.findIndex((e) => e.id === entry.firstKeptEntryId);
+    start = kept >= 0 ? kept : i + 1;
+    break;
+  }
+  const cut = findCutPoint(
+    entries as Entry[],
+    start,
+    entries.length,
+    keepRecentTokens
+  );
+  const end = cut.isSplitTurn ? cut.turnStartIndex : cut.firstKeptEntryIndex;
+  return (
+    entries.slice(start, end).some(carried) ||
+    (cut.isSplitTurn && cut.turnStartIndex < cut.firstKeptEntryIndex)
+  );
 };
