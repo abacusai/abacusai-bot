@@ -41,6 +41,10 @@ import { resolveLook } from "#renderer/lib/bots/avatar";
 import { useMotionPreference } from "#renderer/lib/motion";
 import { runFinishedFeed } from "#renderer/lib/run-finished";
 import { createSoundPlayer } from "#renderer/lib/sound";
+import {
+  VOICE_ERROR_KEYS,
+  type VoiceError,
+} from "#renderer/lib/voice/operation";
 import { useDictation } from "#renderer/lib/voice/use-dictation";
 import {
   NotchContext,
@@ -122,9 +126,7 @@ export const NotchShell = ({
   });
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(document.hasFocus());
-  const [dictationError, setDictationError] = useState<
-    "microphone" | "transcription" | null
-  >(null);
+  const [dictationError, setDictationError] = useState<VoiceError | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [reaction, setReaction] = useState<{
     sessionId: string;
@@ -492,7 +494,7 @@ export const NotchShell = ({
         messageOperation.current = null;
     });
   };
-  const endCall = (text?: string, error?: "microphone" | "transcription") => {
+  const endCall = (text?: string, error?: VoiceError) => {
     setDictationError(error ?? null);
     if (text && manual?.sessionId) {
       const prior = drafts.get(manual.sessionId) ?? "";
@@ -876,13 +878,7 @@ export const ReplyView = ({
     <motion.div {...animation} className="notch-reply">
       <p className="line-clamp-3">{text}</p>
       {dictationError && (
-        <p role="alert">
-          {t(
-            dictationError === "microphone"
-              ? "workspace.voice.errors.permission-denied"
-              : "workspace.voice.errors.transcription-failed"
-          )}
-        </p>
+        <p role="alert">{t(VOICE_ERROR_KEYS[dictationError])}</p>
       )}
       <SendError error={error ? t("notch.reply.failed") : null} />
       <AnimatePresence initial={false}>
@@ -978,7 +974,7 @@ export const CallView = () => {
   const previousVoiceState = useRef(voice.state);
   useEffect(() => {
     if (voice.state === "error")
-      endCall(undefined, voice.error ?? "transcription");
+      endCall(undefined, voice.error ?? "transcription-failed");
     else if (
       voice.state === "idle" &&
       ["recording", "transcribing"].includes(previousVoiceState.current)

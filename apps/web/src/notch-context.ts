@@ -6,6 +6,7 @@ import type { Db } from "#renderer/data/db";
 import type { Transport } from "#renderer/data/transport";
 import type { ChatRuntime } from "#renderer/features/chat";
 import type { NotchPresentation } from "#renderer/features/notch";
+import type { VoiceError } from "#renderer/lib/voice/operation";
 export interface NotchRouterContext {
   transport: Transport;
   db: Db;
@@ -21,8 +22,8 @@ export interface NotchViewContext extends NotchRouterContext {
   snooze(): void;
   focused: boolean;
   message(botId: string, call?: boolean): Promise<void>;
-  endCall(text?: string, error?: "microphone" | "transcription"): void;
-  dictationError?: "microphone" | "transcription" | null;
+  endCall(text?: string, error?: VoiceError): void;
+  dictationError?: VoiceError | null;
 }
 export const NotchContext = createContext<NotchViewContext | null>(null);
 export const useNotch = (): NotchViewContext => {
