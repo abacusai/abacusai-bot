@@ -109,8 +109,6 @@ const HEADING = 44;
 const NARROW = 440;
 const CARD_MIN = { narrow: 140, wide: 200 };
 const APP_TILE_MIN = { narrow: 150, wide: 210 };
-/** An app never opened and untouched this many days folds into "Older". */
-const OLDER_APP_DAYS = 30;
 
 /** Rows in order, cut where their date section changes. */
 const bySection = <T extends { bucket: string }>(
@@ -153,9 +151,8 @@ export const ArtifactsPage = ({
   const cardWidth = (width - GAP * (columns - 1)) / columns;
   const cardHeight = Math.round((cardWidth * 10) / 16 + CARD_TEXT + GAP);
   // Kept tools and games first, as "Your apps" (by last opened, else last
-  // changed); never opened in their own window and untouched for 30 days:
-  // "Older", folded. Only on the plain page (a card may be selected): a
-  // search or filter lists all.
+  // changed). Only on the plain page (a card may be selected): a search or
+  // filter lists all.
   const [now] = useState(() => new Date());
   const grouped = !search.q && !search.show && !search.from;
   const appRows = new Map<string, ListedRow>();
@@ -169,11 +166,6 @@ export const ArtifactsPage = ({
   const yourApps = [...appRows.values()]
     .map((row) => ({ row, app: appOf(row)! }))
     .toSorted((x, y) => lastUsed(y.app) - lastUsed(x.app));
-  const isOlder = (app: KeptApp) =>
-    app.openedAt == null &&
-    now.getTime() - (Date.parse(app.updatedAt) || 0) > OLDER_APP_DAYS * DAY;
-  const recentApps = yourApps.filter((x) => !isOlder(x.app));
-  const olderApps = yourApps.filter((x) => isOlder(x.app));
   const listed = grouped
     ? filtered.filter((row) => !appRows.has(appOf(row)?.id ?? ""))
     : filtered;
@@ -626,34 +618,15 @@ export const ArtifactsPage = ({
                     <h2 className="mb-2 text-sm font-semibold">
                       {t("phase5.yourApps")}
                     </h2>
-                    {[recentApps, olderApps].map((group, older) =>
-                      group.length === 0 ? null : (
-                        <details
-                          key={older}
-                          open={!older}
-                          className={older ? "mt-3" : undefined}
-                        >
-                          <summary
-                            className={
-                              older
-                                ? "text-muted-foreground mb-2 cursor-pointer text-xs"
-                                : "hidden"
-                            }
-                          >
-                            {t("phase5.olderApps", { count: group.length })}
-                          </summary>
-                          <div
-                            role="list"
-                            className="grid gap-2.5"
-                            style={{
-                              gridTemplateColumns: `repeat(auto-fill,minmax(${width < NARROW ? APP_TILE_MIN.narrow : APP_TILE_MIN.wide}px,1fr))`,
-                            }}
-                          >
-                            {group.map(renderAppTile)}
-                          </div>
-                        </details>
-                      )
-                    )}
+                    <div
+                      role="list"
+                      className="grid gap-2.5"
+                      style={{
+                        gridTemplateColumns: `repeat(auto-fill,minmax(${width < NARROW ? APP_TILE_MIN.narrow : APP_TILE_MIN.wide}px,1fr))`,
+                      }}
+                    >
+                      {yourApps.map(renderAppTile)}
+                    </div>
                   </div>
                 )}
               </div>

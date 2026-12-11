@@ -4428,7 +4428,6 @@
     "copySaved": "Copy saved",
     "deleteApp": "Delete app",
     "yourApps": "Your apps",
-    "olderApps": "Older ({{count}})",
     "appInstalled": "Installed",
     "searchConnectors": "Search connectors",
     "searchSkills": "Search skills",

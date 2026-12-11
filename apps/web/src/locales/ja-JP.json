@@ -4428,7 +4428,6 @@
     "copySaved": "コピーを保存しました",
     "deleteApp": "アプリを削除",
     "yourApps": "あなたのアプリ",
-    "olderApps": "古いもの ({{count}})",
     "appInstalled": "インストール済み",
     "searchConnectors": "Search コネクタ",
     "searchSkills": "Search skills",
