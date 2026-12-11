@@ -3779,6 +3779,7 @@
       "dialogBody": "Model terkuat kami untuk tugas sulit, termasuk dalam {{plan}}."
     },
     "routerAfterUpgrade": {
+      "costly": "Chat ini dengan {{model}} memakai sekitar {{credits}} kredit per pesan. {{router}} jauh lebih murah.",
       "stay": "Tetap di {{model}}"
     },
     "ratingPrompt": {
