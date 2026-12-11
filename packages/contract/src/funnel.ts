@@ -81,6 +81,23 @@ export const FUNNEL_STEPS = [
   // after a reply with no cards; put in the box (detail: tab or arrow).
   "suggest_shown",
   "suggest_accepted",
+  // A chat opened with the New line drawn above what came while the user was
+  // away (scroller/away.ts), once per visit. new_line_jump: the arrow that
+  // goes to the bottom from there, reported by that arrow when it lands.
+  "new_line_shown",
+  "new_line_jump",
+  // The question a quit asks while work runs (main's quit-guard.ts); detail:
+  // menu (Quit, the window's close, Restart) or outside (any other quit).
+  // Then its answer; detail: quit, cancel, or done (the work ended first).
+  "quit_question_shown",
+  "quit_question_answer",
+  // A chat summarized to make room; detail: user (/compact) or auto (before
+  // a send that would not fit, or the agent's own threshold).
+  "chat_summarized",
+  // A model picked in a chat's picker, and Settings' model for new chats
+  // changed; detail: the model's provider (abacus, openrouter, ...), never the model.
+  "chat_model_picked",
+  "default_model_changed",
   // "Your work is waiting" (work-waiting.ts): a notice for a result the user
   // left, by which one, kind and whether it named a task; then a click.
   "work_waiting_shown",
@@ -399,3 +416,42 @@ export const funnelDetail = (value: unknown): string =>
   typeof value === "string"
     ? value.replace(/[^A-Za-z0-9_]/g, "").slice(0, 40)
     : "";
+
+/**
+ * Providers named as a detail: the app's own and the ones it lists by name
+ * (the agent's BUILTIN_PROVIDERS, plus the free router). A custom provider's
+ * id is the user's own words and goes as "custom".
+ */
+const NAMED_PROVIDERS = new Set([
+  "abacus",
+  "openllm",
+  "anthropic",
+  "openai-codex",
+  "openai",
+  "gemini",
+  "openrouter",
+  "deepseek",
+  "baseten",
+  "cerebras",
+  "fireworks",
+  "groq",
+  "huggingface",
+  "minimax",
+  "mistral",
+  "moonshotai",
+  "nvidia",
+  "opencode",
+  "together",
+  "vercel-ai-gateway",
+  "xai",
+  "zai",
+]);
+
+/** A model as a detail: its provider ("abacus/route-llm" is abacus), never the model. */
+export const modelProviderDetail = (modelId: string): string => {
+  const provider = modelId.split("/")[0] ?? "";
+  if (provider === "") return "";
+  return funnelDetail(
+    NAMED_PROVIDERS.has(provider) ? provider.replace(/-/g, "_") : "custom"
+  );
+};

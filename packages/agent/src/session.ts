@@ -824,6 +824,8 @@ export class AbacusBotSession {
    * reported as a hang. Armed while a model call is expected to be producing
    * output, never while a tool runs (tools have their own limits).
    */
+  /** A /compact is running: the summary it makes is the user's. */
+  private userCompacting = false;
   private readonly stallWatch = new StallWatch({
     turnRunning: () => this.turnRunning,
     toolsRunning: () => this.heartbeat.size,
@@ -3388,36 +3390,43 @@ export class AbacusBotSession {
     pending.resolve(decision);
   }
 
-  runAction(
+  async runAction(
     action: SessionAction,
     value: string | undefined
   ): Promise<SessionActionResult> {
-    return runSessionAction(
-      this.session,
-      this.options.cwd,
-      action,
-      value,
-      (tokens) => this.governor.handoffSummarizer(tokens, this.session?.model),
-      () => {
-        const cap = this.contextCap();
-        return this.session == null || cap == null
-          ? null
-          : {
-              ok: true,
-              ...contextBreakdown(
-                this.session,
-                cap,
-                this.promptPersonal,
-                this.governor.chatSize(this.session)
-              ),
-              canShorten: canShorten(
-                this.session.sessionManager.getBranch(),
-                this.session.settingsManager.getCompactionSettings()
-                  .keepRecentTokens
-              ),
-            };
-      }
-    );
+    // A summary made now is the user's (/compact), not an automatic one.
+    if (action === "compact") this.userCompacting = true;
+    try {
+      return await runSessionAction(
+        this.session,
+        this.options.cwd,
+        action,
+        value,
+        (tokens) =>
+          this.governor.handoffSummarizer(tokens, this.session?.model),
+        () => {
+          const cap = this.contextCap();
+          return this.session == null || cap == null
+            ? null
+            : {
+                ok: true,
+                ...contextBreakdown(
+                  this.session,
+                  cap,
+                  this.promptPersonal,
+                  this.governor.chatSize(this.session)
+                ),
+                canShorten: canShorten(
+                  this.session.sessionManager.getBranch(),
+                  this.session.settingsManager.getCompactionSettings()
+                    .keepRecentTokens
+                ),
+              };
+        }
+      );
+    } finally {
+      if (action === "compact") this.userCompacting = false;
+    }
   }
 
   /** The chat's size after a request: the ring mid-reply, the same figure the send check uses. */
@@ -3532,6 +3541,10 @@ export class AbacusBotSession {
       // Shorter now: no request has counted it yet, so its size is estimated.
       if (this.session != null)
         this.reportContext(this.governor.chatSize(this.session));
+      this.options.emit({
+        type: "context_summarized",
+        by: this.userCompacting ? "user" : "auto",
+      });
     }
 
     switch (event.type) {

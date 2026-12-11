@@ -12,6 +12,7 @@ const setup = (work: QuitGuardWork[] = []) => {
   const running = { work };
   const quit = vi.fn();
   const published: string[] = [];
+  const steps: string[] = [];
   const guard = createQuitGuard({
     work: () => running.work,
     publish: (state) => published.push(state.phase),
@@ -21,8 +22,9 @@ const setup = (work: QuitGuardWork[] = []) => {
     log: () => undefined,
     shownTimeoutMs: 60_000,
     pollMs: 60_000,
+    funnel: (step, detail) => steps.push(`${step}:${detail}`),
   });
-  return { guard, quit, published, running };
+  return { guard, quit, published, running, steps };
 };
 
 describe("quit guard: every quit while a turn runs", () => {
@@ -101,5 +103,56 @@ describe("quit guard: every quit while a turn runs", () => {
     const idle = setup([helper]);
     idle.guard.release("system shutdown");
     expect(idle.quit).not.toHaveBeenCalled();
+  });
+});
+
+describe("quit guard: usage counts", () => {
+  it("counts the question shown (menu or outside) and its answer, with no text", () => {
+    const menu = setup([helper]);
+    menu.guard.request();
+    menu.guard.answer("cancel");
+    expect(menu.steps).toEqual([
+      "quit_question_shown:menu",
+      "quit_question_answer:cancel",
+    ]);
+    const outside = setup([helper]);
+    outside.guard.holdQuit();
+    outside.guard.answer("quit");
+    expect(outside.steps).toEqual([
+      "quit_question_shown:outside",
+      "quit_question_answer:quit",
+    ]);
+    // Nothing running: no question, nothing counted.
+    const idle = setup([]);
+    idle.guard.request();
+    expect(idle.steps).toEqual([]);
+  });
+
+  it("counts the work ending under the question as its own answer", () => {
+    vi.useFakeTimers();
+    try {
+      const running = { work: [helper] };
+      const steps: string[] = [];
+      const guard = createQuitGuard({
+        work: () => running.work,
+        publish: () => undefined,
+        reveal: vi.fn(),
+        askNatively: vi.fn(async () => "cancel" as const),
+        quit: vi.fn(),
+        log: () => undefined,
+        shownTimeoutMs: 60_000,
+        pollMs: 1_000,
+        funnel: (step, detail) => steps.push(`${step}:${detail}`),
+      });
+      guard.request();
+      running.work = [];
+      vi.advanceTimersByTime(1_000);
+      expect(steps).toEqual([
+        "quit_question_shown:menu",
+        "quit_question_answer:done",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

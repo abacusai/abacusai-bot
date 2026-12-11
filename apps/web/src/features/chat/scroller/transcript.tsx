@@ -21,6 +21,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { useConnectivity } from "#renderer/components/connectivity";
+import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import { Marker, MarkerContent } from "#renderer/ui/marker";
 import {
@@ -638,6 +639,21 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
     active
   );
   const awayAt = newLine.at;
+  // Usage count (no text, no ids): once per visit the line is drawn in.
+  const { transport } = useAppContext();
+  const lineCounted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!newLine.drawn || awayAt == null) return;
+    const key = `${session.threadId}:${awayAt}`;
+    if (lineCounted.current === key) return;
+    lineCounted.current = key;
+    void transport.client.system
+      .funnelStep({
+        step: "new_line_shown",
+        detail: skin === "bot" ? "bot" : "chat",
+      })
+      .catch(() => undefined);
+  }, [newLine.drawn, awayAt, session.threadId, skin, transport]);
   // Sessions: consecutive tool steps, spread over several assistant
   // messages, read as one group in one row; a group is split at the "New"
   // line, so steps the user saw stay above it.

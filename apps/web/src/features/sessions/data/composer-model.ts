@@ -1,5 +1,6 @@
 import { AgentMode } from "@abacus-ai/contract/agent-types";
 import type { SessionRow } from "@abacus-ai/contract/contract/rows";
+import { modelProviderDetail } from "@abacus-ai/contract/funnel";
 import {
   ABACUS_CODE_ROUTER_LOW_ID,
   OPENLLM_ID,
@@ -241,7 +242,17 @@ export const useSessionComposerModel = (row?: SessionRow, draftId?: string) => {
             transition: "nav-lateral",
           }),
       }),
-      onChange: changeModel,
+      // A pick in the chat's picker (a new chat's too): counted by provider.
+      onChange: (id: string | null) => {
+        if (id)
+          void transport.client.system
+            .funnelStep({
+              step: "chat_model_picked",
+              detail: modelProviderDetail(id),
+            })
+            .catch(() => undefined);
+        changeModel(id);
+      },
     },
   };
 };

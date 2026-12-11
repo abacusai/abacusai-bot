@@ -38,6 +38,11 @@ export interface QuitGuardDeps {
   /** A quit the user called off: anything it was for is off too. */
   onCancelled?(): void;
   log(line: string): void;
+  /** Usage counts (no text): the question shown, and how it ended. */
+  funnel?(
+    step: "quit_question_shown" | "quit_question_answer",
+    detail: string
+  ): void;
   /** How long the window has to answer `shown`. */
   shownTimeoutMs?: number;
   /** How often an open question looks at the work again. */
@@ -126,6 +131,7 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
       const work = deps.work();
       if (work.length === 0) {
         settle("the work finished while the question was open; quitting");
+        deps.funnel?.("quit_question_answer", "done");
         quit();
         return;
       }
@@ -134,7 +140,8 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
     poll.unref?.();
   };
 
-  const ask = (work: QuitGuardWork[]): void => {
+  const ask = (work: QuitGuardWork[], from: "menu" | "outside"): void => {
+    deps.funnel?.("quit_question_shown", from);
     const asked = ++question;
     deps.log(`[quit-guard] asking: ${work.length} running`);
     set({ phase: "asking", work });
@@ -170,6 +177,7 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
     if (current.phase !== "asking") return;
     question++;
     deps.log(`[quit-guard] answer: ${choice}`);
+    deps.funnel?.("quit_question_answer", choice);
     if (choice === "quit") {
       settle("quitting anyway");
       quit();
@@ -191,7 +199,7 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
         quit();
         return;
       }
-      ask(work);
+      ask(work, "menu");
     },
     wouldAsk: () => !released && deps.work().length > 0,
     holdQuit() {
@@ -203,7 +211,7 @@ export function createQuitGuard(deps: QuitGuardDeps): QuitGuard {
       const work = deps.work();
       if (work.length === 0) return false;
       deps.log("[quit-guard] a quit outside the menu, with work running");
-      ask(work);
+      ask(work, "outside");
       return true;
     },
     calledOff() {

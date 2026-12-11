@@ -38,6 +38,7 @@ import { WORKSPACE_MISSING_ERROR } from "@abacus-ai/contract/contracts";
 import { agentVendorDir } from "#main/resources";
 
 import { ConnectivityService } from "../connectivity/connectivity-service";
+import { reportFunnelStep } from "../debug-sync/funnel-beacon";
 import { describeAgentEvent } from "../diagnostics/agent-event-log";
 import { logStore } from "../diagnostics/log-store";
 import type { ResolvedAgentArtifact } from "./artifact-resolver-service";
@@ -1288,6 +1289,8 @@ export class AgentManagerService {
       const desktopEvent = parsed as DesktopEvent;
       if (desktopEvent.type === "background_activity")
         runtime.backgroundLive = desktopEvent.live;
+      if (desktopEvent.type === "context_summarized")
+        reportFunnelStep("chat_summarized", desktopEvent.by);
       this.options.emitNdjson(
         runtime.workspaceId,
         runtime.sessionId,

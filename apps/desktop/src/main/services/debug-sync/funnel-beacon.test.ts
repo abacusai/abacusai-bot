@@ -41,6 +41,8 @@ import {
 import {
   reportFunnelStep,
   reportFunnelStepOnce,
+  reportFunnelStepAtNextLaunch,
+  reportPendingFunnelSteps,
   resetFunnelOnceForTests,
 } from "./funnel-beacon";
 import { createUsageReporter } from "./usage-report";
@@ -144,6 +146,20 @@ describe("the credit milestone card's steps", () => {
     expect(requested().searchParams.get("step")).toBe(
       "credit_card_80_continue"
     );
+  });
+});
+
+describe("reportFunnelStepAtNextLaunch", () => {
+  it("keeps a step taken as the app quits and sends it on the next launch, once", () => {
+    reportFunnelStepAtNextLaunch("quit_question_answer", "quit");
+    reportFunnelStepAtNextLaunch("quit_question_answer", "done");
+    expect(fetchMock).not.toHaveBeenCalled();
+    reportPendingFunnelSteps();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requested().searchParams.get("detail")).toBe("quit");
+    // Sent once: the next launch has nothing left.
+    reportPendingFunnelSteps();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 

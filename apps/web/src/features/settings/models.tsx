@@ -1,3 +1,4 @@
+import { modelProviderDetail } from "@abacus-ai/contract/funnel";
 import { resolveConfiguredModel } from "@abacus-ai/contract/models";
 import {
   PROVIDER_KEY_FIELDS,
@@ -137,7 +138,15 @@ const DefaultModelRow = () => {
                   : `${item.label} · ${item.description}`,
             })),
           }))}
-          onChange={(modelId) => save.mutate({ modelId })}
+          onChange={(modelId) => {
+            save.mutate({ modelId });
+            void transport.client.system
+              .funnelStep({
+                step: "default_model_changed",
+                detail: modelProviderDetail(modelId),
+              })
+              .catch(() => undefined);
+          }}
         />
       </SettingRow>
     </GroupCard>
