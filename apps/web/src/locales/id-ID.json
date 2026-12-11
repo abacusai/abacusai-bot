@@ -2028,7 +2028,8 @@
         "top": "Split above",
         "bottom": "Split below"
       },
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "activity": "Aktivitas"
     },
     "browser": {
       "activate": "Click to use this browser",
@@ -2345,6 +2346,21 @@
       "keptCommits": "Ada commit yang tidak berada di branch mana pun, di {{path}}.",
       "keptIgnoredCleaned": "Ada file yang diabaikan yang mungkin Anda perlukan, seperti {{file}}, di {{path}}. Dependensi terpasang dan cache di dalamnya dihapus untuk menghemat ruang.",
       "keptNoHistory": "git tidak menyimpan riwayatnya dan HEAD-nya berpindah, jadi mungkin ada commit yang hanya ada di sana: {{path}}."
+    },
+    "activity": {
+      "tasks": "Tugas",
+      "running": "Berjalan",
+      "finished": "Selesai",
+      "failed": "Gagal",
+      "stopped": "Dihentikan",
+      "timedOut": "Waktu habis",
+      "retry": "Minta coba lagi",
+      "retryText": "“{{task}}” tidak berhasil. Coba lagi, ya.",
+      "context": "Konteks",
+      "environment": "Lingkungan",
+      "outputs": "Hasil",
+      "showDetails": "Lihat detail",
+      "showAll": "Tampilkan semua ({{n}})"
     }
   },
   "terminalShells": {

@@ -2028,7 +2028,8 @@
         "top": "向上分割",
         "bottom": "向下分割"
       },
-      "pr": "提取要求"
+      "pr": "提取要求",
+      "activity": "活動"
     },
     "browser": {
       "activate": "點選以使用這個瀏覽器",
@@ -2345,6 +2346,21 @@
       "keptCommits": "{{path}} 中有不在任何分支上的提交。",
       "keptIgnoredCleaned": "{{path}} 中有你可能需要的被忽略檔案，例如 {{file}}。為節省空間，已刪除其中安裝的相依套件和快取。",
       "keptNoHistory": "git 沒有保留它的歷史且 HEAD 已移動，可能有只存在於那裡的提交：{{path}}。"
+    },
+    "activity": {
+      "tasks": "工作",
+      "running": "執行中",
+      "finished": "已完成",
+      "failed": "失敗",
+      "stopped": "已停止",
+      "timedOut": "已逾時",
+      "retry": "請它再試一次",
+      "retryText": "「{{task}}」沒有成功。請再試一次。",
+      "context": "上下文",
+      "environment": "環境",
+      "outputs": "產出",
+      "showDetails": "查看詳情",
+      "showAll": "顯示全部（{{n}}）"
     }
   },
   "terminalShells": {

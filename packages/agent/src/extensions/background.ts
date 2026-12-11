@@ -18,6 +18,7 @@ import {
   listBackgroundJobs,
   onBackgroundChunk,
   onBackgroundJobSettled,
+  onUserStopped,
   onBackgroundOutput,
   onConversationQueueCleared,
   onUserMessageWaiting,
@@ -157,7 +158,8 @@ export default function (pi: ExtensionAPI) {
     id: string;
     text: string;
     sent: boolean;
-    report: BackgroundReport;
+    /** Null for one the person stopped: they know. */
+    report: BackgroundReport | null;
   }> = [];
   let busy = false;
   /** Jobs a fetch_background_output call is waiting on: its answer carries their end. */
@@ -165,7 +167,8 @@ export default function (pi: ExtensionAPI) {
 
   /** Nothing running will mention these, so the person hears from the app. */
   const tellThePerson = (): void => {
-    for (const notice of pending.splice(0)) reportBackgroundJob(notice.report);
+    for (const notice of pending.splice(0))
+      if (notice.report != null) reportBackgroundJob(notice.report);
   };
 
   /** Hands over what has not gone yet: into the running turn, or onto the record. */
@@ -221,13 +224,30 @@ export default function (pi: ExtensionAPI) {
     flush();
   });
 
+  // A served page the person stopped from the panel: the agent cannot know.
+  const stopHeard = onUserStopped((what) => {
+    pending.push({ id: what, sent: false, report: null, text: what });
+    flush();
+  });
+
   const unsubscribe = onBackgroundJobSettled((job) => {
+    // A wait on it answers with its end; a notice would only say it again.
+    if (waitedOn.has(job.id)) return;
+    // The person stopped it from the chat's panel: the agent cannot know.
+    if (job.exit?.byUser === true) {
+      pending.push({
+        id: job.id,
+        sent: false,
+        report: null,
+        text: `Background command ${job.id} was stopped by the user: ${job.command}`,
+      });
+      flush();
+      return;
+    }
     // Only jobs whose caller asked to be told, and not ones the agent killed
     // on purpose: it knows, it asked.
     if (!job.notifyOnExit) return;
     if (job.exit?.killed === true) return;
-    // A wait on it answers with its end; a notice would only say it again.
-    if (waitedOn.has(job.id)) return;
 
     const seconds = Math.max(
       1,
@@ -268,6 +288,7 @@ export default function (pi: ExtensionAPI) {
   // port bound with nobody left to stop it.
   pi.on("session_shutdown", async () => {
     unsubscribe();
+    stopHeard();
     stopWatching();
     killAllBackgroundJobs();
   });

@@ -19,6 +19,7 @@ import {
   panelTabsStore,
   EMPTY_TABS,
   updateTabs,
+  userOpenedActivity,
 } from "#renderer/features/sessions/dock/panel-tabs-store";
 
 import type { ShellArea } from "./layout";
@@ -138,7 +139,10 @@ export const usePanel = (area: ShellArea | undefined) => {
             : current.open
         )
           ? undefined
-          : (current.last ?? "changes");
+          : current.tabs.length === 0
+            ? "activity"
+            : (current.last ?? "changes");
+        if (tab === "activity") userOpenedActivity();
         updateTabs(sessionKey, (previous) => ({
           ...previous,
           open: tab != null,

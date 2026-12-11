@@ -1683,7 +1683,7 @@ export class ServiceHost {
     jobState: (sessionId, job) => {
       const task = this.aguiRelay
         .backgroundTasks(sessionId)
-        .find((each) => each.id === job);
+        .find((each) => each.id === job && each.outcome == null);
       if (task == null) return null;
       return task.serves != null ? "serving" : "running";
     },

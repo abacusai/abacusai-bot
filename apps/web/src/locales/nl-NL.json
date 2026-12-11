@@ -2028,7 +2028,8 @@
         "top": "Boven splitsen",
         "bottom": "Onder splitsen"
       },
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "activity": "Activiteit"
     },
     "browser": {
       "activate": "Klik om deze browser te gebruiken",
@@ -2345,6 +2346,21 @@
       "keptCommits": "Er staan commits in die op geen enkele branch staan, in {{path}}.",
       "keptIgnoredCleaned": "Er staan genegeerde bestanden in die je misschien wilt houden, zoals {{file}}, in {{path}}. Geïnstalleerde afhankelijkheden en caches zijn verwijderd om ruimte te besparen.",
       "keptNoHistory": "git hield er geen geschiedenis van bij en HEAD is verplaatst, dus er staan misschien commits alleen daar: {{path}}."
+    },
+    "activity": {
+      "tasks": "Taken",
+      "running": "Bezig",
+      "finished": "Klaar",
+      "failed": "Mislukt",
+      "stopped": "Gestopt",
+      "timedOut": "Tijd verstreken",
+      "retry": "Vraag om het opnieuw te proberen",
+      "retryText": "‘{{task}}’ is niet gelukt. Probeer het nog eens.",
+      "context": "Context",
+      "environment": "Omgeving",
+      "outputs": "Resultaten",
+      "showDetails": "Details tonen",
+      "showAll": "Alles tonen ({{n}})"
     }
   },
   "terminalShells": {

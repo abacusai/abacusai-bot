@@ -2028,7 +2028,8 @@
         "top": "Split above",
         "bottom": "Split below"
       },
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "activity": "Atividade"
     },
     "browser": {
       "activate": "Click to use this browser",
@@ -2345,6 +2346,21 @@
       "keptCommits": "Ela tem commits que não estão em nenhum branch, em {{path}}.",
       "keptIgnoredCleaned": "Ela tem arquivos ignorados que você pode querer, como {{file}}, em {{path}}. As dependências instaladas e os caches foram excluídos para economizar espaço.",
       "keptNoHistory": "O git não guardou o histórico dela e o HEAD mudou, então pode haver commits só ali: {{path}}."
+    },
+    "activity": {
+      "tasks": "Tarefas",
+      "running": "Em andamento",
+      "finished": "Concluída",
+      "failed": "Falhou",
+      "stopped": "Interrompida",
+      "timedOut": "Tempo esgotado",
+      "retry": "Pedir para tentar de novo",
+      "retryText": "“{{task}}” não deu certo. Tente de novo, por favor.",
+      "context": "Contexto",
+      "environment": "Ambiente",
+      "outputs": "Resultados",
+      "showDetails": "Ver detalhes",
+      "showAll": "Mostrar tudo ({{n}})"
     }
   },
   "terminalShells": {

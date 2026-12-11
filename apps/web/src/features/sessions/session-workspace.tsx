@@ -60,6 +60,7 @@ export const SessionWorkspace = ({
   chat,
   incarnation,
   renderAgent,
+  renderActivity,
   renderSession,
   renderMarkdown,
   registerHotkeys,
@@ -72,6 +73,8 @@ export const SessionWorkspace = ({
   chat: ReactNode;
   incarnation: string | null;
   renderAgent: (id: string | undefined) => ReactNode;
+  /** The "Activity" tab (`ActivityTab`), which needs the chat's thread. */
+  renderActivity: (visible: boolean) => ReactNode;
   renderSession: (id: string) => ReactNode;
   /** The chat's Markdown, for text the tabs show (a PR's description). */
   renderMarkdown: (text: string) => ReactNode;
@@ -304,6 +307,7 @@ export const SessionWorkspace = ({
               if (tab.ref === "changes")
                 return <ChangesTab row={row} root={root} onDiff={openDiff} />;
               if (tab.ref === "agents") return renderAgent(search.agent);
+              if (tab.ref === "activity") return renderActivity(visible);
               if (tab.ref === "pr")
                 return <PrTab row={row} renderMarkdown={renderMarkdown} />;
               return <DeviceTab visible={visible} />;

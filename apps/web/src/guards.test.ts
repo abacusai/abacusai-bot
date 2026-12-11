@@ -150,6 +150,8 @@ const FOCUSED_ENTRYPOINTS: Record<string, readonly string[]> = {
     "context/context-tray",
     "context/permission-terminal-action",
     "context/tasks",
+    // The dock's "Activity" tab, mounted by the session route.
+    "activity/activity-tab",
     "continuation-links",
     // The website's prompt line on the chat it started (lib/website-prompt.ts).
     "website-prompt-label",

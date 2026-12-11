@@ -2052,7 +2052,8 @@
         "top": "Podziel w górę",
         "bottom": "Podziel w dół"
       },
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "activity": "Aktywność"
     },
     "browser": {
       "activate": "Kliknij, aby użyć tej przeglądarki",
@@ -2369,6 +2370,21 @@
       "keptCommits": "Zawiera commity, których nie ma w żadnej gałęzi, w {{path}}.",
       "keptIgnoredCleaned": "Zawiera ignorowane pliki, które mogą Ci się przydać, np. {{file}}, w {{path}}. Zainstalowane zależności i pamięć podręczną usunięto, aby oszczędzić miejsce.",
       "keptNoHistory": "git nie prowadził jej historii, a HEAD się przesunął, więc commity mogą być tylko tam: {{path}}."
+    },
+    "activity": {
+      "tasks": "Zadania",
+      "running": "Trwa",
+      "finished": "Gotowe",
+      "failed": "Nie udało się",
+      "stopped": "Zatrzymane",
+      "timedOut": "Przekroczono czas",
+      "retry": "Poproś o ponowną próbę",
+      "retryText": "„{{task}}” nie zadziałało. Spróbuj jeszcze raz.",
+      "context": "Kontekst",
+      "environment": "Środowisko",
+      "outputs": "Wyniki",
+      "showDetails": "Pokaż szczegóły",
+      "showAll": "Pokaż wszystko ({{n}})"
     }
   },
   "terminalShells": {

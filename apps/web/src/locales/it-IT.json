@@ -2028,7 +2028,8 @@
         "top": "Split above",
         "bottom": "Split below"
       },
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "activity": "Attività"
     },
     "browser": {
       "activate": "Click to use this browser",
@@ -2345,6 +2346,21 @@
       "keptCommits": "Contiene commit che non sono su nessun branch, in {{path}}.",
       "keptIgnoredCleaned": "Contiene file ignorati che potrebbero servirti, come {{file}}, in {{path}}. Dipendenze installate e cache sono state eliminate per risparmiare spazio.",
       "keptNoHistory": "git non ne ha tenuto la cronologia e il suo HEAD si è spostato, quindi potrebbero esserci commit solo lì: {{path}}."
+    },
+    "activity": {
+      "tasks": "Attività",
+      "running": "In corso",
+      "finished": "Completata",
+      "failed": "Non riuscita",
+      "stopped": "Interrotta",
+      "timedOut": "Tempo scaduto",
+      "retry": "Chiedi di riprovare",
+      "retryText": "“{{task}}” non ha funzionato. Riprova, per favore.",
+      "context": "Contesto",
+      "environment": "Ambiente",
+      "outputs": "Risultati",
+      "showDetails": "Mostra dettagli",
+      "showAll": "Mostra tutto ({{n}})"
     }
   },
   "terminalShells": {

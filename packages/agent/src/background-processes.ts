@@ -51,6 +51,8 @@ export interface BackgroundExit {
   code: number | null;
   /** Set when the job was stopped by us rather than finishing on its own. */
   killed: boolean;
+  /** Set when the person stopped it (the chat's panel), not the agent. */
+  byUser?: boolean;
   /** Set when the deadline its caller asked for ran out. */
   timedOut?: boolean;
 }
@@ -68,6 +70,8 @@ export interface BackgroundJob {
   /** Where it said it listens (serving-address.ts); null until it does. */
   serves: string | null;
   exit: BackgroundExit | null;
+  /** When it ended; null while it runs. */
+  endedAt: number | null;
   /** Whether finishing is reported at all: a job may be started to be left alone. */
   notifyOnExit: boolean;
 }
@@ -103,6 +107,7 @@ const snapshot = (job: Tracked): BackgroundJob => ({
   output: job.output,
   serves: job.serves,
   exit: job.exit,
+  endedAt: job.endedAt,
   notifyOnExit: job.notifyOnExit,
 });
 
@@ -115,6 +120,20 @@ export function onBackgroundJobSettled(listener: SettledListener): () => void {
   listeners.add(listener);
 
   return () => listeners.delete(listener);
+}
+
+/** Something the person stopped from the chat's panel that is not a job (a served page). */
+const userStopListeners = new Set<(what: string) => void>();
+
+export function onUserStopped(listener: (what: string) => void): () => void {
+  userStopListeners.add(listener);
+
+  return () => userStopListeners.delete(listener);
+}
+
+/** `what` is one line for the agent ("the page served at …"). */
+export function reportUserStopped(what: string): void {
+  for (const listener of userStopListeners) listener(what);
 }
 
 /**
@@ -252,12 +271,20 @@ export function getBackgroundJob(id: string): BackgroundJob | undefined {
 }
 
 /** True when the job existed and was still running. */
-export function killBackgroundJob(id: string): boolean {
+export function killBackgroundJob(
+  id: string,
+  by: "agent" | "user" = "agent"
+): boolean {
   const job = jobs.get(id);
 
   if (job == null || job.exit != null) return false;
 
-  job.exit = { code: null, killed: true };
+  job.exit = {
+    code: null,
+    killed: true,
+    ...(by === "user" ? { byUser: true } : {}),
+  };
+  job.endedAt = Date.now();
   job.controller.abort();
   notifyBackgroundActivity();
 
@@ -359,6 +386,7 @@ export function startBackgroundJob(options: {
     output: "",
     serves: null,
     exit: null,
+    endedAt: null,
     notifyOnExit: options.notifyOnExit,
     controller,
     lines: new Set(),
@@ -373,6 +401,7 @@ export function startBackgroundJob(options: {
     // it.
     const wasLive = job.exit == null;
     job.exit ??= exit;
+    job.endedAt ??= Date.now();
     if (wasLive) notifyBackgroundActivity();
 
     // A job forgotten while running must not report in afterwards. By identity,

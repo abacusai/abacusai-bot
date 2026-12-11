@@ -132,7 +132,7 @@ type FigureInput = {
  * Compact. A chat whose runs carry no figure (made before the ring) is
  * measured once when it opens, by an agent started for that alone.
  */
-const useContextFigure = ({ session, target, busy }: FigureInput) => {
+export const useContextFigure = ({ session, target, busy }: FigureInput) => {
   const { t, i18n } = useTranslation();
   // Numbers and shares as the app's language writes them ("160.000", "%74").
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -248,14 +248,14 @@ const useContextFigure = ({ session, target, busy }: FigureInput) => {
   };
 };
 
-type ContextFigure = ReturnType<typeof useContextFigure>;
+export type ContextFigure = ReturnType<typeof useContextFigure>;
 
 /**
  * What fills the chat, as a breakdown (`measure`: undefined while measuring,
  * null when the agent is not running to say), with Compact. Shared by the
  * ring's popover and the Activity tab.
  */
-const ContextDetails = ({
+export const ContextDetails = ({
   figure,
   measure,
   onShortened,

@@ -2028,7 +2028,8 @@
         "top": "Split above",
         "bottom": "Split below"
       },
-      "pr": "풀 리퀘스트"
+      "pr": "풀 리퀘스트",
+      "activity": "활동"
     },
     "browser": {
       "activate": "Click to use this browser",
@@ -2345,6 +2346,21 @@
       "keptCommits": "{{path}}에 어떤 브랜치에도 없는 커밋이 있습니다.",
       "keptIgnoredCleaned": "{{path}}에 {{file}}처럼 필요할 수 있는 무시된 파일이 있습니다. 공간을 아끼기 위해 설치된 의존성과 캐시는 삭제했습니다.",
       "keptNoHistory": "git이 기록을 남기지 않았고 HEAD가 이동해, 그곳에만 있는 커밋이 있을 수 있습니다: {{path}}"
+    },
+    "activity": {
+      "tasks": "작업",
+      "running": "실행 중",
+      "finished": "완료",
+      "failed": "실패",
+      "stopped": "중지됨",
+      "timedOut": "시간 초과",
+      "retry": "다시 해 달라고 하기",
+      "retryText": "“{{task}}” 작업이 실패했어요. 다시 시도해 주세요.",
+      "context": "컨텍스트",
+      "environment": "환경",
+      "outputs": "결과물",
+      "showDetails": "자세히 보기",
+      "showAll": "모두 보기 ({{n}})"
     }
   },
   "terminalShells": {

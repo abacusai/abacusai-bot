@@ -37,6 +37,21 @@ export const EMPTY_TABS: PanelTabs = { tabs: [], last: null };
  */
 export const draftViewStore = new Store<"full" | "split">("split");
 /**
+ * When the user last opened the "Activity" tab themselves (its tab, the +
+ * menu, the toggle): the tab's next showing counts as an opening, a chat
+ * switch does not. Here so the shell's toggle can mark it.
+ */
+let activityAskedAt = 0;
+export const userOpenedActivity = (): void => {
+  activityAskedAt = Date.now();
+};
+/** Whether the user opened it within `ms`; consumes the mark. */
+export const takeActivityAsk = (ms: number): boolean => {
+  const asked = Date.now() - activityAskedAt <= ms;
+  if (asked) activityAskedAt = 0;
+  return asked;
+};
+/**
  * Each chat's terminal tabs, kept across app restarts (the tabs above live
  * only as long as the window). The shells die with the app; their tabs come
  * back with fresh ones in the chat's folder (`reconcileTerminals`).
