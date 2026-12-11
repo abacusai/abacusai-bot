@@ -13,7 +13,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { BrowserWindow, net, protocol, session, type Session } from "electron";
+import {
+  BrowserWindow,
+  nativeImage,
+  net,
+  protocol,
+  session,
+  type Session,
+} from "electron";
 
 import { abacusBotHome } from "../../paths";
 import { isInsideRoot } from "../browser/local-preview-file";
@@ -27,6 +34,8 @@ const LOAD_MS = 6_000;
 const FONTS_MS = 1_500;
 /** A beat after the fonts for the first paint. */
 const SETTLE_MS = 400;
+/** A beat for the paint asked for before the capture. */
+const PAINT_MS = 150;
 /** Pictures kept on disk; the oldest go first. */
 const KEEP = 400;
 /** A card's name is cut to this many characters. */
@@ -227,13 +236,46 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 type Drawn = Buffer | "blank" | null;
 
-/** An image's own page: the image covering the window, as a card shows it. */
+/**
+ * An image's own page: the image covering the window, as a card shows it. A
+ * fresh <img> in place of Chromium's own, whose image-page sizing (fit, with
+ * bars) would otherwise win.
+ */
 const COVER =
-  "(() => { const img = document.querySelector('img'); if (!img) return;" +
-  " document.body.style.margin = '0'; img.style.cssText =" +
-  " 'width:100vw;height:100vh;object-fit:cover;object-position:top'; })()";
+  "(async () => { const img = new Image(); img.src = location.href;" +
+  " img.style.cssText = 'display:block;width:100vw;height:100vh;" +
+  "object-fit:cover;object-position:top';" +
+  " document.body.style.cssText = 'margin:0;overflow:hidden';" +
+  " document.body.replaceChildren(img);" +
+  " await img.decode().catch(() => undefined); })()";
+
+/** A photo app pictures decode in main: the two every system decodes. */
+const DECODED = /\.(png|jpe?g)$/i;
+/** A photo larger than this is not decoded for a card (it would hold main). */
+const DECODE_MAX_BYTES = 40 * 1024 * 1024;
+
+/**
+ * A PNG or JPEG, scaled to the card's width; null for another kind (drawn in
+ * the window), "blank" for one that does not decode. No window: a hidden
+ * window's paint of an image page is not reliable.
+ */
+const decodedImage = async (file: string): Promise<Drawn | undefined> => {
+  if (!DECODED.test(file)) return undefined;
+  const size = (await fs.stat(file).catch(() => null))?.size ?? 0;
+  if (size === 0 || size > DECODE_MAX_BYTES) return "blank";
+  const image = nativeImage.createFromBuffer(await fs.readFile(file));
+  if (image.isEmpty()) return "blank";
+  const { width } = image.getSize();
+  return image
+    .resize({ width: Math.min(OUT_WIDTH, width), quality: "good" })
+    .toJPEG(JPEG_QUALITY);
+};
 
 const draw = async (target: Target): Promise<Drawn> => {
+  if (target.image) {
+    const decoded = await decodedImage(target.page).catch(() => null);
+    if (decoded !== undefined) return decoded;
+  }
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
@@ -280,6 +322,18 @@ const draw = async (target: Target): Promise<Drawn> => {
       sleep(FONTS_MS),
     ]);
     await sleep(SETTLE_MS);
+    // A hidden window does not paint on its own after a change: two frames,
+    // then a paint asked for, or the capture is a stale, half-drawn frame.
+    await Promise.race([
+      contents
+        .executeJavaScript(
+          "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))"
+        )
+        .catch(() => undefined),
+      sleep(FONTS_MS),
+    ]);
+    contents.invalidate();
+    await sleep(PAINT_MS);
     // A renderer that never answers must not hold the queue.
     const image = await Promise.race([
       contents.capturePage(),

@@ -8,6 +8,7 @@ vi.mock("electron", () => ({
   BrowserWindow: class {},
   session: {},
   net: {},
+  nativeImage: {},
   protocol: {},
 }));
 
