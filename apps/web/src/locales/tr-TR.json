@@ -3355,7 +3355,17 @@
       "includedInPaid": "Ücretli planlara dahil",
       "commands": "Commands",
       "commandFailed": "Bu işe yaramadı. Tekrar deneyin.",
-      "offline": "Şimdi yazın. Tekrar çevrimiçi olduğunuzda gönderilir"
+      "offline": "Şimdi yazın. Tekrar çevrimiçi olduğunuzda gönderilir",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Bugün",

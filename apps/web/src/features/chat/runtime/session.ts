@@ -440,6 +440,26 @@ export class ThreadSession {
     ).result;
   }
 
+  /**
+   * `submit`, with the user message's id and the run's id, so a caller can
+   * follow its own turn (voice mode): its reply comes after that message,
+   * and ends with that run's outcome.
+   */
+  submitTracked(
+    text: string,
+    forwardedProps?: Record<string, unknown>,
+    userText?: UserTextTags
+  ): { messageId: string; runId: string; result: Promise<AdmissionResult> } {
+    const { entry, result } = submitAdmission(
+      this.#admission,
+      text,
+      forwardedProps,
+      undefined,
+      userText
+    );
+    return { messageId: entry.id, runId: entry.runId, result };
+  }
+
   async admitEnvelope(envelope: SubmissionEnvelope): Promise<AdmissionResult> {
     await this.load();
     return admitEnvelope(this.#admission, envelope);
@@ -491,6 +511,15 @@ export class ThreadSession {
       this.store.state.runs.active?.runId ??
       this.hostStore.state.outbox.at(-1)?.runId
     );
+  }
+
+  /**
+   * Cancels one run by its id, whatever else is being cancelled: voice mode
+   * ends its own turn's run when the user takes the floor.
+   */
+  async cancelRun(runId: string): Promise<void> {
+    if (this.#retired) return;
+    await this.#ai.cancel({ threadId: this.threadId, runId });
   }
 
   async cancel(): Promise<void> {

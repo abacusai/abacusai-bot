@@ -13,6 +13,7 @@ import path from "path";
 
 import type { IpcEvent } from "@abacus-ai/contract/contracts";
 import {
+  VOICE_MODEL_IDS,
   WHISPER_MODEL_FILES,
   WHISPER_MODEL_IDS,
   WHISPER_REMOTE_HOST,
@@ -25,7 +26,7 @@ import { abacusBotHome } from "../../paths";
 /** `https://huggingface.co/<repo>/resolve/main/<file>` → its model and file, or null. */
 export const modelFileFor = (
   url: string
-): { model: WhisperModelId; file: string } | null => {
+): { model: VoiceModelId; file: string } | null => {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -33,7 +34,7 @@ export const modelFileFor = (
     return null;
   }
   const href = `${parsed.origin}${parsed.pathname}`;
-  const model = WHISPER_MODEL_IDS.find((id) =>
+  const model = VOICE_MODEL_IDS.find((id) =>
     href.startsWith(`${WHISPER_REMOTE_HOST}${id}/resolve/main/`)
   );
   if (model == null) return null;
@@ -54,8 +55,14 @@ export const modelFileFor = (
   return { model, file };
 };
 
+/** A repo the renderer's voice files come from: Whisper, the turn detector, Moonshine, the voice. */
+type VoiceModelId = (typeof VOICE_MODEL_IDS)[number];
+
+const isWhisperModel = (model: VoiceModelId): model is WhisperModelId =>
+  (WHISPER_MODEL_IDS as readonly string[]).includes(model);
+
 /** The Hugging Face URL of a validated model file: fixed origin, path only. */
-const remoteUrl = (model: WhisperModelId, file: string): URL => {
+const remoteUrl = (model: VoiceModelId, file: string): URL => {
   const url = new URL(WHISPER_REMOTE_HOST);
   url.pathname = `${model}/resolve/main/${file}`;
   return url;
@@ -76,7 +83,7 @@ export class WhisperModelService {
     } = { emitEvent: () => {} }
   ) {}
 
-  modelDir(model: WhisperModelId): string {
+  modelDir(model: VoiceModelId): string {
     return path.join(
       this.options.modelsDir ?? path.join(abacusBotHome(), "models", "whisper"),
       model
@@ -143,7 +150,7 @@ export class WhisperModelService {
   }
 
   private async download(
-    model: WhisperModelId,
+    model: VoiceModelId,
     file: string,
     target: string
   ): Promise<WhisperFileResult & { path?: string }> {
@@ -153,6 +160,8 @@ export class WhisperModelService {
       done: boolean,
       failed = false
     ): void => {
+      // Dictation's download line follows Whisper; voice mode's small files load quietly.
+      if (!isWhisperModel(model)) return;
       this.options.emitEvent({
         type: "whisper-download-progress",
         progress: {

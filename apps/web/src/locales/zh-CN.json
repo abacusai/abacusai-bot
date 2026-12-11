@@ -3355,7 +3355,17 @@
       "includedInPaid": "包含在付费套餐中",
       "commands": "命令",
       "commandFailed": "操作没有成功，请重试。",
-      "offline": "现在可以输入。你重新上线后会立即发送"
+      "offline": "现在可以输入。你重新上线后会立即发送",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "今天",

@@ -172,7 +172,9 @@ describe("bot_help on the app's own controls", () => {
 
   it("names every control in the overview, and their use only when asked", async () => {
     const overview = (await ask({}, "main")).text;
-    expect(overview).toMatch(/New session, Dictate, Attach, Models/);
+    expect(overview).toMatch(
+      /New session, Dictate, (Talk with voice|Voice chat \(English\)), Attach, Models/
+    );
     expect(overview).toContain("call bot_help with topic app");
     expect(overview).not.toContain("Escape cancels");
     const all = (await ask({ topic: "app" }, "main")).text;

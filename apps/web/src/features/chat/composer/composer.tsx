@@ -7,7 +7,15 @@ import { AgentMode } from "@abacus-ai/contract/agent-types";
  * element-level, except Stop (`Mod+.`), the one global shortcut.
  */
 import { Store, useSelector } from "@tanstack/react-store";
-import { ArrowUp, FileText, Folder, Mic, Plug, Plus } from "lucide-react";
+import {
+  ArrowUp,
+  AudioLines,
+  FileText,
+  Folder,
+  Mic,
+  Plug,
+  Plus,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   createContext,
@@ -54,6 +62,7 @@ import {
 } from "#renderer/lib/voice/operation";
 import { useConnectedDictation } from "#renderer/lib/voice/use-dictation";
 import { useDictationDownload } from "#renderer/lib/voice/use-dictation-download";
+import { useVoiceMode } from "#renderer/lib/voice/use-voice-mode";
 import { AttachmentGroup } from "#renderer/ui/attachment";
 import { Button } from "#renderer/ui/button";
 import {
@@ -188,6 +197,8 @@ interface ComposerContextValue {
   cancelling: boolean;
   error: string | null;
   voice: ComposerVoice;
+  /** Talk and listen, hands free (use-voice-mode.ts). */
+  voiceMode: ReturnType<typeof useVoiceMode>;
   /** `layout` for the surface's children while it morphs (`Still`). */
   still: "position" | false;
 }
@@ -464,7 +475,7 @@ const Attach = () => {
 
 const Dictate = () => {
   const { t } = useTranslation();
-  const { voice } = useComposer();
+  const { voice, voiceMode } = useComposer();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -474,7 +485,10 @@ const Dictate = () => {
             size="icon-lg"
             aria-label={t("chat.composer.dictate")}
             disabled={
-              voice.state === "starting" || voice.state === "transcribing"
+              voice.state === "starting" ||
+              voice.state === "transcribing" ||
+              // One user of the microphone at a time.
+              voiceMode.state !== "off"
             }
             onClick={() => void voice.start()}
             className="size-9 rounded-full"
@@ -677,6 +691,78 @@ const DictationError = () => {
     >
       {t(VOICE_ERROR_KEYS[voice.error])}
     </p>
+  );
+};
+
+/** Voice mode on and off: talk with the chat and hear it answer. */
+const VoiceModeButton = () => {
+  const { t } = useTranslation();
+  const { voiceMode, voice } = useComposer();
+  const on = voiceMode.state !== "off";
+  // Only in a chat that exists: a new chat's first send opens another page.
+  if (!voiceMode.available) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant={on ? "secondary" : "ghost"}
+            size="icon-lg"
+            aria-label={t(
+              on
+                ? "chat.composer.voiceMode.stop"
+                : "chat.composer.voiceMode.start"
+            )}
+            aria-pressed={on}
+            data-slot="voice-mode-button"
+            disabled={voice.state === "recording" || voice.state === "starting"}
+            onClick={() => void (on ? voiceMode.stop() : voiceMode.start())}
+            className="size-9 rounded-full"
+          />
+        }
+      >
+        <AudioLines aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>
+        {t(
+          on ? "chat.composer.voiceMode.stop" : "chat.composer.voiceMode.start"
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+};
+
+/** Under the box in voice mode: what it is doing now, and a way to cut the reply short. */
+const VoiceModeBar = () => {
+  const { t } = useTranslation();
+  const { voiceMode } = useComposer();
+  if (voiceMode.state === "off")
+    return voiceMode.error == null ? null : (
+      <p
+        role="alert"
+        data-slot="voice-mode-error"
+        className="text-destructive px-4 pt-2 text-xs"
+      >
+        {t(VOICE_ERROR_KEYS[voiceMode.error])}
+      </p>
+    );
+  return (
+    <div
+      role="status"
+      data-slot="voice-mode-bar"
+      data-state={voiceMode.state}
+      className="text-muted-foreground flex items-center gap-2 px-4 pt-2 text-xs"
+    >
+      <span className="bg-primary size-2 shrink-0 animate-pulse rounded-full" />
+      <span className="flex-1">
+        {t(`chat.composer.voiceMode.${voiceMode.state}`)}
+      </span>
+      {voiceMode.state === "speaking" || voiceMode.state === "thinking" ? (
+        <Button size="sm" variant="ghost" onClick={voiceMode.interrupt}>
+          {t("chat.composer.voiceMode.interrupt")}
+        </Button>
+      ) : null}
+    </div>
   );
 };
 
@@ -1020,6 +1106,42 @@ export const ThreadComposer = () => {
   };
   const stop = (): void => void session.cancel().catch(() => {});
 
+  /** A voice-mode turn: the user's spoken words, sent as typing would be, tagged `voice`. */
+  const sendVoice = async (
+    text: string
+  ): Promise<{ messageId: string; runId: string } | null> => {
+    const route = routeSubmit({
+      text,
+      attachments: [],
+      busy,
+      readOnly: config.readOnly != null || gone,
+      questionPending: question,
+      preStart: config.preStart === true,
+      hydrated: hydrated || config.preStart === true,
+      ...((draft.mode ?? config.defaultMode) != null
+        ? { mode: draft.mode ?? config.defaultMode }
+        : {}),
+      ...(draft.model != null ? { model: draft.model } : {}),
+      ...(config.fixedMode != null ? { fixedMode: config.fixedMode } : {}),
+    });
+    if (route.kind !== "send") return null;
+    const sent = session.submitTracked(route.text, route.forwardedProps, {
+      voice: true,
+    });
+    const result = await sent.result.catch(() => null);
+    // Only a run that started is this turn's: a queued one runs later under
+    // another id, its reply written but not spoken.
+    return result?.kind === "started"
+      ? { messageId: sent.messageId, runId: sent.runId }
+      : null;
+  };
+  const voiceMode = useVoiceMode({
+    session,
+    threadId,
+    transport: config.onSubmitEnvelope == null ? transport : null,
+    send: sendVoice,
+  });
+
   const setText = (text: string, caret: number | null) => {
     setError(null);
     updateDraft(threadId, (current) => ({ ...current, text }));
@@ -1264,6 +1386,7 @@ export const ThreadComposer = () => {
     cancelling,
     error,
     voice,
+    voiceMode,
     still,
   };
   const mode = config.showModeChip ? (
@@ -1547,6 +1670,7 @@ export const ThreadComposer = () => {
                       busy={busy}
                     />
                   ) : null}
+                  <VoiceModeButton />
                   <Dictate />
                   <SendOrStop />
                 </motion.fieldset>
@@ -1556,6 +1680,7 @@ export const ThreadComposer = () => {
                   className="flex shrink-0 items-center gap-2"
                   pillControls
                 >
+                  <VoiceModeButton />
                   <Dictate />
                   <SendOrStop />
                 </Still>
@@ -1565,6 +1690,7 @@ export const ThreadComposer = () => {
         </motion.div>
         <DictationDownload />
         <DictationError />
+        <VoiceModeBar />
         {view.slots.composerContext != null ? (
           // The context bar (repo · branch · worktree) hangs under the box
           // as its own 48 px strip: inset 12 px, bottom corners 14 px, tucked

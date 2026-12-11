@@ -3355,7 +3355,17 @@
       "includedInPaid": "Inclus dans les offres payantes",
       "commands": "Commands",
       "commandFailed": "Cela n'a pas fonctionné. Réessayez.",
-      "offline": "Écrivez maintenant. Le message s’envoie dès que vous êtes de nouveau en ligne"
+      "offline": "Écrivez maintenant. Le message s’envoie dès que vous êtes de nouveau en ligne",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Today",

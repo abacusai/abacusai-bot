@@ -273,6 +273,12 @@ import {
   WordsLanguage,
 } from "./user-language.js";
 import { isAppTurnForPerson, ownWords } from "./user-text.js";
+import {
+  VOICE_ENDED_NOTE,
+  VOICE_PROMPT,
+  VOICE_TURN_NOTE,
+  VOICE_TURN_TYPE,
+} from "./voice-prompt.js";
 import { webHostPrompt } from "./web-host-prompt.js";
 import { desktopXSearchAvailable, searchAvailable } from "./web/search.js";
 import webTools from "./web/tools.js";
@@ -980,6 +986,8 @@ export class AbacusBotSession {
   private promptMcpRoster = "";
   /** The plan line the prompt was built with; an upgrade mid-chat rebuilds it. */
   private promptPlan = "";
+  /** The user's last own turn was said aloud (voice mode): its note is in the chat. */
+  private lastSpoken = false;
   /** The workspace-folders block the live prompt was built with. */
   private promptFolders = "";
 
@@ -1689,6 +1697,27 @@ export class AbacusBotSession {
             { customType: MEMORY_CONTEXT_TYPE, content: news, display: false },
             { deliverAs: "nextTurn" }
           );
+        // Said aloud: how to talk, as a hidden note beside the words, so the
+        // system prompt (the cached prefix) never changes with voice mode:
+        // the whole voice prompt on the first spoken turn of a stretch, then
+        // a short reminder, and an end note when the user types again. Only
+        // the user's own turns count (a routine's fire is neither).
+        if (words.length > 0) {
+          const spoken = turn?.userText?.voice === true;
+          const note = spoken
+            ? this.lastSpoken
+              ? VOICE_TURN_NOTE
+              : VOICE_PROMPT
+            : this.lastSpoken
+              ? VOICE_ENDED_NOTE
+              : null;
+          this.lastSpoken = spoken;
+          if (note != null)
+            await session.sendCustomMessage(
+              { customType: VOICE_TURN_TYPE, content: note, display: false },
+              { deliverAs: "nextTurn" }
+            );
+        }
         await session.prompt(routineFireAsInstructed(text, turn?.userText));
       }
       await this.settleRun();

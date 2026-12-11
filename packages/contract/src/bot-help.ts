@@ -198,6 +198,22 @@ export const BOT_HELP_CONTROLS: readonly BotHelpControl[] = [
       "If the microphone is blocked, allow the app under microphone in the computer's privacy settings.",
   },
   {
+    id: "voice-mode",
+    label: { key: "chat.composer.voiceMode.start", text: "Talk with voice" },
+    states: [{ key: "chat.composer.voiceMode.stop", text: "End voice" }],
+    words: [
+      "voice mode",
+      "talk",
+      "conversation",
+      "speak out loud",
+      "hands free",
+    ],
+    how:
+      "The sound-wave button in a chat's message box, beside the microphone. Click it and just talk: the app listens, sends what you said when you stop, and reads the reply out loud. " +
+      "Talk over the reply, or click Stop under the box, to cut it short. Click the button again to end voice mode. " +
+      "Speech becomes text on this device; the first time, the app gets its speech models ready.",
+  },
+  {
     id: "attach",
     label: { key: "chat.composer.attach", text: "Attach" },
     words: [

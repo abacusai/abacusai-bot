@@ -3355,7 +3355,17 @@
       "includedInPaid": "包含在付費方案中",
       "commands": "指令",
       "commandFailed": "操作沒有成功，請再試一次。",
-      "offline": "現在可以輸入。你重新上線後就會送出"
+      "offline": "現在可以輸入。你重新上線後就會送出",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "今天",

@@ -3355,7 +3355,17 @@
       "includedInPaid": "Inbegrepen bij betaalde abonnementen",
       "commands": "Opdrachten",
       "commandFailed": "Dat is niet gelukt. Probeer het opnieuw.",
-      "offline": "Typ nu. Het wordt verzonden zodra je weer online bent"
+      "offline": "Typ nu. Het wordt verzonden zodra je weer online bent",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Vandaag",

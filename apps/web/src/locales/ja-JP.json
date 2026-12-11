@@ -3355,7 +3355,17 @@
       "includedInPaid": "有料プランに含まれます",
       "commands": "Commands",
       "commandFailed": "うまくいきませんでした。もう一度お試しください。",
-      "offline": "今入力できます。オンラインに戻るとすぐ送信されます"
+      "offline": "今入力できます。オンラインに戻るとすぐ送信されます",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Today",

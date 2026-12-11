@@ -3401,7 +3401,17 @@
       "includedInPaid": "W ramach płatnych planów",
       "commands": "Polecenia",
       "commandFailed": "Nie udało się. Spróbuj ponownie.",
-      "offline": "Pisz teraz. Wyśle się, gdy tylko wrócisz online"
+      "offline": "Pisz teraz. Wyśle się, gdy tylko wrócisz online",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Dzisiaj",

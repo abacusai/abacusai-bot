@@ -3355,7 +3355,17 @@
       "includedInPaid": "In bezahlten Tarifen enthalten",
       "commands": "Commands",
       "commandFailed": "Das hat nicht geklappt. Versuche es erneut.",
-      "offline": "Jetzt tippen. Wird gesendet, sobald du wieder online bist"
+      "offline": "Jetzt tippen. Wird gesendet, sobald du wieder online bist",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Today",

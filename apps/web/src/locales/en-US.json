@@ -3355,7 +3355,17 @@
       "includedInPaid": "Included in paid plans",
       "commands": "Commands",
       "commandFailed": "That didn't work. Try again.",
-      "offline": "Type now. It sends as soon as you are back online"
+      "offline": "Type now. It sends as soon as you are back online",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Today",

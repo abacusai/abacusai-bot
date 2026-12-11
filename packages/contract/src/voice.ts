@@ -14,6 +14,25 @@ export const WHISPER_MODEL_IDS = [
 ] as const;
 export type WhisperModelId = (typeof WHISPER_MODEL_IDS)[number];
 export const WHISPER_REMOTE_HOST = "https://huggingface.co/";
+
+/** Voice mode's turn detector: Silero VAD, one 2 MB file. */
+export const SILERO_VAD_MODEL_ID = "onnx-community/silero-vad";
+export const SILERO_VAD_FILE = "onnx/model.onnx";
+/**
+ * Voice mode's speech to text for English: Moonshine encodes only the audio
+ * it is given, where Whisper always encodes a 30 s window (about 5 s on one
+ * CPU thread, however short the turn).
+ */
+export const MOONSHINE_MODEL_ID = "onnx-community/moonshine-base-ONNX";
+/** Voice mode's in-app English voice (MMS VITS). */
+export const SPEECH_VOICE_MODEL_ID = "Xenova/mms-tts-eng";
+/** Every repo the renderer may fetch voice files from, through main. */
+export const VOICE_MODEL_IDS = [
+  ...WHISPER_MODEL_IDS,
+  SILERO_VAD_MODEL_ID,
+  MOONSHINE_MODEL_ID,
+  SPEECH_VOICE_MODEL_ID,
+] as const;
 /** The files the transcriber loads (q8); a model is ready when all are on disk. */
 export const WHISPER_MODEL_FILES = [
   "config.json",

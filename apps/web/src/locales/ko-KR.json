@@ -3355,7 +3355,17 @@
       "includedInPaid": "유료 요금제에 포함",
       "commands": "Commands",
       "commandFailed": "작동하지 않았습니다. 다시 시도하세요.",
-      "offline": "지금 입력하세요. 온라인이 되면 바로 전송됩니다"
+      "offline": "지금 입력하세요. 온라인이 되면 바로 전송됩니다",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Today",

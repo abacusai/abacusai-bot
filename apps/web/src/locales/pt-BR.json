@@ -3355,7 +3355,17 @@
       "includedInPaid": "Incluído nos planos pagos",
       "commands": "Commands",
       "commandFailed": "Não funcionou. Tente de novo.",
-      "offline": "Digite agora. Envia assim que você voltar a ficar online"
+      "offline": "Digite agora. Envia assim que você voltar a ficar online",
+      "voiceMode": {
+        "start": "Talk with voice",
+        "stop": "End voice",
+        "starting": "Getting voice ready…",
+        "listening": "Listening — just talk",
+        "hearing": "Hearing you…",
+        "thinking": "Thinking…",
+        "speaking": "Speaking — talk to cut in",
+        "interrupt": "Stop"
+      }
     },
     "day": {
       "today": "Today",
