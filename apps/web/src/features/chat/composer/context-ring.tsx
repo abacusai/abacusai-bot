@@ -10,6 +10,7 @@ import type {
   SessionActionResult,
 } from "@abacus-ai/contract/agent-types";
 import type { FunnelStep } from "@abacus-ai/contract/funnel";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -122,11 +123,11 @@ type FigureInput = {
 };
 
 /**
- * How full a chat is, as the ring and the This chat tab show it: the agent's
+ * How full a chat is, as the ring and the Activity tab show it: the agent's
  * one figure (its latest count after each request, summary or model change,
  * else the one the last run ended with), its label, the parts on demand, and
- * Shorten now. A run from before the ring has no cap: unknown until its next
- * reply.
+ * Shorten now. A chat whose runs carry no figure (made before the ring) is
+ * measured once when it opens, by an agent started for that alone.
  */
 export const useContextFigure = ({ session, target, busy }: FigureInput) => {
   const { t, i18n } = useTranslation();
@@ -156,15 +157,28 @@ export const useContextFigure = ({ session, target, busy }: FigureInput) => {
             model: last.contextModel,
           }
         : null;
+  // Measured once per chat and model; the ring and the tab share the answer.
+  const { data: opened } = useQuery({
+    queryKey: ["context-opened", target.sessionId, target.model ?? null],
+    queryFn: async () => (await measureNow()) ?? null,
+    enabled: counted == null && outcomes.length > 0 && !busy,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+  const known =
+    counted ??
+    (opened?.tokens == null || opened.cap == null
+      ? null
+      : { tokens: opened.tokens, cap: opened.cap, model: target.model });
   // A figure is a share of its model's point: with the chat set to another
   // model since, it says nothing until that model counts the chat.
   const figure =
-    counted != null &&
-    counted.model != null &&
+    known != null &&
+    known.model != null &&
     target.model != null &&
-    counted.model !== target.model
+    known.model !== target.model
       ? null
-      : counted;
+      : known;
   const percent = figure == null ? null : (figure.tokens / figure.cap) * 100;
 
   const funnel = (step: FunnelStep, detail: string) =>
@@ -236,7 +250,7 @@ export type ContextFigure = ReturnType<typeof useContextFigure>;
 /**
  * What fills the chat, as a breakdown (`measure`: undefined while measuring,
  * null when the agent is not running to say), with Shorten now. Shared by the
- * ring's popover and the This chat tab.
+ * ring's popover and the Activity tab.
  */
 export const ContextDetails = ({
   figure,

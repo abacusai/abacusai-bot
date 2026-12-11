@@ -29,6 +29,7 @@ import {
 } from "@abacus-ai/connectors/registry";
 import {
   AgentMode,
+  AgentStatus,
   type DesktopEvent,
   type BotTaskTag,
   type SessionActionResult,
@@ -6775,7 +6776,27 @@ export class ServiceHost {
       !(await this.startSessionAgent(request.sessionId))
     )
       return result;
-    return this.sendAgentAction(request);
+    const answer = await this.sendAgentAction(request);
+    // A measure needs the agent only for its answer: one started for it
+    // stops again unless something came to use it, so looking through old
+    // chats leaves no agent behind.
+    if (request.action === "context")
+      this.stopUnusedAgent(request.workspaceId, request.sessionId);
+    return answer;
+  }
+
+  private stopUnusedAgent(workspaceId: string, sessionId: string): void {
+    const live = this.agentManagerService
+      .listLiveSessions()
+      .find((entry) => entry.sessionId === sessionId);
+    if (
+      live == null ||
+      live.agentStatus !== AgentStatus.Idle ||
+      live.backgroundLive > 0 ||
+      this.idleStopHold(workspaceId, sessionId) != null
+    )
+      return;
+    this.agentManagerService.stopSession(workspaceId, sessionId);
   }
 
   private sendAgentAction(
