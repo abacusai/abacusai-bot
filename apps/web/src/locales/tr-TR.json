@@ -3779,6 +3779,7 @@
       "dialogBody": "Zor görevler için en güçlü modelimiz, {{plan}} planına dahil."
     },
     "routerAfterUpgrade": {
+      "costly": "{{model}} ile bu sohbet mesaj başına yaklaşık {{credits}} kredi harcıyor. {{router}} çok daha ucuz.",
       "stay": "{{model}} ile devam et"
     },
     "ratingPrompt": {

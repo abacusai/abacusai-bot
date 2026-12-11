@@ -3779,6 +3779,7 @@
       "dialogBody": "Ons sterkste model voor lastige taken, inbegrepen bij {{plan}}."
     },
     "routerAfterUpgrade": {
+      "costly": "Deze chat met {{model}} gebruikt ongeveer {{credits}} credits per bericht. {{router}} kost veel minder.",
       "stay": "Blijf op {{model}}"
     },
     "ratingPrompt": {
