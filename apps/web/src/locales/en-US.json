@@ -3866,10 +3866,10 @@
       "nothingOlder": "Its latest messages are kept as they are, so there is nothing older to compact yet.",
       "notOpen": "Details show once this chat is open again.",
       "notMeasured": "How full this chat is shows after its next reply.",
-      "untilSummary": "{{left}} tokens until it's summarized.",
-      "free": "Free until it is shortened",
+      "untilSummary": "{{left}} tokens until it's compacted.",
+      "free": "Free until it's compacted",
       "tokens": "{{used}} of {{cap}} tokens.",
-      "note": "Older messages are summarised when it fills.",
+      "note": "Older messages are compacted into a summary when it fills.",
       "parts": {
         "conversation": "Your conversation",
         "results": "Files, pages and results it read",

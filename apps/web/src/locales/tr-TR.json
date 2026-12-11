@@ -3866,10 +3866,10 @@
       "nothingOlder": "En son mesajlar olduğu gibi tutulur, bu yüzden henüz sıkıştırılacak daha eski bir şey yok.",
       "notOpen": "Ayrıntılar bu sohbet yeniden açıldığında görünür.",
       "notMeasured": "Bu sohbetin ne kadar dolu olduğu bir sonraki yanıttan sonra görünür.",
-      "untilSummary": "Özetlenmesine {{left}} token kaldı.",
-      "free": "Kısaltılana kadar boş alan",
+      "untilSummary": "Sıkıştırılmasına {{left}} token kaldı.",
+      "free": "Sıkıştırılana kadar boş alan",
       "tokens": "{{cap}} tokenden {{used}}.",
-      "note": "Dolduğunda eski mesajlar özetlenir.",
+      "note": "Dolduğunda eski mesajlar bir özete sıkıştırılır.",
       "parts": {
         "conversation": "Sohbetiniz",
         "results": "Okunan dosyalar, sayfalar ve sonuçlar",

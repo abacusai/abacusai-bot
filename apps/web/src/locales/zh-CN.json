@@ -3866,10 +3866,10 @@
       "nothingOlder": "最新的消息会原样保留，所以还没有更早的内容可以压缩。",
       "notOpen": "重新打开此聊天后会显示详情。",
       "notMeasured": "此对话的占用情况会在下一条回复后显示。",
-      "untilSummary": "距离自动总结还有 {{left}} 个 token。",
-      "free": "精简前剩余空间",
+      "untilSummary": "距离自动压缩还有 {{left}} 个 token。",
+      "free": "压缩前剩余空间",
       "tokens": "已用 {{used}} / {{cap}} 个 token。",
-      "note": "用满时较早的消息会被汇总。",
+      "note": "用满时较早的消息会压缩成摘要。",
       "parts": {
         "conversation": "你们的对话",
         "results": "已读取的文件、网页和结果",

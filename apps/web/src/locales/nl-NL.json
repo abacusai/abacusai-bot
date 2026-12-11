@@ -3866,10 +3866,10 @@
       "nothingOlder": "De nieuwste berichten blijven zoals ze zijn, dus er is nog niets ouders om te comprimeren.",
       "notOpen": "Details verschijnen zodra deze chat weer open is.",
       "notMeasured": "Hoe vol deze chat is, zie je na het volgende antwoord.",
-      "untilSummary": "Nog {{left}} tokens tot hij wordt samengevat.",
-      "free": "Vrij tot hij wordt ingekort",
+      "untilSummary": "Nog {{left}} tokens tot hij wordt gecomprimeerd.",
+      "free": "Vrij tot hij wordt gecomprimeerd",
       "tokens": "{{used}} van {{cap}} tokens.",
-      "note": "Oudere berichten worden samengevat als hij vol is.",
+      "note": "Oudere berichten worden tot een samenvatting gecomprimeerd als hij vol is.",
       "parts": {
         "conversation": "Je gesprek",
         "results": "Gelezen bestanden, pagina's en resultaten",
