@@ -940,8 +940,13 @@ export type DesktopEvent =
   // never sends it.
   | { type: "background_activity"; live: number }
   // The chat was just summarized to make room: by the user (/compact) or
-  // automatically. Counted by the desktop; an older agent build never sends it.
-  | { type: "context_summarized"; by: "auto" | "user" }
+  // automatically, and which group of model it runs on (model-group.ts).
+  // Counted by the desktop; an older agent build never sends it, or no group.
+  | {
+      type: "context_summarized";
+      by: "auto" | "user";
+      group?: "router" | "opus_gpt" | "deepseek" | "other";
+    }
   // A service only the desktop app can perform, requested by a tool in this
   // process and answered with `host_service_response` carrying the same
   // `requestId`: how a component reaches Chromium without living behind an MCP
