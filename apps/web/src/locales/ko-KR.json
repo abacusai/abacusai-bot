@@ -25,22 +25,11 @@
     "title": "모델"
   },
   "artifacts": {
-    "columns": {
-      "location": "위치",
-      "session": "세션",
-      "title": "제목 / 이름"
-    },
     "copied": "복사됨",
     "copyPath": "경로 복사",
     "copyUrl": "URL 복사",
     "emptyDescription": "에이전트가 작성한 파일과 연 페이지가 여기에 모입니다.",
     "emptyTitle": "아직 산출물이 없습니다",
-    "filters": {
-      "all": "전체",
-      "files": "파일",
-      "images": "이미지",
-      "links": "링크"
-    },
     "itemCount_one": "{{count}}개 항목",
     "itemCount_other": "{{count}}개 항목",
     "missingFile": "이 파일은 더 이상 디스크에 없습니다.",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "산출물",
-      "type": "Type",
-      "source": "Source",
-      "all": "All",
-      "types": {
-        "document": "Documents",
-        "deck": "Decks",
-        "image": "Images",
-        "code": "Code",
-        "other": "Other"
-      },
-      "sources": {
-        "bots": "From bots",
-        "sessions": "From sessions"
-      }
+      "type": "Type"
     },
     "gallery": {
       "search": "이름이나 채팅으로 검색",

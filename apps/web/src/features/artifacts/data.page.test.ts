@@ -111,9 +111,9 @@ describe("the page's view", () => {
     expect(
       viewArtifacts([page, pdf, link], sources, { show: "links" })
     ).toEqual([link]);
-    expect(
-      viewArtifacts([page, pdf, link], sources, { from: "session:s2" })
-    ).toEqual([pdf]);
+    expect(viewArtifacts([page, pdf, link], sources, { from: "s2" })).toEqual([
+      pdf,
+    ]);
     expect(viewArtifacts([page, pdf, link], sources, { q: "cafe" })).toEqual([
       page,
     ]);
@@ -134,31 +134,46 @@ describe("the page's view", () => {
 });
 
 describe("date sections and card times", () => {
-  const now = new Date(2026, 11, 7, 15, 0);
+  // Thursday 10 December 2026.
+  const now = new Date(2026, 11, 10, 15, 0);
   const at = (days: number, hour = 10) =>
-    new Date(2026, 11, 7 - days, hour, 30).toISOString();
+    new Date(2026, 11, 10 - days, hour, 30).toISOString();
 
-  it("cuts into today, yesterday, this week, last week, then months", () => {
-    expect(dateBucket(at(0), now)).toBe("today");
-    expect(dateBucket(at(1), now)).toBe("yesterday");
-    expect(dateBucket(at(3), now)).toBe("thisWeek");
-    expect(dateBucket(at(6), now)).toBe("thisWeek");
-    expect(dateBucket(at(7), now)).toBe("lastWeek");
-    expect(dateBucket(at(13), now)).toBe("lastWeek");
-    expect(dateBucket(at(40), now)).toBe("2026-10");
+  it("cuts into today, yesterday, this calendar week, last week, then months", () => {
+    // Weeks start on Monday in Britain.
+    expect(dateBucket(at(0), now, "en-GB")).toBe("today");
+    expect(dateBucket(at(1), now, "en-GB")).toBe("yesterday");
+    expect(dateBucket(at(3), now, "en-GB")).toBe("thisWeek");
+    expect(dateBucket(at(4), now, "en-GB")).toBe("lastWeek");
+    expect(dateBucket(at(10), now, "en-GB")).toBe("lastWeek");
+    expect(dateBucket(at(11), now, "en-GB")).toBe("2026-11");
+    // On Sunday in the United States.
+    expect(dateBucket(at(4), now, "en-US")).toBe("thisWeek");
+    expect(dateBucket(at(5), now, "en-US")).toBe("lastWeek");
+    expect(dateBucket(at(11), now, "en-US")).toBe("lastWeek");
+    expect(dateBucket(at(12), now, "en-US")).toBe("2026-11");
+  });
+
+  it("on a Monday, last Friday is last week, not this week", () => {
+    const monday = new Date(2026, 11, 7, 9, 0);
+    const friday = new Date(2026, 11, 4, 10, 0).toISOString();
+    expect(dateBucket(friday, monday, "es-ES")).toBe("lastWeek");
+    expect(cardTime(friday, monday, "en-GB")).toBe("4 Dec");
   });
 
   it("groups rows that are already newest first", () => {
     const rows = [0, 0, 1, 9].map((d) => row("/w/x.pdf", { updatedAt: at(d) }));
     expect(
-      artifactSections(rows, now).map((s) => `${s.bucket}:${s.rows.length}`)
+      artifactSections(rows, now, "en-GB").map(
+        (s) => `${s.bucket}:${s.rows.length}`
+      )
     ).toEqual(["today:2", "yesterday:1", "lastWeek:1"]);
   });
 
   it("says a time today, a weekday this week, a date after", () => {
     expect(cardTime(at(0), now, "en-US")).toMatch(/10:30/);
-    expect(cardTime(at(3), now, "en-US")).toBe("Fri");
-    expect(cardTime(at(20), now, "en-US")).toBe("Nov 17");
+    expect(cardTime(at(3), now, "en-US")).toBe("Mon");
+    expect(cardTime(at(20), now, "en-US")).toBe("Nov 20");
   });
 });
 

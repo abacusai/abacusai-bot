@@ -25,22 +25,11 @@
     "title": "Modele"
   },
   "artifacts": {
-    "columns": {
-      "location": "Lokalizacja",
-      "session": "Sesja",
-      "title": "Tytuł / nazwa"
-    },
     "copied": "Skopiowano",
     "copyPath": "Kopiuj ścieżkę",
     "copyUrl": "Kopiuj URL",
     "emptyDescription": "Tutaj zbierają się pliki zapisane przez agenta i otwierane przez niego strony.",
     "emptyTitle": "Brak artefaktów",
-    "filters": {
-      "all": "Wszystkie",
-      "files": "Pliki",
-      "images": "Obrazy",
-      "links": "Linki"
-    },
     "itemCount_one": "{{count}} element",
     "itemCount_other": "{{count}} elementu",
     "itemCount_few": "{{count}} elementy",
@@ -59,20 +48,7 @@
     },
     "sidebar": {
       "label": "Artefakty",
-      "type": "Typ",
-      "source": "Źródło",
-      "all": "Wszystkie",
-      "types": {
-        "document": "Dokumenty",
-        "deck": "Prezentacje",
-        "image": "Obrazy",
-        "code": "Kod",
-        "other": "Inne"
-      },
-      "sources": {
-        "bots": "Z botów",
-        "sessions": "Z sesji"
-      }
+      "type": "Typ"
     },
     "gallery": {
       "search": "Szukaj po nazwie lub czacie",

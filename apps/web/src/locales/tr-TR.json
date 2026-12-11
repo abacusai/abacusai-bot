@@ -25,22 +25,11 @@
     "title": "Modeller"
   },
   "artifacts": {
-    "columns": {
-      "location": "Konum",
-      "session": "Oturum",
-      "title": "Başlık / Ad"
-    },
     "copied": "Kopyalandı",
     "copyPath": "Yolu kopyala",
     "copyUrl": "URL'yi kopyala",
     "emptyDescription": "Ajanın yazdığı dosyalar ve açtığı sayfalar burada toplanır.",
     "emptyTitle": "Henüz çıktı yok",
-    "filters": {
-      "all": "Tümü",
-      "files": "Dosyalar",
-      "images": "Görseller",
-      "links": "Bağlantılar"
-    },
     "itemCount_one": "{{count}} öğe",
     "itemCount_other": "{{count}} öğe",
     "missingFile": "Bu dosya artık diskte değil.",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "Çıktılar",
-      "type": "Tür",
-      "source": "Kaynak",
-      "all": "Tümü",
-      "types": {
-        "document": "Belgeler",
-        "deck": "Sunumlar",
-        "image": "Görseller",
-        "code": "Kod",
-        "other": "Diğer"
-      },
-      "sources": {
-        "bots": "Botlardan",
-        "sessions": "Oturumlardan"
-      }
+      "type": "Tür"
     },
     "gallery": {
       "search": "Ada veya sohbete göre ara",

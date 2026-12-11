@@ -25,22 +25,11 @@
     "title": "Modellen"
   },
   "artifacts": {
-    "columns": {
-      "location": "Locatie",
-      "session": "Sessie",
-      "title": "Titel / naam"
-    },
     "copied": "Gekopieerd",
     "copyPath": "Pad kopiëren",
     "copyUrl": "URL kopiëren",
     "emptyDescription": "Bestanden die de agent schrijft en pagina's die hij opent, worden hier verzameld.",
     "emptyTitle": "Nog geen artefacten",
-    "filters": {
-      "all": "Alles",
-      "files": "Bestanden",
-      "images": "Afbeeldingen",
-      "links": "Links"
-    },
     "itemCount_one": "{{count}} item",
     "itemCount_other": "{{count}} items",
     "missingFile": "Dit bestand staat niet meer op de schijf.",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "Artefacten",
-      "type": "Type",
-      "source": "Bron",
-      "all": "Alles",
-      "types": {
-        "document": "Documenten",
-        "deck": "Presentaties",
-        "image": "Afbeeldingen",
-        "code": "Code",
-        "other": "Overig"
-      },
-      "sources": {
-        "bots": "Van bots",
-        "sessions": "Van sessies"
-      }
+      "type": "Type"
     },
     "gallery": {
       "search": "Zoek op naam of chat",

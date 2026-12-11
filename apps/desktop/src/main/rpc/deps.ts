@@ -145,9 +145,12 @@ export interface AppOperations {
   artifactThumbnail(args: HostFileArgs): Promise<{
     success: boolean;
     dataUrl?: string | null;
-    title?: string | null;
     error?: string;
   }>;
+  /** What each file's page calls itself (thumbnails.ts), in order. */
+  artifactTitles(
+    files: Array<{ filePath: string; hostRoot: string }>
+  ): Promise<Array<string | null>>;
   readFileAsText(args: HostFileArgs & { maxBytes?: number }): Promise<{
     success: boolean;
     content?: string;

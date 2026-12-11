@@ -25,22 +25,11 @@
     "title": "Models"
   },
   "artifacts": {
-    "columns": {
-      "location": "Location",
-      "session": "Session",
-      "title": "Title / Name"
-    },
     "copied": "Copied",
     "copyPath": "Copy path",
     "copyUrl": "Copy URL",
     "emptyDescription": "Files the agent writes and pages it opens are collected here.",
     "emptyTitle": "No artifacts yet",
-    "filters": {
-      "all": "All",
-      "files": "Files",
-      "images": "Images",
-      "links": "Links"
-    },
     "itemCount_one": "{{count}} item",
     "itemCount_other": "{{count}} items",
     "missingFile": "This file is no longer on disk.",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "Artifacts",
-      "type": "Type",
-      "source": "Source",
-      "all": "All",
-      "types": {
-        "document": "Documents",
-        "deck": "Decks",
-        "image": "Images",
-        "code": "Code",
-        "other": "Other"
-      },
-      "sources": {
-        "bots": "From bots",
-        "sessions": "From sessions"
-      }
+      "type": "Type"
     },
     "gallery": {
       "search": "Search by name or chat",

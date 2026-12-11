@@ -25,22 +25,11 @@
     "title": "模型"
   },
   "artifacts": {
-    "columns": {
-      "location": "位置",
-      "session": "工作階段",
-      "title": "標題 / 名稱"
-    },
     "copied": "已複製",
     "copyPath": "複製路徑",
     "copyUrl": "複製 URL",
     "emptyDescription": "AI 代理寫入的檔案和開啟的頁面都會集中在這裡。",
     "emptyTitle": "還沒有成果",
-    "filters": {
-      "all": "全部",
-      "files": "檔案",
-      "images": "圖片",
-      "links": "連結"
-    },
     "itemCount_one": "{{count}} 個項目",
     "itemCount_other": "{{count}} 個項目",
     "missingFile": "這個檔案已不在磁碟上。",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "成果",
-      "type": "類型",
-      "source": "來源",
-      "all": "全部",
-      "types": {
-        "document": "文件",
-        "deck": "簡報",
-        "image": "圖片",
-        "code": "程式碼",
-        "other": "其他"
-      },
-      "sources": {
-        "bots": "來自機器人",
-        "sessions": "來自工作階段"
-      }
+      "type": "類型"
     },
     "gallery": {
       "search": "依名稱或對話搜尋",

@@ -30,10 +30,7 @@ const LOOK: Record<string, { Icon: ComponentType; tint: string }> = {
 const lookOf = (format: string) =>
   LOOK[format] ?? { Icon: File, tint: "oklch(0.55 0.02 260)" };
 
-/** What main can draw: a web page, or a document or deck the app printed. */
-const DRAWN = /\.(html?|pdf|pptx|docx)$/i;
-
-/** The picture and the page's own title, from main; one query for both. */
+/** The picture main draws for a file (files.thumbnail); null: none. */
 const pictureQuery = (
   transport: ReturnType<typeof useAppContext>["transport"],
   artifact: ArtifactRow
@@ -47,21 +44,6 @@ const pictureQuery = (
   // A changed file is a new picture: its time is in the key.
   queryKey: ["artifact-thumbnail", artifact.location, artifact.updatedAt],
 });
-
-/**
- * A card's name: what the page or document calls itself (its title, else its
- * first heading), once its picture came in; until then, or for a kind with
- * no page, the name it was handed over with.
- */
-export const ArtifactTitle = ({ artifact }: { artifact: ArtifactRow }) => {
-  const { transport } = useAppContext();
-  const own = useQuery({
-    ...pictureQuery(transport, artifact),
-    // Asked by the picture; this only reads the answer.
-    enabled: false,
-  });
-  return <>{own.data?.title || artifact.title}</>;
-};
 
 /** The small type badge: a tinted glyph and a plain word; what the item is, with its other formats. */
 export const ArtifactBadge = ({
@@ -106,8 +88,8 @@ export const ArtifactThumbnail = ({
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const isImage = artifact.kind === "image";
-  const drawn =
-    IS_ELECTRON && artifact.kind === "file" && DRAWN.test(artifact.location);
+  // Main says which files have a picture (a page, a printed document).
+  const drawn = IS_ELECTRON && artifact.kind === "file";
   useEffect(() => {
     const element = ref.current;
     if (!element || (!isImage && !drawn)) return;

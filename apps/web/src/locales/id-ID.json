@@ -25,22 +25,11 @@
     "title": "Model"
   },
   "artifacts": {
-    "columns": {
-      "location": "Lokasi",
-      "session": "Sesi",
-      "title": "Judul / Nama"
-    },
     "copied": "Disalin",
     "copyPath": "Salin jalur",
     "copyUrl": "Salin URL",
     "emptyDescription": "Berkas yang ditulis agen dan halaman yang dibukanya dikumpulkan di sini.",
     "emptyTitle": "Belum ada artefak",
-    "filters": {
-      "all": "Semua",
-      "files": "Berkas",
-      "images": "Gambar",
-      "links": "Tautan"
-    },
     "itemCount_one": "Barang {{count}}",
     "itemCount_other": "{{count}} item",
     "missingFile": "File ini tidak lagi ada di disk.",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "Artefak",
-      "type": "Type",
-      "source": "Source",
-      "all": "All",
-      "types": {
-        "document": "Documents",
-        "deck": "Decks",
-        "image": "Images",
-        "code": "Code",
-        "other": "Other"
-      },
-      "sources": {
-        "bots": "From bots",
-        "sessions": "From sessions"
-      }
+      "type": "Type"
     },
     "gallery": {
       "search": "Cari menurut nama atau obrolan",

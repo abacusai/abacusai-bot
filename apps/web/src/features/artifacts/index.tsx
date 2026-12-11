@@ -1,18 +1,15 @@
 import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
 import { sessionConversationKey } from "@abacus-ai/contract/conversation-scope";
-import { useLiveQuery } from "@tanstack/react-db";
 import { useSearch } from "@tanstack/react-router";
 import { Ellipsis } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "#renderer/components/empty-state";
 import { ArtifactsIllustration } from "#renderer/components/empty-state/illustrations";
 import { FilePreview } from "#renderer/components/file-preview";
-import { INSTALLED_APPS_CHANGED } from "#renderer/components/file-preview/install-app-button";
 import { useSaveFiles } from "#renderer/components/file-preview/save-files";
 import { NavList } from "#renderer/components/nav-list";
-import { useCollections } from "#renderer/data/db";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showInfo, showError } from "#renderer/lib/toast";
@@ -35,110 +32,32 @@ import {
 import { Input } from "#renderer/ui/input";
 
 import {
-  sourceFor,
   dirname,
   openArtifact,
   artifactTarget,
-  listedArtifacts,
-  mergeFormats,
   formatForArtifact,
   viewArtifacts,
+  inView,
+  nameOf,
   shownChips,
   artifactSections,
   cardTime,
   chatsWithArtifacts,
   DAY,
-  LOOPBACK,
   type ArtifactShow,
+  type ListedRow,
 } from "./data";
 import { artifactStressRows } from "./gallery";
-import { ArtifactBadge, ArtifactThumbnail, ArtifactTitle } from "./thumbnail";
+import { rowKey, useListedArtifacts, type KeptApp } from "./listed";
+import { ArtifactBadge, ArtifactThumbnail } from "./thumbnail";
 import {
   useArtifactWindow,
   type ArtifactWindowRow,
 } from "./use-artifact-window";
-const rowKey = (a: ArtifactRow): string => `${a.sessionId}\t${a.location}`;
-const KEPT_ROW = "kept-app::";
-type KeptApp = {
-  id: string;
-  title: string;
-  installed: boolean;
-  page: string;
-  sessionId: string | null;
-  installedAt: string;
-  updatedAt: string;
-  detached: boolean;
-  kind: "app" | "site";
-  openedAt: string | null;
-};
-const useArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
-  const c = useCollections();
-  const { transport } = useAppContext();
-  const liveRows = useLiveQuery(c.artifacts).data ?? [];
-  const chatRows = fixtureRows ?? liveRows;
-  // Every kept app is listed, its chat deleted or its page no longer served
-  // included: keeping it is the promise (artifact-apps registry).
-  const [kept, setKept] = useState<KeptApp[]>([]);
-  useEffect(() => {
-    if (!IS_ELECTRON || fixtureRows) return;
-    const load = () =>
-      void transport.client.system.artifactApps
-        .list({})
-        .then(setKept)
-        .catch(() => undefined);
-    load();
-    globalThis.addEventListener(INSTALLED_APPS_CHANGED, load);
-    return () => globalThis.removeEventListener(INSTALLED_APPS_CHANGED, load);
-  }, [transport, fixtureRows]);
-  const workspaces = useLiveQuery(c.workspaces).data ?? [];
-  // A kept app's row belongs to the workspace that holds its page, so the
-  // Source filter keeps it (its chat may be gone).
-  const workspaceOf = (page: string): string =>
-    workspaces
-      .filter(
-        (w) =>
-          w.path != null &&
-          (page.startsWith(`${w.path}/`) || page.startsWith(`${w.path}\\`))
-      )
-      .sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0))[0]?.id ??
-    "";
-  const rows: ArtifactRow[] = [
-    ...chatRows,
-    ...kept
-      // Hidden only once a chat's row is known to stand for this very app
-      // (by id, below): a row of the same path may be another chat's.
-      .map((app) => ({
-        id: `${KEPT_ROW}${app.id}`,
-        workspaceId: workspaceOf(app.page),
-        sessionId: app.sessionId ?? "",
-        kind: "file" as const,
-        title: app.title,
-        location: app.page,
-        toolName: "present_deliverable",
-        createdAt: app.installedAt,
-        updatedAt: app.updatedAt,
-      })),
-  ];
-  const sessions = useLiveQuery(c.sessions).data ?? [];
-  const bots = useLiveQuery(c.bots).data ?? [];
-  const routines = useLiveQuery(c.routines).data ?? [];
-  return {
-    rows,
-    kept,
-    bots,
-    workspaces,
-    sources: new Map(
-      rows.map((a) => [
-        a.id,
-        sourceFor(a, sessions, routines, bots, workspaces),
-      ])
-    ),
-  };
-};
 type Search = {
   q?: string;
   show?: ArtifactShow;
-  /** `session:<id>`: what one chat made. */
+  /** A chat's id: what that chat made. */
   from?: string;
   item?: string;
 };
@@ -146,26 +65,9 @@ type Search = {
 /** Everything, then the chats that made something (newest first). */
 export const ArtifactsSidebar = () => {
   const { t } = useTranslation();
-  const { rows, sources } = useArtifacts();
+  const { rows, sources } = useListedArtifacts();
   const search = useSearch({ strict: false }) as Search;
-  // A kept app's own row is left out where a chat's row of the same page
-  // stands for it, as the page does: one card, one count.
-  const chatPages = new Set(
-    rows
-      .filter((row) => !row.id.startsWith(KEPT_ROW))
-      .map((row) => row.location)
-  );
-  const made = viewArtifacts(
-    mergeFormats(
-      listedArtifacts(
-        rows.filter(
-          (row) => !row.id.startsWith(KEPT_ROW) || !chatPages.has(row.location)
-        )
-      )
-    ).rows,
-    sources,
-    {}
-  );
+  const made = viewArtifacts(rows, sources, {});
   const chats = chatsWithArtifacts(made, sources);
   return (
     <NavList.Root label={t("artifacts.sidebar.label")}>
@@ -180,20 +82,17 @@ export const ArtifactsSidebar = () => {
       />
       {chats.length > 0 && (
         <NavList.Group label={t("artifacts.gallery.byChat")}>
-          {chats.map((chat) => {
-            const from = `session:${chat.sessionId}`;
-            return (
-              <NavList.Item
-                key={chat.sessionId}
-                to="/artifacts"
-                search={{ ...search, from }}
-                transition="none"
-                title={chat.label}
-                meta={chat.count}
-                active={search.from === from}
-              />
-            );
-          })}
+          {chats.map((chat) => (
+            <NavList.Item
+              key={chat.sessionId}
+              to="/artifacts"
+              search={{ ...search, from: chat.sessionId }}
+              transition="none"
+              title={chat.label}
+              meta={chat.count}
+              active={search.from === chat.sessionId}
+            />
+          ))}
         </NavList.Group>
       )}
     </NavList.Root>
@@ -213,6 +112,19 @@ const APP_TILE_MIN = { narrow: 150, wide: 210 };
 /** An app never opened and untouched this many days folds into "Older". */
 const OLDER_APP_DAYS = 30;
 
+/** Rows in order, cut where their date section changes. */
+const bySection = <T extends { bucket: string }>(
+  rows: readonly T[]
+): Array<[string, T[]]> => {
+  const parts: Array<[string, T[]]> = [];
+  for (const row of rows) {
+    const last = parts.at(-1);
+    if (last?.[0] === row.bucket) last[1].push(row);
+    else parts.push([row.bucket, [row]]);
+  }
+  return parts;
+};
+
 type MenuItem = { label: string; run: () => void };
 
 export const ArtifactsPage = ({
@@ -220,51 +132,13 @@ export const ArtifactsPage = ({
 }: { fixtureRows?: readonly ArtifactRow[] } = {}) => {
   const { t, i18n } = useTranslation();
   const { transport } = useAppContext();
-  const { rows: allRows, kept, sources } = useArtifacts(fixtureRows);
+  const { rows, twins, kept, apps, installable, appOf, refresh, sources } =
+    useListedArtifacts(fixtureRows);
   const search = useSearch({ strict: false }) as Search;
   const navigate = useAppNavigate();
-  // Pages the agent made, and which of them are apps (desktop only), by page
-  // path: the app's id, and whether it is installed or only kept (a tool or
-  // game is kept when presented). The host decides what is installable.
-  const [apps, setApps] = useState<
-    Map<string, { id: string; installed: boolean }>
-  >(new Map());
-  // A kept app's own row stays out while a chat's row already stands for it
-  // (its URL or its path).
-  const shownByChat = new Set(
-    allRows
-      .filter((row) => !row.id.startsWith(KEPT_ROW))
-      .flatMap((row) => apps.get(rowKey(row))?.id ?? [])
-  );
-  // A chat's row for a kept app carries the app's name, as its launcher and
-  // window do (the page's <title>), not the name the agent presented it with.
-  const appTitles = new Map(kept.map((k) => [k.id, k.title]));
-  const { rows, twins } = mergeFormats(
-    listedArtifacts(
-      allRows
-        .filter(
-          (row) =>
-            !row.id.startsWith(KEPT_ROW) ||
-            !shownByChat.has(row.id.slice(KEPT_ROW.length))
-        )
-        .map((row) => {
-          const title = row.id.startsWith(KEPT_ROW)
-            ? undefined
-            : appTitles.get(apps.get(rowKey(row))?.id ?? "");
-          return title ? { ...row, title } : row;
-        })
-    )
-  );
   const filtered = viewArtifacts(rows, sources, search);
   // A chip shows only when, with the chat and words chosen, it has something.
-  const chips = shownChips(
-    rows.filter(
-      (row) =>
-        viewArtifacts([row], sources, { ...search, show: undefined }).length >
-          0 ||
-        viewArtifacts([row], sources, { ...search, show: "links" }).length > 0
-    )
-  );
+  const chips = shownChips(rows.filter(inView(sources, search)));
   const selected = rows.find((a) => a.id === search.item);
   const viewport = useRef<HTMLDivElement>(null);
   // The grid lives in the wide content column (tokens.css), so columns
@@ -273,59 +147,6 @@ export const ArtifactsPage = ({
   const [width, setWidth] = useState(800);
   const [notice, setNotice] = useState<Record<string, string>>({});
   const saver = useSaveFiles();
-  const [installable, setInstallable] = useState<Set<string>>(new Set());
-  // Each page row with its chat: a row from a chat that never knew the app
-  // now at its path (a reused folder) shows none.
-  const pageRows = allRows.filter(
-    (a) =>
-      !a.id.startsWith(KEPT_ROW) &&
-      (a.kind === "file"
-        ? /\.html?$/i.test(a.location)
-        : LOOPBACK.test(a.location))
-  );
-  const pagePaths = pageRows
-    .map((a) => `${a.sessionId}\t${a.location}`)
-    .join("\n");
-  const refreshInstalled = () => {
-    if (!IS_ELECTRON || pagePaths === "") return;
-    const keyed = pagePaths.split("\n").map((line) => line.split("\t"));
-    // By chat and page: two chats' rows of one path can differ.
-    const paths = pagePaths.split("\n");
-    void Promise.all(
-      keyed.map(([sessionId, target]) =>
-        transport.client.system.artifactApps.status({
-          target: target!,
-          sessionId: sessionId || null,
-        })
-      )
-    )
-      .then((statuses) => {
-        setInstallable(
-          new Set(paths.filter((_, i) => statuses[i]!.installable))
-        );
-        setApps(
-          new Map(
-            paths.flatMap((path, i) => {
-              const { appId, installed } = statuses[i]!;
-              return appId == null
-                ? []
-                : [[path, { id: appId, installed }] as const];
-            })
-          )
-        );
-      })
-      .catch(() => undefined);
-  };
-  // Again when the pages change, or an app is installed or uninstalled
-  // elsewhere (the app's own window).
-  const [appsChanged, setAppsChanged] = useState(0);
-  useEffect(() => {
-    const bump = () => setAppsChanged((n) => n + 1);
-    globalThis.addEventListener(INSTALLED_APPS_CHANGED, bump);
-    return () => globalThis.removeEventListener(INSTALLED_APPS_CHANGED, bump);
-  }, []);
-  // oxlint-disable-next-line exhaustive-deps -- only the triggers above.
-  useEffect(refreshInstalled, [pagePaths, appsChanged]);
   // Phone widths fit two narrower cards instead of one stretched card.
   const minCard = width < NARROW ? CARD_MIN.narrow : CARD_MIN.wide;
   const columns = Math.max(1, Math.floor((width + GAP) / (minCard + GAP)));
@@ -333,18 +154,11 @@ export const ArtifactsPage = ({
   const cardHeight = Math.round((cardWidth * 10) / 16 + CARD_TEXT + GAP);
   // Kept tools and games first, as "Your apps" (by last opened, else last
   // changed); never opened in their own window and untouched for 30 days:
-  // "Older", folded. Only on the plain page: a search or filter lists all.
+  // "Older", folded. Only on the plain page (a card may be selected): a
+  // search or filter lists all.
   const [now] = useState(() => new Date());
-  const pageOpenedAt = now.getTime();
-  const keptById = new Map(kept.map((k) => [k.id, k]));
-  const appOf = (row: ArtifactRow): KeptApp | undefined =>
-    keptById.get(
-      row.id.startsWith(KEPT_ROW)
-        ? row.id.slice(KEPT_ROW.length)
-        : (apps.get(rowKey(row))?.id ?? "")
-    );
-  const grouped = !search.q && !search.show && !search.from && !search.item;
-  const appRows = new Map<string, ArtifactRow>();
+  const grouped = !search.q && !search.show && !search.from;
+  const appRows = new Map<string, ListedRow>();
   if (grouped)
     for (const row of filtered) {
       const app = appOf(row);
@@ -352,12 +166,12 @@ export const ArtifactsPage = ({
     }
   const lastUsed = (app: KeptApp) =>
     Date.parse(app.openedAt ?? app.updatedAt) || 0;
-  const yourApps = [...appRows.entries()]
-    .map(([id, row]) => ({ row, app: keptById.get(id)! }))
+  const yourApps = [...appRows.values()]
+    .map((row) => ({ row, app: appOf(row)! }))
     .toSorted((x, y) => lastUsed(y.app) - lastUsed(x.app));
   const isOlder = (app: KeptApp) =>
     app.openedAt == null &&
-    pageOpenedAt - (Date.parse(app.updatedAt) || 0) > OLDER_APP_DAYS * DAY;
+    now.getTime() - (Date.parse(app.updatedAt) || 0) > OLDER_APP_DAYS * DAY;
   const recentApps = yourApps.filter((x) => !isOlder(x.app));
   const olderApps = yourApps.filter((x) => isOlder(x.app));
   const listed = grouped
@@ -365,7 +179,7 @@ export const ArtifactsPage = ({
     : filtered;
   const hasApps = yourApps.length > 0;
   const section = useRef<HTMLDivElement>(null);
-  const anyShown = filtered.length > 0;
+  const hasViewport = filtered.length > 0;
   const [sectionHeight, setSectionHeight] = useState(0);
   useEffect(() => {
     const el = section.current;
@@ -375,12 +189,12 @@ export const ArtifactsPage = ({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [anyShown]);
+  }, [hasViewport]);
   // Date sections, then rows of cards: the window mounts only what is near.
-  const sections = artifactSections(listed, now);
+  const sections = artifactSections(listed, now, i18n.language);
   type GridRow =
     | { kind: "heading"; key: string; bucket: string }
-    | { kind: "cards"; key: string; cards: ArtifactRow[] };
+    | { kind: "cards"; key: string; bucket: string; cards: ListedRow[] };
   const gridRows: GridRow[] = sections.flatMap((s) => [
     { kind: "heading" as const, key: `h:${s.bucket}`, bucket: s.bucket },
     ...Array.from({ length: Math.ceil(s.rows.length / columns) }, (_, i) => {
@@ -388,6 +202,7 @@ export const ArtifactsPage = ({
       return {
         kind: "cards" as const,
         key: `r:${cards[0]!.id}`,
+        bucket: s.bucket,
         cards,
       };
     }),
@@ -407,7 +222,6 @@ export const ArtifactsPage = ({
       : -1,
     sectionHeight
   );
-  const hasViewport = filtered.length > 0;
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
@@ -420,11 +234,11 @@ export const ArtifactsPage = ({
   }, [hasViewport]);
   const set = (patch: Partial<Search>) =>
     void navigate({ search: (p) => ({ ...p, ...patch }), transition: "none" });
-  const open = async (a: (typeof rows)[number]) => {
+  const open = async (a: ListedRow) => {
     // A kept app's own row opens the app, its chat's files or not.
-    if (a.id.startsWith(KEPT_ROW)) {
+    if (a.keptId != null) {
       void transport.client.system.artifactApps
-        .open({ id: a.id.slice(KEPT_ROW.length) })
+        .open({ id: a.keptId })
         .catch(() => showError(t("phase5.failed")));
       return;
     }
@@ -446,10 +260,9 @@ export const ArtifactsPage = ({
     // The host's reason (too big, ...) is written for the user.
     showError((error instanceof Error && error.message) || t("phase5.failed"));
   /** Install, uninstall, share and delete, for a page that is or can be an app. */
-  const appActions = (a: ArtifactRow): MenuItem[] => {
-    const own = a.id.startsWith(KEPT_ROW)
-      ? kept.find((k) => k.id === a.id.slice(KEPT_ROW.length))
-      : undefined;
+  const appActions = (a: ListedRow): MenuItem[] => {
+    const own =
+      a.keptId != null ? kept.find((k) => k.id === a.keptId) : undefined;
     const app =
       own != null
         ? { id: own.id, installed: own.installed }
@@ -479,7 +292,7 @@ export const ArtifactsPage = ({
                   void artifactApps
                     .install({ target: a.location, sessionId: a.sessionId })
                     .then(() => {
-                      refreshInstalled();
+                      refresh();
                       showInfo(t("phase5.installedApp"));
                     })
                     .catch(failed),
@@ -495,7 +308,7 @@ export const ArtifactsPage = ({
             run: () =>
               void artifactApps
                 .uninstall({ id: app.id })
-                .then(refreshInstalled)
+                .then(refresh)
                 .catch(() => showError(t("phase5.failed"))),
           }
         : {
@@ -504,7 +317,7 @@ export const ArtifactsPage = ({
               void artifactApps
                 .installKept({ id: app.id })
                 .then(() => {
-                  refreshInstalled();
+                  refresh();
                   showInfo(t("phase5.installedApp"));
                 })
                 .catch(failed),
@@ -515,18 +328,18 @@ export const ArtifactsPage = ({
         run: () =>
           void artifactApps
             .remove({ id: app.id })
-            .then(refreshInstalled)
+            .then(refresh)
             .catch(() => showError(t("phase5.failed"))),
       },
     ];
   };
   /** Opening the thing itself: a kept app in its window, a file, a link. */
-  const openItem = (a: ArtifactRow): MenuItem => {
+  const openItem = (a: ListedRow): MenuItem => {
     const app = appOf(a);
     return {
       label: t("artifacts.gallery.open"),
       run: () =>
-        app != null && !a.id.startsWith(KEPT_ROW)
+        app != null && a.keptId == null
           ? void artifactApps
               .open({ id: app.id })
               .catch(() => showError(t("phase5.failed")))
@@ -534,7 +347,7 @@ export const ArtifactsPage = ({
     };
   };
   /** The ⋯ menu: its chat, the app's actions, a copy, its folder. */
-  const menuItems = (a: ArtifactRow): MenuItem[] => {
+  const menuItems = (a: ListedRow): MenuItem[] => {
     const target = artifactTarget(sources.get(a.id)!, a.sessionId);
     return [
       ...(target
@@ -571,7 +384,7 @@ export const ArtifactsPage = ({
           ]),
     ];
   };
-  const menu = (a: ArtifactRow, className: string) => (
+  const menu = (a: ListedRow, className: string) => (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
@@ -579,7 +392,7 @@ export const ArtifactsPage = ({
             size="icon-sm"
             variant="secondary"
             className={className}
-            aria-label={t("artifacts.gallery.more", { title: a.title })}
+            aria-label={t("artifacts.gallery.more", { title: nameOf(a) })}
           >
             <Ellipsis />
           </Button>
@@ -596,7 +409,7 @@ export const ArtifactsPage = ({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-  const withContextMenu = (a: ArtifactRow, element: React.ReactElement) => (
+  const withContextMenu = (a: ListedRow, element: React.ReactElement) => (
     <ContextMenu key={a.id}>
       <ContextMenuTrigger render={element} />
       <ContextMenuContent>
@@ -610,8 +423,8 @@ export const ArtifactsPage = ({
       </ContextMenuContent>
     </ContextMenu>
   );
-  const chatOf = (a: ArtifactRow) => sources.get(a.id)?.label ?? "";
-  const renderCard = (a: ArtifactRow) =>
+  const chatOf = (a: ListedRow) => sources.get(a.id)?.label ?? "";
+  const renderCard = (a: ListedRow) =>
     withContextMenu(
       a,
       <div
@@ -640,7 +453,7 @@ export const ArtifactsPage = ({
             </span>
           </span>
           <span className="mt-2 block truncate text-[13px] font-medium">
-            <ArtifactTitle artifact={a} />
+            {nameOf(a)}
           </span>
           <span className="text-muted-foreground block truncate text-xs">
             {[chatOf(a), cardTime(a.updatedAt, now, i18n.language)]
@@ -677,7 +490,8 @@ export const ArtifactsPage = ({
               -Math.max(
                 0,
                 Math.round(
-                  (pageOpenedAt - (Date.parse(app.openedAt) || pageOpenedAt)) /
+                  (now.getTime() -
+                    (Date.parse(app.openedAt) || now.getTime())) /
                     DAY
                 )
               ),
@@ -685,7 +499,7 @@ export const ArtifactsPage = ({
             ),
           })
         : "";
-  const renderAppTile = ({ row, app }: { row: ArtifactRow; app: KeptApp }) =>
+  const renderAppTile = ({ row, app }: { row: ListedRow; app: KeptApp }) =>
     withContextMenu(
       row,
       <div role="listitem" data-artifact-app className="relative min-w-0">
@@ -699,7 +513,7 @@ export const ArtifactsPage = ({
           />
           <span className="min-w-0">
             <span className="block truncate text-[13px] font-medium">
-              <ArtifactTitle artifact={row} />
+              {nameOf(row)}
             </span>
             {appStatus(app) && (
               <span className="text-muted-foreground block truncate text-xs">
@@ -844,31 +658,42 @@ export const ArtifactsPage = ({
                 )}
               </div>
               <div style={{ height: window.before }} />
-              <div role="list" className="flex flex-col">
-                {gridRows.slice(window.start, window.end).map((row) =>
-                  row.kind === "heading" ? (
-                    <h2
-                      key={row.key}
-                      className="flex items-end pb-2 text-sm font-semibold"
-                      style={{ height: HEADING }}
-                    >
-                      {sectionLabel(row.bucket)}
-                    </h2>
-                  ) : (
-                    <div
-                      key={row.key}
-                      className="grid"
-                      style={{
-                        gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
-                        columnGap: GAP,
-                        height: cardHeight,
-                      }}
-                    >
-                      {row.cards.map(renderCard)}
+              {/* Per date section: its heading, then its cards as one list. */}
+              {bySection(gridRows.slice(window.start, window.end)).map(
+                ([bucket, part]) => (
+                  <Fragment key={bucket}>
+                    {part.map((row) =>
+                      row.kind === "heading" ? (
+                        <h2
+                          key={row.key}
+                          className="flex items-end pb-2 text-sm font-semibold"
+                          style={{ height: HEADING }}
+                        >
+                          {sectionLabel(row.bucket)}
+                        </h2>
+                      ) : null
+                    )}
+                    <div role="list" className="flex flex-col">
+                      {part.map((row) =>
+                        row.kind === "cards" ? (
+                          <div
+                            key={row.key}
+                            role="none"
+                            className="grid"
+                            style={{
+                              gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
+                              columnGap: GAP,
+                              height: cardHeight,
+                            }}
+                          >
+                            {row.cards.map(renderCard)}
+                          </div>
+                        ) : null
+                      )}
                     </div>
-                  )
-                )}
-              </div>
+                  </Fragment>
+                )
+              )}
               <div style={{ height: window.after }} />
             </div>
           </div>
@@ -880,11 +705,7 @@ export const ArtifactsPage = ({
           >
             <header className="flex items-center justify-between gap-2 p-3">
               <h2 className="truncate font-medium">
-                {selected ? (
-                  <ArtifactTitle artifact={selected} />
-                ) : (
-                  t("phase5.artifactGone")
-                )}
+                {selected ? nameOf(selected) : t("phase5.artifactGone")}
               </h2>
               <Button
                 aria-label={t("phase5.closePreview")}

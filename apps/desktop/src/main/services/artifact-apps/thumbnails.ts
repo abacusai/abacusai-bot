@@ -139,15 +139,15 @@ export const titleOfPage = (html: string): string | null => {
   const clean = (raw: string): string =>
     raw
       .replace(/<[^>]*>/g, " ")
-      .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (all, code: string) =>
-        code.startsWith("#")
-          ? String.fromCodePoint(
-              code[1]?.toLowerCase() === "x"
-                ? Number.parseInt(code.slice(2), 16)
-                : Number(code.slice(1))
-            )
-          : (ENTITIES[code.toLowerCase()] ?? all)
-      )
+      .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (all, code: string) => {
+        if (!code.startsWith("#")) return ENTITIES[code.toLowerCase()] ?? all;
+        const point =
+          code[1]?.toLowerCase() === "x"
+            ? Number.parseInt(code.slice(2), 16)
+            : Number(code.slice(1));
+        // Not a character (past U+10FFFF): left as written.
+        return point <= 0x10ffff ? String.fromCodePoint(point) : all;
+      })
       .replace(/\s+/g, " ")
       .trim();
   for (const pattern of [
@@ -192,11 +192,18 @@ const drawSession = (): Session => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * A picture; "blank" when the page loaded and drew nothing (not drawn again
+ * until it changes); null when it could not be drawn this time (it did not
+ * load or answer in time, or failed), asked again next time.
+ */
+type Drawn = Buffer | "blank" | null;
+
 const draw = async (target: {
   page: string;
   width: number;
   height: number;
-}): Promise<Buffer | null> => {
+}): Promise<Drawn> => {
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
@@ -223,10 +230,16 @@ const draw = async (target: {
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event) => event.preventDefault());
   try {
-    await Promise.race([
-      win.loadFile(target.page).catch(() => undefined),
-      sleep(LOAD_MS),
+    // A load that failed may still have drawn (a page whose script threw);
+    // one that ran out of time is asked again next time.
+    const loaded = await Promise.race([
+      win.loadFile(target.page).then(
+        () => true,
+        () => true
+      ),
+      sleep(LOAD_MS).then(() => false),
     ]);
+    if (!loaded) return null;
     // Fonts and a first paint; a page that never settles is drawn as it is.
     await Promise.race([
       contents
@@ -240,7 +253,8 @@ const draw = async (target: {
       contents.capturePage(),
       sleep(LOAD_MS).then(() => null),
     ]);
-    if (image == null || image.isEmpty()) return null;
+    if (image == null) return null;
+    if (image.isEmpty()) return "blank";
     return image
       .resize({ width: OUT_WIDTH, quality: "good" })
       .toJPEG(JPEG_QUALITY);
@@ -282,16 +296,55 @@ const inFlight = new Map<string, Promise<string | null>>();
 export const artifactThumbnail = async (
   filePath: string,
   hostRoot: string
-): Promise<{ dataUrl: string | null; title: string | null }> => {
+): Promise<{ dataUrl: string | null }> => {
   const file = await openHostFile(filePath, hostRoot);
   if (file.ok === false) throw new Error(file.error);
   const target = await pageToDraw(file.realFile);
-  if (target == null) return { dataUrl: null, title: null };
-  const [dataUrl, title] = await Promise.all([
-    picture(file.realFile, file.stat, target),
-    readTitle(target.page).catch(() => null),
-  ]);
-  return { dataUrl, title };
+  if (target == null) return { dataUrl: null };
+  return { dataUrl: await picture(file.realFile, file.stat, target) };
+};
+
+/** Titles read, by the page drawn and its time and size. */
+const titles = new Map<string, string | null>();
+/** Titles read at once: a library of pages is read a few files at a time. */
+const TITLE_READERS = 8;
+
+const titleOf = async (filePath: string, hostRoot: string) => {
+  const file = await openHostFile(filePath, hostRoot);
+  if (file.ok === false) return null;
+  const target = await pageToDraw(file.realFile);
+  if (target == null) return null;
+  const source =
+    target.page === file.realFile
+      ? file.stat
+      : await fs.stat(target.page).catch(() => null);
+  if (source == null) return null;
+  const key = `${target.page}\0${source.mtimeMs}\0${source.size}`;
+  if (titles.has(key)) return titles.get(key) ?? null;
+  const title = await readTitle(target.page).catch(() => null);
+  titles.set(key, title);
+  return title;
+};
+
+/**
+ * What each file calls itself (see titleOfPage), in order; null for one with
+ * no page, or none named. One call for a whole page of cards: the name a card
+ * shows is the one search finds.
+ */
+export const artifactTitles = async (
+  files: ReadonlyArray<{ filePath: string; hostRoot: string }>
+): Promise<Array<string | null>> => {
+  const out: Array<string | null> = files.map(() => null);
+  let next = 0;
+  const reader = async () => {
+    while (next < files.length) {
+      const index = next++;
+      const { filePath, hostRoot } = files[index]!;
+      out[index] = await titleOf(filePath, hostRoot).catch(() => null);
+    }
+  };
+  await Promise.all(Array.from({ length: TITLE_READERS }, reader));
+  return out;
 };
 
 const picture = async (
@@ -325,8 +378,9 @@ const picture = async (
     const turn = queue.then(() => draw(target));
     queue = turn.catch(() => undefined);
     const jpeg = await turn;
+    if (jpeg == null) return null;
     await fs.mkdir(dir, { recursive: true });
-    if (jpeg == null) {
+    if (jpeg === "blank") {
       await fs.writeFile(blank, "").catch(() => undefined);
       return null;
     }

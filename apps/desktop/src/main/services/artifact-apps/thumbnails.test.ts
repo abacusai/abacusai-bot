@@ -105,4 +105,9 @@ describe("what a page calls itself", () => {
     ).toBe("Dog walking in Bristol");
     expect(titleOfPage("<body><p>no name</p></body>")).toBeNull();
   });
+  it("keeps a title whose character reference is no character", () => {
+    expect(titleOfPage("<title>Plan &#99999999; &#x41;</title>")).toBe(
+      "Plan &#99999999; A"
+    );
+  });
 });

@@ -25,22 +25,11 @@
     "title": "Modèles"
   },
   "artifacts": {
-    "columns": {
-      "location": "Emplacement",
-      "session": "Séance",
-      "title": "Titre / Nom"
-    },
     "copied": "Copié",
     "copyPath": "Copier le chemin",
     "copyUrl": "Copier l'URL",
     "emptyDescription": "Les fichiers écrits par l’agent et les pages qu’il ouvre sont rassemblés ici.",
     "emptyTitle": "Aucun artefact pour l’instant",
-    "filters": {
-      "all": "Tout",
-      "files": "Fichiers",
-      "images": "Images",
-      "links": "Liens"
-    },
     "itemCount_one": "{{count}} élément",
     "itemCount_other": "{{count}} éléments",
     "missingFile": "Ce fichier n'est plus sur le disque.",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "Artefacts",
-      "type": "Type",
-      "source": "Source",
-      "all": "All",
-      "types": {
-        "document": "Documents",
-        "deck": "Decks",
-        "image": "Images",
-        "code": "Code",
-        "other": "Other"
-      },
-      "sources": {
-        "bots": "From bots",
-        "sessions": "From sessions"
-      }
+      "type": "Type"
     },
     "gallery": {
       "search": "Rechercher par nom ou discussion",

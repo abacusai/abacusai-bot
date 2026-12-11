@@ -25,22 +25,11 @@
     "title": "模型"
   },
   "artifacts": {
-    "columns": {
-      "location": "位置",
-      "session": "会话",
-      "title": "标题 / 名称"
-    },
     "copied": "已复制",
     "copyPath": "复制路径",
     "copyUrl": "复制 URL",
     "emptyDescription": "智能体写入的文件和打开的页面都会汇集在这里。",
     "emptyTitle": "还没有成果",
-    "filters": {
-      "all": "全部",
-      "files": "文件",
-      "images": "图片",
-      "links": "链接"
-    },
     "itemCount_one": "{{count}} 项",
     "itemCount_other": "{{count}} 项",
     "missingFile": "此文件已不在磁盘上。",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "成果",
-      "type": "类型",
-      "source": "来源",
-      "all": "全部",
-      "types": {
-        "document": "文档",
-        "deck": "演示文稿",
-        "image": "图片",
-        "code": "代码",
-        "other": "其他"
-      },
-      "sources": {
-        "bots": "来自机器人",
-        "sessions": "来自会话"
-      }
+      "type": "类型"
     },
     "gallery": {
       "search": "按名称或对话搜索",

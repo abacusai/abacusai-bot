@@ -25,22 +25,11 @@
     "title": "モデル"
   },
   "artifacts": {
-    "columns": {
-      "location": "場所",
-      "session": "セッション",
-      "title": "タイトル / 名前"
-    },
     "copied": "コピーされました",
     "copyPath": "パスをコピーする",
     "copyUrl": "URLをコピー",
     "emptyDescription": "エージェントが書き込んだファイルと開いたページがここに集まります。",
     "emptyTitle": "成果物はまだありません",
-    "filters": {
-      "all": "すべて",
-      "files": "ファイル",
-      "images": "画像",
-      "links": "リンク"
-    },
     "itemCount_one": "{{count}} 件",
     "itemCount_other": "{{count}} 件",
     "missingFile": "このファイルはもうディスク上にありません。",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "成果物",
-      "type": "Type",
-      "source": "Source",
-      "all": "All",
-      "types": {
-        "document": "Documents",
-        "deck": "Decks",
-        "image": "Images",
-        "code": "Code",
-        "other": "Other"
-      },
-      "sources": {
-        "bots": "From bots",
-        "sessions": "From sessions"
-      }
+      "type": "Type"
     },
     "gallery": {
       "search": "名前またはチャットで検索",

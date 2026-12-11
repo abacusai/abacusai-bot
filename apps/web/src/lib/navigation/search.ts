@@ -107,10 +107,8 @@ export const ArtifactsSearch = v.object({
   show: optionalField(
     v.picklist(["pages", "documents", "images", "links"] as const)
   ),
-  /** `session:<id>`: what one chat made. */
-  from: optionalField(
-    v.pipe(v.string(), v.regex(/^session:[A-Za-z0-9._-]{1,120}$/))
-  ),
+  /** A chat's id: what that chat made. */
+  from: optionalField(v.pipe(v.string(), v.regex(/^[A-Za-z0-9._-]{1,120}$/))),
   q: optionalField(v.pipe(v.string(), v.maxLength(200))),
   item: optionalField(v.pipe(v.string(), v.maxLength(4200))),
 });

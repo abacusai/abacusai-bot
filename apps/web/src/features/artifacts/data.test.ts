@@ -25,7 +25,7 @@ const session = {
 } as SessionRow;
 const routine = { id: "r", name: "Briefing", botId: "b" } as RoutineRow;
 describe("artifact provenance and bounded cards", () => {
-  it("R5-T14 separates routine display from bot provenance and searches session labels", () => {
+  it("R5-T14 names a routine's artifact by the routine and searches session labels", () => {
     const source = sourceFor(
       artifact,
       [session],
@@ -34,7 +34,6 @@ describe("artifact provenance and bounded cards", () => {
       []
     );
     expect(source.label).toBe("Briefing");
-    expect(source.botIds).toEqual(["b"]);
     const sources = new Map([["a", source]]);
     expect(viewArtifacts([artifact], sources, { q: "daily dispatch" })).toEqual(
       [artifact]

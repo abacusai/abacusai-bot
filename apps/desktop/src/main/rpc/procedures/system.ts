@@ -125,6 +125,22 @@ export const systemRouter = impl.system.router({
           kind: "site" as const,
         }
     ),
+    statuses: impl.system.artifactApps.statuses.handler(({ input, context }) =>
+      Promise.all(
+        input.items.map(
+          async (item) =>
+            (await context.deps.app.artifactApps?.status(
+              item.target,
+              item.sessionId ?? null
+            )) ?? {
+              installable: false,
+              appId: null,
+              installed: false,
+              kind: "site" as const,
+            }
+        )
+      )
+    ),
     install: impl.system.artifactApps.install.handler(
       async ({ input, context }) => {
         requireMainRenderer(context);

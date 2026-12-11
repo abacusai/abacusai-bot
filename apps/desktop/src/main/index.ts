@@ -1497,6 +1497,11 @@ const appOperations: AppOperations = {
       };
     }
   },
+  async artifactTitles(files) {
+    const { artifactTitles } =
+      await import("./services/artifact-apps/thumbnails");
+    return artifactTitles(files);
+  },
   async relookDocument(path, look, design) {
     const { relookDocument } =
       await import("./services/agent-tools/docs-system/relook");

@@ -45,13 +45,13 @@ describe("search schemas", () => {
     expect(
       parse(ArtifactsSearch, {
         show: "documents",
-        from: "session:s-1",
+        from: "s-1",
         q: "plan",
         item: "x",
       })
     ).toEqual({
       show: "documents",
-      from: "session:s-1",
+      from: "s-1",
       q: "plan",
       item: "x",
     });

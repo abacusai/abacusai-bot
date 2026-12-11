@@ -25,22 +25,11 @@
     "title": "Modelli"
   },
   "artifacts": {
-    "columns": {
-      "location": "Posizione",
-      "session": "Sessione",
-      "title": "Titolo / Nome"
-    },
     "copied": "Copiato",
     "copyPath": "Copia percorso",
     "copyUrl": "Copia l'URL",
     "emptyDescription": "I file scritti dall’agente e le pagine che apre vengono raccolti qui.",
     "emptyTitle": "Ancora nessun artefatto",
-    "filters": {
-      "all": "Tutti",
-      "files": "File",
-      "images": "Immagini",
-      "links": "Link"
-    },
     "itemCount_one": "{{count}} elemento",
     "itemCount_other": "{{count}} elementi",
     "missingFile": "Questo file non è più sul disco.",
@@ -57,20 +46,7 @@
     },
     "sidebar": {
       "label": "Artefatti",
-      "type": "Type",
-      "source": "Source",
-      "all": "All",
-      "types": {
-        "document": "Documents",
-        "deck": "Decks",
-        "image": "Images",
-        "code": "Code",
-        "other": "Other"
-      },
-      "sources": {
-        "bots": "From bots",
-        "sessions": "From sessions"
-      }
+      "type": "Type"
     },
     "gallery": {
       "search": "Cerca per nome o chat",
