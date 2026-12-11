@@ -34,21 +34,36 @@ import { useEffect, useRef, useState } from "react";
 
 import { followNotices } from "#renderer/data/queries/notices";
 import type { Transport } from "#renderer/data/transport";
-import { cardQuestions } from "#renderer/features/chat/kit/permissions/decisions";
-import type { ThreadSession } from "#renderer/features/chat/runtime/session";
-import { pendingQuestion } from "#renderer/features/chat/store/selectors";
+import { voiceModeDownloadPercent } from "#renderer/lib/voice/download-status";
+import { startMicFrames, type MicFrames } from "#renderer/lib/voice/mic-frames";
+import {
+  startModelWorker,
+  type ModelWorker,
+} from "#renderer/lib/voice/model-client";
+import {
+  VOICE_ERROR_KEYS,
+  type VoiceError,
+} from "#renderer/lib/voice/operation";
+import { MicrophoneError } from "#renderer/lib/voice/recorder";
+import { questionLine, replyAfter } from "#renderer/lib/voice/reply";
+import { SentenceSplitter } from "#renderer/lib/voice/sentences";
+import {
+  chooseVoice,
+  createSpeaker,
+  type Speaker,
+  type Synth,
+} from "#renderer/lib/voice/speak";
+import {
+  soundsFinished,
+  TurnTaking,
+  FRAME_MS,
+} from "#renderer/lib/voice/turn-taking";
+import { createVad, type Vad } from "#renderer/lib/voice/vad";
+import { cleanTranscript, configureVoice } from "#renderer/lib/voice/whisper";
 
-import { voiceModeDownloadPercent } from "./download-status";
-import { startMicFrames, type MicFrames } from "./mic-frames";
-import { startModelWorker, type ModelWorker } from "./model-client";
-import { VOICE_ERROR_KEYS, type VoiceError } from "./operation";
-import { MicrophoneError } from "./recorder";
-import { questionLine, replyAfter } from "./reply";
-import { SentenceSplitter } from "./sentences";
-import { chooseVoice, createSpeaker, type Speaker, type Synth } from "./speak";
-import { soundsFinished, TurnTaking, FRAME_MS } from "./turn-taking";
-import { createVad, type Vad } from "./vad";
-import { cleanTranscript, configureVoice } from "./whisper";
+import { cardQuestions } from "../kit/permissions/decisions";
+import type { ThreadSession } from "../runtime/session";
+import { pendingQuestion } from "../store/selectors";
 
 /** Below this loudness (RMS) a clip is room noise: nothing to write down, as in dictation. */
 const SILENCE_RMS = 0.003;

@@ -62,11 +62,6 @@ import {
 } from "#renderer/lib/voice/operation";
 import { useConnectedDictation } from "#renderer/lib/voice/use-dictation";
 import { useDictationDownload } from "#renderer/lib/voice/use-dictation-download";
-import {
-  useVoiceMode,
-  VOICE_MODE_ERROR_KEYS,
-  type VoiceSent,
-} from "#renderer/lib/voice/use-voice-mode";
 import { AttachmentGroup } from "#renderer/ui/attachment";
 import { Button } from "#renderer/ui/button";
 import {
@@ -120,6 +115,11 @@ import {
   triggerAt,
   type TriggerState,
 } from "./triggers";
+import {
+  useVoiceMode,
+  VOICE_MODE_ERROR_KEYS,
+  type VoiceSent,
+} from "./voice-mode";
 
 /** The composer's max height before it scrolls (today's `COMPOSER_MAX_HEIGHT`). */
 const COMPOSER_MAX_HEIGHT = 200;
@@ -204,7 +204,7 @@ interface ComposerContextValue {
   cancelling: boolean;
   error: string | null;
   voice: ComposerVoice;
-  /** Talk and listen, hands free (use-voice-mode.ts). */
+  /** Talk and listen, hands free (voice-mode.ts). */
   voiceMode: ReturnType<typeof useVoiceMode>;
   /** `layout` for the surface's children while it morphs (`Still`). */
   still: "position" | false;
