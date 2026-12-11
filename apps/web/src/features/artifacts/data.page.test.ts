@@ -75,8 +75,12 @@ describe("the page's view", () => {
     [link.id, sourceOf("Web menu for my café")],
   ]);
 
-  it("All shows what was made, newest first, never links", () => {
-    expect(viewArtifacts([page, pdf, link], sources, {})).toEqual([pdf, page]);
+  it("All shows everything, links too, newest first", () => {
+    expect(viewArtifacts([page, pdf, link], sources, {})).toEqual([
+      pdf,
+      link,
+      page,
+    ]);
   });
 
   it("a chip, one chat, and words narrow it", () => {
@@ -87,6 +91,7 @@ describe("the page's view", () => {
       pdf,
     ]);
     expect(viewArtifacts([page, pdf, link], sources, { q: "cafe" })).toEqual([
+      link,
       page,
     ]);
   });

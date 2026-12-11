@@ -141,7 +141,7 @@ export const artifactTarget = (
   source: ArtifactSource,
   sessionId: string
 ): ChatTarget | null => chatTarget(source.session, sessionId);
-/** The chips above the grid; links (found on the web, not made) are never in All. */
+/** The chips above the grid; All holds everything, links included. */
 export type ArtifactShow = "pages" | "documents" | "images" | "links";
 
 /** Which chip a row belongs to; `null`: All only (audio, an archive, code). */
@@ -184,9 +184,9 @@ export const inView =
     ).includes(foldSearch(view.q));
   };
 
-/** Whether a row is under the chip shown; links are never in All. */
+/** Whether a row is under the chip shown; All holds everything. */
 const underChip = (a: ArtifactRow, show: ArtifactShow | undefined) =>
-  show != null ? showOf(a) === show : showOf(a) !== "links";
+  show == null || showOf(a) === show;
 
 export const viewArtifacts = <T extends ListedRow>(
   rows: readonly T[],
