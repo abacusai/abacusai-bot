@@ -182,11 +182,13 @@ const InstallApp = ({
   const offerInstall = installable || appId != null;
   return (
     <>
-      {/* Kept by itself when shown (a tool or game): said, not silent. */}
+      {/* Kept by itself when shown (a tool or game): said, not silent. On
+          its own in a card too narrow for it, cut short (the title says it). */}
       {appId != null && !installed && (
         <span
           data-slot="kept-in-apps"
-          className="text-muted-foreground shrink-0 px-1 text-xs"
+          title={t("phase5.keptInApps")}
+          className="text-muted-foreground max-w-full min-w-0 truncate px-1 text-xs"
         >
           {t("phase5.keptInApps")}
         </span>
