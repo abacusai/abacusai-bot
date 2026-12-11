@@ -698,6 +698,8 @@ export class SpendGovernor {
       kind: this.options.kind,
       learned: this.learned.get(modelKey(model)) ?? null,
       kept,
+      modelId: model?.id ?? "",
+      paid: hostCreditBalance()?.paid === true,
     });
     const last = this.lastRequest?.tokens ?? 0;
     if (!this.compactSoon || last <= 0) return cap;

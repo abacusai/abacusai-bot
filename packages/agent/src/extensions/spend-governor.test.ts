@@ -11,7 +11,7 @@ import { noteBilledCredits } from "../abacus-credits.js";
 import { HostCore } from "../agui/queue.js";
 import { setHostSleep } from "../connectivity.js";
 import { hostCreditBalance, setCreditRefresher } from "../credit-balance.js";
-import type { SpendKind, SpendLane } from "../spend-policy.js";
+import { contextCap, type SpendKind, type SpendLane } from "../spend-policy.js";
 import {
   fixedTokens,
   historyTokens,
@@ -37,7 +37,7 @@ const balance = (
     type: "credit_balance",
     remaining,
     granted,
-    at: ++stamp,
+    at: (stamp = Math.max(stamp, hostCreditBalance()?.at ?? 0) + 1),
     ...(planCredits != null ? { planCredits } : {}),
     ...(paid ? { paid: true } : {}),
   });
@@ -1085,6 +1085,44 @@ describe("the summary before a send, every time", () => {
     expect(governor.summaryPoint(1_000_000, free)).toBe(784_000);
     (governor as unknown as { model: unknown }).model = free;
     expect(governor.summaryPoint(1_000_000, billed)).toBe(144_000);
+  });
+
+  it("runs a paid plan's Opus and GPT to 400k, and everything else as before", () => {
+    const cap = (modelId: string, paid = true, more = {}) =>
+      contextCap({
+        window: 1_000_000,
+        lane: "abacus-billed",
+        kind: "attended",
+        modelId,
+        paid,
+        ...more,
+      });
+    expect(cap("claude-opus-5-5")).toBe(400_000);
+    expect(cap("abacus/gpt-5.6-terra")).toBe(400_000);
+    expect(cap("claude-opus-5-5", false)).toBe(160_000);
+    expect(cap("deepseek-ai/DeepSeek-V4-Flash-0731")).toBe(160_000);
+    expect(cap("claude-sonnet-5-5")).toBe(160_000);
+    // A small window and a stated limit still bound it.
+    expect(cap("gpt-oss-120b", true, { window: 131_072 })).toBe(104_857);
+    expect(cap("claude-opus-5-5", true, { learned: 300_000 })).toBe(300_000);
+    expect(cap("claude-opus-5-5", true, { kind: "routine" })).toBe(80_000);
+  });
+
+  it("puts a paid plan's Opus summary point (the ring's 100%) at 384k, as the host's balance says", async () => {
+    const { governor } = governed("attended");
+    const model = (id: string) => ({
+      provider: "abacus",
+      id,
+      contextWindow: 1_000_000,
+    });
+    const opus = model("claude-opus-5-5");
+    await balance(1000, 2000, 2000, true);
+    expect(governor.summaryPoint(1_000_000, opus)).toBe(384_000);
+    expect(
+      governor.summaryPoint(1_000_000, model("deepseek-ai/DeepSeek-V4-Flash"))
+    ).toBe(144_000);
+    await balance(1000, 2000, 2000);
+    expect(governor.summaryPoint(1_000_000, opus)).toBe(144_000);
   });
 
   it("leaves a tenth of the ceiling for the reply, at most 16k", () => {

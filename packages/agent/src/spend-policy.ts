@@ -74,6 +74,25 @@ export const turnsBucket = (turns: number | null): number =>
 
 /** A billed chat's context ceiling: past it the history is summarized. */
 export const BILLED_CONTEXT_CAP = 160_000;
+/** The ceiling on the large-context models. */
+export const LARGE_CONTEXT_CAP = 400_000;
+/** The models that run long (Opus, GPT), by their id's leading words. */
+const LARGE_CONTEXT_MODELS = ["claude-opus", "gpt"] as const;
+
+/**
+ * A chat that runs long: a paid plan on an Opus or GPT model
+ * (`claude-opus-5-5`, `abacus/gpt-5.6-terra`). The agent's ceiling and the
+ * app's "how full" both read this; a small window still bounds the ceiling.
+ */
+export const hasLargeContext = (modelId: string, paid: boolean): boolean => {
+  const name = (modelId.split("/").at(-1) ?? "").toLowerCase();
+  return (
+    paid &&
+    LARGE_CONTEXT_MODELS.some(
+      (prefix) => name === prefix || name.startsWith(`${prefix}-`)
+    )
+  );
+};
 /** A routine's: its whole chat replays every run. */
 export const ROUTINE_CONTEXT_CAP = 80_000;
 /** The share of a model's window kept free in every lane. */
@@ -94,6 +113,8 @@ export const contextCap = ({
   kind,
   learned,
   kept = 0,
+  modelId = "",
+  paid = false,
 }: {
   window: number;
   lane: SpendLane;
@@ -101,13 +122,18 @@ export const contextCap = ({
   learned?: number | null;
   /** Tokens a summary leaves: the system prompt, the tools and the kept turns. */
   kept?: number;
+  modelId?: string;
+  /** The user pays for their plan. */
+  paid?: boolean;
 }): number => {
   const laneCap =
     kind === "routine"
       ? ROUTINE_CONTEXT_CAP
-      : lane === "abacus-billed"
-        ? BILLED_CONTEXT_CAP
-        : Number.POSITIVE_INFINITY;
+      : lane !== "abacus-billed"
+        ? Number.POSITIVE_INFINITY
+        : hasLargeContext(modelId, paid)
+          ? LARGE_CONTEXT_CAP
+          : BILLED_CONTEXT_CAP;
   const hard = Math.min(
     Math.floor(window * CONTEXT_WINDOW_SHARE),
     learned ?? Number.POSITIVE_INFINITY
