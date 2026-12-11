@@ -200,7 +200,12 @@ export const BOT_HELP_CONTROLS: readonly BotHelpControl[] = [
   {
     id: "voice-mode",
     label: { key: "chat.composer.voiceMode.start", text: "Talk with voice" },
-    states: [{ key: "chat.composer.voiceMode.stop", text: "End voice" }],
+    states: [
+      {
+        key: "chat.composer.voiceMode.stop",
+        text: "End voice (stops the reply)",
+      },
+    ],
     words: [
       "voice mode",
       "talk",
@@ -210,7 +215,8 @@ export const BOT_HELP_CONTROLS: readonly BotHelpControl[] = [
     ],
     how:
       "The sound-wave button in a chat's message box, beside the microphone. Click it and just talk: the app listens, sends what you said when you stop, and reads the reply out loud. " +
-      "Talk over the reply, or click Stop under the box, to cut it short. Click the button again to end voice mode. " +
+      "Talk over the reply, or click Stop under the box, to cut it short. Click the button again to end voice mode; that stops the reply too. " +
+      "If the reply asks a question, answer it out loud. Voice chat is in English only for now. " +
       "Speech becomes text on this device; the first time, the app gets its speech models ready.",
   },
   {

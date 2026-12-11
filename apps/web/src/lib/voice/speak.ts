@@ -95,6 +95,7 @@ export const createSpeaker = (
     );
     if (mine !== generation) return;
     if (context.state === "suspended") await context.resume();
+    if (mine !== generation) return;
     const buffer = context.createBuffer(1, audio.length, rate);
     buffer.getChannelData(0).set(audio);
     await new Promise<void>((resolve) => {

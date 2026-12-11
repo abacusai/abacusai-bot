@@ -139,6 +139,8 @@ class VoiceLoop {
   #speaker: ModelWorker | null = null;
   #synth: Synth | null = null;
   #unsubscribe: (() => void) | null = null;
+  /** A line voice mode says on its own (a turn not sent). */
+  #notice: Speaker | null = null;
   readonly #output = new AudioContext();
 
   constructor(
@@ -223,6 +225,8 @@ class VoiceLoop {
       this.deps.progress(null);
       this.#log(`ready (voice ${voice})`);
     } catch (thrown) {
+      // Ended while it started (its workers stopped): nothing went wrong.
+      if (!this.alive) return;
       console.warn("[voice] could not start", thrown);
       this.deps.error(
         thrown instanceof MicrophoneError ? thrown.reason : "unsupported"
@@ -245,8 +249,12 @@ class VoiceLoop {
     this.#downloads.abort();
     this.deps.progress(null);
     this.#mic?.stop();
-    this.#turn?.speaker.stop();
-    if (this.#turn?.runId != null) this.#cancel(this.#turn.runId);
+    this.#notice?.stop();
+    // The turn loses the floor: a send still in flight cancels its run when it lands.
+    const turn = this.#turn;
+    this.#turn = null;
+    turn?.speaker.stop();
+    if (turn?.runId != null) this.#cancel(turn.runId);
     this.#unsubscribe?.();
     this.#listener?.stop();
     this.#speaker?.stop();
@@ -338,16 +346,22 @@ class VoiceLoop {
   #notSent(text: string): void {
     this.#log(`could not send: ${text}`);
     this.deps.error("not-sent");
-    const speaker = createSpeaker(this.#synth, this.#output);
-    speaker.onIdle(() => {
-      if (this.#turn == null)
-        this.#frames = this.#frames.then(() => this.#listen());
+    this.#notice?.stop();
+    const notice = createSpeaker(this.#synth, this.#output);
+    this.#notice = notice;
+    notice.onIdle(() => {
+      if (this.#notice === notice) this.#notice = null;
+      this.#frames = this.#frames.then(() => this.#listen());
     });
-    speaker.say(NOT_SENT_LINE);
+    notice.say(NOT_SENT_LINE);
   }
 
-  /** Back to listening; runs inside the frame chain. */
+  /**
+   * Back to listening; runs inside the frame chain. Speech already under way
+   * is left alone: it is followed to its pause as usual.
+   */
   #listen(): void {
+    if (this.#turns.phase !== "waiting") return;
     this.#turns.reset();
     this.#vad?.reset();
     this.#set("listening");
@@ -359,13 +373,16 @@ class VoiceLoop {
         if (!this.alive || !this.#ready || this.#vad == null) return;
         const probability = await this.#vad.probability(frame);
         const turn = this.#turn;
-        const sounding = turn?.speaker.busy() === true;
+        // Any sound voice mode makes (a reply, a notice) is not the user.
+        const sounding =
+          turn?.speaker.busy() === true || this.#notice?.busy() === true;
         for (const event of this.#turns.frame(probability, frame, sounding)) {
           if (event.type === "barge-in") continue;
           if (event.type === "speech-start") {
             // A turn in flight holds its sound until the pause decides (over
             // its sound only past the echo margin: the barge-in before this).
             turn?.speaker.hold();
+            this.#notice?.stop();
             this.#set("hearing");
           } else if (event.type === "pause") {
             const speechEnd =
@@ -502,7 +519,9 @@ class VoiceLoop {
     const asking = pendingQuestion(store.state);
     if (asking != null && turn.asked !== asking.id) {
       turn.asked = asking.id;
-      for (const sentence of turn.splitter.flush()) turn.speaker.say(sentence);
+      // A line break ends what was being said (a code fence stays unsaid).
+      for (const sentence of turn.splitter.push("\n"))
+        turn.speaker.say(sentence);
       turn.speaker.say(questionLine(cardQuestions(asking)));
       this.#set("speaking");
     }

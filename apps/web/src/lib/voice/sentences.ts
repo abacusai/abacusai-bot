@@ -7,24 +7,32 @@ export class SentenceSplitter {
   #pending = "";
   /** What came in but is not sorted yet: a fence mark may be split across pushes. */
   #raw = "";
-  /** Inside a code fence: its lines are never said. */
-  #fenced = false;
+  /** The open code fence's mark (``` or ~~~): its lines are never said. */
+  #fence: string | null = null;
 
   /** The new text outside code fences; a fence ends the sentence before it. */
   #outside(text: string): string {
     this.#raw += text;
     let out = "";
     for (;;) {
-      const at = this.#raw.indexOf("```");
-      if (at < 0) {
-        const keep = /`{1,2}$/.exec(this.#raw)?.[0].length ?? 0;
-        if (!this.#fenced) out += this.#raw.slice(0, this.#raw.length - keep);
+      // Inside a fence, only its own mark closes it.
+      const mark =
+        this.#fence == null
+          ? /```|~~~/.exec(this.#raw)?.[0]
+          : this.#raw.includes(this.#fence)
+            ? this.#fence
+            : undefined;
+      if (mark == null) {
+        const keep = /[`~]{1,2}$/.exec(this.#raw)?.[0].length ?? 0;
+        if (this.#fence == null)
+          out += this.#raw.slice(0, this.#raw.length - keep);
         this.#raw = this.#raw.slice(this.#raw.length - keep);
         return out;
       }
-      if (!this.#fenced) out += `${this.#raw.slice(0, at)}\n`;
-      this.#fenced = !this.#fenced;
-      this.#raw = this.#raw.slice(at + 3);
+      const at = this.#raw.indexOf(mark);
+      if (this.#fence == null) out += `${this.#raw.slice(0, at)}\n`;
+      this.#fence = this.#fence == null ? mark : null;
+      this.#raw = this.#raw.slice(at + mark.length);
     }
   }
 
@@ -65,11 +73,11 @@ export class SentenceSplitter {
   /** The reply ended: whatever is left. */
   flush(): string[] {
     const rest = spoken(
-      this.#fenced ? this.#pending : this.#pending + this.#raw
+      this.#fence != null ? this.#pending : this.#pending + this.#raw
     );
     this.#pending = "";
     this.#raw = "";
-    this.#fenced = false;
+    this.#fence = null;
     return rest === "" ? [] : [rest];
   }
 }

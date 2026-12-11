@@ -47,6 +47,14 @@ describe("SentenceSplitter", () => {
     expect(s.flush()).toEqual(["Run it"]);
   });
 
+  it("never reads a ~~~ fence, which only ~~~ closes", () => {
+    const s = new SentenceSplitter();
+    expect(s.push("Try this:\n~~~\nsay ``` hi. Done\n~~~\nOk. ")).toEqual([
+      "Try this:",
+      "Ok.",
+    ]);
+  });
+
   it("reads markdown as words and leaves code, links and paths unsaid", () => {
     expect(
       spoken(

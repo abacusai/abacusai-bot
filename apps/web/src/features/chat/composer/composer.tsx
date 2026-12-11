@@ -1152,8 +1152,10 @@ export const ThreadComposer = () => {
     }
     if (config.blocked) return { kind: "not-sent" };
     const route = routeOf(text, [], {
+      // The live store only: the turn column comes from the last render and
+      // lags a run that has just ended.
       busy: isBusy({
-        turnBusy: config.turnBusy === true,
+        turnBusy: false,
         activeRun: store.runs.active != null,
         outbox: host.outbox.length,
       }),
@@ -1165,9 +1167,11 @@ export const ThreadComposer = () => {
       voice: true,
     });
     const result = await sent.result.catch(() => null);
-    // Only a run that started is this turn's: a queued one would run later
-    // under another id, its reply never spoken.
-    return result?.kind === "started"
+    // Started, or not confirmed yet (it is retried under the same ids): the
+    // turn follows it. Anything else never went.
+    return result?.kind === "started" ||
+      result?.kind === "unconfirmed" ||
+      result?.kind === "reconcile"
       ? { kind: "started", messageId: sent.messageId, runId: sent.runId }
       : { kind: "not-sent" };
   };
