@@ -12,7 +12,7 @@ import {
   Link,
   Shield,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { INSTALLED_APPS_CHANGED } from "#renderer/components/file-preview/install-app-button";
@@ -31,6 +31,7 @@ import { updateDraft } from "#renderer/lib/continuity/composer-drafts";
 import { formatWhen } from "#renderer/lib/format-time";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError } from "#renderer/lib/toast";
+import { useNow } from "#renderer/lib/use-now";
 import { Button } from "#renderer/ui/button";
 
 import {
@@ -60,7 +61,8 @@ const REMOUNT_MS = 500;
  * The tab being shown right now, across remounts: switching chats remounts it
  * (the panel is keyed per chat), which is not a new opening.
  */
-let showing: { at: number; mounted: number } | null = null;
+type Contents = "files_tasks" | "files" | "tasks" | "empty";
+let showing: { at: number; mounted: number; contents: Contents } | null = null;
 
 const Section = ({
   title,
@@ -240,7 +242,7 @@ export const ActivityTab = ({
   });
   const workspace = useWorkspace(row.workspaceId);
 
-  const contents =
+  const contents: Contents =
     files.length > 0
       ? tasks.length > 0
         ? "files_tasks"
@@ -248,13 +250,18 @@ export const ActivityTab = ({
       : tasks.length > 0
         ? "tasks"
         : "empty";
+  // Read when the tab opens; the close reports what it showed then.
+  const shown = useEffectEvent(() => contents);
+  const track = useEffectEvent((step: FunnelStep, detail: Contents) =>
+    funnel(step, detail)
+  );
   useEffect(() => {
     if (!visible) return;
     if (showing == null) {
       // Shown again by going back to a chat is not an opening.
       if (!takeActivityAsk(2000)) return;
-      showing = { at: Date.now(), mounted: 0 };
-      funnel("activity_opened", contents);
+      showing = { at: Date.now(), mounted: 0, contents: shown() };
+      track("activity_opened", showing.contents);
     }
     const current = showing;
     current.mounted++;
@@ -265,11 +272,9 @@ export const ActivityTab = ({
         if (showing !== current || current.mounted > 0) return;
         showing = null;
         if (Date.now() - current.at < CLOSED_FAST_MS + REMOUNT_MS)
-          funnel("activity_closed_fast", contents);
+          track("activity_closed_fast", current.contents);
       }, REMOUNT_MS);
     };
-    // Once per showing, with what it showed then.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
   const retry = (label: string) => {
@@ -305,7 +310,7 @@ export const ActivityTab = ({
     t(`sessions.activity.${o}`);
   const mode = useThreadStore(session, (state) => state.agent?.mode ?? null);
   const exec = useQuery(options.exec());
-  const now = Date.now();
+  const now = useNow();
 
   return (
     <div
