@@ -20,7 +20,6 @@ import { useAppContext } from "#renderer/lib/use-app-context";
 
 import {
   dirname,
-  listedArtifacts,
   LOOPBACK,
   mergeFormats,
   sourceFor,
@@ -155,7 +154,9 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
     ...row,
     name: titleOf.get(row.location) || appOf(row)?.title || row.title,
   }));
-  const { rows, twins } = mergeFormats(listedArtifacts(named));
+  // Everything the chats handed over is listed, helper scripts and local
+  // addresses included: the user may be looking for exactly that.
+  const { rows, twins } = mergeFormats(named);
   const sessions = useLiveQuery(c.sessions).data ?? [];
   const bots = useLiveQuery(c.bots).data ?? [];
   const routines = useLiveQuery(c.routines).data ?? [];

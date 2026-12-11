@@ -6,7 +6,6 @@ import {
   cardTime,
   chatsWithArtifacts,
   dateBucket,
-  listedArtifacts,
   itemFormat,
   mergeFormats,
   showOf,
@@ -57,33 +56,6 @@ describe("which chip a thing is under", () => {
       expect(itemFormat(row(url))).toBe("page");
     }
     expect(showOf(row("https://127.0.0.1.example.com/"))).toBe("links");
-  });
-});
-
-describe("what the page lists", () => {
-  it("drops a page's local preview link and a helper script beside what the chat made", () => {
-    const page = row("/w/card/index.html");
-    const preview = row("http://127.0.0.1:41234/");
-    const helper = row("/w/make_images.py");
-    const found = row("https://example.com/guide");
-    expect(listedArtifacts([page, preview, helper, found])).toEqual([
-      page,
-      found,
-    ]);
-  });
-
-  it("keeps a script when the chat only found links beside it", () => {
-    const script = row("/w/rename_photos.py", { sessionId: "s4" });
-    const found = row("https://docs.python.org/3/library/os.html", {
-      sessionId: "s4",
-    });
-    expect(listedArtifacts([script, found])).toEqual([script, found]);
-  });
-
-  it("keeps a script a chat made on its own, and a preview with no page", () => {
-    const script = row("/w/backup.sh", { sessionId: "s2" });
-    const preview = row("http://localhost:3000/", { sessionId: "s3" });
-    expect(listedArtifacts([script, preview])).toEqual([script, preview]);
   });
 });
 

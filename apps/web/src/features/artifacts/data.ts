@@ -159,39 +159,6 @@ export const showOf = (
     : null;
 };
 
-const SCRIPT = /\.(py|js|mjs|cjs|ts|sh|bash|ps1|bat|rb|pl)$/i;
-
-/**
- * What the page lists at all: a page's local preview link is the page the
- * same chat also wrote, and a script beside other things the chat made was
- * its helper (a chat that made only a script shows it).
- */
-export const listedArtifacts = <T extends ArtifactRow>(
-  rows: readonly T[]
-): T[] => {
-  const pagesBy = new Set(
-    rows
-      .filter((a) => a.kind === "file" && /\.html?$/i.test(a.location))
-      .map((a) => a.sessionId)
-  );
-  const othersBy = new Map<string, number>();
-  // Only what All would show counts as "something else": a link it found
-  // does not make the chat's script a helper.
-  for (const a of rows)
-    if (
-      (a.kind === "file" || a.kind === "image") &&
-      !(a.kind === "file" && SCRIPT.test(a.location))
-    )
-      othersBy.set(a.sessionId, (othersBy.get(a.sessionId) ?? 0) + 1);
-  return rows.filter((a) => {
-    if (a.kind === "link" && LOOPBACK.test(a.location))
-      return !pagesBy.has(a.sessionId);
-    if (a.kind === "file" && SCRIPT.test(a.location))
-      return (othersBy.get(a.sessionId) ?? 0) === 0;
-    return true;
-  });
-};
-
 /** The page's own filter: a chip, one chat, and the words searched for. */
 export interface ArtifactView {
   q?: string;
