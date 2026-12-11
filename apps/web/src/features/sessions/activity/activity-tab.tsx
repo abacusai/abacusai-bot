@@ -126,7 +126,7 @@ const ContextSection = ({
     target: { workspaceId: row.workspaceId, sessionId: row.id, model },
     busy,
   });
-  const { measured, live, percent, measureNow } = figure;
+  const { measured, live, percent, measureNow, opened } = figure;
   const [measure, setMeasure] = useState<Measure | null | undefined>();
   const take = () =>
     void measureNow().then((result) => setMeasure(result ?? null));
@@ -148,10 +148,16 @@ const ContextSection = ({
       >
         <ContextDetails
           figure={figure}
-          measure={live == null && measure === undefined ? null : measure}
+          measure={
+            measure !== undefined
+              ? measure
+              : live == null
+                ? (opened ?? null)
+                : undefined
+          }
           onShortened={take}
         />
-        {measured && live == null && measure === undefined ? (
+        {measured && live == null && measure === undefined && opened == null ? (
           <Button
             size="sm"
             variant="ghost"
