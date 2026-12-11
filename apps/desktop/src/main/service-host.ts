@@ -29,6 +29,7 @@ import {
 } from "@abacus-ai/connectors/registry";
 import {
   AgentMode,
+  AgentStatus,
   type DesktopEvent,
   type BotTaskTag,
   type SessionActionResult,
@@ -805,6 +806,12 @@ const ALWAYS_ON_WAIT_MS = 24 * 60 * 60_000;
 /** The longest an unattended run's agent may take to start. */
 const UNATTENDED_STARTUP_TIMEOUT_MS = 90_000;
 const AGENT_ACTION_TIMEOUT_MS = 5 * 60_000;
+/** Actions that start a chat's stopped agent rather than answer not-running. */
+const STARTS_AGENT: ReadonlySet<AgentActionRequest["action"]> = new Set([
+  "handoff",
+  "compact",
+  "context",
+]);
 
 /** The folder every hosted routine run works in: one, kept out of the pickers. */
 const HOSTED_RUNS_FOLDER = "hosted-runs";
@@ -6754,22 +6761,75 @@ export class ServiceHost {
 
   /**
    * A slash command run on the agent; `compact` and `handoff` call a model,
-   * so they get minutes. A hand-off reads a chat that may have sat idle long
-   * enough for its agent to stop: that one is started for it.
+   * so they get minutes. A hand-off, a shorten or a measure of a chat whose
+   * agent has stopped (idle long enough, or the app restarted) starts it.
    */
   async runAgentAction(
+    request: AgentActionRequest
+  ): Promise<SessionActionResult> {
+    return request.action === "context"
+      ? this.measureAgent(request)
+      : this.startOrRunAgentAction(request);
+  }
+
+  private async startOrRunAgentAction(
     request: AgentActionRequest
   ): Promise<SessionActionResult> {
     const result = await this.sendAgentAction(request);
     const notRunning =
       !result.ok && "reason" in result && result.reason === "not-running";
     if (
-      request.action !== "handoff" ||
+      !STARTS_AGENT.has(request.action) ||
       !notRunning ||
       !(await this.startSessionAgent(request.sessionId))
     )
       return result;
+    if (request.action === "context")
+      this.startedToMeasure.add(request.sessionId);
     return this.sendAgentAction(request);
+  }
+
+  /**
+   * A measure needs the agent only for its answer: one started for it stops
+   * once no measure of that chat is in flight (the ring's and the Activity
+   * tab's can overlap), unless something came to use it.
+   */
+  private readonly startedToMeasure = new Set<string>();
+  private readonly measuresInFlight = new Map<string, number>();
+
+  private async measureAgent(
+    request: AgentActionRequest
+  ): Promise<SessionActionResult> {
+    const { sessionId } = request;
+    this.measuresInFlight.set(
+      sessionId,
+      (this.measuresInFlight.get(sessionId) ?? 0) + 1
+    );
+    try {
+      return await this.startOrRunAgentAction(request);
+    } finally {
+      const left = (this.measuresInFlight.get(sessionId) ?? 1) - 1;
+      if (left > 0) this.measuresInFlight.set(sessionId, left);
+      else {
+        this.measuresInFlight.delete(sessionId);
+        if (this.startedToMeasure.delete(sessionId))
+          this.stopUnusedAgent(request.workspaceId, sessionId);
+      }
+    }
+  }
+
+  private stopUnusedAgent(workspaceId: string, sessionId: string): void {
+    const live = this.agentManagerService
+      .listLiveSessions()
+      .find((entry) => entry.sessionId === sessionId);
+    if (
+      live == null ||
+      live.agentStatus !== AgentStatus.Idle ||
+      live.backgroundLive > 0 ||
+      this.idleStopHold(workspaceId, sessionId) != null
+    )
+      return;
+    this.agentManagerService.stopSession(workspaceId, sessionId);
   }
 
   private sendAgentAction(

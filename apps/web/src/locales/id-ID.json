@@ -3338,7 +3338,7 @@
       "includedIn": "Termasuk dalam {{plan}}",
       "includedInPaid": "Termasuk dalam paket berbayar",
       "commands": "Commands",
-      "commandFailed": "That didn't work. Try again.",
+      "commandFailed": "Itu tidak berhasil. Coba lagi.",
       "offline": "Ketik sekarang. Akan terkirim begitu Anda online lagi"
     },
     "day": {
@@ -3400,7 +3400,7 @@
       "spendCalls_other": "This task reached its limit of {{count}} steps, so it's wrapping up. Send a message to keep going.",
       "spendTime_one": "This task has worked for {{count}} minute, its limit, so it's wrapping up. Send a message to keep going.",
       "spendTime_other": "This task has worked for {{count}} minutes, its limit, so it's wrapping up. Send a message to keep going.",
-      "compacted": "Summarized older messages to keep this chat fast and cheap.",
+      "compacted": "Pesan lama diringkas agar obrolan ini tetap cepat dan hemat.",
       "showInFolder": "Show in folder"
     },
     "part": {
@@ -3797,14 +3797,14 @@
       "permissions": "Choose what runs without asking",
       "copy": "Copy the last reply",
       "help": "Show every command",
-      "busy": "Wait for this reply to finish, then try again",
+      "busy": "Tunggu balasan ini selesai, lalu coba lagi",
       "notRunning": "Send a message first, then try again",
       "invalid": "That value is not available here",
-      "contextUnknown": "Not measured yet. Send a message first.",
-      "contextPercent": "This chat is {{percent}}% full",
-      "compact": "Shorten this chat (uses credits)",
+      "contextUnknown": "Belum diukur. Kirim pesan terlebih dahulu.",
+      "contextPercent": "Obrolan ini {{percent}}% penuh",
+      "compact": "Padatkan chat ini (memakai kredit)",
       "compactArgument": "what to keep",
-      "compactDone": "Chat shortened",
+      "compactDone": "Chat dipadatkan",
       "context": "How full this chat is",
       "effort": "Set how hard the model thinks",
       "effortArgument": "low, medium or high",
@@ -3841,7 +3841,26 @@
       "renameArgument": "new name",
       "diff": "See what changed",
       "addDir": "Add a folder",
-      "tooSmall": "This chat is too short to shorten yet"
+      "tooSmall": "Chat ini masih terlalu pendek untuk dipadatkan"
+    },
+    "context": {
+      "full": "Obrolan ini {{percent}} penuh",
+      "shorten": "Padatkan",
+      "nothingOlder": "Pesan terbarunya disimpan apa adanya, jadi belum ada yang lebih lama untuk dipadatkan.",
+      "notOpen": "Detail muncul setelah obrolan ini dibuka lagi.",
+      "notMeasured": "Seberapa penuh obrolan ini akan terlihat setelah balasan berikutnya.",
+      "untilSummary": "{{left}} token lagi sampai diringkas.",
+      "free": "Kosong sampai dipersingkat",
+      "tokens": "{{used}} dari {{cap}} token.",
+      "note": "Pesan lama diringkas saat penuh.",
+      "parts": {
+        "conversation": "Percakapan Anda",
+        "results": "File, halaman, dan hasil yang dibaca",
+        "summary": "Ringkasan pesan sebelumnya",
+        "memory": "Memori dan instruksi Anda",
+        "tools": "Alat dan konektor",
+        "app": "Instruksi aplikasi"
+      }
     },
     "continuation": {
       "preparing": "Menyiapkan chat baru dengan {{model}}…",

@@ -673,6 +673,70 @@ describe("state", () => {
 
     expect(plan.delta[0]).toMatchObject({ op: "add", path: "/plan" });
   });
+
+  it("puts each request's size into the state, so the ring moves mid-reply", () => {
+    const r = rig();
+    r.desktop({
+      type: "ready",
+      model: "fake/fake-1",
+      mode: "DEFAULT",
+      agentSessionId: "s",
+    });
+    const used = (tokens: number) =>
+      r.agent({
+        type: "context_used",
+        tokens,
+        cap: 94_372,
+        model: "fake/fake-1",
+        at: tokens,
+      });
+    used(20_000);
+    used(31_000);
+
+    const deltas = r.out
+      .filter((event) => event.type === "STATE_DELTA")
+      .map(
+        (event) =>
+          (
+            event as unknown as {
+              delta: Array<{
+                op: string;
+                path: string;
+                value: { tokens: number };
+              }>;
+            }
+          ).delta[0]
+      );
+    expect(deltas.map((op) => [op?.op, op?.path, op?.value.tokens])).toEqual([
+      ["add", "/context", 20_000],
+      ["replace", "/context", 31_000],
+    ]);
+  });
+
+  it("forgets the last conversation's size when a new one starts (a reset)", () => {
+    const r = rig();
+    const ready = (agentSessionId: string) =>
+      r.desktop({
+        type: "ready",
+        model: "fake/fake-1",
+        mode: "DEFAULT",
+        agentSessionId,
+      });
+    ready("s1");
+    r.agent({
+      type: "context_used",
+      tokens: 90_000,
+      cap: 94_372,
+      model: "fake/fake-1",
+      at: 1,
+    });
+    ready("s2");
+    const snapshots = r.out.filter((event) => event.type === "STATE_SNAPSHOT");
+    const last = snapshots.at(-1) as unknown as {
+      snapshot: { context?: unknown };
+    };
+    expect(last.snapshot.context).toBeUndefined();
+  });
 });
 
 describe("permissions", () => {

@@ -195,6 +195,10 @@ it("a billed chat never sends more than 160k tokens, however long it grows", asy
         event.actions?.some((action) => action.type === "compacted")
     )
   ).toBe(true);
+  // The ring's figure follows: each reply reports the chat's size, and each
+  // summary reports it again at once, before any request has counted it.
+  const used = agentEvents().filter((event) => event.type === "context_used");
+  expect(used.length).toBeGreaterThan(16);
 }, 300_000);
 
 it("a flat price per request is never made dearer by summaries: 12 turns cost what they cost before", async () => {
@@ -245,8 +249,9 @@ it("Stop during the summary before a run ends the turn, and sends nothing", asyn
   });
   const { session, turn, agentEvents } = await start();
   const paste = "log line with some detail ".repeat(5_400);
-  // Four of them stay under the ceiling; the fifth would pass it.
-  for (let i = 0; i < 4; i++) await turn(`Log ${i}:\n${paste}`);
+  // Three of them, with the prompt and tools, stay under the ceiling; the
+  // fourth would pass it.
+  for (let i = 0; i < 3; i++) await turn(`Log ${i}:\n${paste}`);
   const before = provider.calls.length;
   const closed = agentEvents().filter((e) => e.type === "turn_complete").length;
   const sending = session.send(`And this one:\n${paste}`);

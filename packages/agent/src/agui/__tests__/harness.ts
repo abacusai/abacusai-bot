@@ -172,10 +172,14 @@ export function maskVolatile(
   for (const port of typeof ports === "number" ? [ports] : ports) {
     out = out.split(`127.0.0.1:${port}`).join("127.0.0.1:<PORT>");
   }
-  out = out.replace(
-    /(delegate|document|deck|design|browser)-\d{13}-/g,
-    "$1-<T>-"
-  );
+  out = out
+    .replace(/(delegate|document|deck|design|browser)-\d{13}-/g, "$1-<T>-")
+    // When and how big the chat's size was counted: the clock's, and an
+    // estimate of a prompt that names this machine's paths. Their order and
+    // presence stay pinned here; the sizes themselves are tested in
+    // spend-governor.test (the counting rule) and the integration test.
+    .replace(/"at":\d{13}/g, '"at":"<T>"')
+    .replace(/"(tokens|contextTokens)":\d+/g, '"$1":"<N>"');
 
   return out;
 }
@@ -473,6 +477,8 @@ export function normalizeAgui(
   }
   masked = masked
     .replace(/(delegate|document|deck|design|browser)-\d{13}-/g, "$1-<T>-")
+    .replace(/"at":\d{13}/g, '"at":"<T>"')
+    .replace(/"(tokens|contextTokens)":\d+/g, '"$1":"<N>"')
     .replace(/srv-[0-9a-f-]{36}|<SESSION_ID_\d+>:\d{13}/g, (id) => {
       if (!ids.has(id)) {
         ids.set(

@@ -3946,9 +3946,9 @@
       "invalid": "Ta wartość nie jest tu dostępna",
       "contextUnknown": "Jeszcze nie zmierzono. Najpierw wyślij wiadomość.",
       "contextPercent": "Ten czat jest zapełniony w {{percent}}%",
-      "compact": "Skróć ten czat (zużywa kredyty)",
+      "compact": "Skompaktuj ten czat (zużywa kredyty)",
       "compactArgument": "co zachować",
-      "compactDone": "Czat skrócony",
+      "compactDone": "Czat skompaktowany",
       "context": "Jak bardzo zapełniony jest ten czat",
       "effort": "Ustaw, jak intensywnie model myśli",
       "effortArgument": "low, medium lub high",
@@ -3985,7 +3985,26 @@
       "renameArgument": "nowa nazwa",
       "diff": "Zobacz, co się zmieniło",
       "addDir": "Dodaj folder",
-      "tooSmall": "Ten czat jest jeszcze za krótki, by go skrócić"
+      "tooSmall": "Ten czat jest jeszcze za krótki, by go skompaktować"
+    },
+    "context": {
+      "full": "Ten czat jest zapełniony w {{percent}}",
+      "shorten": "Kompaktuj",
+      "nothingOlder": "Najnowsze wiadomości zostają bez zmian, więc nie ma jeszcze nic starszego do skompaktowania.",
+      "notOpen": "Szczegóły pojawią się, gdy ten czat będzie znów otwarty.",
+      "notMeasured": "Zapełnienie tej rozmowy pokaże się po następnej odpowiedzi.",
+      "untilSummary": "Jeszcze {{left}} tokenów do podsumowania.",
+      "free": "Wolne do skrócenia",
+      "tokens": "{{used}} z {{cap}} tokenów.",
+      "note": "Starsze wiadomości są podsumowywane, gdy się zapełni.",
+      "parts": {
+        "conversation": "Twoja rozmowa",
+        "results": "Przeczytane pliki, strony i wyniki",
+        "summary": "Podsumowanie wcześniejszych wiadomości",
+        "memory": "Pamięć i Twoje instrukcje",
+        "tools": "Narzędzia i konektory",
+        "app": "Instrukcje aplikacji"
+      }
     },
     "continuation": {
       "preparing": "Przygotowywanie nowej rozmowy z {{model}}…",

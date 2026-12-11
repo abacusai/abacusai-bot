@@ -12,12 +12,14 @@
 {"type":"TOOL_CALL_START","toolCallId":"call-0-0","toolCallName":"todo","parentMessageId":"<MSG_2>","metadata":{"abacus":{"rawName":"todo"}}}
 {"type":"TOOL_CALL_ARGS","toolCallId":"call-0-0","delta":"{\"action\":\"set\",\"todos\":[{\"content\":\"  first  \",\"status\":\"in_progress\"},{\"content\":\"second\",\"status\":\"pending\"}]}"}
 {"type":"TOOL_CALL_END","toolCallId":"call-0-0","metadata":{"tanstack":{"input":{"action":"set","todos":[{"content":"  first  ","status":"in_progress"},{"content":"second","status":"pending"}]}}}}
+{"type":"STATE_DELTA","delta":[{"op":"add","path":"/context","value":{"tokens":"<N>","cap":94372,"model":"fake/fake-1","at":"<T>"}}]}
 {"type":"TEXT_MESSAGE_END","messageId":"<MSG_2>"}
 {"type":"CUSTOM","name":"agent.status","value":{"status":"executing-tool"}}
 {"type":"TOOL_CALL_RESULT","messageId":"call-0-0:result","toolCallId":"call-0-0","role":"tool","content":"{\"text\":\"Plan updated.\\n\\n[~] first\\n[ ] second\",\"rejected\":false,\"formatted\":\"Plan updated.\\n\\n[~] first\\n[ ] second\"}"}
 {"type":"STATE_DELTA","delta":[{"op":"add","path":"/plan","value":[{"content":"first","status":"in_progress"},{"content":"second","status":"pending"}]}]}
 {"type":"TEXT_MESSAGE_START","messageId":"<MSG_3>","role":"assistant"}
 {"type":"TEXT_MESSAGE_CONTENT","messageId":"<MSG_3>","delta":"Planned."}
+{"type":"STATE_DELTA","delta":[{"op":"replace","path":"/context","value":{"tokens":"<N>","cap":94372,"model":"fake/fake-1","at":"<T>"}}]}
 {"type":"TEXT_MESSAGE_END","messageId":"<MSG_3>"}
 {"type":"CUSTOM","name":"agent.status","value":{"status":"idle"}}
-{"type":"RUN_FINISHED","threadId":"t-1","runId":"srv-<1>","outcome":{"type":"success"},"usage":[{"model":"fake-1","inputTokens":0,"cachedInputTokens":0,"cacheWriteInputTokens":0,"outputTokens":0,"totalTokens":0}],"metadata":{"tanstack":{"model":"fake/fake-1","finishReason":"stop"},"abacus":{"turnUsage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":2,"model":"fake-1"},"stopReason":"stop","serverInitiated":true}}}
+{"type":"RUN_FINISHED","threadId":"t-1","runId":"srv-<1>","outcome":{"type":"success"},"usage":[{"model":"fake-1","inputTokens":0,"cachedInputTokens":0,"cacheWriteInputTokens":0,"outputTokens":0,"totalTokens":0}],"metadata":{"tanstack":{"model":"fake/fake-1","finishReason":"stop"},"abacus":{"turnUsage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":2,"model":"fake-1","contextCap":94372,"contextModel":"fake/fake-1","contextTokens":"<N>"},"stopReason":"stop","serverInitiated":true}}}

@@ -48,7 +48,9 @@ export const runSessionAction = async (
   action: SessionAction,
   value: string | undefined,
   summarizerFor: (tokens: number) => Promise<Summarizer | null> = () =>
-    Promise.resolve(null)
+    Promise.resolve(null),
+  /** The ring's measure (context-breakdown.ts); null when the model's window is unknown. */
+  measure?: () => Extract<SessionActionResult, { ok: true }> | null
 ): Promise<SessionActionResult> => {
   if (action === "tasks")
     return { ok: true, live: liveBackgroundJobCount() + listServed().length };
@@ -58,14 +60,20 @@ export const runSessionAction = async (
       try {
         await session.compact(value);
       } catch (error) {
-        // pi's own wording is all that tells a short chat from a failed call.
-        if (String(error).includes("Nothing to compact"))
+        // pi's own wording is all that tells a short chat (or one just
+        // summarised) from a failed call.
+        if (/Nothing to compact|Already compacted/.test(String(error)))
           return { ok: false, reason: "too-small" };
         throw error;
       }
       return { ok: true };
     case "context":
-      return { ok: true, percent: session.getContextUsage()?.percent ?? null };
+      return (
+        measure?.() ?? {
+          ok: true,
+          percent: session.getContextUsage()?.percent ?? null,
+        }
+      );
     case "effort": {
       if (value != null) {
         const level = session

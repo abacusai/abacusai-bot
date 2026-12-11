@@ -51,6 +51,7 @@ import {
   type AbacusBotConfig,
 } from "./config.js";
 import { hostConnectivity, hostIsGone } from "./connectivity.js";
+import { canShorten, contextBreakdown } from "./context-breakdown.js";
 import { setCreditRefresher } from "./credit-balance.js";
 import { creditWallActive, freeLaneChosen } from "./credit-wall.js";
 import { setCurrentMode, setUnattendedPolicy } from "./current-mode.js";
@@ -797,6 +798,8 @@ export class AbacusBotSession {
   private malformedContinuations = 0;
   /** The provider's usage for the turn so far, added to at each `agent_end`. */
   private lastTurnUsage: TurnUsage | null = null;
+  /** The system prompt's blocks that are the user's own: profile, memory, instructions, persona. */
+  private promptPersonal: (string | null | undefined)[] = [];
   /** The Abacus credits of every run in the turn so far, added at each `agent_end`. */
   private turnCreditsSoFar: TurnCredits;
   /** The context failure to compact around, with the turn it ended, set at `agent_end`. */
@@ -860,6 +863,14 @@ export class AbacusBotSession {
         message: COMPACTED_NOTICE,
         actions: [{ type: COMPACTED_ACTION }],
         notificationKey: COMPACTED_ACTION,
+      }),
+    onCompactedSeen: () =>
+      this.emitAgentEvent({
+        type: "notification",
+        severity: "info",
+        message: "",
+        notificationKey: COMPACTED_ACTION,
+        cleared: true,
       }),
     summarizer: summarizerFrom(
       () => this.registry,
@@ -1097,6 +1108,7 @@ export class AbacusBotSession {
         // A bot's own persona, after the shared blocks so they stay a common prefix.
         const persona = personaPrompt();
         const instructions = customInstructionsPrompt(unattended);
+        this.promptPersonal = [userProfile, memory, instructions, persona];
         // The check at agent_end catches language drift; this prevents it.
         const language = accountReplyLanguagePrompt();
         this.promptUserLanguage = language;
@@ -2908,6 +2920,7 @@ export class AbacusBotSession {
           }
         : this.lastTurnUsage;
     const credits = this.turnCreditsSoFar;
+    const contextCap = this.contextCap();
     const waited = this.networkWait.waitedMs;
     const abacusWaited = this.networkWait.abacusWaitedMs;
     this.lastTurnUsage = null;
@@ -2921,6 +2934,12 @@ export class AbacusBotSession {
               usage: {
                 ...usage,
                 ...(credits !== undefined ? { credits } : {}),
+                ...(contextCap != null
+                  ? { contextCap, contextModel: this.currentModelReference() }
+                  : {}),
+                ...(this.contextFigure != null
+                  ? { contextTokens: this.contextFigure }
+                  : {}),
                 ...(waited > 0 ? { networkWaitMs: waited } : {}),
                 ...(abacusWaited > 0 ? { abacusWaitMs: abacusWaited } : {}),
               },
@@ -3378,13 +3397,64 @@ export class AbacusBotSession {
       this.options.cwd,
       action,
       value,
-      (tokens) => this.governor.handoffSummarizer(tokens, this.session?.model)
+      (tokens) => this.governor.handoffSummarizer(tokens, this.session?.model),
+      () => {
+        const cap = this.contextCap();
+        return this.session == null || cap == null
+          ? null
+          : {
+              ok: true,
+              ...contextBreakdown(
+                this.session,
+                cap,
+                this.promptPersonal,
+                this.governor.chatSize(this.session)
+              ),
+              canShorten: canShorten(
+                this.session.sessionManager.getBranch(),
+                this.session.settingsManager.getCompactionSettings()
+                  .keepRecentTokens
+              ),
+            };
+      }
     );
+  }
+
+  /** The chat's size after a request: the ring mid-reply, the same figure the send check uses. */
+  private reportContextUsed(message: unknown): void {
+    if (this.session == null) return;
+    this.governor.noteRequest(message, this.session.messages);
+    this.reportContext(this.governor.chatSize(this.session));
+  }
+
+  /** The ring's figure: the chat's size against where it is summarised now. */
+  private contextFigure: number | null = null;
+
+  private reportContext(tokens: number): void {
+    if (tokens <= 0) return;
+    this.contextFigure = tokens;
+    const cap = this.contextCap();
+    this.emitAgentEvent({
+      type: "context_used",
+      tokens,
+      ...(cap != null ? { cap, model: this.currentModelReference() } : {}),
+      at: Date.now(),
+    });
+  }
+
+  /** Where this chat is summarised now: the ring's 100%; null with no known window. */
+  private contextCap(): number | null {
+    const model = this.session?.model;
+    const window = model?.contextWindow;
+    return window != null && window > 0
+      ? this.governor.summaryPoint(window, model)
+      : null;
   }
 
   /** Start a fresh conversation, discarding the transcript but keeping the process. */
   async resetConversation(): Promise<void> {
     this.interrupted = true;
+    this.contextFigure = null;
     this.networkWait.cancel();
     this.busyWait.cancel();
     this.verifyLoop.cancel();
@@ -3457,8 +3527,12 @@ export class AbacusBotSession {
     if (
       event.type === "compaction_end" &&
       (event as { result?: unknown }).result != null
-    )
+    ) {
       this.governor.noteCompacted((event as { reason?: string }).reason);
+      // Shorter now: no request has counted it yet, so its size is estimated.
+      if (this.session != null)
+        this.reportContext(this.governor.chatSize(this.session));
+    }
 
     switch (event.type) {
       case "agent_start":
@@ -3506,6 +3580,7 @@ export class AbacusBotSession {
 
         this.reportFailedCall(event.message);
         this.router.recordReply(event.message);
+        this.reportContextUsed(event.message);
 
         const full = messageText(event.message);
         // A final text that does not extend the deltas means an extension
@@ -4592,6 +4667,9 @@ export class AbacusBotSession {
     if (event.type === "error" && meta?.origin !== "startup")
       this.ownedTurn?.noteError(event.error);
     this.options.emit({ type: "event", event });
+    // Another model sets another point: the same chat is a different share.
+    if (event.type === "model_changed" && this.session?.messages != null)
+      this.reportContext(this.governor.chatSize(this.session));
   }
 
   /** The desktop's answer to a `host_service_request`. */
