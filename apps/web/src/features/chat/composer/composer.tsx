@@ -47,7 +47,11 @@ import { useMotionPreference } from "#renderer/lib/motion";
 import { useSharedElementName } from "#renderer/lib/navigation/shared-element";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { useMediaQuery } from "#renderer/lib/use-media-query";
-import type { VoiceState } from "#renderer/lib/voice/operation";
+import {
+  VOICE_ERROR_KEYS,
+  type VoiceError,
+  type VoiceState,
+} from "#renderer/lib/voice/operation";
 import { useConnectedDictation } from "#renderer/lib/voice/use-dictation";
 import { useDictationDownload } from "#renderer/lib/voice/use-dictation-download";
 import { AttachmentGroup } from "#renderer/ui/attachment";
@@ -165,6 +169,8 @@ type ComposerState =
 /** The dictation plumbing (`useConnectedDictation`), as the composer sees it. */
 interface ComposerVoice {
   state: VoiceState;
+  /** Why the last try stopped, while `state` is "error". */
+  error: VoiceError | null;
   level: number;
   start(): Promise<void>;
   end(): Promise<void>;
@@ -479,8 +485,8 @@ const Dictate = () => {
       </TooltipTrigger>
       <TooltipContent>
         {t(
-          voice.state === "error"
-            ? "notch.listening.error"
+          voice.state === "error" && voice.error != null
+            ? VOICE_ERROR_KEYS[voice.error]
             : "chat.composer.dictate"
         )}
       </TooltipContent>
@@ -654,6 +660,22 @@ const DictationDownload = () => {
       {view.kind === "downloading" && view.quick
         ? ` ${t("chat.composer.dictationQuickMode")}`
         : null}
+    </p>
+  );
+};
+
+/** Under the box after a dictation that stopped: why, until the next try. */
+const DictationError = () => {
+  const { t } = useTranslation();
+  const { voice } = useComposer();
+  if (voice.state !== "error" || voice.error == null) return null;
+  return (
+    <p
+      role="alert"
+      data-slot="composer-dictation-error"
+      className="text-destructive px-4 pt-2 text-xs"
+    >
+      {t(VOICE_ERROR_KEYS[voice.error])}
     </p>
   );
 };
@@ -1542,6 +1564,7 @@ export const ThreadComposer = () => {
           )}
         </motion.div>
         <DictationDownload />
+        <DictationError />
         {view.slots.composerContext != null ? (
           // The context bar (repo · branch · worktree) hangs under the box
           // as its own 48 px strip: inset 12 px, bottom corners 14 px, tucked

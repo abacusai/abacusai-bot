@@ -102,7 +102,7 @@ export const DeliverablesCard = ({
           return (
             <li
               key={`${item.path}-${index}`}
-              className="hover:bg-muted/60 flex min-w-0 items-center gap-1 rounded-md"
+              className="hover:bg-muted/60 flex min-w-0 flex-wrap items-center gap-x-1 rounded-md"
             >
               <Tooltip>
                 <TooltipTrigger
@@ -111,7 +111,7 @@ export const DeliverablesCard = ({
                       variant="ghost"
                       size="sm"
                       data-slot="deliverable-open"
-                      className="min-w-0 flex-1 justify-start gap-2 px-1.5 font-normal hover:bg-transparent"
+                      className="min-w-0 flex-[1_1_8rem] justify-start gap-2 px-1.5 font-normal hover:bg-transparent"
                       onClick={() => onOpen(item)}
                     />
                   }
@@ -121,22 +121,31 @@ export const DeliverablesCard = ({
                 </TooltipTrigger>
                 <TooltipContent>{item.path}</TooltipContent>
               </Tooltip>
-              {(item.isUrl || onReveal) && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={secondary}
-                  title={secondary}
-                  data-slot="deliverable-locate"
-                  className="text-muted-foreground shrink-0"
-                  onClick={() =>
-                    item.isUrl ? onOpenUrl(item) : onReveal?.(item)
-                  }
-                >
-                  {item.isUrl ? <ExternalLink /> : <FolderOpen />}
-                </Button>
-              )}
-              {rowAction?.(item)}
+              {/* The row's actions stay together. With the name given room
+                  for a few letters they share its line when they fit, and
+                  otherwise go under it, at the end, wrapping among themselves
+                  if the card is narrower still: nothing leaves the card. */}
+              <div
+                data-slot="deliverable-actions"
+                className="ms-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1"
+              >
+                {(item.isUrl || onReveal) && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={secondary}
+                    title={secondary}
+                    data-slot="deliverable-locate"
+                    className="text-muted-foreground shrink-0"
+                    onClick={() =>
+                      item.isUrl ? onOpenUrl(item) : onReveal?.(item)
+                    }
+                  >
+                    {item.isUrl ? <ExternalLink /> : <FolderOpen />}
+                  </Button>
+                )}
+                {rowAction?.(item)}
+              </div>
             </li>
           );
         })}

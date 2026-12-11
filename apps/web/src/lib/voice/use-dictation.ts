@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { getTransport, type Transport } from "#renderer/data/transport";
 
-import { VoiceOperation, type VoiceState } from "./operation";
+import { VoiceOperation, type VoiceError, type VoiceState } from "./operation";
 import { startRecording, decodeForWhisper } from "./recorder";
 import { configureVoice, prepareDictation, transcribe } from "./whisper";
 export const useDictation = (
@@ -11,9 +11,7 @@ export const useDictation = (
   onTranscript: (text: string) => void
 ) => {
   const [state, setState] = useState<VoiceState>("idle");
-  const [error, setError] = useState<"microphone" | "transcription" | null>(
-    null
-  );
+  const [error, setError] = useState<VoiceError | null>(null);
   const [level, setLevel] = useState(0);
   const callback = useRef(onTranscript);
   useEffect(() => {

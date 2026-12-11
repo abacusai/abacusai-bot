@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { VoiceOperation } from "./operation";
+import { MicrophoneError } from "./recorder";
 const deferred = <T>() => {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((r) => {
@@ -87,5 +88,31 @@ describe("R6-T21 dictation operation tokens", () => {
     gate.resolve("stale");
     await Promise.all([end, disposal]);
     expect(deps.transcript).not.toHaveBeenCalled();
+  });
+});
+
+describe("dictation errors say why", () => {
+  it("names the microphone's reason, a refused permission, and a failed transcription", async () => {
+    const denied = setup();
+    const deniedError = vi.fn();
+    denied.deps.permission.mockResolvedValue(false);
+    await new VoiceOperation({ ...denied.deps, error: deniedError }).start();
+    expect(deniedError).toHaveBeenCalledWith("permission-denied");
+
+    const none = setup();
+    const noneError = vi.fn();
+    none.deps.record.mockRejectedValue(new MicrophoneError("no-microphone"));
+    await new VoiceOperation({ ...none.deps, error: noneError }).start();
+    expect(noneError).toHaveBeenCalledWith("no-microphone");
+
+    const failed = setup();
+    const failedError = vi.fn();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    failed.deps.transcribe.mockRejectedValue(new Error("no available backend"));
+    const op = new VoiceOperation({ ...failed.deps, error: failedError });
+    await op.start();
+    await op.end();
+    expect(failedError).toHaveBeenCalledWith("transcription-failed");
+    expect(failed.deps.state).toHaveBeenLastCalledWith("error");
   });
 });

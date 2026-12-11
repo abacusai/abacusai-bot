@@ -230,6 +230,31 @@ describe("R2-T16 transcript", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("the jump-to-end button shows the typing dots while the reply runs, the arrow once it is done", async () => {
+    const relay = new FakeRelay();
+    relay.emitAll([
+      ...b.sessionReady(),
+      b.runStarted("live"),
+      ...b.text("u-live", "user", "go"),
+    ]);
+    current = await renderRelay(relay, "session");
+    await screen.findByText("go");
+    const button = () =>
+      document.querySelector('[data-slot="message-scroller-button"]')!;
+    expect(button().hasAttribute("data-running")).toBe(true);
+    expect(button().querySelectorAll(".chat-typing-dot")).toHaveLength(3);
+    // The arrow is there for a pointer resting on it, or focus.
+    expect(button().querySelector("svg")!.getAttribute("class")).toContain(
+      "group-hover/jump:block"
+    );
+    act(() => relay.emitAll([b.runFinished("live")]));
+    await waitFor(() =>
+      expect(button().hasAttribute("data-running")).toBe(false)
+    );
+    expect(button().querySelectorAll(".chat-typing-dot")).toHaveLength(0);
+    expect(button().querySelector("svg")).not.toBeNull();
+  });
+
   it("holds the end in the frame the content grows, and leaves a reader who scrolled up", async () => {
     const observers: {
       callback: ResizeObserverCallback;
