@@ -218,6 +218,29 @@ const RunTail = ({ messages }: { messages: UIMessage[] }) => {
   );
 };
 
+// The jump-to-end button's face: while the reply runs, the typing dots say
+// work goes on below; a pointer resting on it or focus shows the arrow it
+// leads to. Done, the arrow alone. (Hover is pointer-only: a tap jumps.)
+const JumpMark = ({ running }: { running: boolean }) =>
+  running ? (
+    <>
+      <span
+        aria-hidden
+        className="flex items-center gap-0.5 group-hover/jump:hidden group-focus-visible/jump:hidden"
+      >
+        <span className="chat-typing-dot" />
+        <span className="chat-typing-dot" />
+        <span className="chat-typing-dot" />
+      </span>
+      <ArrowDown
+        aria-hidden
+        className="hidden group-hover/jump:block group-focus-visible/jump:block"
+      />
+    </>
+  ) : (
+    <ArrowDown aria-hidden />
+  );
+
 const DaySeparator = ({ date }: { date: Date }) => {
   const { t, i18n } = useTranslation();
   const today = new Date();
@@ -1101,15 +1124,16 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
       </MessageScrollerViewport>
       <MessageScrollerButton
         direction="end"
-        className="bg-popover text-popover-foreground phone:h-10 phone:min-w-10 phone:rounded-full phone:bg-popover/85 phone:backdrop-blur-lg border opacity-100 shadow-lg data-[direction=end]:bottom-[calc(var(--composer-dock-h,0px)+var(--composer-dock-gap,16px)+var(--transcript-fade-size,80px))]"
+        className="group/jump bg-popover text-popover-foreground phone:h-10 phone:min-w-10 phone:rounded-full phone:bg-popover/85 phone:backdrop-blur-lg border opacity-100 shadow-lg data-[direction=end]:bottom-[calc(var(--composer-dock-h,0px)+var(--composer-dock-gap,16px)+var(--transcript-fade-size,80px))]"
         aria-label={
           marker.count > 0
             ? t("chat.transcript.jumpNew", { count: marker.count })
             : t("chat.transcript.jump")
         }
         onClick={() => setWindow(newestWindow(items))}
+        data-running={active ? "" : undefined}
       >
-        <ArrowDown aria-hidden />
+        <JumpMark running={active} />
         {marker.count > 0 ? (
           <span className="text-xs">{marker.count}</span>
         ) : null}
