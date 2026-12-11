@@ -64,7 +64,7 @@ import { TopModelRetryRow } from "../kit/top-model-retry";
 import { outOfAbacusCredits, UpgradeTriggers } from "../kit/upgrade-triggers";
 import { useHost, useThreadStore } from "../store/selectors";
 import type { RunOutcomeRecord } from "../store/thread-store";
-import { useAwayDivider } from "./away";
+import { lineMisplaced, useAwayDivider } from "./away";
 import { coalesceToolRuns, isToolOnly } from "./coalesce";
 import { toolRows, ToolWindowProvider } from "./row-context";
 import {
@@ -218,6 +218,29 @@ const RunTail = ({ messages }: { messages: UIMessage[] }) => {
     />
   );
 };
+
+// The jump-to-end button's face: while the reply runs, the typing dots say
+// work goes on below; a pointer resting on it or focus shows the arrow it
+// leads to. Done, the arrow alone. (Hover is pointer-only: a tap jumps.)
+const JumpMark = ({ running }: { running: boolean }) =>
+  running ? (
+    <>
+      <span
+        aria-hidden
+        className="flex items-center gap-0.5 group-hover/jump:hidden group-focus-visible/jump:hidden"
+      >
+        <span className="chat-typing-dot" />
+        <span className="chat-typing-dot" />
+        <span className="chat-typing-dot" />
+      </span>
+      <ArrowDown
+        aria-hidden
+        className="hidden group-hover/jump:block group-focus-visible/jump:block"
+      />
+    </>
+  ) : (
+    <ArrowDown aria-hidden />
+  );
 
 const DaySeparator = ({ date }: { date: Date }) => {
   const { t, i18n } = useTranslation();
@@ -584,6 +607,9 @@ const AwayDivider = () => {
   );
 };
 
+/** What the reader does to scroll: any of them ends a held jump. */
+const READER_SCROLLS = ["wheel", "touchstart", "pointerdown"] as const;
+
 export const Transcript = ({ messages, Message }: TranscriptProps) => {
   const { t } = useTranslation();
   const { session, slots, skin, focused } = useChatView();
@@ -606,7 +632,12 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
   );
   // What came while the user was in another chat (a session or a bot's chat
   // in the main pane; the pane beside one is not focused).
-  const newLine = useAwayDivider(session.threadId, shownMessages, focused);
+  const newLine = useAwayDivider(
+    session.threadId,
+    shownMessages,
+    focused,
+    active
+  );
   const awayAt = newLine.at;
   // Usage count (no text, no ids): once per visit the line is drawn in.
   const { transport } = useAppContext();
@@ -754,6 +785,87 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
     viewport.scrollTop = viewport.scrollHeight;
     opened.current = true;
   });
+  // Back in a chat with something new: it opens at the New line (near the
+  // top, the new part below it), once per visit; the arrow above the box
+  // takes the reader to the end. Nothing new: it stays at the end. Through
+  // the scroller, whose follow-the-end mode would otherwise snap back.
+  const awayIndex =
+    newLine.drawn && awayAt != null
+      ? visible.findIndex((message) => message.id === awayAt)
+      : -1;
+  const [windowedAway, setWindowedAway] = useState<string | null>(null);
+  if (awayIndex >= 0 && windowedAway !== awayAt) {
+    setWindowedAway(awayAt);
+    // The newest rows hold what came while away; never a window that ends
+    // at the line and hides what came after it.
+    if (awayIndex < window.start || awayIndex >= window.end)
+      setWindow(newestWindow(items));
+  }
+  const { scrollToMessage } = useMessageScroller();
+  const openedAt = useRef<string | null>(null);
+  const holding = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (awayIndex < 0 || awayAt == null || openedAt.current === awayAt) return;
+    const viewport = viewportRef.current;
+    const divider = viewport?.querySelector<HTMLElement>(
+      '[data-slot="away-divider"]'
+    );
+    if (viewport == null || divider == null) return;
+    openedAt.current = awayAt;
+    const margin = divider.offsetHeight + 16;
+    const offset = () =>
+      divider.getBoundingClientRect().top -
+      viewport.getBoundingClientRect().top;
+    // One rule, looked at every frame until the view settles (rows take
+    // their real height as they draw: a long list, code, a file card, a
+    // pane opening beside it) or the reader scrolls themselves: a line above
+    // the top is brought to it and held there. A line in view stays where it
+    // is (scrolling a short new part to the top would leave blank space
+    // under the end).
+    let placed = false;
+    const jump = () => {
+      placed = true;
+      scrollToMessage(awayAt, {
+        align: "start",
+        behavior: "instant",
+        scrollMargin: margin,
+      });
+    };
+    const misplaced = () => lineMisplaced(offset(), margin, placed);
+    if (misplaced()) jump();
+    let frame = 0;
+    // Settled once the line has kept still for a while (never past a cap).
+    const started = performance.now();
+    let still = started;
+    let last = offset();
+    // The whole scroller, so its jump-to-end arrow counts; a key anywhere
+    // (End in the message box) too.
+    const scroller =
+      viewport.closest<HTMLElement>('[data-slot="message-scroller"]') ??
+      viewport;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      for (const type of READER_SCROLLS)
+        scroller.removeEventListener(type, stop);
+      document.removeEventListener("keydown", stop);
+    };
+    const hold = () => {
+      const now = performance.now();
+      if (Math.abs(offset() - last) > 1) still = now;
+      last = offset();
+      if (!divider.isConnected || now - still > 1500 || now - started > 5000)
+        return stop();
+      if (misplaced()) jump();
+      frame = requestAnimationFrame(hold);
+    };
+    for (const type of READER_SCROLLS)
+      scroller.addEventListener(type, stop, { passive: true });
+    document.addEventListener("keydown", stop);
+    frame = requestAnimationFrame(hold);
+    holding.current = stop;
+  });
+  // The hold outlives the commit that started it; only leaving ends it early.
+  useEffect(() => () => holding.current?.(), []);
   // Hold the end in the frame the content grows. The scroller follows a
   // frame later, so each streamed line would first paint under the composer.
   const contentRef = useRef<HTMLDivElement>(null);
@@ -1039,15 +1151,16 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
       </MessageScrollerViewport>
       <MessageScrollerButton
         direction="end"
-        className="bg-popover text-popover-foreground phone:h-10 phone:min-w-10 phone:rounded-full phone:bg-popover/85 phone:backdrop-blur-lg border opacity-100 shadow-lg data-[direction=end]:bottom-[calc(var(--composer-dock-h,0px)+var(--composer-dock-gap,16px)+var(--transcript-fade-size,80px))]"
+        className="group/jump bg-popover text-popover-foreground phone:h-10 phone:min-w-10 phone:rounded-full phone:bg-popover/85 phone:backdrop-blur-lg border opacity-100 shadow-lg data-[direction=end]:bottom-[calc(var(--composer-dock-h,0px)+var(--composer-dock-gap,16px)+var(--transcript-fade-size,80px))]"
         aria-label={
           marker.count > 0
             ? t("chat.transcript.jumpNew", { count: marker.count })
             : t("chat.transcript.jump")
         }
         onClick={() => setWindow(newestWindow(items))}
+        data-running={active ? "" : undefined}
       >
-        <ArrowDown aria-hidden />
+        <JumpMark running={active} />
         {marker.count > 0 ? (
           <span className="text-xs">{marker.count}</span>
         ) : null}

@@ -4,9 +4,11 @@
 {"type":"mcp_servers","servers":[]}
 {"type":"event","event":{"type":"status_changed","status":"submitted"}}
 {"type":"event","event":{"type":"status_changed","status":"streaming"}}
+{"type":"event","event":{"type":"context_used","tokens":"<N>","cap":94372,"model":"fake/fake-1","at":"<T>"}}
 {"type":"event","event":{"type":"status_changed","status":"executing-tool"}}
 {"type":"event","event":{"type":"tool_execution_start","tool":{"id":"call-0-0","name":"todo","type":"todo","input":{"action":"set","todos":[{"content":"  first  ","status":"in_progress"},{"content":"second","status":"pending"}]},"args":{"action":"set","todos":[{"content":"  first  ","status":"in_progress"},{"content":"second","status":"pending"}]}}}}
 {"type":"event","event":{"type":"tool_execution_complete","tool":{"id":"call-0-0","name":"todo","type":"todo","input":{"action":"set","todos":[{"content":"  first  ","status":"in_progress"},{"content":"second","status":"pending"}]},"args":{"action":"set","todos":[{"content":"  first  ","status":"in_progress"},{"content":"second","status":"pending"}]}},"result":{"id":"call-0-0","content":"Plan updated.\n\n[~] first\n[ ] second","rejected":false}}}
 {"type":"event","event":{"type":"text_delta","content":"Planned.","messageId":"msg-2"}}
-{"type":"event","event":{"type":"turn_complete","outcome":{"kind":"reply"},"usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":2,"model":"fake-1"}}}
+{"type":"event","event":{"type":"context_used","tokens":"<N>","cap":94372,"model":"fake/fake-1","at":"<T>"}}
+{"type":"event","event":{"type":"turn_complete","outcome":{"kind":"reply"},"usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":2,"model":"fake-1","contextCap":94372,"contextModel":"fake/fake-1","contextTokens":"<N>"}}}
 {"type":"event","event":{"type":"status_changed","status":"idle"}}

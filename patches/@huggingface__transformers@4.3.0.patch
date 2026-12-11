@@ -1,0 +1,65 @@
+diff --git a/dist/transformers.js b/dist/transformers.js
+index 4f69097de6f717cf3b061880d03e4f41adaeb2d8..dcf37b05d16038e2a10e670f267532916f01089b 100644
+--- a/dist/transformers.js
++++ b/dist/transformers.js
+@@ -13446,7 +13446,7 @@ async function createInferenceSession(buffer_or_path, session_options, session_c
+     logSeverityLevel,
+     ...session_options
+   });
+-  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.then(load) : load());
++  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.catch(() => {}).then(load) : load());
+   session.config = session_config;
+   return session;
+ }
+diff --git a/dist/transformers.node.cjs b/dist/transformers.node.cjs
+index e8fe721f948c3a2c361b1d45ceda9411fb220e65..abdcd2e619ff22c28e11337f932aced61550f254 100644
+--- a/dist/transformers.node.cjs
++++ b/dist/transformers.node.cjs
+@@ -13674,7 +13674,7 @@ async function createInferenceSession(buffer_or_path, session_options, session_c
+     logSeverityLevel,
+     ...session_options
+   });
+-  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.then(load) : load());
++  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.catch(() => {}).then(load) : load());
+   session.config = session_config;
+   return session;
+ }
+diff --git a/dist/transformers.node.mjs b/dist/transformers.node.mjs
+index 66363e7ecba6a8a76ba6c05d66559622dc32b7f2..c3531bff6c6545a49aef27f43d792bbac1f78fe6 100644
+--- a/dist/transformers.node.mjs
++++ b/dist/transformers.node.mjs
+@@ -12685,7 +12685,7 @@ async function createInferenceSession(buffer_or_path, session_options, session_c
+     logSeverityLevel,
+     ...session_options
+   });
+-  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.then(load) : load());
++  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.catch(() => {}).then(load) : load());
+   session.config = session_config;
+   return session;
+ }
+diff --git a/dist/transformers.web.js b/dist/transformers.web.js
+index 5ac054cb23be44616d4e3ef32813e1e7c3acef41..1c50b20bec6119da4102e8117c010dfe95628e7c 100644
+--- a/dist/transformers.web.js
++++ b/dist/transformers.web.js
+@@ -8704,7 +8704,7 @@ async function createInferenceSession(buffer_or_path, session_options, session_c
+     logSeverityLevel,
+     ...session_options
+   });
+-  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.then(load) : load());
++  const session = await (apis.IS_WEB_ENV ? webInitChain = webInitChain.catch(() => {}).then(load) : load());
+   session.config = session_config;
+   return session;
+ }
+diff --git a/src/backends/onnx.js b/src/backends/onnx.js
+index 7dbfe44ba4a5e02073c6f1f152675bbf885d2be9..7d4b1ad067d78cea7fa521b8efb855c47282c079 100644
+--- a/src/backends/onnx.js
++++ b/src/backends/onnx.js
+@@ -287,7 +287,7 @@ export async function createInferenceSession(buffer_or_path, session_options, se
+             logSeverityLevel,
+             ...session_options,
+         });
+-    const session = await (apis.IS_WEB_ENV ? (webInitChain = webInitChain.then(load)) : load());
++    const session = await (apis.IS_WEB_ENV ? (webInitChain = webInitChain.catch(() => {}).then(load)) : load());
+     session.config = session_config;
+     return session;
+ }

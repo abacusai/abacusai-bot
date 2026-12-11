@@ -3802,9 +3802,9 @@
       "invalid": "Die waarde is hier niet beschikbaar",
       "contextUnknown": "Nog niet gemeten. Stuur eerst een bericht.",
       "contextPercent": "Deze chat is voor {{percent}}% vol",
-      "compact": "Deze chat inkorten (kost credits)",
+      "compact": "Deze chat comprimeren (kost credits)",
       "compactArgument": "wat bewaard moet blijven",
-      "compactDone": "Chat ingekort",
+      "compactDone": "Chat gecomprimeerd",
       "context": "Hoe vol deze chat is",
       "effort": "Instellen hoe diep het model nadenkt",
       "effortArgument": "low, medium of high",
@@ -3841,7 +3841,26 @@
       "renameArgument": "nieuwe naam",
       "diff": "Bekijk wat er is gewijzigd",
       "addDir": "Map toevoegen",
-      "tooSmall": "Deze chat is nog te kort om in te korten"
+      "tooSmall": "Deze chat is nog te kort om te comprimeren"
+    },
+    "context": {
+      "full": "Deze chat is voor {{percent}} vol",
+      "shorten": "Comprimeren",
+      "nothingOlder": "De nieuwste berichten blijven zoals ze zijn, dus er is nog niets ouders om te comprimeren.",
+      "notOpen": "Details verschijnen zodra deze chat weer open is.",
+      "notMeasured": "Hoe vol deze chat is, zie je na het volgende antwoord.",
+      "untilSummary": "Nog {{left}} tokens tot hij wordt samengevat.",
+      "free": "Vrij tot hij wordt ingekort",
+      "tokens": "{{used}} van {{cap}} tokens.",
+      "note": "Oudere berichten worden samengevat als hij vol is.",
+      "parts": {
+        "conversation": "Je gesprek",
+        "results": "Gelezen bestanden, pagina's en resultaten",
+        "summary": "Samenvatting van eerdere berichten",
+        "memory": "Geheugen en je instructies",
+        "tools": "Tools en connectors",
+        "app": "Instructies van de app"
+      }
     },
     "continuation": {
       "preparing": "Nieuwe chat met {{model}} wordt voorbereid…",

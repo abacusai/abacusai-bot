@@ -92,6 +92,13 @@ export interface ComposerConfig {
   attachmentContext?: import("../runtime/host-actions").ResolveAttachmentContext;
   showModeChip: boolean;
   model: ModelChipBinding | null;
+  /** The user's own chat: the ring of how full it is, beside the model picker. */
+  /** The chat whose ring shows, and the model it is set to (`provider/id`). */
+  contextRing?: {
+    workspaceId: string;
+    sessionId: string;
+    model?: string | null;
+  };
   mentions?: MentionSource;
   /**
    * The + menu's Add connectors: `panel` opens beside the button, `overlay`

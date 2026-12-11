@@ -13,14 +13,16 @@
 {"seq":13,"event":{"type":"CUSTOM","name":"queue.updated","value":{"messages":[{"id":"q-1","message":"second!","waitingFor":"step"}],"dequeued":null}}}
 {"seq":14,"event":{"type":"TEXT_MESSAGE_START","messageId":"<MSG_2>","role":"assistant"}}
 {"seq":15,"event":{"type":"TEXT_MESSAGE_CONTENT","messageId":"<MSG_2>","delta":"First answer."}}
-{"seq":16,"event":{"type":"TEXT_MESSAGE_END","messageId":"<MSG_2>"}}
-{"seq":17,"event":{"type":"CUSTOM","name":"queue.steered","value":{"content":"second!"}}}
-{"seq":18,"event":{"type":"TEXT_MESSAGE_START","messageId":"steer-inc-1-1","role":"user"}}
-{"seq":19,"event":{"type":"TEXT_MESSAGE_CONTENT","messageId":"steer-inc-1-1","delta":"second!"}}
-{"seq":20,"event":{"type":"TEXT_MESSAGE_END","messageId":"steer-inc-1-1"}}
-{"seq":21,"event":{"type":"CUSTOM","name":"queue.updated","value":{"messages":[],"dequeued":null}}}
-{"seq":22,"event":{"type":"TEXT_MESSAGE_START","messageId":"<MSG_3>","role":"assistant"}}
-{"seq":23,"event":{"type":"TEXT_MESSAGE_CONTENT","messageId":"<MSG_3>","delta":"Answer 1."}}
-{"seq":24,"event":{"type":"TEXT_MESSAGE_END","messageId":"<MSG_3>"}}
-{"seq":25,"event":{"type":"CUSTOM","name":"agent.status","value":{"status":"idle"}}}
-{"seq":26,"event":{"type":"RUN_FINISHED","threadId":"t-1","runId":"srv-<1>","outcome":{"type":"success"},"usage":[{"model":"fake-1","inputTokens":0,"cachedInputTokens":0,"cacheWriteInputTokens":0,"outputTokens":0,"totalTokens":0}],"metadata":{"tanstack":{"model":"fake/fake-1","finishReason":"stop"},"abacus":{"turnUsage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":2,"model":"fake-1"},"stopReason":"stop","serverInitiated":true}}}}
+{"seq":16,"event":{"type":"STATE_DELTA","delta":[{"op":"add","path":"/context","value":{"tokens":"<N>","cap":94372,"model":"fake/fake-1","at":"<T>"}}]}}
+{"seq":17,"event":{"type":"TEXT_MESSAGE_END","messageId":"<MSG_2>"}}
+{"seq":18,"event":{"type":"CUSTOM","name":"queue.steered","value":{"content":"second!"}}}
+{"seq":19,"event":{"type":"TEXT_MESSAGE_START","messageId":"steer-inc-1-1","role":"user"}}
+{"seq":20,"event":{"type":"TEXT_MESSAGE_CONTENT","messageId":"steer-inc-1-1","delta":"second!"}}
+{"seq":21,"event":{"type":"TEXT_MESSAGE_END","messageId":"steer-inc-1-1"}}
+{"seq":22,"event":{"type":"CUSTOM","name":"queue.updated","value":{"messages":[],"dequeued":null}}}
+{"seq":23,"event":{"type":"TEXT_MESSAGE_START","messageId":"<MSG_3>","role":"assistant"}}
+{"seq":24,"event":{"type":"TEXT_MESSAGE_CONTENT","messageId":"<MSG_3>","delta":"Answer 1."}}
+{"seq":25,"event":{"type":"STATE_DELTA","delta":[{"op":"replace","path":"/context","value":{"tokens":"<N>","cap":94372,"model":"fake/fake-1","at":"<T>"}}]}}
+{"seq":26,"event":{"type":"TEXT_MESSAGE_END","messageId":"<MSG_3>"}}
+{"seq":27,"event":{"type":"CUSTOM","name":"agent.status","value":{"status":"idle"}}}
+{"seq":28,"event":{"type":"RUN_FINISHED","threadId":"t-1","runId":"srv-<1>","outcome":{"type":"success"},"usage":[{"model":"fake-1","inputTokens":0,"cachedInputTokens":0,"cacheWriteInputTokens":0,"outputTokens":0,"totalTokens":0}],"metadata":{"tanstack":{"model":"fake/fake-1","finishReason":"stop"},"abacus":{"turnUsage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":2,"model":"fake-1","contextCap":94372,"contextModel":"fake/fake-1","contextTokens":"<N>"},"stopReason":"stop","serverInitiated":true}}}}

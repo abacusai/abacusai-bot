@@ -45,6 +45,10 @@ export interface RunOutcomeRecord {
   credits?: number;
   /** Tokens the run's last request sent: how long the chat was by then. */
   contextTokens?: number;
+  /** Where the chat is summarised (the agent's cap) at that run's end: the ring's 100%. */
+  contextCap?: number;
+  /** The model that cap is for (`provider/id`, as the agent's state names it). */
+  contextModel?: string;
   /** Time the run spent waiting for the user's internet; absent when none. */
   networkWaitMs?: number;
   /** Time it waited while the internet worked and AbacusAI did not answer. */
@@ -213,9 +217,31 @@ export const contextTokensOf = (metadata: unknown): number | undefined => {
       | undefined
   )?.abacus?.turnUsage;
   if (usage == null) return undefined;
+  // The agent's own figure (after any summary at the turn's end) comes first.
+  const figure = (usage as { contextTokens?: unknown }).contextTokens;
+  if (typeof figure === "number" && Number.isFinite(figure) && figure > 0)
+    return figure;
   const parts = [usage.input, usage.cacheRead, usage.cacheWrite].map((part) =>
     typeof part === "number" && Number.isFinite(part) && part > 0 ? part : 0
   );
   const total = parts.reduce((sum, part) => sum + part, 0);
   return total > 0 ? total : undefined;
+};
+
+/** The model the run's cap is for (`turnUsage.contextModel`); undefined when unknown. */
+export const contextModelOf = (metadata: unknown): string | undefined => {
+  const model = (
+    metadata as { abacus?: { turnUsage?: { contextModel?: unknown } } } | null
+  )?.abacus?.turnUsage?.contextModel;
+  return typeof model === "string" && model !== "" ? model : undefined;
+};
+
+/** The agent's cap at a finished run's end (`turnUsage.contextCap`); undefined when unknown. */
+export const contextCapOf = (metadata: unknown): number | undefined => {
+  const cap = (
+    metadata as { abacus?: { turnUsage?: { contextCap?: unknown } } } | null
+  )?.abacus?.turnUsage?.contextCap;
+  return typeof cap === "number" && Number.isFinite(cap) && cap > 0
+    ? cap
+    : undefined;
 };

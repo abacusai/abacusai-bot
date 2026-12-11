@@ -69,7 +69,9 @@ export const useChatCommands = (
   const fullness = (percent: number | null | undefined) =>
     percent == null
       ? t("chat.commands.contextUnknown")
-      : t("chat.commands.contextPercent", { percent: Math.round(percent) });
+      : t("chat.commands.contextPercent", {
+          percent: Math.min(100, Math.round(percent)),
+        });
   return [
     ...(target != null
       ? [

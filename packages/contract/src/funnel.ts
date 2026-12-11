@@ -221,6 +221,13 @@ export const FUNNEL_STEPS = [
   "server_allow",
   "server_work",
   "server_removed",
+  // The ring of how full a chat is (context-ring.tsx): shown (detail: 50 or
+  // 80, once per chat and band), opened (the largest part: conversation,
+  // results, summary, memory, tools or app) and Compact's result (ok,
+  // too_small, busy, not_running, invalid, failed).
+  "context_ring_shown",
+  "context_ring_opened",
+  "context_ring_shortened",
   // Google cut a reply off on a model the user picked (the cut-off card);
   // the card's detail is its state: credits, out, held or paid.
   "cutoff_card_shown",

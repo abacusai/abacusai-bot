@@ -4,6 +4,8 @@ import type {
   SessionMessageEntry,
 } from "@earendil-works/pi-coding-agent";
 
+import { closesReply } from "./forever/reply-end.js";
+
 /**
  * Compaction must never lose the request being worked on, and a summarizer
  * that returns nothing usable must not wipe the history. When the summary
@@ -53,21 +55,109 @@ export const textOf = (content: unknown): string => {
 const isMessageEntry = (entry: SessionEntry): entry is SessionMessageEntry =>
   entry.type === "message";
 
-/** The model stopped on its own with no tool call: a reply the user got. */
-const endsReply = (entry: SessionEntry): boolean => {
-  if (!isMessageEntry(entry) || entry.message.role !== "assistant")
-    return false;
-  const message = entry.message as { stopReason?: unknown; content?: unknown };
-  return (
-    message.stopReason === "stop" &&
-    !(
-      Array.isArray(message.content) &&
-      message.content.some(
-        (block) => (block as { type?: unknown })?.type === "toolCall"
-      )
-    )
+/**
+ * A reply the user got: the model stopped on its own with no tool call, or
+ * ended on a call that closes the reply (a bot's suggestions).
+ */
+const isFinishedReply = (message: unknown): boolean => {
+  const reply = message as {
+    role?: unknown;
+    stopReason?: unknown;
+    content?: unknown;
+  } | null;
+  if (reply?.role !== "assistant") return false;
+  const calls = (Array.isArray(reply.content) ? reply.content : []).filter(
+    (block) => (block as { type?: unknown })?.type === "toolCall"
+  ) as { name?: unknown }[];
+  if (calls.length === 0) return reply.stopReason === "stop";
+  return calls.every(
+    (call) => typeof call.name === "string" && closesReply(call.name)
   );
 };
+
+const endsReply = (entry: SessionEntry): boolean =>
+  isMessageEntry(entry) && isFinishedReply(entry.message);
+
+/**
+ * Where the turn being worked on starts: the first entry after the branch's
+ * last finished reply (0 when there is none). Everything from here on is the
+ * open request and the work done for it so far.
+ */
+export function openTurnStart(entries: SessionEntry[]): number {
+  for (let index = entries.length - 1; index >= 0; index--)
+    if (endsReply(entries[index]!)) return index + 1;
+  return 0;
+}
+
+/** Files named in at most this many characters; the rest are counted. */
+const DROPPED_LIST_CHARS = 1_500;
+
+/**
+ * What the running turn read that a summary cut inside it takes out of view:
+ * the files of its read calls, and how many other tool results went. Null
+ * when the cut keeps the whole turn.
+ */
+export function droppedReads(
+  entries: SessionEntry[],
+  firstKeptEntryId: string
+): { files: string[]; others: number } | null {
+  const kept = entries.findIndex((entry) => entry.id === firstKeptEntryId);
+  const start = openTurnStart(entries);
+  if (kept === -1 || kept <= start) return null;
+
+  const files: string[] = [];
+  let others = 0;
+  for (const entry of entries.slice(start, kept)) {
+    if (!isMessageEntry(entry) || entry.message.role !== "assistant") continue;
+    const content = (entry.message as { content?: unknown }).content;
+    if (!Array.isArray(content)) continue;
+    for (const block of content as {
+      type?: unknown;
+      name?: unknown;
+      arguments?: { path?: unknown; paths?: unknown };
+    }[]) {
+      if (block?.type !== "toolCall") continue;
+      // Only what was read is gone from view; a file written is on disk.
+      const reads =
+        typeof block.name === "string" && /(^|_)read$/.test(block.name);
+      const named = (
+        reads ? [block.arguments?.path, block.arguments?.paths] : []
+      )
+        .flat()
+        .filter((path): path is string => typeof path === "string");
+      if (named.length === 0) others++;
+      for (const path of named) if (!files.includes(path)) files.push(path);
+    }
+  }
+  return files.length + others === 0 ? null : { files, others };
+}
+
+/**
+ * Said under a summary that cut the running turn: what it no longer holds,
+ * so the model reads it again instead of answering from half the data.
+ */
+export function droppedReadsNote(dropped: {
+  files: string[];
+  others: number;
+}): string {
+  const listed: string[] = [];
+  let length = 0;
+  for (const file of dropped.files) {
+    if (length + file.length > DROPPED_LIST_CHARS) break;
+    listed.push(file);
+    length += file.length + 2;
+  }
+  const more = dropped.files.length - listed.length + dropped.others;
+  const what = [
+    ...listed,
+    ...(more > 0 ? [`${more} other tool result${more === 1 ? "" : "s"}`] : []),
+  ].join(", ");
+  return (
+    "## No longer in view\n" +
+    `Earlier in this turn you read these, and their full contents were dropped to make room: ${what}. ` +
+    "The summary above holds only what it says about them."
+  );
+}
 
 /**
  * The open request's words that the summary is about to take out of view:
@@ -209,6 +299,9 @@ export interface AnchorOptions {
   anchorRequest: boolean;
 }
 
+/** A note an earlier summary carried: the current one says its own, or none. */
+const DROPPED_NOTE_RE = /\n*## No longer in view\n[^\n]*(?=\n|$)/g;
+
 /** The summary as it is stored: anchored, and never empty. */
 export function anchoredSummary(
   entries: SessionEntry[],
@@ -216,9 +309,13 @@ export function anchoredSummary(
   firstKeptEntryId: string,
   options: AnchorOptions = { anchorRequest: true }
 ): string {
-  const body = isDegenerateSummary(summary)
-    ? mechanicalDigest(entries, firstKeptEntryId)
-    : stripAnchor(summary);
+  const dropped = droppedReads(entries, firstKeptEntryId);
+  const body =
+    (isDegenerateSummary(summary)
+      ? mechanicalDigest(entries, firstKeptEntryId)
+      : stripAnchor(summary)
+    ).replace(DROPPED_NOTE_RE, "") +
+    (dropped == null ? "" : `\n\n${droppedReadsNote(dropped)}`);
   if (!options.anchorRequest) return body;
   const request = openRequest(entries, firstKeptEntryId);
   if (request == null) return body;

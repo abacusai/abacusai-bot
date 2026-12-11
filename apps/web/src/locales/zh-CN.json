@@ -3400,7 +3400,7 @@
       "spendCalls_other": "This task reached its limit of {{count}} steps, so it's wrapping up. Send a message to keep going.",
       "spendTime_one": "This task has worked for {{count}} minute, its limit, so it's wrapping up. Send a message to keep going.",
       "spendTime_other": "This task has worked for {{count}} minutes, its limit, so it's wrapping up. Send a message to keep going.",
-      "compacted": "Summarized older messages to keep this chat fast and cheap.",
+      "compacted": "已总结较早的消息，让这个聊天保持流畅并节省额度。",
       "showInFolder": "在文件夹中显示"
     },
     "part": {
@@ -3802,9 +3802,9 @@
       "invalid": "这里不能使用这个值",
       "contextUnknown": "尚未统计。请先发送一条消息。",
       "contextPercent": "此聊天已用 {{percent}}%",
-      "compact": "精简此聊天（消耗积分）",
+      "compact": "压缩此聊天（消耗积分）",
       "compactArgument": "要保留的内容",
-      "compactDone": "聊天已精简",
+      "compactDone": "聊天已压缩",
       "context": "此聊天已用多少",
       "effort": "设置模型的思考强度",
       "effortArgument": "low、medium 或 high",
@@ -3841,7 +3841,26 @@
       "renameArgument": "新名称",
       "diff": "查看改动",
       "addDir": "添加文件夹",
-      "tooSmall": "此聊天还太短，暂时无法精简"
+      "tooSmall": "此聊天还太短，暂时无法压缩"
+    },
+    "context": {
+      "full": "此聊天已用 {{percent}}",
+      "shorten": "压缩",
+      "nothingOlder": "最新的消息会原样保留，所以还没有更早的内容可以压缩。",
+      "notOpen": "重新打开此聊天后会显示详情。",
+      "notMeasured": "此对话的占用情况会在下一条回复后显示。",
+      "untilSummary": "距离自动总结还有 {{left}} 个 token。",
+      "free": "精简前剩余空间",
+      "tokens": "已用 {{used}} / {{cap}} 个 token。",
+      "note": "用满时较早的消息会被汇总。",
+      "parts": {
+        "conversation": "你们的对话",
+        "results": "已读取的文件、网页和结果",
+        "summary": "较早消息的摘要",
+        "memory": "记忆和你的指示",
+        "tools": "工具和连接器",
+        "app": "应用指示"
+      }
     },
     "continuation": {
       "preparing": "正在用 {{model}} 准备新对话…",

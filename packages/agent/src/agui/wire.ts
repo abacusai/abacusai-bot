@@ -221,6 +221,8 @@ export interface AgentState {
   agentSessionId?: string;
   agentSessionFile?: string;
   incarnation: string;
+  /** The chat's size at the last request's end, while a reply runs (`context_used`). */
+  context?: { tokens: number; cap?: number; model?: string; at: number };
   /** Present only after the first successful `todo` set; normalized as stored. */
   plan?: PlanItem[];
 }

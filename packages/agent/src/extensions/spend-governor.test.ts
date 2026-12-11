@@ -13,6 +13,9 @@ import { setHostSleep } from "../connectivity.js";
 import { hostCreditBalance, setCreditRefresher } from "../credit-balance.js";
 import type { SpendKind, SpendLane } from "../spend-policy.js";
 import {
+  fixedTokens,
+  historyTokens,
+  replyRoom,
   reserveNoteStands,
   reservePrompt,
   SpendGovernor,
@@ -700,6 +703,41 @@ describe("the context ceiling, by who pays", () => {
     expect(told).toBe(1);
   });
 
+  it("takes the summary line back once the user's next turn has ended", async () => {
+    const pi = fakePi();
+    let seen = 0;
+    const governor = new SpendGovernor({
+      kind: "attended",
+      laneOf: () => "abacus-billed",
+      onCompactedSeen: () => seen++,
+    });
+    governor.extension(pi.api as never);
+    const turn = async () => {
+      await pi.fire("input", {}, billed);
+      await pi.fire("agent_start", {}, billed);
+      await pi.fire("turn_start", {}, billed);
+      await pi.fire("agent_end", {}, billed);
+    };
+
+    await turn();
+    expect(seen).toBe(0); // no summary, nothing to take back
+
+    // Summarized during this turn: the line stays when it ends...
+    await pi.fire("input", {}, billed);
+    await pi.fire("agent_start", {}, billed);
+    await pi.fire("turn_start", {}, billed);
+    governor.noteCompacted();
+    await pi.fire("turn_start", {}, billed);
+    await pi.fire("agent_end", {}, billed);
+    expect(seen).toBe(0);
+
+    // ...through the next turn, and goes when that one ends.
+    await turn();
+    expect(seen).toBe(1);
+    await turn();
+    expect(seen).toBe(1);
+  });
+
   it("keeps a summary made to recover from a refusal to itself: housekeeping, not news", async () => {
     const pi = fakePi();
     let told = 0;
@@ -828,6 +866,230 @@ describe("Stop during the summary before a run", () => {
       throw new Error("Nothing to compact (session too small)");
     };
     expect(await governor.preflight(session, "next")).toBeUndefined();
+  });
+});
+
+describe("the summary before a send, every time", () => {
+  /** A chat of about `tokens`, as the governor counts it. */
+  const chatOf = (tokens: number) => {
+    const probe = [{ role: "user", content: "x".repeat(10_000) }];
+    const perChar = historyTokens(probe) / 10_000;
+    return [{ role: "user", content: "x".repeat(Math.ceil(tokens / perChar)) }];
+  };
+
+  it("summarizes a chat that leaves no room for the reply, and again each time it fills up", async () => {
+    const { governor } = governed("attended");
+    let summaries = 0;
+    const session = {
+      // Billed: a 160k ceiling, the reply's room 16k of it.
+      model: { provider: "abacus", id: "m", contextWindow: 200_000 },
+      messages: chatOf(120_000) as unknown[],
+      compact: async () => {
+        summaries++;
+        session.messages = chatOf(20_000);
+      },
+    };
+    // Room left: sent as it is.
+    await governor.preflight(session, "ok");
+    expect(summaries).toBe(0);
+    // 159k of 160k and a short message: under the ceiling, no room to answer.
+    session.messages = chatOf(159_000);
+    await governor.preflight(session, "Peki en düşük?");
+    expect(summaries).toBe(1);
+    // Filled up again after that summary: the next send summarizes again.
+    session.messages = chatOf(150_000);
+    await governor.preflight(session, "ok");
+    expect(summaries).toBe(2);
+    session.messages = chatOf(159_400);
+    await governor.preflight(session, "ok");
+    expect(summaries).toBe(3);
+  });
+
+  it("counts the prompt and tools with the history: a chat that fits alone but not with them is summarized", async () => {
+    const { governor } = governed("attended");
+    let summaries = 0;
+    const session = {
+      // Summarized from 144k (a 160k ceiling less the reply's 16k): 125k
+      // of history fits alone, not with a 24k prompt.
+      model: { provider: "abacus", id: "m", contextWindow: 200_000 },
+      messages: chatOf(125_000) as unknown[],
+      systemPrompt: "x".repeat(24_000 * 4),
+      agent: { state: { tools: [] } },
+      compact: async () => {
+        summaries++;
+        session.messages = chatOf(20_000);
+      },
+    };
+    await governor.preflight(session, "ok");
+    expect(summaries).toBe(1);
+  });
+
+  it("trusts the provider's last count and estimates only what came after it, in any script", async () => {
+    const prompt = {
+      systemPrompt: "x".repeat(8_000 * 4),
+      agent: { state: { tools: [] } },
+    };
+    const cases: Array<[string, string]> = [
+      ["english", "Please read my notes and reply only with ok. "],
+      ["hindi", "कृपया मेरे नोट्स पढ़ें और केवल ठीक है लिखें। "],
+      ["vietnamese", "Tiệm bánh của chúng tôi mở cửa lúc bảy giờ sáng. "],
+    ];
+    for (const [name, unit] of cases) {
+      const { pi, governor } = governed("attended");
+      const question = { role: "user", content: unit.repeat(400) };
+      const reply = {
+        role: "assistant",
+        content: [{ type: "text", text: "ok" }],
+        // An honest count: fresh input plus what was cached.
+        usage: { input: 3_000, cacheRead: 40_000, cacheWrite: 0 },
+      };
+      const next = { role: "user", content: unit.repeat(200) };
+      const session = { ...prompt, messages: [question, reply] as unknown[] };
+      (governor as unknown as { governed: unknown }).governed = {
+        session: () => session,
+        settings: () => ({ keepRecentTokens: 20_000 }),
+      };
+      await pi.fire("message_end", { message: reply });
+      session.messages.push(next);
+      // The provider's 43k, then the reply and the new message by estimate:
+      // never the whole chat re-estimated by script.
+      expect([name, governor.chatSize(session)]).toEqual([
+        name,
+        43_000 + historyTokens([reply, next]),
+      ]);
+    }
+  });
+
+  it("a count with no fresh input left out the newest message; a missing or tiny count falls back to the estimate", async () => {
+    const prompt = {
+      systemPrompt: "x".repeat(8_000 * 4),
+      agent: { state: { tools: [] } },
+    };
+    const question = { role: "user", content: "कृपया मेरे नोट्स पढ़ें। ".repeat(300) };
+    const at = (usage: Record<string, number> | undefined) => {
+      const { pi, governor } = governed("attended");
+      const reply = {
+        role: "assistant",
+        content: [{ type: "text", text: "ok" }],
+        ...(usage ? { usage } : {}),
+      };
+      const session = { ...prompt, messages: [question, reply] as unknown[] };
+      (governor as unknown as { governed: unknown }).governed = {
+        session: () => session,
+        settings: () => ({ keepRecentTokens: 20_000 }),
+      };
+      return pi
+        .fire("message_end", { message: reply })
+        .then(() => ({ governor, session, reply }));
+    };
+    const whole = (session: { messages: unknown[] }) =>
+      fixedTokens(prompt) + historyTokens(session.messages);
+    // Only the cached part reported (input 0): the newest message is added.
+    const lagging = await at({ input: 0, cacheRead: 30_000, cacheWrite: 0 });
+    expect(lagging.governor.chatSize(lagging.session)).toBe(
+      30_000 + historyTokens([question]) + historyTokens([lagging.reply])
+    );
+    // Nothing reported, or less than the prompt alone: the whole is estimated.
+    const none = await at(undefined);
+    expect(none.governor.chatSize(none.session)).toBe(whole(none.session));
+    const tiny = await at({ input: 100, cacheRead: 0, cacheWrite: 0 });
+    expect(tiny.governor.chatSize(tiny.session)).toBe(whole(tiny.session));
+  });
+
+  it("the ring's 100% is where a send summarizes", () => {
+    const { governor } = governed("attended");
+    expect(governor.summaryPoint(200_000)).toBe(144_000);
+  });
+
+  it("skips a summary that could not free the reply's room (what it keeps is most of the chat)", async () => {
+    const { governor } = governed("attended");
+    let summaries = 0;
+    const session = {
+      // A provider-stated 25.6k limit: the chat is mostly what a summary keeps.
+      model: { provider: "abacus", id: "m", contextWindow: 32_000 },
+      messages: chatOf(25_000) as unknown[],
+      compact: async () => {
+        summaries++;
+      },
+    };
+    const kept = (
+      governor as unknown as { keptTokens(): number }
+    ).keptTokens.bind(governor);
+    (governor as unknown as { keptTokens(): number }).keptTokens = () =>
+      Math.max(kept(), 24_000);
+    await governor.preflight(session, "ok");
+    expect(summaries).toBe(0);
+  });
+
+  it("does not summarize again when what a summary keeps sits above the point (a Hindi chat)", async () => {
+    const { governor } = governed("attended");
+    const probe = [{ role: "user", content: "नमस्ते ".repeat(2_000) }];
+    const perWord = historyTokens(probe) / 2_000;
+    const hindi = (tokens: number) => [
+      { role: "user", content: "नमस्ते ".repeat(Math.ceil(tokens / perWord)) },
+    ];
+    let summaries = 0;
+    const session = {
+      // Billed, a 128k window: ceiling 102.4k, summarized from about 92k.
+      model: { provider: "abacus", id: "m", contextWindow: 128_000 },
+      messages: hindi(100_000) as unknown[],
+      compact: async () => {
+        summaries++;
+        // pi keeps its recent share by characters: in Devanagari, more
+        // tokens than the point leaves.
+        session.messages = hindi(95_000);
+      },
+    };
+    await governor.preflight(session, "ठीक है");
+    expect(summaries).toBe(1);
+    // Each next send right after: no summary that frees nothing.
+    await governor.preflight(session, "ठीक है");
+    await governor.preflight(session, "और बताओ");
+    expect(summaries).toBe(1);
+    // Grown by more than the reply's room since: worth one more.
+    session.messages = hindi(110_000);
+    await governor.preflight(session, "ठीक है");
+    expect(summaries).toBe(2);
+    // pi's own summary since, or a new conversation: the next send is judged afresh.
+    governor.noteCompacted("threshold");
+    session.messages = hindi(100_000);
+    await governor.preflight(session, "ठीक है");
+    expect(summaries).toBe(3);
+    await governor.preflight({ ...session }, "ठीक है");
+    expect(summaries).toBe(4);
+  });
+
+  it("measures for the chat's model now, after a switch of who pays", () => {
+    const governor = new SpendGovernor({
+      kind: "attended",
+      laneOf: (model) =>
+        model?.provider !== "abacus"
+          ? "own-key"
+          : model.id === "free"
+            ? "abacus-free"
+            : "abacus-billed",
+      onCloseOut: () => {},
+      onCreditsLow: () => {},
+      onCreditsRestored: () => {},
+    });
+    const billed = { provider: "abacus", id: "m", contextWindow: 1_000_000 };
+    const own = { provider: "openai", id: "m", contextWindow: 1_000_000 };
+    const free = { provider: "abacus", id: "free", contextWindow: 1_000_000 };
+    // The first measure names the chat's model.
+    expect(governor.summaryPoint(1_000_000, billed)).toBe(144_000);
+    // A turn ran on its own key; the chat then switched back to billed.
+    (governor as unknown as { model: unknown }).model = own;
+    expect(governor.summaryPoint(1_000_000, billed)).toBe(144_000);
+    expect(governor.summaryPoint(1_000_000, own)).toBe(784_000);
+    (governor as unknown as { model: unknown }).model = billed;
+    expect(governor.summaryPoint(1_000_000, free)).toBe(784_000);
+    (governor as unknown as { model: unknown }).model = free;
+    expect(governor.summaryPoint(1_000_000, billed)).toBe(144_000);
+  });
+
+  it("leaves a tenth of the ceiling for the reply, at most 16k", () => {
+    expect(replyRoom(160_000)).toBe(16_000);
+    expect(replyRoom(20_000)).toBe(2_000);
   });
 });
 

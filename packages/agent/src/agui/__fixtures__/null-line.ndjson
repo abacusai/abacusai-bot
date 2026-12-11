@@ -6,5 +6,6 @@
 {"type":"event","event":{"type":"status_changed","status":"submitted"}}
 {"type":"event","event":{"type":"status_changed","status":"streaming"}}
 {"type":"event","event":{"type":"text_delta","content":"Still here.","messageId":"msg-1"}}
-{"type":"event","event":{"type":"turn_complete","outcome":{"kind":"reply"},"usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":1,"model":"fake-1"}}}
+{"type":"event","event":{"type":"context_used","tokens":"<N>","cap":94372,"model":"fake/fake-1","at":"<T>"}}
+{"type":"event","event":{"type":"turn_complete","outcome":{"kind":"reply"},"usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"requests":1,"model":"fake-1","contextCap":94372,"contextModel":"fake/fake-1","contextTokens":"<N>"}}}
 {"type":"event","event":{"type":"status_changed","status":"idle"}}
