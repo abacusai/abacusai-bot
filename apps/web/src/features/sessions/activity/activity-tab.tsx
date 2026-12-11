@@ -64,6 +64,36 @@ const REMOUNT_MS = 500;
 type Contents = "files_tasks" | "files" | "tasks" | "empty";
 let showing: { at: number; mounted: number; contents: Contents } | null = null;
 
+/**
+ * Counts a showing of the tab and returns its cleanup. A plain function, not
+ * part of the component: `current` must stay this showing after `showing` is
+ * cleared, which an alias of a module variable inside a compiled component
+ * does not guarantee.
+ */
+const show = (
+  contents: () => Contents,
+  track: (step: FunnelStep, detail: Contents) => void
+): (() => void) | undefined => {
+  if (showing == null) {
+    // Shown again by going back to a chat is not an opening.
+    if (!takeActivityAsk(2000)) return;
+    showing = { at: Date.now(), mounted: 0, contents: contents() };
+    track("activity_opened", showing.contents);
+  }
+  const current = showing;
+  current.mounted++;
+  return () => {
+    current.mounted--;
+    // A remount shows it again before this runs; only a real close is left.
+    setTimeout(() => {
+      if (showing !== current || current.mounted > 0) return;
+      showing = null;
+      if (Date.now() - current.at < CLOSED_FAST_MS + REMOUNT_MS)
+        track("activity_closed_fast", current.contents);
+    }, REMOUNT_MS);
+  };
+};
+
 const Section = ({
   title,
   children,
@@ -257,24 +287,7 @@ export const ActivityTab = ({
   );
   useEffect(() => {
     if (!visible) return;
-    if (showing == null) {
-      // Shown again by going back to a chat is not an opening.
-      if (!takeActivityAsk(2000)) return;
-      showing = { at: Date.now(), mounted: 0, contents: shown() };
-      track("activity_opened", showing.contents);
-    }
-    const current = showing;
-    current.mounted++;
-    return () => {
-      current.mounted--;
-      // A remount shows it again before this runs; only a real close is left.
-      setTimeout(() => {
-        if (showing !== current || current.mounted > 0) return;
-        showing = null;
-        if (Date.now() - current.at < CLOSED_FAST_MS + REMOUNT_MS)
-          track("activity_closed_fast", current.contents);
-      }, REMOUNT_MS);
-    };
+    return show(shown, (step, detail) => track(step, detail));
   }, [visible]);
 
   const retry = (label: string) => {
