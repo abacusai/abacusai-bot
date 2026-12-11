@@ -95,6 +95,16 @@ export const isLargeContextModel = (modelId: string): boolean => {
  */
 export const hasLargeContext = (modelId: string, paid: boolean): boolean =>
   paid && isLargeContextModel(modelId);
+
+/**
+ * Where the agent runs such a chat long: a desktop chat the user is in. A
+ * phone, routine or background run keeps the usual ceiling and summary.
+ */
+export const runsLong = (
+  kind: SpendKind,
+  modelId: string,
+  paid: boolean
+): boolean => kind === "attended" && hasLargeContext(modelId, paid);
 /** A routine's: its whole chat replays every run. */
 export const ROUTINE_CONTEXT_CAP = 80_000;
 /** The share of a model's window kept free in every lane. */
@@ -133,7 +143,7 @@ export const contextCap = ({
       ? ROUTINE_CONTEXT_CAP
       : lane !== "abacus-billed"
         ? Number.POSITIVE_INFINITY
-        : hasLargeContext(modelId, paid)
+        : runsLong(kind, modelId, paid)
           ? LARGE_CONTEXT_CAP
           : BILLED_CONTEXT_CAP;
   const hard = Math.min(
@@ -146,7 +156,7 @@ export const contextCap = ({
 
 /**
  * One request that billed more than this share of the plan summarizes before
- * the next, except in a chat that runs long (hasLargeContext).
+ * the next, except in a chat that runs long (runsLong).
  */
 export const COSTLY_REQUEST_SHARE = 0.02;
 

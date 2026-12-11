@@ -695,6 +695,16 @@ describe("the context ceiling, by who pays", () => {
     await request(free.pi, 40_000, 20);
     await request(free.pi, 100_000, 70);
     expect(f.getCompactionSettings().reserveTokens).toBe(950_000);
+    // A phone chat on the same paid Opus summarizes as before.
+    await balance(2000, 3000, 3000, true);
+    const phone = governed("phone");
+    const ph = holder();
+    phone.governor.governContext(ph, () => on(opus));
+    expect(ph.getCompactionSettings().reserveTokens).toBe(840_000);
+    await phone.pi.fire("input", { text: "go", source: "interactive" });
+    await request(phone.pi, 40_000, 20);
+    await request(phone.pi, 100_000, 70);
+    expect(ph.getCompactionSettings().reserveTokens).toBe(950_000);
   });
 
   it("never summarizes below the floor, nor on a flat price, nor for requests not the chat's own", async () => {
@@ -1147,6 +1157,9 @@ describe("the summary before a send, every time", () => {
     expect(cap("gpt-oss-120b", true, { window: 131_072 })).toBe(104_857);
     expect(cap("claude-opus-5-5", true, { learned: 300_000 })).toBe(300_000);
     expect(cap("claude-opus-5-5", true, { kind: "routine" })).toBe(80_000);
+    // Only a desktop chat the user is in runs long.
+    expect(cap("claude-opus-5-5", true, { kind: "phone" })).toBe(160_000);
+    expect(cap("claude-opus-5-5", true, { kind: "unasked" })).toBe(160_000);
   });
 
   it("puts a paid plan's Opus summary point (the ring's 100%) at 384k, as the host's balance says", async () => {

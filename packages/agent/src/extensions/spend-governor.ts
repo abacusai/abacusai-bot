@@ -41,9 +41,9 @@ import {
   CONTEXT_CAP_FLOOR,
   COSTLY_REQUEST_SHARE,
   contextCap,
-  hasLargeContext,
   MEMORY_CREDITS,
   reserveStarts,
+  runsLong,
   SPEND_LIMITS,
   type SpendKind,
   type SpendLane,
@@ -126,7 +126,7 @@ export interface SpendGovernorOptions {
   onCompacted?: () => void;
   /**
    * A request billed past COSTLY_REQUEST_SHARE of the plan in a chat that
-   * runs long (hasLargeContext), which is not summarized for it: the chat may
+   * runs long (runsLong), which is not summarized for it: the chat may
    * say so. Once per user turn.
    */
   onCostlyRequest?: (request: {
@@ -681,7 +681,11 @@ export class SpendGovernor {
     )
       return;
     if (
-      hasLargeContext(this.model?.id ?? "", hostCreditBalance()?.paid === true)
+      runsLong(
+        this.kind,
+        this.model?.id ?? "",
+        hostCreditBalance()?.paid === true
+      )
     ) {
       this.costCompactedThisTurn = true;
       this.options.onCostlyRequest?.({ tokens, credits, planCredits: plan });
