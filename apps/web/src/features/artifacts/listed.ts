@@ -91,15 +91,23 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
     }).data ?? [];
   // Pages the agent made, and which of them are apps: the host decides.
   const pageRows = chatRows.filter(isPage);
+  const statusInput = {
+    items: pageRows.map((a) => ({
+      target: a.location,
+      sessionId: a.sessionId || null,
+    })),
+  };
+  // Each answer by its row's page, so one kept while a newer list is asked
+  // about still reads right.
   const statuses = useQuery({
-    ...appsApi.statuses.queryOptions({
-      input: {
-        items: pageRows.map((a) => ({
-          target: a.location,
-          sessionId: a.sessionId || null,
-        })),
-      },
-    }),
+    ...appsApi.statuses.queryOptions({ input: statusInput }),
+    queryFn: async ({ signal }) => {
+      const answers = await transport.client.system.artifactApps.statuses(
+        statusInput,
+        { signal }
+      );
+      return new Map(pageRows.map((row, i) => [rowKey(row), answers[i]!]));
+    },
     enabled: IS_ELECTRON && pageRows.length > 0,
     placeholderData: keepPreviousData,
   }).data;
@@ -113,18 +121,12 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   }, [queryClient, appsApi]);
   const apps = new Map<string, { id: string; installed: boolean }>();
   const installable = new Set<string>();
-  // A result for an older list of pages (kept while the new one comes) is
-  // read only when it matches row for row.
-  if (statuses?.length === pageRows.length)
-    pageRows.forEach((row, i) => {
-      const status = statuses[i]!;
-      if (status.installable) installable.add(rowKey(row));
-      if (status.appId != null)
-        apps.set(rowKey(row), {
-          id: status.appId,
-          installed: status.installed,
-        });
-    });
+  for (const row of pageRows) {
+    const status = statuses?.get(rowKey(row));
+    if (status?.installable) installable.add(rowKey(row));
+    if (status?.appId != null)
+      apps.set(rowKey(row), { id: status.appId, installed: status.installed });
+  }
   // A kept app's own row stays out while a chat's row stands for it.
   const shownByChat = new Set([...apps.values()].map((app) => app.id));
   const workspaces = useLiveQuery(c.workspaces).data ?? [];
@@ -157,24 +159,24 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const files = [
     ...new Set(all.filter((a) => a.kind === "file").map((a) => a.location)),
   ];
-  const titles = useQuery({
-    ...transport.orpc.files.titles.queryOptions({
-      input: {
-        files: files.map((filePath) => ({
-          filePath,
-          hostRoot: dirname(filePath),
-        })),
+  const titleInput = {
+    files: files.map((filePath) => ({ filePath, hostRoot: dirname(filePath) })),
+  };
+  const titleOf =
+    useQuery({
+      ...transport.orpc.files.titles.queryOptions({ input: titleInput }),
+      queryFn: async ({ signal }) => {
+        const titles = await transport.client.files.titles(titleInput, {
+          signal,
+        });
+        return new Map(
+          files.flatMap((file, i) => (titles[i] ? [[file, titles[i]]] : []))
+        );
       },
-    }),
-    enabled: IS_ELECTRON && files.length > 0,
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
-  }).data;
-  const titleOf = new Map<string, string>();
-  if (titles?.length === files.length)
-    files.forEach((file, i) => {
-      if (titles[i]) titleOf.set(file, titles[i]);
-    });
+      enabled: IS_ELECTRON && files.length > 0,
+      placeholderData: keepPreviousData,
+      staleTime: 60_000,
+    }).data ?? new Map<string, string>();
   const keptById = new Map(kept.map((app) => [app.id, app]));
   const appOf = (row: ListedRow): KeptApp | undefined =>
     keptById.get(row.keptId ?? apps.get(rowKey(row))?.id ?? "");
