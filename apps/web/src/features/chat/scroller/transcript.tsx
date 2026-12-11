@@ -63,7 +63,7 @@ import { TopModelRetryRow } from "../kit/top-model-retry";
 import { outOfAbacusCredits, UpgradeTriggers } from "../kit/upgrade-triggers";
 import { useHost, useThreadStore } from "../store/selectors";
 import type { RunOutcomeRecord } from "../store/thread-store";
-import { useAwayDivider } from "./away";
+import { lineMisplaced, useAwayDivider } from "./away";
 import { coalesceToolRuns, isToolOnly } from "./coalesce";
 import { toolRows, ToolWindowProvider } from "./row-context";
 import {
@@ -800,21 +800,28 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
     const offset = () =>
       divider.getBoundingClientRect().top -
       viewport.getBoundingClientRect().top;
-    // Opened at the end: a line in view stays where it is (scrolling a
-    // short new part to the top would leave blank space under the end).
-    if (offset() >= 0) return;
-    const jump = () =>
+    // One rule, looked at every frame until the view settles (rows take
+    // their real height as they draw: a long list, code, a file card, a
+    // pane opening beside it) or the reader scrolls themselves: a line above
+    // the top is brought to it and held there. A line in view stays where it
+    // is (scrolling a short new part to the top would leave blank space
+    // under the end).
+    let placed = false;
+    const jump = () => {
+      placed = true;
       scrollToMessage(awayAt, {
         align: "start",
         behavior: "instant",
         scrollMargin: margin,
       });
-    jump();
-    // Rows above take their real height as they draw (a long list, code),
-    // which moves the line: held at the top until that settles, or the
-    // reader scrolls themselves.
+    };
+    const misplaced = () => lineMisplaced(offset(), margin, placed);
+    if (misplaced()) jump();
     let frame = 0;
-    const until = performance.now() + 1500;
+    // Settled once the line has kept still for a while (never past a cap).
+    const started = performance.now();
+    let still = started;
+    let last = offset();
     // The whole scroller, so its jump-to-end arrow counts; a key anywhere
     // (End in the message box) too.
     const scroller =
@@ -827,8 +834,12 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
       document.removeEventListener("keydown", stop);
     };
     const hold = () => {
-      if (!divider.isConnected || performance.now() > until) return stop();
-      if (Math.abs(offset() - margin) > 24) jump();
+      const now = performance.now();
+      if (Math.abs(offset() - last) > 1) still = now;
+      last = offset();
+      if (!divider.isConnected || now - still > 1500 || now - started > 5000)
+        return stop();
+      if (misplaced()) jump();
       frame = requestAnimationFrame(hold);
     };
     for (const type of READER_SCROLLS)

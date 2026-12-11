@@ -120,6 +120,18 @@ export const awayDividerAt = (
   return messages[from + 1]?.id ?? null;
 };
 
+/**
+ * Whether the New line must be brought back to the top of the view, from
+ * where it sits (`offset`, px under the view's top) and where it is held
+ * (`margin`). Above the top, always; once brought there (`placed`), when it
+ * drifts off that place. A line in view that was never moved stays.
+ */
+export const lineMisplaced = (
+  offset: number,
+  margin: number,
+  placed: boolean
+): boolean => offset < 0 || (placed && Math.abs(offset - margin) > 24);
+
 /** The message a mark names. */
 export const markedId = (mark: string): string => parseMark(mark).id;
 

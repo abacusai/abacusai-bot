@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  lineMisplaced,
   awayDividerAt,
   forgetLeft,
   markOf,
@@ -157,5 +158,20 @@ describe("a mark taken while a reply is being written", () => {
 
   it("is the user's own message, even while a reply is due", () => {
     expect(markOf([a("1"), u("2")], true)).toBe("2");
+  });
+});
+
+describe("where the New line is held as the view settles", () => {
+  it("a line pushed above the top is brought back, whenever that happens", () => {
+    expect(lineMisplaced(-153, 40, false)).toBe(true);
+    expect(lineMisplaced(-1, 40, true)).toBe(true);
+  });
+  it("a line in view that was never moved stays where it is", () => {
+    expect(lineMisplaced(0, 40, false)).toBe(false);
+    expect(lineMisplaced(300, 40, false)).toBe(false);
+  });
+  it("once brought to the top it is held there, within a small drift", () => {
+    expect(lineMisplaced(52, 40, true)).toBe(false);
+    expect(lineMisplaced(120, 40, true)).toBe(true);
   });
 });
