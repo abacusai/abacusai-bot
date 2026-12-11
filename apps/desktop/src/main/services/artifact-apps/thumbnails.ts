@@ -159,6 +159,9 @@ const ENTITIES: Record<string, string> = {
  * named by what the thing is ("La Cocina de Rosa"), not by the label it was
  * handed over with ("Designed PDF") or its file name.
  */
+/** A template's slot left as written: {{ }}, ${ }, <% %>. */
+const UNFILLED = /\{\{[^}]*\}\}|\$\{[^}]*\}|<%[\s\S]*?%>/;
+
 export const titleOfPage = (html: string): string | null => {
   const clean = (raw: string): string =>
     raw
@@ -180,7 +183,8 @@ export const titleOfPage = (html: string): string | null => {
   ]) {
     const found = pattern.exec(html)?.[1];
     const title = found == null ? "" : clean(found);
-    if (title !== "") return title.slice(0, TITLE_MAX);
+    // A template's slot never filled in ("{{title}}", "${name}") names nothing.
+    if (title !== "" && !UNFILLED.test(title)) return title.slice(0, TITLE_MAX);
   }
   return null;
 };

@@ -46,6 +46,34 @@ export type KeptApp = {
 const isPage = (a: ArtifactRow): boolean =>
   a.kind === "file" ? /\.html?$/i.test(a.location) : LOOPBACK.test(a.location);
 
+/**
+ * Each row's name: the first of what its page calls itself and its app's
+ * title that is its own, else the label it was handed over with. A title the
+ * pages of more than one chat share ("Vite + React", "Presentation
+ * Template") is the template's, not the thing's, and is passed over.
+ */
+export const withNames = <T extends ArtifactRow>(
+  rows: readonly T[],
+  titlesOf: (row: T) => Array<string | null | undefined>
+): Array<T & { name: string }> => {
+  const chatsBy = new Map<string, Set<string>>();
+  for (const row of rows)
+    for (const title of new Set(titlesOf(row)))
+      if (title)
+        chatsBy.set(
+          title,
+          (chatsBy.get(title) ?? new Set()).add(row.sessionId || row.id)
+        );
+  return rows.map((row) => ({
+    ...row,
+    name:
+      titlesOf(row).find(
+        (title): title is string =>
+          !!title && (chatsBy.get(title)?.size ?? 0) <= 1
+      ) ?? row.title,
+  }));
+};
+
 export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const c = useCollections();
   const { transport } = useAppContext();
@@ -150,10 +178,10 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const keptById = new Map(kept.map((app) => [app.id, app]));
   const appOf = (row: ListedRow): KeptApp | undefined =>
     keptById.get(row.keptId ?? apps.get(rowKey(row))?.id ?? "");
-  const named = all.map((row) => ({
-    ...row,
-    name: titleOf.get(row.location) || appOf(row)?.title || row.title,
-  }));
+  const named = withNames(all, (row) => [
+    titleOf.get(row.location),
+    appOf(row)?.title,
+  ]);
   // Everything the chats handed over is listed, helper scripts and local
   // addresses included: the user may be looking for exactly that.
   const { rows, twins } = mergeFormats(named);

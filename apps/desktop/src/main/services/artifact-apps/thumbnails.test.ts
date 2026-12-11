@@ -128,6 +128,12 @@ describe("what a page calls itself", () => {
     ).toBe("Dog walking in Bristol");
     expect(titleOfPage("<body><p>no name</p></body>")).toBeNull();
   });
+  it("passes over a template's slot never filled in", () => {
+    expect(
+      titleOfPage("<title>{{ title }}</title><h1>Bake sale flyer</h1>")
+    ).toBe("Bake sale flyer");
+    expect(titleOfPage("<title>${name} report</title>")).toBeNull();
+  });
   it("keeps a title whose character reference is no character", () => {
     expect(titleOfPage("<title>Plan &#99999999; &#x41;</title>")).toBe(
       "Plan &#99999999; A"
