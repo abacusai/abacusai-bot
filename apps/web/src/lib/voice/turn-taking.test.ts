@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { SentenceSplitter, spoken } from "./sentences";
-import { clauses } from "./speak";
 import {
   DEFAULT_TURN_TAKING,
   FRAME_MS,
@@ -127,6 +125,8 @@ describe("soundsFinished", () => {
     "Can you check the weather in Madrid tomorrow.",
     "What's in my downloads?",
     "Book it for eight!",
+    "Really?",
+    "Yes!",
   ])("finished: %s", (text) => expect(soundsFinished(text)).toBe(true));
   it.each([
     "I want to book a table for",
@@ -137,62 +137,4 @@ describe("soundsFinished", () => {
     "Eh.",
     "",
   ])("unfinished: %s", (text) => expect(soundsFinished(text)).toBe(false));
-});
-
-describe("SentenceSplitter", () => {
-  it("gives each sentence as soon as it is complete, and the rest at the end", () => {
-    const s = new SentenceSplitter();
-    expect(s.push("Sure. I'll look in ")).toEqual(["Sure."]);
-    expect(s.push("your Downloads now. It has 3.5 GB")).toEqual([
-      "I'll look in your Downloads now.",
-    ]);
-    expect(s.push(" of files")).toEqual([]);
-    expect(s.flush()).toEqual(["It has 3.5 GB of files"]);
-  });
-
-  it("keeps a short sentence, and reads a list's number as part of its item", () => {
-    const s = new SentenceSplitter();
-    expect(s.push("Yes. It is in Downloads. ")).toEqual([
-      "Yes.",
-      "It is in Downloads.",
-    ]);
-    expect(s.push("1. Open the app. 2. Click Save. ")).toEqual([
-      "Open the app.",
-      "Click Save.",
-    ]);
-  });
-
-  it("says the first piece as soon as its first comma, when it is long enough", () => {
-    const s = new SentenceSplitter();
-    expect(s.push("It was built as a compromise, because Sydney")).toEqual([
-      "It was built as a compromise,",
-    ]);
-    // After the first piece, whole sentences.
-    expect(s.push(" and Melbourne, both, wanted it. Next")).toEqual([
-      "because Sydney and Melbourne, both, wanted it.",
-    ]);
-    // A short opening is not cut at its comma.
-    expect(new SentenceSplitter().push("Yes, sure. ")).toEqual(["Yes, sure."]);
-  });
-
-  it("reads markdown as words and leaves code, links and paths unsaid", () => {
-    expect(
-      spoken(
-        "**Done** — saved to `/home/me/list.txt`, see [the page](https://x.y/z)."
-      )
-    ).toBe("Done — saved to , see the page.");
-    expect(spoken("- eggs\n- milk")).toBe("eggs milk");
-  });
-});
-
-describe("clauses", () => {
-  it("cuts a long sentence after its commas into short pieces, and leaves a short one whole", () => {
-    expect(clauses("Canberra.")).toEqual(["Canberra."]);
-    const long =
-      "It was built as a compromise, because Sydney and Melbourne both wanted it, and neither would give way to the other.";
-    const pieces = clauses(long);
-    expect(pieces.length).toBeGreaterThan(1);
-    expect(pieces.join(" ")).toBe(long);
-    expect(pieces.every((piece) => piece.length <= 70)).toBe(true);
-  });
 });

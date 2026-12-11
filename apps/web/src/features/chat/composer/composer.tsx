@@ -62,7 +62,11 @@ import {
 } from "#renderer/lib/voice/operation";
 import { useConnectedDictation } from "#renderer/lib/voice/use-dictation";
 import { useDictationDownload } from "#renderer/lib/voice/use-dictation-download";
-import { useVoiceMode } from "#renderer/lib/voice/use-voice-mode";
+import {
+  useVoiceMode,
+  VOICE_MODE_ERROR_KEYS,
+  type VoiceSent,
+} from "#renderer/lib/voice/use-voice-mode";
 import { AttachmentGroup } from "#renderer/ui/attachment";
 import { Button } from "#renderer/ui/button";
 import {
@@ -77,6 +81,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#renderer/ui/tooltip";
 
 import { useChatView } from "../kit/context";
 import { messageMarkdown } from "../kit/message-actions";
+import { spokenAnswer } from "../kit/permissions/decisions";
 import { composeReply, ReplyQuote } from "../kit/reply";
 import {
   composerChildren,
@@ -86,6 +91,8 @@ import {
 } from "../motion";
 import { routeSubmit } from "../runtime/send";
 import {
+  isBusy,
+  pendingQuestion,
   questionPending,
   useBusy,
   useHost,
@@ -732,37 +739,41 @@ const VoiceModeButton = () => {
   );
 };
 
-/** Under the box in voice mode: what it is doing now, and a way to cut the reply short. */
+/** Under the box in voice mode: what it is doing now, a way to cut the reply short, and what went wrong. */
 const VoiceModeBar = () => {
   const { t } = useTranslation();
   const { voiceMode } = useComposer();
-  if (voiceMode.state === "off")
-    return voiceMode.error == null ? null : (
+  const error =
+    voiceMode.error == null ? null : (
       <p
         role="alert"
         data-slot="voice-mode-error"
         className="text-destructive px-4 pt-2 text-xs"
       >
-        {t(VOICE_ERROR_KEYS[voiceMode.error])}
+        {t(VOICE_MODE_ERROR_KEYS[voiceMode.error])}
       </p>
     );
+  if (voiceMode.state === "off") return error;
   return (
-    <div
-      role="status"
-      data-slot="voice-mode-bar"
-      data-state={voiceMode.state}
-      className="text-muted-foreground flex items-center gap-2 px-4 pt-2 text-xs"
-    >
-      <span className="bg-primary size-2 shrink-0 animate-pulse rounded-full" />
-      <span className="flex-1">
-        {t(`chat.composer.voiceMode.${voiceMode.state}`)}
-      </span>
-      {voiceMode.state === "speaking" || voiceMode.state === "thinking" ? (
-        <Button size="sm" variant="ghost" onClick={voiceMode.interrupt}>
-          {t("chat.composer.voiceMode.interrupt")}
-        </Button>
-      ) : null}
-    </div>
+    <>
+      <div
+        role="status"
+        data-slot="voice-mode-bar"
+        data-state={voiceMode.state}
+        className="text-muted-foreground flex items-center gap-2 px-4 pt-2 text-xs"
+      >
+        <span className="bg-primary size-2 shrink-0 animate-pulse rounded-full" />
+        <span className="flex-1">
+          {t(`chat.composer.voiceMode.${voiceMode.state}`)}
+        </span>
+        {voiceMode.state === "speaking" || voiceMode.state === "thinking" ? (
+          <Button size="sm" variant="ghost" onClick={voiceMode.interrupt}>
+            {t("chat.composer.voiceMode.interrupt")}
+          </Button>
+        ) : null}
+      </div>
+      {error}
+    </>
   );
 };
 
@@ -978,6 +989,27 @@ export const ThreadComposer = () => {
       .catch(() => setError(t("chat.composer.commandFailed")));
   };
 
+  /** Where a send goes: one rule for typed and spoken words. */
+  const routeOf = (
+    text: string,
+    attachments: typeof draft.attachments,
+    now: { busy: boolean; question: boolean; hydrated: boolean }
+  ) =>
+    routeSubmit({
+      text,
+      attachments,
+      busy: now.busy,
+      readOnly: config.readOnly != null || gone,
+      questionPending: now.question,
+      preStart: config.preStart === true,
+      hydrated: now.hydrated || config.preStart === true,
+      ...((draft.mode ?? config.defaultMode) != null
+        ? { mode: draft.mode ?? config.defaultMode }
+        : {}),
+      ...(draft.model != null ? { model: draft.model } : {}),
+      ...(config.fixedMode != null ? { fixedMode: config.fixedMode } : {}),
+    });
+
   const submit = (): void => {
     if (submitting.current || config.pending) return;
     const typed =
@@ -994,20 +1026,11 @@ export const ThreadComposer = () => {
       else config.onBlocked?.();
       return;
     }
-    const route = routeSubmit({
-      text: typed?.command.expand?.(typed.value) ?? draft.text,
-      attachments: draft.attachments,
-      busy,
-      readOnly: config.readOnly != null || gone,
-      questionPending: question,
-      preStart: config.preStart === true,
-      hydrated: hydrated || config.preStart === true,
-      ...((draft.mode ?? config.defaultMode) != null
-        ? { mode: draft.mode ?? config.defaultMode }
-        : {}),
-      ...(draft.model != null ? { model: draft.model } : {}),
-      ...(config.fixedMode != null ? { fixedMode: config.fixedMode } : {}),
-    });
+    const route = routeOf(
+      typed?.command.expand?.(typed.value) ?? draft.text,
+      draft.attachments,
+      { busy, question, hydrated }
+    );
     const composed =
       "text" in route
         ? composeReply(route.text, draft.replyTo, view.authorName)
@@ -1106,34 +1129,43 @@ export const ThreadComposer = () => {
   };
   const stop = (): void => void session.cancel().catch(() => {});
 
-  /** A voice-mode turn: the user's spoken words, sent as typing would be, tagged `voice`. */
-  const sendVoice = async (
-    text: string
-  ): Promise<{ messageId: string; runId: string } | null> => {
-    const route = routeSubmit({
-      text,
-      attachments: [],
-      busy,
-      readOnly: config.readOnly != null || gone,
-      questionPending: question,
-      preStart: config.preStart === true,
-      hydrated: hydrated || config.preStart === true,
-      ...((draft.mode ?? config.defaultMode) != null
-        ? { mode: draft.mode ?? config.defaultMode }
-        : {}),
-      ...(draft.model != null ? { model: draft.model } : {}),
-      ...(config.fixedMode != null ? { fixedMode: config.fixedMode } : {}),
+  /**
+   * A voice-mode turn, read from the chat as it is now (not the last render):
+   * an open question card takes the words as its answer; otherwise they are
+   * sent as typing would be, tagged `voice`. Anything else is said back as
+   * not sent.
+   */
+  const sendVoice = async (text: string): Promise<VoiceSent> => {
+    const host = session.hostStore.state;
+    const store = host.store.state;
+    const asking = pendingQuestion(store);
+    if (asking != null && config.readOnly == null && !gone) {
+      const answered = await runtime
+        .respondPermission(threadId, asking, spokenAnswer(asking, text))
+        .then(() => true)
+        .catch(() => false);
+      return answered ? { kind: "answered" } : { kind: "not-sent" };
+    }
+    if (config.blocked) return { kind: "not-sent" };
+    const route = routeOf(text, [], {
+      busy: isBusy({
+        turnBusy: config.turnBusy === true,
+        activeRun: store.runs.active != null,
+        outbox: host.outbox.length,
+      }),
+      question: asking != null,
+      hydrated: host.ready,
     });
-    if (route.kind !== "send") return null;
+    if (route.kind !== "send") return { kind: "not-sent" };
     const sent = session.submitTracked(route.text, route.forwardedProps, {
       voice: true,
     });
     const result = await sent.result.catch(() => null);
-    // Only a run that started is this turn's: a queued one runs later under
-    // another id, its reply written but not spoken.
+    // Only a run that started is this turn's: a queued one would run later
+    // under another id, its reply never spoken.
     return result?.kind === "started"
-      ? { messageId: sent.messageId, runId: sent.runId }
-      : null;
+      ? { kind: "started", messageId: sent.messageId, runId: sent.runId }
+      : { kind: "not-sent" };
   };
   const voiceMode = useVoiceMode({
     session,

@@ -10,8 +10,6 @@ import { MicrophoneError } from "./recorder";
 import { FRAME_SAMPLES } from "./turn-taking";
 
 export interface MicFrames {
-  /** The 0..1 loudness of the last frame, for the button's ring. */
-  level(): number;
   stop(): void;
 }
 
@@ -41,26 +39,26 @@ export const startMicFrames = async (
     );
   }
   // The context resamples the microphone to the speech models' 16 kHz.
-  const context = new AudioContext({ sampleRate: WHISPER_SAMPLE_RATE });
+  let context: AudioContext;
+  try {
+    context = new AudioContext({ sampleRate: WHISPER_SAMPLE_RATE });
+  } catch (error) {
+    // The microphone is open: it closes again, or its light stays on.
+    stream.getTracks().forEach((track) => track.stop());
+    throw error;
+  }
   const source = context.createMediaStreamSource(stream);
   // A script processor: deprecated, but needs no worklet module, which the
   // renderer's content policy would have to allow.
   const processor = context.createScriptProcessor(FRAME_SAMPLES, 1, 1);
-  let level = 0;
-  processor.onaudioprocess = (event) => {
-    const frame = new Float32Array(event.inputBuffer.getChannelData(0));
-    let sum = 0;
-    for (const sample of frame) sum += sample * sample;
-    level = Math.min(1, Math.sqrt(sum / frame.length) * 8);
-    onFrame(frame);
-  };
+  processor.onaudioprocess = (event) =>
+    onFrame(new Float32Array(event.inputBuffer.getChannelData(0)));
   source.connect(processor);
   // Connected to the output (silently) or the processor never runs.
   const mute = context.createGain();
   mute.gain.value = 0;
   processor.connect(mute).connect(context.destination);
   return {
-    level: () => level,
     stop() {
       processor.onaudioprocess = null;
       source.disconnect();

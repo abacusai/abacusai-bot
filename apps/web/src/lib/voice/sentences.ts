@@ -5,12 +5,35 @@
  */
 export class SentenceSplitter {
   #pending = "";
+  /** What came in but is not sorted yet: a fence mark may be split across pushes. */
+  #raw = "";
+  /** Inside a code fence: its lines are never said. */
+  #fenced = false;
+
+  /** The new text outside code fences; a fence ends the sentence before it. */
+  #outside(text: string): string {
+    this.#raw += text;
+    let out = "";
+    for (;;) {
+      const at = this.#raw.indexOf("```");
+      if (at < 0) {
+        const keep = /`{1,2}$/.exec(this.#raw)?.[0].length ?? 0;
+        if (!this.#fenced) out += this.#raw.slice(0, this.#raw.length - keep);
+        this.#raw = this.#raw.slice(this.#raw.length - keep);
+        return out;
+      }
+      if (!this.#fenced) out += `${this.#raw.slice(0, at)}\n`;
+      this.#fenced = !this.#fenced;
+      this.#raw = this.#raw.slice(at + 3);
+    }
+  }
+
   /** Nothing given yet: the first piece may end at a comma, to be said sooner. */
   #first = true;
 
   /** New text of the reply; the sentences it completed. */
   push(text: string): string[] {
-    this.#pending += text;
+    this.#pending += this.#outside(text);
     const out: string[] = [];
     if (this.#first) {
       const comma = /^([^.!?\n]{20,}?[,;:—–])\s/u.exec(this.#pending);
@@ -41,8 +64,12 @@ export class SentenceSplitter {
 
   /** The reply ended: whatever is left. */
   flush(): string[] {
-    const rest = spoken(this.#pending);
+    const rest = spoken(
+      this.#fenced ? this.#pending : this.#pending + this.#raw
+    );
     this.#pending = "";
+    this.#raw = "";
+    this.#fenced = false;
     return rest === "" ? [] : [rest];
   }
 }

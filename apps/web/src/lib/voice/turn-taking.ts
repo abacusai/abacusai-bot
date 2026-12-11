@@ -183,15 +183,17 @@ export class TurnTaking {
 
 /**
  * Whether a transcript reads as a finished turn, from speech recognition's
- * own punctuation: a sentence end (. ? !) is finished; a trailing comma, dash or
- * ellipsis, or no mark at all, is not, and neither is a lone word ("Um.",
- * "Eh."), which costs a real one-word answer only the short extension.
+ * own punctuation: a question or an exclamation is finished, and so is a
+ * sentence ending in a full stop, unless it is a lone word ("Um.", "Eh."),
+ * which costs a real one-word answer only the short extension. A trailing
+ * comma, dash or ellipsis, or no mark at all, is not finished.
  */
 export const soundsFinished = (text: string): boolean => {
   const trimmed = text.trim();
   if (trimmed === "" || /(?:\.\.\.|…|[,;:\-–—])["'”’)\]]*$/u.test(trimmed))
     return false;
-  if (!/[.!?]["'”’)\]]*$/u.test(trimmed)) return false;
+  if (/[?!]["'”’)\]]*$/u.test(trimmed)) return true;
+  if (!/\.["'”’)\]]*$/u.test(trimmed)) return false;
   return trimmed.split(/\s+/).length > 1;
 };
 

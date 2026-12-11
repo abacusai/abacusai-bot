@@ -3364,7 +3364,8 @@
         "hearing": "Hearing you…",
         "thinking": "Thinking…",
         "speaking": "Speaking — talk to cut in",
-        "interrupt": "Stop"
+        "interrupt": "Stop",
+        "notSent": "Couldn't send what you said. Try again, or type it."
       }
     },
     "day": {

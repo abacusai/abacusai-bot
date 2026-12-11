@@ -3,7 +3,7 @@
  * agent spec §3.5.2), and the `ask_user_question` encoding ported byte for
  * byte from the old composer (`chat-composer.tsx:1018-1037`, F19).
  */
-import type { PermissionDecision } from "@abacus-ai/agent";
+import type { PermissionDecision, PermissionRequest } from "@abacus-ai/agent";
 
 import type { PermissionDescriptor } from "../../store/thread-store";
 import type { CardAction } from "./presenters";
@@ -77,3 +77,25 @@ export const encodeAnswers = (
   }
   return answers;
 };
+
+/** A question card's questions, as the card shows them. */
+export const cardQuestions = (
+  descriptor: PermissionDescriptor
+): QuestionItem[] => {
+  const request = descriptor.metadata.abacus.request as Extract<
+    PermissionRequest,
+    { type: "ask_user_question" }
+  >;
+  return askableQuestions(request.questions as QuestionItem[]);
+};
+
+/** A spoken answer to a question card: the same words answer each of its questions. */
+export const spokenAnswer = (
+  descriptor: PermissionDescriptor,
+  text: string
+): PermissionDecision => ({
+  type: "question_answers",
+  answers: Object.fromEntries(
+    cardQuestions(descriptor).map((_q, i) => [`question_${i}`, text])
+  ),
+});

@@ -12,31 +12,35 @@ import {
  * assistant's words after this turn's user message) is spoken sentence by
  * sentence as it streams.
  *
- * Taking the floor back, one rule for every case:
- * - the user speaks again before the reply makes a sound (a pause mid
- *   sentence, a second thought): the reply is cancelled and the new words
- *   join the same turn;
- * - the user talks over the sound: it stops, the reply is cancelled, and
- *   what they say is the next turn.
- * Stop is the same, and drops the turn's words.
+ * Taking the floor back, one rule for every case: when the user starts
+ * talking, the reply's sound holds; at their pause, words take the floor and
+ * nothing (a cough, a "mm") lets the reply go on.
+ * - Words before the reply made a sound (a pause mid sentence, a second
+ *   thought): the reply is cancelled and the new words join the same turn.
+ * - Words over the sound: the reply is cancelled, and they are the next turn.
+ * Stop takes the floor at once, and drops the turn's words.
  *
  * One conversation: a voice turn is sent only when no run is going (one
  * still going, a reply cut short or a typed message, is cancelled first), so
- * it starts at once and its reply is the run its send started.
+ * it starts at once and its reply is the run its send started. A question
+ * card the reply asks is read out, and what the user says next answers it.
+ * Words that could not be sent are never dropped silently: the bar says so,
+ * and so does the voice.
  *
  * Every stage is timed into the log ([voice]) for the plan's latency table.
  */
-import type { UIMessage } from "@tanstack/ai-client";
 import { useEffect, useRef, useState } from "react";
 
 import type { Transport } from "#renderer/data/transport";
+import { cardQuestions } from "#renderer/features/chat/kit/permissions/decisions";
 import type { ThreadSession } from "#renderer/features/chat/runtime/session";
-import { hiddenUserMessage } from "#renderer/lib/user-message";
+import { pendingQuestion } from "#renderer/features/chat/store/selectors";
 
 import { startMicFrames, type MicFrames } from "./mic-frames";
 import { startModelWorker, type ModelWorker } from "./model-client";
-import type { VoiceError } from "./operation";
+import { VOICE_ERROR_KEYS, type VoiceError } from "./operation";
 import { MicrophoneError } from "./recorder";
+import { questionLine, replyAfter } from "./reply";
 import { SentenceSplitter } from "./sentences";
 import { chooseVoice, createSpeaker, type Speaker, type Synth } from "./speak";
 import { soundsFinished, TurnTaking, FRAME_MS } from "./turn-taking";
@@ -51,6 +55,29 @@ const silent = (samples: Float32Array): boolean => {
   return Math.sqrt(sum / Math.max(1, samples.length)) < SILENCE_RMS;
 };
 
+/** What a spoken turn's send did. */
+export type VoiceSent =
+  /** Sent, and its run started: the reply to speak. */
+  | { kind: "started"; messageId: string; runId: string }
+  /** It answered the open question card: the same run goes on. */
+  | { kind: "answered" }
+  | { kind: "not-sent" };
+
+/** Why voice mode stopped, or (not-sent) what went wrong on a turn. */
+export type VoiceModeError = VoiceError | "not-sent";
+
+/** Each reason's line for the user. */
+export const VOICE_MODE_ERROR_KEYS = {
+  ...VOICE_ERROR_KEYS,
+  "not-sent": "chat.composer.voiceMode.notSent",
+} as const satisfies Record<VoiceModeError, string>;
+
+/** Said when a turn could not be sent (the voice speaks English only). */
+const NOT_SENT_LINE = "Sorry, I couldn't send that.";
+
+/** How long a turn waits for a run still going to stop. */
+const RUN_END_WAIT_MS = 5_000;
+
 export type VoiceModeState =
   | "off"
   | "starting"
@@ -58,27 +85,6 @@ export type VoiceModeState =
   | "hearing"
   | "thinking"
   | "speaking";
-
-/** The assistant's words after the user message at `from`, as one text. */
-const replyAfter = (messages: readonly UIMessage[], from: number): string => {
-  let text = "";
-  for (const message of messages.slice(from + 1)) {
-    // Up to the next thing the user said: a later turn's reply is not this one's.
-    if (message.role === "user" && !hiddenUserMessage(message)) break;
-    if (message.role !== "assistant") continue;
-    for (const part of message.parts)
-      if (
-        part.type === "text" &&
-        (part as { metadata?: { abacus?: { kind?: string } } }).metadata?.abacus
-          ?.kind == null
-      ) {
-        const content = (part as { content: string }).content;
-        // Words before a tool call and after it are two things said.
-        text += text !== "" && !/\s$/.test(text) ? `\n${content}` : content;
-      }
-  }
-  return text;
-};
 
 /** One spoken turn in flight: what was sent, and its reply as it is said. */
 interface Turn {
@@ -94,6 +100,8 @@ interface Turn {
   firstText: number | null;
   /** The first sentence complete and handed to the voice. */
   firstClause: number | null;
+  /** The question card it has read out, so it is read once. */
+  asked: string | null;
   ended: boolean;
 }
 
@@ -119,11 +127,9 @@ class VoiceLoop {
     readonly session: ThreadSession,
     readonly transport: Transport,
     readonly deps: {
-      send: () => (
-        text: string
-      ) => Promise<{ messageId: string; runId: string } | null>;
+      send: () => (text: string) => Promise<VoiceSent>;
       state: (state: VoiceModeState) => void;
-      error: (error: VoiceError) => void;
+      error: (error: VoiceModeError | null) => void;
     }
   ) {
     // On the click: the reply's sound plays without another gesture.
@@ -184,11 +190,13 @@ class VoiceLoop {
     this.#set("listening");
   }
 
+  /** Voice mode ends: the turn in flight, its sound and its run, end with it. */
   stop(): void {
     if (!this.alive) return;
     this.alive = false;
     this.#mic?.stop();
     this.#turn?.speaker.stop();
+    if (this.#turn?.runId != null) this.#cancel(this.#turn.runId);
     this.#unsubscribe?.();
     this.#listener?.stop();
     this.#speaker?.stop();
@@ -209,6 +217,19 @@ class VoiceLoop {
     if (this.#takeFloor() == null) return;
     this.#carry = "";
     this.#frames = this.#frames.then(() => this.#listen());
+  }
+
+  /**
+   * At a pause, what the user said decides: words take the floor (unless
+   * they answer the reply's question); nothing lets the reply go on.
+   */
+  #decide(heard: string): void {
+    const turn = this.#turn;
+    if (turn == null) return;
+    if (heard === "") {
+      turn.speaker.release();
+      this.#set(turn.speaker.busy() ? "speaking" : "thinking");
+    } else if (this.#asking() == null) this.#takeFloor();
   }
 
   #cancel(runId: string): void {
@@ -241,14 +262,38 @@ class VoiceLoop {
     return cleanTranscript(await this.#listener.asr(audio));
   }
 
-  /** Until no run is going: one still going is cancelled first. Ends early when the turn loses the floor. */
-  async #noRunGoing(turn: Turn): Promise<void> {
+  /**
+   * Until no run is going: one still going is cancelled first. False when it
+   * has not ended after RUN_END_WAIT_MS. Ends early when the turn loses the floor.
+   */
+  async #noRunGoing(turn: Turn): Promise<boolean> {
     const active = () => this.session.hostStore.state.store.state.runs.active;
     const going = active();
-    if (going == null) return;
+    if (going == null) return true;
     this.#cancel(going.runId);
-    while (active() != null && this.alive && this.#turn === turn)
+    const until = performance.now() + RUN_END_WAIT_MS;
+    while (active() != null && this.alive && this.#turn === turn) {
+      if (performance.now() > until) return false;
       await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return true;
+  }
+
+  /** The question card waiting on the user, if any. */
+  #asking() {
+    return pendingQuestion(this.session.hostStore.state.store.state);
+  }
+
+  /** A turn's words were not sent: the bar says so, the voice too, then listening. */
+  #notSent(text: string): void {
+    this.#log(`could not send: ${text}`);
+    this.deps.error("not-sent");
+    const speaker = createSpeaker(this.#synth, this.#output);
+    speaker.onIdle(() => {
+      if (this.#turn == null)
+        this.#frames = this.#frames.then(() => this.#listen());
+    });
+    speaker.say(NOT_SENT_LINE);
   }
 
   /** Back to listening; runs inside the frame chain. */
@@ -268,9 +313,9 @@ class VoiceLoop {
         for (const event of this.#turns.frame(probability, frame, sounding)) {
           if (event.type === "barge-in") continue;
           if (event.type === "speech-start") {
-            // Any speech while a turn is in flight takes the floor (over its
-            // sound only past the echo margin: the barge-in before this).
-            if (turn != null) this.#takeFloor();
+            // A turn in flight holds its sound until the pause decides (over
+            // its sound only past the echo margin: the barge-in before this).
+            turn?.speaker.hold();
             this.#set("hearing");
           } else if (event.type === "pause") {
             const speechEnd =
@@ -279,6 +324,7 @@ class VoiceLoop {
             // down, so speech that resumes continues the same turn.
             void this.#listenIn(event.audio)
               .then((heard) => {
+                this.#decide(heard);
                 const finished = soundsFinished(heard);
                 this.#log(
                   `pause (${(event.audio.length / 16000).toFixed(1)} s): "${heard}" ${finished ? "finished" : "unfinished, waiting"}`
@@ -290,7 +336,10 @@ class VoiceLoop {
           } else if (event.type === "end") {
             const speechEnd = performance.now() - FRAME_MS;
             void this.#listenIn(event.audio)
-              .then((heard) => this.#send(heard, speechEnd))
+              .then((heard) => {
+                this.#decide(heard);
+                return this.#send(heard, speechEnd);
+              })
               .catch((error: unknown) => this.#failed(error));
           }
         }
@@ -306,9 +355,11 @@ class VoiceLoop {
     const text = [this.#carry, heard.trim()].filter(Boolean).join(" ");
     this.#carry = "";
     if (!this.alive) return;
-    // Nothing new heard (a cough): what was carried still goes.
+    // Nothing heard at all (a cough): a turn in flight goes on (#decide).
     if (text === "") {
-      this.#frames = this.#frames.then(() => this.#listen());
+      this.#frames = this.#frames.then(() =>
+        this.#turn == null ? this.#listen() : this.#turns.reset()
+      );
       return;
     }
     // The user is already speaking again (they went on while this was being
@@ -318,7 +369,21 @@ class VoiceLoop {
       this.#log("went on before it was sent: one turn");
       return;
     }
+    this.deps.error(null);
     this.#set("thinking");
+    // The reply asked a question: these words answer it, and its run goes on.
+    if (this.#asking() != null) {
+      this.#log(`answer: ${text}`);
+      this.#turn?.speaker.stop();
+      const sent = await this.deps
+        .send()(text)
+        .catch((): VoiceSent => ({ kind: "not-sent" }));
+      if (!this.alive) return;
+      if (sent.kind !== "answered") this.#notSent(text);
+      else if (this.#turn == null)
+        this.#frames = this.#frames.then(() => this.#listen());
+      return;
+    }
     const turn: Turn = {
       text,
       speechEnd,
@@ -330,24 +395,30 @@ class VoiceLoop {
       speaker: createSpeaker(this.#synth, this.#output),
       firstText: null,
       firstClause: null,
+      asked: null,
       ended: false,
     };
     turn.speaker.onIdle(() => {
-      if (turn.ended && this.#turn === turn) this.#finish(turn);
+      if (this.#turn !== turn) return;
+      if (turn.ended) this.#finish(turn);
+      // Its question read out: listening for the answer.
+      else if (this.#asking() != null)
+        this.#frames = this.#frames.then(() => this.#listen());
     });
     // In flight from here: speech or Stop while it waits or sends takes the floor.
     this.#turn = turn;
-    await this.#noRunGoing(turn);
+    const free = await this.#noRunGoing(turn);
     if (!this.alive || this.#turn !== turn) return;
     this.#log(`heard: ${text}`);
-    const sent = await this.deps
-      .send()(text)
-      .catch(() => null);
-    if (sent == null) {
+    const sent = free
+      ? await this.deps
+          .send()(text)
+          .catch((): VoiceSent => ({ kind: "not-sent" }))
+      : ({ kind: "not-sent" } as const);
+    if (sent.kind !== "started") {
       if (this.#turn !== turn) return;
-      this.#log("could not send");
       this.#turn = null;
-      this.#frames = this.#frames.then(() => this.#listen());
+      this.#notSent(text);
       return;
     }
     turn.messageId = sent.messageId;
@@ -375,6 +446,14 @@ class VoiceLoop {
         turn.speaker.say(sentence);
       }
       turn.spokenUpTo = text.length;
+      this.#set("speaking");
+    }
+    // The run waits on a question card: what the reply said so far, then the question.
+    const asking = pendingQuestion(store.state);
+    if (asking != null && turn.asked !== asking.id) {
+      turn.asked = asking.id;
+      for (const sentence of turn.splitter.flush()) turn.speaker.say(sentence);
+      turn.speaker.say(questionLine(cardQuestions(asking)));
       this.#set("speaking");
     }
     if (
@@ -407,11 +486,11 @@ export const useVoiceMode = ({
   session: ThreadSession;
   threadId: string;
   transport: Transport | null;
-  /** Sends the user's words as a voice turn: its message and run ids, or null. */
-  send(text: string): Promise<{ messageId: string; runId: string } | null>;
+  /** Sends the user's words as a voice turn, or answers the open question with them. */
+  send(text: string): Promise<VoiceSent>;
 }) => {
   const [state, setState] = useState<VoiceModeState>("off");
-  const [error, setError] = useState<VoiceError | null>(null);
+  const [error, setError] = useState<VoiceModeError | null>(null);
   const loop = useRef<VoiceLoop | null>(null);
   // The composer's latest send: it reads its current state.
   const sendRef = useRef(send);

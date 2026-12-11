@@ -51,6 +51,13 @@ export interface Speaker {
   say(sentence: string): void;
   /** Stop now and drop the queue (the user cut in). */
   stop(): void;
+  /**
+   * Quiet now, keeping the queue (the user started talking): what was being
+   * said is said again from its start on release.
+   */
+  hold(): void;
+  /** Go on after a hold (it was not the user's turn after all). */
+  release(): void;
   /** Sound is playing, or about to (queued). */
   busy(): boolean;
   /** When the first sound of this reply started, for latency. */
@@ -59,26 +66,32 @@ export interface Speaker {
   onIdle(callback: () => void): void;
 }
 
+interface Piece {
+  text: string;
+  /** The in-app voice's sound, asked for when the piece is queued. */
+  sound: Promise<{ audio: Float32Array; rate: number }> | null;
+}
+
 export const createSpeaker = (
   /** The in-app voice; null says it with the system's. */
   synth: Synth | null,
   /** Made on the click that started voice mode: a later one may stay muted. */
   context: AudioContext
 ): Speaker => {
-  const queue: string[] = [];
+  const queue: Piece[] = [];
+  let current: Piece | null = null;
   let running = false;
+  let held = false;
   let generation = 0;
   let firstSound: number | null = null;
   let idle: () => void = () => undefined;
   let source: AudioBufferSourceNode | null = null;
 
-  const playApp = async (synth: Synth, text: string, mine: number) => {
-    // Nothing to say (a lone dash or quote): the model fails on no letters.
-    if (!/[\p{L}\p{N}]/u.test(text)) return;
+  const playApp = async (piece: Piece, mine: number) => {
     const started = performance.now();
-    const { audio, rate } = await synth(text);
+    const { audio, rate } = await piece.sound!;
     console.info(
-      `[voice] said ${text.length} chars in ${Math.round(performance.now() - started)} ms (${(audio.length / rate).toFixed(1)} s of sound)`
+      `[voice] said ${piece.text.length} chars, ready ${Math.round(performance.now() - started)} ms after its turn (${(audio.length / rate).toFixed(1)} s of sound)`
     );
     if (mine !== generation) return;
     if (context.state === "suspended") await context.resume();
@@ -113,41 +126,67 @@ export const createSpeaker = (
     });
 
   const run = async () => {
-    if (running) return;
+    if (running || held) return;
     running = true;
     const mine = generation;
     while (queue.length > 0 && mine === generation) {
-      const text = queue.shift()!;
+      current = queue.shift()!;
       try {
-        await (synth != null
-          ? playApp(synth, text, mine)
-          : playSystem(text, mine));
+        await (current.sound != null
+          ? playApp(current, mine)
+          : playSystem(current.text, mine));
       } catch (error) {
         // One sentence not said; the reply is still written in the chat.
         console.warn("[voice] could not say a sentence", error);
       }
+      if (mine === generation) current = null;
     }
+    if (mine !== generation) return;
     running = false;
-    if (mine === generation) idle();
+    idle();
+  };
+
+  /** Whatever is sounding stops; the loop that played it ends. */
+  const silence = () => {
+    generation++;
+    running = false;
+    try {
+      source?.stop();
+    } catch {
+      /* already stopped */
+    }
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   };
 
   return {
-    say(sentence) {
-      // The in-app voice holds the page while it works: a long sentence goes
-      // in clause-sized pieces, so listening (and a cut-in) runs between them.
-      queue.push(...(synth != null ? clauses(sentence) : [sentence]));
+    say(text) {
+      // Nothing to say (a lone dash or quote): the model fails on no letters.
+      if (!/[\p{L}\p{N}]/u.test(text)) return;
+      // The in-app voice makes each piece's sound as soon as it is queued,
+      // while the one before it plays.
+      const sound = synth?.(text) ?? null;
+      sound?.catch(() => undefined);
+      queue.push({ text, sound });
       void run();
     },
     stop() {
-      generation++;
+      silence();
+      held = false;
+      current = null;
       queue.length = 0;
-      running = false;
-      try {
-        source?.stop();
-      } catch {
-        /* already stopped */
-      }
-      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    },
+    hold() {
+      if (held) return;
+      held = true;
+      if (current != null) queue.unshift(current);
+      current = null;
+      silence();
+    },
+    release() {
+      if (!held) return;
+      held = false;
+      if (queue.length > 0) void run();
+      else idle();
     },
     busy: () => running || queue.length > 0,
     firstSoundAt: () => firstSound,
@@ -155,19 +194,4 @@ export const createSpeaker = (
       idle = callback;
     },
   };
-};
-
-/** A sentence in pieces of about `max` characters, cut after , ; : or a dash. */
-export const clauses = (sentence: string, max = 60): string[] => {
-  if (sentence.length <= max) return [sentence];
-  const out: string[] = [];
-  let current = "";
-  for (const piece of sentence.split(/(?<=[,;:—–])\s+/u)) {
-    if (current !== "" && current.length + piece.length + 1 > max) {
-      out.push(current);
-      current = piece;
-    } else current = current === "" ? piece : `${current} ${piece}`;
-  }
-  if (current !== "") out.push(current);
-  return out;
 };
