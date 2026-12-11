@@ -11,7 +11,7 @@ import { noteBilledCredits } from "../abacus-credits.js";
 import { HostCore } from "../agui/queue.js";
 import { setHostSleep } from "../connectivity.js";
 import { hostCreditBalance, setCreditRefresher } from "../credit-balance.js";
-import type { SpendKind, SpendLane } from "../spend-policy.js";
+import { contextCap, type SpendKind, type SpendLane } from "../spend-policy.js";
 import {
   fixedTokens,
   historyTokens,
@@ -37,7 +37,7 @@ const balance = (
     type: "credit_balance",
     remaining,
     granted,
-    at: ++stamp,
+    at: (stamp = Math.max(stamp, hostCreditBalance()?.at ?? 0) + 1),
     ...(planCredits != null ? { planCredits } : {}),
     ...(paid ? { paid: true } : {}),
   });
@@ -656,6 +656,57 @@ describe("the context ceiling, by who pays", () => {
     expect(manager.getCompactionSettings().reserveTokens).toBe(940_000);
   });
 
+  it("never summarizes a paid plan's Opus chat for a costly request, and tells the chat once a turn", async () => {
+    const opus = {
+      provider: "abacus",
+      id: "claude-opus-5-5",
+      contextWindow: 1_000_000,
+    };
+    await balance(2000, 3000, 3000, true);
+    const pi = fakePi();
+    const costly: unknown[] = [];
+    const governor = new SpendGovernor({
+      kind: "attended",
+      laneOf: () => "abacus-billed",
+      onCostlyRequest: (request) => costly.push(request),
+    });
+    governor.extension(pi.api as never);
+    const manager = holder();
+    governor.governContext(manager, () => on(opus));
+    expect(manager.getCompactionSettings().reserveTokens).toBe(600_000);
+    await pi.fire("input", { text: "go", source: "interactive" });
+    await request(pi, 40_000, 20);
+    await request(pi, 100_000, 70);
+    expect(manager.getCompactionSettings().reserveTokens).toBe(600_000);
+    await request(pi, 120_000, 80);
+    expect(costly).toEqual([
+      { tokens: 100_000, credits: 70, planCredits: 3000 },
+    ]);
+    await pi.fire("input", { text: "more", source: "interactive" });
+    await request(pi, 120_000, 80);
+    expect(costly).toHaveLength(2);
+    // On a plan not paid for, the same chat summarizes as before.
+    await balance(2000, 3000, 3000);
+    const free = governed("attended");
+    const f = holder();
+    free.governor.governContext(f, () => on(opus));
+    f.getCompactionSettings();
+    await free.pi.fire("input", { text: "go", source: "interactive" });
+    await request(free.pi, 40_000, 20);
+    await request(free.pi, 100_000, 70);
+    expect(f.getCompactionSettings().reserveTokens).toBe(950_000);
+    // A phone chat on the same paid Opus summarizes as before.
+    await balance(2000, 3000, 3000, true);
+    const phone = governed("phone");
+    const ph = holder();
+    phone.governor.governContext(ph, () => on(opus));
+    expect(ph.getCompactionSettings().reserveTokens).toBe(840_000);
+    await phone.pi.fire("input", { text: "go", source: "interactive" });
+    await request(phone.pi, 40_000, 20);
+    await request(phone.pi, 100_000, 70);
+    expect(ph.getCompactionSettings().reserveTokens).toBe(950_000);
+  });
+
   it("never summarizes below the floor, nor on a flat price, nor for requests not the chat's own", async () => {
     await balance(2000, 3000);
     const floor = governed("attended");
@@ -1085,6 +1136,47 @@ describe("the summary before a send, every time", () => {
     expect(governor.summaryPoint(1_000_000, free)).toBe(784_000);
     (governor as unknown as { model: unknown }).model = free;
     expect(governor.summaryPoint(1_000_000, billed)).toBe(144_000);
+  });
+
+  it("runs a paid plan's Opus and GPT to 400k, and everything else as before", () => {
+    const cap = (modelId: string, paid = true, more = {}) =>
+      contextCap({
+        window: 1_000_000,
+        lane: "abacus-billed",
+        kind: "attended",
+        modelId,
+        paid,
+        ...more,
+      });
+    expect(cap("claude-opus-5-5")).toBe(400_000);
+    expect(cap("abacus/gpt-5.6-terra")).toBe(400_000);
+    expect(cap("claude-opus-5-5", false)).toBe(160_000);
+    expect(cap("deepseek-ai/DeepSeek-V4-Flash-0731")).toBe(160_000);
+    expect(cap("claude-sonnet-5-5")).toBe(160_000);
+    // A small window and a stated limit still bound it.
+    expect(cap("gpt-oss-120b", true, { window: 131_072 })).toBe(104_857);
+    expect(cap("claude-opus-5-5", true, { learned: 300_000 })).toBe(300_000);
+    expect(cap("claude-opus-5-5", true, { kind: "routine" })).toBe(80_000);
+    // Only a desktop chat the user is in runs long.
+    expect(cap("claude-opus-5-5", true, { kind: "phone" })).toBe(160_000);
+    expect(cap("claude-opus-5-5", true, { kind: "unasked" })).toBe(160_000);
+  });
+
+  it("puts a paid plan's Opus summary point (the ring's 100%) at 384k, as the host's balance says", async () => {
+    const { governor } = governed("attended");
+    const model = (id: string) => ({
+      provider: "abacus",
+      id,
+      contextWindow: 1_000_000,
+    });
+    const opus = model("claude-opus-5-5");
+    await balance(1000, 2000, 2000, true);
+    expect(governor.summaryPoint(1_000_000, opus)).toBe(384_000);
+    expect(
+      governor.summaryPoint(1_000_000, model("deepseek-ai/DeepSeek-V4-Flash"))
+    ).toBe(144_000);
+    await balance(1000, 2000, 2000);
+    expect(governor.summaryPoint(1_000_000, opus)).toBe(144_000);
   });
 
   it("leaves a tenth of the ceiling for the reply, at most 16k", () => {
