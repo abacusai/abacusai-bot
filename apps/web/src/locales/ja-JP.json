@@ -2890,7 +2890,7 @@
       "viewTranscript": "このサブエージェントの完全なトランスクリプトを表示する",
       "working": "働いている"
     },
-    "switchModel": "スイッチモデル",
+    "switchModel": "モデルを切り替える",
     "terminal": {
       "closeTab": "ターミナルタブを閉じる",
       "hide": "ターミナルを非表示",
