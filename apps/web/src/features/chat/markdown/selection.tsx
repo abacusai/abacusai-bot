@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 export const selectedText = (fragment: DocumentFragment): string => {
   fragment
     .querySelectorAll(
-      'button,[aria-hidden="true"],.chat-code-header,.chat-code-more,[data-selection-chrome]'
+      'button,[aria-hidden="true"],.sr-only,.chat-code-header,.chat-code-more,[data-selection-chrome]'
     )
     .forEach((el) => el.remove());
   fragment

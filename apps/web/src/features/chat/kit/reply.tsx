@@ -82,6 +82,8 @@ export const ReplyQuote = ({
     <div
       data-slot="reply-quote"
       data-variant={variant}
+      data-role={target.role}
+      data-quoted-id={target.messageId}
       className={cn(
         "flex min-w-0 items-center gap-1 overflow-hidden border-s-[3px]",
         variant === "composer"
