@@ -572,6 +572,7 @@ import {
   signInToMcpServer,
 } from "./services/mcp/mcp-oauth-service";
 import { retirePlaywrightEntries } from "./services/mcp/playwright-migration";
+import { checkPageLook } from "./services/mcp/tools/page-check";
 import { readTranscriptTail } from "./services/mcp/transcript-tail";
 import { watchPort } from "./services/mcp/unattended-browser";
 import { handOverMemory } from "./services/memory/handover-memory";
@@ -2239,6 +2240,16 @@ export class ServiceHost {
       this.platform === "web-host"
         ? await this.mcpBrowserServer.checkServedPage(url, sessionId, signal)
         : ((await this.browserRuntime?.checkServedPage(url, signal)) ?? null),
+    // Every page the chat made is looked at as a person meets it before it
+    // is called done (this app's own hidden window; not on a hosted computer).
+    checkPageLook: async (file, url) =>
+      this.platform === "electron" ? await checkPageLook(file, url) : null,
+    chatStartedAt: (sessionId) => {
+      const at = Date.parse(
+        this.agentSessionManagerService.get(sessionId)?.createdAt ?? ""
+      );
+      return Number.isFinite(at) ? at : null;
+    },
     routineEditorFor: (sessionId) =>
       this.agentSessionManagerService.get(sessionId)?.editorFor ?? null,
     handOffSession: (fromSessionId, task) =>
