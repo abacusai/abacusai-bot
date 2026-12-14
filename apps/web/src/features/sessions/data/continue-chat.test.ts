@@ -13,6 +13,7 @@ import { draftStore } from "#renderer/lib/continuity/composer-drafts";
 import {
   optimisticSession,
   startDraftStore,
+  startPromptResends,
   takeStartPrompt,
 } from "../start/start-session";
 import { ContinuationError, continueInNewChat } from "./continue-chat";
@@ -54,6 +55,8 @@ describe("continueInNewChat", () => {
       stage: "draft",
     });
     expect(draftStore.state[`draft:${draft.id}`]?.model).toBe(OPUS);
+    // Their last message, sent again: a resend, not a new message.
+    expect(startPromptResends(`draft:${draft.id}`)).toBe(true);
     expect(takeStartPrompt(`draft:${draft.id}`)).toBe(
       "It still doesn't work, same error"
     );

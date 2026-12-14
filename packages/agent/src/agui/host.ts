@@ -241,6 +241,25 @@ export class AguiHost {
   private readonly ackedRunIds = new BoundedSet<string>(RUN_IDS_KEPT);
   /** The newest user message this incarnation prompted, and the run that did. */
   private lastPrompt: { messageId: string; runId: string } | undefined;
+  /** Message ids counted as sent: a retry reusing one is not a new message. */
+  private readonly countedIds = new Set<string>();
+
+  /**
+   * A message the user sent from the chat, counted once per id (turn_sent). A
+   * resend is their earlier message sent again by the app: not a new one.
+   */
+  private countSend(
+    text: string,
+    message: { id?: string; userText?: UserTextTags } | undefined,
+    intent: unknown
+  ): void {
+    if (intent === "resend") return;
+    if (message?.id != null) {
+      if (this.countedIds.has(message.id)) return;
+      this.countedIds.add(message.id);
+    }
+    this.core.session.noteUserSend(text, message?.userText);
+  }
   /**
    * Client user-message ids already echoed on stdout this incarnation. A
    * retry reuses its message id; echoing the text again would append it to
@@ -648,11 +667,8 @@ export class AguiHost {
 
     // Busy (the two-window race, or a run pi started itself): today's
     // send-while-busy, and no run opens.
-    // A new message, not a retry reusing its id: counted once it goes out.
-    const fresh = newest?.id == null || !this.echoedUserIds.has(newest.id);
-
     if (this.core.turnInProgress()) {
-      if (fresh) this.core.session.noteUserSend(text, newest?.userText);
+      this.countSend(text, newest, forwarded.intent);
       const { entry, steered } = this.core.admitNow(text, newest?.userText);
 
       this.ack(runId, "queued", {
@@ -674,7 +690,7 @@ export class AguiHost {
     this.ack(runId, "started");
     this.runs.open(token, runId, { serverInitiated: false });
     // A retry reuses its message id, and its text is already on stdout.
-    if (fresh) {
+    if (newest?.id == null || !this.echoedUserIds.has(newest.id)) {
       for (const event of this.emitter.userInput(runId, text, {
         dequeued: false,
         userText: newest?.userText,
@@ -735,9 +751,8 @@ export class AguiHost {
       this.core.preparing = false;
       prompted = true;
       // After set_model: the group is the model this message goes to. The
-      // cut-off card's Continue is the app picking a reply back up.
-      if (fresh && !continueCut)
-        this.core.session.noteUserSend(text, newest?.userText);
+      // cut-off card's Continue picks a reply back up: not a new message.
+      if (!continueCut) this.countSend(text, newest, forwarded.intent);
       await this.core.runHeld(text, "run", {
         token,
         ...(continueCut && { continueCut }),

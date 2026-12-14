@@ -251,7 +251,11 @@ export class ScriptedSession {
 
   setMode(): void {}
 
-  noteUserSend(): void {}
+  /** What the host counted as sent (turn_sent). */
+  readonly counted: string[] = [];
+  noteUserSend(text: string): void {
+    this.counted.push(text);
+  }
 
   async setModel(): Promise<void> {}
 
