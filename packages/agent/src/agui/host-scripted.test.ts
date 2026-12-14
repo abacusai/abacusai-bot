@@ -1264,7 +1264,7 @@ describe("turn_sent: each message the user sends counts once", () => {
     },
   });
 
-  it("a message queued while busy, then retried with its id, counts once; a resend not at all", async () => {
+  it("a message queued while busy, then retried with its id, counts once; a resend or a regenerate not at all", async () => {
     let api: Parameters<Parameters<typeof scripted>[0]>[0] | undefined;
     const s = await scripted(async (turn) => {
       if (turn.index === 1) {
@@ -1284,7 +1284,9 @@ describe("turn_sent: each message the user sends counts once", () => {
       s.send(runWith("r3", "m2", "queued"));
       // The app sending the user's last message again in a new chat.
       s.send(runWith("r4", "m4", "first", { intent: "resend" }));
-      await s.waitFor(() => s.session.sent.length >= 3, "both ran");
+      // The newest message answered again.
+      s.send(runWith("r5", "m5", "first", { intent: "regenerate" }));
+      await s.waitFor(() => s.session.sent.length >= 4, "all ran");
       expect(s.session.counted).toEqual(["first", "queued"]);
     } finally {
       s.session.open("release");
