@@ -1091,7 +1091,6 @@ it("replies to the text selected in one message, quoting all of it; offers nothi
       ],
     })
   );
-  Range.prototype.getBoundingClientRect ??= () => new DOMRect(100, 200, 50, 20);
   const text = (id: string) =>
     document.querySelector(`[data-message-id="${id}"] [data-message-text] p`)!
       .firstChild!;
