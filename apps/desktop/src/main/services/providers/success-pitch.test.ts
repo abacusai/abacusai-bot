@@ -1014,11 +1014,11 @@ describe("SuccessPitchWatch: keep it running", () => {
 });
 
 describe("SuccessPitchWatch: results made", () => {
-  it("counts every result in the user's own chat, marking the rough ones", async () => {
+  it("counts every result in the user's own chat, marking the rough ones, with the chat for its model's group", async () => {
     const t = setup();
     await t.run("Build my bakery site", [presentSite, text(LONG_REPLY)]);
-    expect(t.funnel).toHaveBeenCalledWith("result_delivered", "site");
-    expect(t.funnel).toHaveBeenCalledWith("result_made", "site");
+    expect(t.funnel).toHaveBeenCalledWith("result_delivered", "site", "s1");
+    expect(t.funnel).toHaveBeenCalledWith("result_made", "site", "s1");
     // A long build has a refused or failed call along the way: still a result.
     const rough = setup();
     await rough.run("Write the report", [
@@ -1026,8 +1026,16 @@ describe("SuccessPitchWatch: results made", () => {
       presentFile,
       text(LONG_REPLY),
     ]);
-    expect(rough.funnel).not.toHaveBeenCalledWith("result_delivered", "file");
-    expect(rough.funnel).toHaveBeenCalledWith("result_made", "file_rough");
+    expect(rough.funnel).not.toHaveBeenCalledWith(
+      "result_delivered",
+      "file",
+      "s1"
+    );
+    expect(rough.funnel).toHaveBeenCalledWith(
+      "result_made",
+      "file_rough",
+      "s1"
+    );
   });
 
   it("never for a turn with no result, a bot's own chat, or a contact's", async () => {
@@ -1035,6 +1043,7 @@ describe("SuccessPitchWatch: results made", () => {
     await chat.run("hi", [text("Hello!")]);
     expect(chat.funnel).not.toHaveBeenCalledWith(
       "result_made",
+      expect.anything(),
       expect.anything()
     );
     const bots = setup({ pitchable: false });

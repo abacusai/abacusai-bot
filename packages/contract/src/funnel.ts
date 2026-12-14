@@ -3,6 +3,8 @@
  * funnel-beacon.ts). A fixed list, so nothing but these names ever leaves the
  * machine, whichever process asks.
  */
+import { modelGroup } from "@abacus-ai/agent/model-group";
+
 export const FUNNEL_STEPS = [
   // Main process.
   "app_opened",
@@ -74,6 +76,7 @@ export const FUNNEL_STEPS = [
   "result_delivered",
   // Any result handed over in the user's own chat, clean or not (`_rough`: a
   // tool failed or the turn was troubled); result_delivered counts clean ones.
+  // Both end on the chat's model group (chatFunnelDetail): site_rough_opus_gpt.
   "result_made",
   "next_step_shown",
   "next_step_tapped",
@@ -108,6 +111,10 @@ export const FUNNEL_STEPS = [
   // (isCreditComplaint). Detail: the group of the chat's model. Never the text.
   "credit_question",
   "credit_complaint",
+  // Each message turn_sent counts that is a complaint (isComplaint: a
+  // negation, a failure, a repeat ask), on any model, top ones too.
+  // Detail: the group of the chat's model. Never the text.
+  "user_complaint",
   // The cost line under a top model's costly reply (router-after-upgrade.tsx),
   // once per chat; detail: opus_gpt or other (the model's group). Then the
   // switch to the plan's router taken, or Stay.
@@ -131,16 +138,21 @@ export const FUNNEL_STEPS = [
   "resume_card_dismissed",
   // The retry on a top model (retry-offer.ts). The line, by why it showed
   // (with _paid on a paying plan); a tap and a close; and the message sent
-  // again on the model, once switched.
+  // again on the model, once switched. Each ends on the chat's model group
+  // (chatFunnelDetail), e.g. complaint_paid_deepseek.
   "retry_offer_shown",
   "retry_offer_tapped",
   "retry_offer_dismissed",
   // The rating line (rating-prompt.ts): shown (detail: the chat's task kind),
-  // answered (the rating), a comment sent with it (the rating), closed.
+  // answered (the rating), a comment sent with it (the rating), closed. Each
+  // ends on the chat's model group (chatFunnelDetail), e.g. good_router.
   "rating_prompt_shown",
   "rating_prompt_answered",
   "rating_prompt_commented",
   "rating_prompt_dismissed",
+  // A thumbs up or down on a reply (TurnFeedbackInput); detail: up or down,
+  // then the chat's model group, e.g. down_deepseek.
+  "reply_thumbs",
   "retry_offer_resumed",
   // A paying plan's chat on its low-cost router: the top-model hint
   // (top-model-hint.ts). Shown (detail: the plan tier); a button tapped
@@ -431,6 +443,13 @@ export const featureIntroAccountStep = (
 /** A template or connector id as a detail: "abacus-gmailuser" is gmailuser, "personal-admin" personal_admin. */
 export const funnelId = (id: string): string =>
   id.replace(/^abacus-/, "").replace(/-/g, "_");
+
+/**
+ * A step's detail, then the group of the chat's model (`model`, as its agent
+ * says it runs on): complaint_opus_gpt. As it was when no agent runs there.
+ */
+export const withModelGroup = (detail: string, model: string | null): string =>
+  model == null ? detail : `${detail}_${modelGroup(model)}`;
 
 /** turn_sent's detail: the model's group, then first (the chat's first message) or next. */
 export const turnSentDetail = (event: {

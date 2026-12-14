@@ -309,6 +309,8 @@ export const system = {
          * persisted `reportFunnelStepOnce`; spec 06 §6.5).
          */
         once: v.optional(v.literal(true)),
+        /** A chat's id: main adds the group of the model its agent runs on to the detail. */
+        chat: v.optional(v.string()),
       })
     )
     .output(type<void>()),

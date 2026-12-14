@@ -4,6 +4,7 @@ import {
   chatSummarizedDetail,
   FUNNEL_STEPS,
   modelProviderDetail,
+  withModelGroup,
 } from "./funnel";
 
 describe("feature usage steps", () => {
@@ -44,5 +45,20 @@ describe("feature usage steps", () => {
       "default_model_changed",
     ])
       expect(FUNNEL_STEPS).toContain(step);
+  });
+});
+
+describe("withModelGroup", () => {
+  it("ends a step's detail on the group of the chat's model, and leaves it when none runs", () => {
+    expect(withModelGroup("complaint_paid", "abacus/claude-opus-5-5")).toBe(
+      "complaint_paid_opus_gpt"
+    );
+    expect(withModelGroup("site_rough", "openllm/auto")).toBe(
+      "site_rough_router"
+    );
+    expect(
+      withModelGroup("good", "abacus/deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    ).toBe("good_deepseek");
+    expect(withModelGroup("up", null)).toBe("up");
   });
 });

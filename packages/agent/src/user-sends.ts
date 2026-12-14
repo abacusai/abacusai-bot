@@ -1,10 +1,11 @@
 /**
  * The messages the user sends from a desktop chat, for usage counts: the
- * model's group and whether it is the chat's first; and, once per chat, a
+ * model's group and whether it is the chat's first; each message of theirs
+ * that is a complaint (any group's quality signal); and, once per chat, a
  * question about credits or something cheaper, and a complaint about credits
  * or cost. Never the text or an id.
  */
-import { isCreditComplaint } from "./complaint.js";
+import { isComplaint, isCreditComplaint } from "./complaint.js";
 import { modelGroup, type ModelGroup } from "./model-group.js";
 import { askedCheaper } from "./plan-asks.js";
 import type { UserTextTags } from "./protocol.js";
@@ -13,7 +14,10 @@ import { ownWords } from "./user-text.js";
 
 export type UsageCount =
   | { type: "turn_sent"; group: ModelGroup; first: boolean }
-  | { type: "credit_question" | "credit_complaint"; group: ModelGroup };
+  | {
+      type: "user_complaint" | "credit_question" | "credit_complaint";
+      group: ModelGroup;
+    };
 
 /** The user is here: not a sender's chat, a routine or a run nobody is in. */
 const userPresent = (): boolean =>
@@ -49,6 +53,9 @@ export class UserSends {
     this.spoke = true;
     return [
       { type: "turn_sent", group, first },
+      ...(isComplaint(words)
+        ? [{ type: "user_complaint" as const, group }]
+        : []),
       ...this.once("credit_complaint", isCreditComplaint(words), group),
     ];
   }

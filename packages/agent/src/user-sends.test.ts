@@ -75,11 +75,12 @@ describe("UserSends", () => {
     expect(sends.tool("billing_plan", CHEAPER, DEEPSEEK)).toEqual([]);
   });
 
-  it("counts a complaint that names credits or cost once per chat, and not one that does not", () => {
+  it("counts every complaint, on any model, and one that names credits or cost once per chat", () => {
     const sends = new UserSends();
-    expect(sends.note("the chart is wrong again", undefined, DEEPSEEK)).toEqual(
-      [{ type: "turn_sent", group: "deepseek", first: true }]
-    );
+    expect(sends.note("the chart is wrong again", undefined, OPUS)).toEqual([
+      { type: "turn_sent", group: "opus_gpt", first: true },
+      { type: "user_complaint", group: "opus_gpt" },
+    ]);
     expect(
       sends.note("how many credits do I have?", undefined, DEEPSEEK)
     ).toHaveLength(1);
@@ -87,10 +88,14 @@ describe("UserSends", () => {
       sends.note("não funcionou e gastou meus créditos", undefined, DEEPSEEK)
     ).toEqual([
       { type: "turn_sent", group: "deepseek", first: false },
+      { type: "user_complaint", group: "deepseek" },
       { type: "credit_complaint", group: "deepseek" },
     ]);
     expect(
       sends.note("still broken, too expensive", undefined, DEEPSEEK)
-    ).toHaveLength(1);
+    ).toEqual([
+      { type: "turn_sent", group: "deepseek", first: false },
+      { type: "user_complaint", group: "deepseek" },
+    ]);
   });
 });
