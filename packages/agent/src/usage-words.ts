@@ -6,7 +6,7 @@
  * "make it not blue" or "a pricing page". Read in the eight languages the
  * other word lists cover, after code and pasted logs are taken out.
  */
-import { isComplaint, normalizedText, wordsPattern } from "./complaint.js";
+import { normalizedText, wordsPattern } from "./complaint.js";
 
 /** Pasted code: a fenced block (closed or not) or inline code. */
 const CODE = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
@@ -23,7 +23,11 @@ export const proseOf = (text: string): string =>
     .filter((line) => !LOG_LINE.test(line))
     .join("\n");
 
-/** Phrases that say the result did not work, in each language. Never a bare "not" or "still". */
+/**
+ * Phrases that say the result did not work, in each language. Never a bare
+ * "not" or "still", nor a bare "wrong" or "error", which asks name too
+ * ("an error message for a wrong password").
+ */
 const RESULT_COMPLAINTS = [
   // English
   "doesn't work",
@@ -67,8 +71,27 @@ const RESULT_COMPLAINTS = [
   "its broken",
   "you broke",
   "broke it",
-  "wrong",
-  "an error",
+  "is wrong",
+  "it's wrong",
+  "that's wrong",
+  "thats wrong",
+  "went wrong",
+  "all wrong",
+  "wrong again",
+  "got it wrong",
+  "looks wrong",
+  "got an error",
+  "get an error",
+  "getting an error",
+  "gives an error",
+  "giving an error",
+  "gave an error",
+  "shows an error",
+  "showing an error",
+  "throws an error",
+  "there's an error",
+  "there is an error",
+  "still an error",
   "error again",
   "errors again",
   "it failed",
@@ -112,9 +135,13 @@ const RESULT_COMPLAINTS = [
   "está errado",
   "ta errado",
   "tá errado",
-  "errado",
+  "ficou errado",
+  "tudo errado",
+  "deu errado",
+  "continua errado",
   "quebrou",
-  "quebrado",
+  "está quebrado",
+  "ficou quebrado",
   "bugou",
   // Español
   "no funciona",
@@ -153,8 +180,14 @@ const RESULT_COMPLAINTS = [
   "hata verdi",
   "aynı hata",
   "aynı sorun",
-  "yanlış",
-  "bozuk",
+  "yanlış oldu",
+  "yanlış olmuş",
+  "yanlış çıktı",
+  "yine yanlış",
+  "hala yanlış",
+  "hâlâ yanlış",
+  "bozuk çıktı",
+  "hala bozuk",
   "bozuldu",
   "hiçbir şey olmadı",
   "değişmedi",
@@ -171,8 +204,11 @@ const RESULT_COMPLAINTS = [
   "selbe fehler",
   "gleiches problem",
   "ist kaputt",
-  "kaputt",
-  "falsch",
+  "alles kaputt",
+  "wieder kaputt",
+  "ist falsch",
+  "alles falsch",
+  "wieder falsch",
   "nichts passiert",
   "öffnet nicht",
   "lädt nicht",
@@ -191,7 +227,8 @@ const RESULT_COMPLAINTS = [
   "même problème",
   "c'est faux",
   "c'est cassé",
-  "cassé",
+  "est cassé",
+  "tout cassé",
   "rien ne se passe",
   "il ne se passe rien",
   "ne s'ouvre pas",
@@ -205,7 +242,9 @@ const RESULT_COMPLAINTS = [
   "ancora non",
   "stesso errore",
   "stesso problema",
-  "sbagliato",
+  "è sbagliato",
+  "tutto sbagliato",
+  "ancora sbagliato",
   "è rotto",
   "non succede niente",
   "non è successo niente",
@@ -227,19 +266,207 @@ const RESULT_COMPLAINTS = [
   "masih tidak",
   "masih gak",
   "sama saja",
-  "rusak",
+  "jadi rusak",
+  "sudah rusak",
+  "masih rusak",
+  "rusak lagi",
   "tidak terjadi apa-apa",
-  "gagal",
+  "gagal lagi",
+  "masih gagal",
+  "gagal terus",
+  // Not what they asked for
+  "not what i asked",
+  "not what i wanted",
+  "not what i meant",
+  "not what i said",
+  "that's not it",
+  "não é o que eu pedi",
+  "não foi isso que eu pedi",
+  "não era isso",
+  "no es lo que pedí",
+  "no es lo que quería",
+  "no era eso",
+  "istediğim bu değil",
+  "bunu istemedim",
+  "istediğim gibi değil",
+  "nicht das, was ich wollte",
+  "nicht was ich wollte",
+  "nicht das, was ich",
+  "das wollte ich nicht",
+  "pas ce que j'ai demandé",
+  "pas ce que je voulais",
+  "ce n'est pas ce que",
+  "non è quello che ho chiesto",
+  "non è quello che volevo",
+  "bukan yang saya minta",
+  "bukan yang aku mau",
+  "bukan itu yang",
+  "maine ye nahi maanga",
+  "maine yeh nahi maanga",
+  "ye nahi chahiye tha",
+  "yeh nahi chahiye tha",
+  "मैंने यह नहीं माँगा",
+  "मैंने ये नहीं मांगा",
+  // An empty result
+  "is empty",
+  "is blank",
+  "came out empty",
+  "came out blank",
+  "shows nothing",
+  "shows a blank",
+  "showing a blank",
+  "nothing on the page",
+  "está vazio",
+  "está vazia",
+  "veio vazio",
+  "veio vazia",
+  "ficou em branco",
+  "está em branco",
+  "está vacío",
+  "está vacía",
+  "salió vacío",
+  "salió vacía",
+  "sale en blanco",
+  "está en blanco",
+  "boş geldi",
+  "boş çıktı",
+  "bomboş",
+  "ist leer",
+  "bleibt leer",
+  "nur eine weiße seite",
+  "est vide",
+  "reste vide",
+  "page blanche",
+  "è vuoto",
+  "è vuota",
+  "pagina bianca",
+  "hasilnya kosong",
+  "masih kosong",
+  "kosong saja",
+  "khali hai",
+  "khaali hai",
+  "blank hai",
+  "खाली है",
+  // You did not fix it
+  "no lo arreglaste",
+  "no arreglaste",
+  "no lo corregiste",
+  "no se arregló",
+  "no hiciste",
+  "no cambiaste",
+  "você não corrigiu",
+  "não corrigiu",
+  "não consertou",
+  "não arrumou",
+  "você não fez",
+  "hast es nicht",
+  "nicht behoben",
+  "nicht repariert",
+  "nicht korrigiert",
+  "nicht geändert",
+  "belum diperbaiki",
+  "tidak diperbaiki",
+  "gak diperbaiki",
+  "belum berubah",
+  "tidak berubah",
+  // हिन्दी / Hinglish
+  "kaam nahi kar raha",
+  "kaam nhi kar raha",
+  "kaam nahi kar rahi",
+  "nahi chal raha",
+  "nahi chala",
+  "nahi khul raha",
+  "wahi error",
+  "wahi problem",
+  "galat hai",
+  "galat ho gaya",
+  "phir se galat",
+  "error aa raha",
+  "error aaya",
+  "kuch nahi hua",
+  "theek nahi hua",
+  "fix nahi hua",
+  "काम नहीं कर रहा",
+  "नहीं चल रहा",
+  "वही error",
+  "वही एरर",
+  "गलत है",
+  "कुछ नहीं हुआ",
+  "ठीक नहीं हुआ",
+  "खुल नहीं रहा",
 ];
 
 const RESULT_COMPLAINT = wordsPattern(RESULT_COMPLAINTS);
 
-/** The message says the result did not work ("it still doesn't open", "mesmo erro"). */
-export const isResultComplaint = (text: string): boolean =>
-  RESULT_COMPLAINT.test(normalizedText(proseOf(text)));
+/** "Still", in each language: with a negation in the same sentence, it did not work yet. */
+const STILL = wordsPattern([
+  "still",
+  "ainda",
+  "continua",
+  "todavía",
+  "aún",
+  "sigue",
+  "immer noch",
+  "noch immer",
+  "toujours",
+  "ancora",
+  "masih",
+  "abhi bhi",
+  "ab bhi",
+  "phir bhi",
+  "अभी भी",
+  "अब भी",
+]);
+
+/** A negation, in each language (Turkish negates inside the verb: its phrases above). */
+const NEGATION = wordsPattern([
+  "not",
+  "n't",
+  "never",
+  "não",
+  "nao",
+  "nunca",
+  "no",
+  "nicht",
+  "kein*",
+  "pas",
+  "non",
+  "tidak",
+  "gak",
+  "nggak",
+  "belum",
+  "nahi",
+  "nahin",
+  "nhi",
+  "नहीं",
+]);
+
+const sentencesOf = (prose: string): string[] => prose.split(/[.!?¿¡\n]+/u);
+
+/**
+ * The message says the result did not work: a complaint phrase in any of the
+ * languages ("it doesn't open", "mesmo erro", "not what I asked", "the file
+ * is empty"), or "still" with a negation in one sentence ("ainda não abre",
+ * "abhi bhi nahi chal raha"). An ask that names an error ("write an error
+ * message") is not one.
+ */
+export const isResultComplaint = (text: string): boolean => {
+  const prose = normalizedText(proseOf(text));
+  if (RESULT_COMPLAINT.test(prose)) return true;
+  return sentencesOf(prose).some(
+    (sentence) =>
+      STILL.test(sentence) && NEGATION.test(sentence.replace(/n't\b/g, " n't"))
+  );
+};
 
 /** A credit, in each language. */
-const CREDIT = wordsPattern(["credit*", "crédit*", "kredi*", "kredit*"]);
+const CREDIT = wordsPattern([
+  "credit*",
+  "crédit*",
+  "kredi*",
+  "kredit*",
+  "क्रेडिट*",
+]);
 
 /** Using them up, how many, or why: the spend side of a question about credits. */
 const SPEND = wordsPattern([
@@ -489,10 +716,38 @@ const COST_ASKS = wordsPattern([
   "terlalu mahal",
   "kok mahal",
   "mahal banget",
+  // What it costs me
+  "kostet mich",
+  "kostet das mich",
+  "koste mich",
+  "me coûte",
+  "quanto me custa",
+  "vai me custar",
+  "cuánto me cuesta",
+  "me va a costar",
+  "bana kaça",
+  "bana maliyeti",
+  "kaça mal olur",
+  "biayanya berapa",
+  "berapa bayar",
+  "mi costerà",
+  "kitna paisa",
+  "kitne paise",
+  "kitna kharcha",
+  "kitna cost",
+  "paise kat",
+  "paisa kat",
+  "कितना पैसा",
+  "कितने पैसे",
+  "कितना खर्च",
+  "पैसे कट",
 ]);
 
-/** "So many credits": said of one's own spend, with or without a "my" (Portuguese and Spanish drop it). */
-const SO_MANY = wordsPattern([
+/**
+ * So many credits, or none left: said of one's own spend, with or without a
+ * "my" (Portuguese, Spanish and Hindi drop it).
+ */
+const STRONG = wordsPattern([
   "so many",
   "too many",
   "tantos",
@@ -504,13 +759,113 @@ const SO_MANY = wordsPattern([
   "trop de",
   "çok fazla",
   "sebanyak",
+  "itne",
+  "itna",
+  "इतने",
+  // Running out
+  "ran out",
+  "run out",
+  "running out",
+  "out of",
+  "no more",
+  "finished",
+  "used up",
+  "so fast",
+  "so quickly",
+  "acabaram",
+  "acabou",
+  "sem",
+  "não tenho mais",
+  "se acabaron",
+  "se acabó",
+  "sin",
+  "ya no tengo",
+  "no me quedan",
+  "kalmadı",
+  "bitti",
+  "aufgebraucht",
+  "keine",
+  "plus de",
+  "plus aucun",
+  "finiti",
+  "esauriti",
+  "non ho più",
+  "habis",
+  "tidak ada lagi",
+  "khatam",
+  "khatm",
+  "khtm",
+  "khatam ho gaye",
+  "nahi bache",
+  "खत्म",
+  "ख\u093cत्म",
+]);
+
+/** A model's price compared: "is Opus more expensive than DeepSeek?" */
+const COMPARED = wordsPattern([
+  "more expensive than",
+  "cheaper than",
+  "costs more than",
+  "costs less than",
+  "pricier than",
+  "which is cheaper",
+  "which one is cheaper",
+  "which is more expensive",
+  "mais caro que",
+  "mais barato que",
+  "custa mais que",
+  "qual é mais barato",
+  "más caro que",
+  "más barato que",
+  "cuesta más que",
+  "cuál es más barato",
+  "daha pahalı",
+  "daha ucuz",
+  "teurer als",
+  "billiger als",
+  "günstiger als",
+  "plus cher que",
+  "moins cher que",
+  "coûte plus que",
+  "più caro di",
+  "più economico di",
+  "costa più di",
+  "lebih mahal",
+  "lebih murah",
+  "zyada mehenga",
+  "jyada mehenga",
+  "zyada mahenga",
+  "se sasta",
+  "से सस्ता",
+  "से महंगा",
+]);
+
+/** A model, or the app's router: what a price comparison here is about. */
+const MODEL = wordsPattern([
+  "model*",
+  "modèle*",
+  "modell*",
+  "claude",
+  "opus",
+  "sonnet",
+  "haiku",
+  "gpt*",
+  "gemini",
+  "deepseek*",
+  "llama",
+  "grok",
+  "router",
+  "routellm",
+  "route-llm",
+  "yapay zeka",
 ]);
 
 /** How many words apart a credit and its spend word may be. */
 const NEAR_WORDS = 4;
 
+// Devanagari's vowel signs are marks: a word keeps them.
 const wordsOf = (sentence: string): string[] =>
-  sentence.match(/[\p{L}\p{N}']+/gu) ?? [];
+  sentence.match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
 
 /** A sentence that asks about this app's credits: a credit word near a spend word, theirs, not others'. */
 const asksAboutCredits = (sentence: string): boolean => {
@@ -518,41 +873,80 @@ const asksAboutCredits = (sentence: string): boolean => {
   const words = wordsOf(sentence);
   const credits = words.flatMap((word, at) => (CREDIT.test(word) ? [at] : []));
   if (credits.length === 0) return false;
-  if (
-    credits.some((at) =>
-      SO_MANY.test(words.slice(Math.max(0, at - 2), at).join(" "))
-    )
-  )
-    return true;
-  if (!MINE.test(sentence)) return false;
-  // Two-word spend forms ("out of", "por que") are matched on the words around each credit.
-  return credits.some((at) =>
-    SPEND.test(
-      words
-        .slice(Math.max(0, at - NEAR_WORDS), at + NEAR_WORDS + 1)
-        .filter((_, i, near) => near[i] !== words[at])
-        .join(" ")
-    )
-  );
+  const near = (at: number): string =>
+    words
+      .slice(Math.max(0, at - NEAR_WORDS), at + NEAR_WORDS + 1)
+      .filter((_, i, around) => around[i] !== words[at])
+      .join(" ");
+  // None left or so many: theirs whoever says it. Otherwise a spend word, said of their own.
+  if (credits.some((at) => STRONG.test(near(at)))) return true;
+  return MINE.test(sentence) && credits.some((at) => SPEND.test(near(at)));
 };
 
 /**
- * The message asks about what this app spends: credits used up, left, or
- * why so many ("why is this using so many credits", "kredilerim neden bitti"),
- * or what it costs them ("how much does this cost"). A site's pricing page, a
- * film's credits or another app's users' balance is not.
+ * The message asks about what this app spends: credits used up, left, gone
+ * or why so many ("why is this using so many credits", "kredilerim neden
+ * bitti", "क्रेडिट खत्म"), what it costs them ("was kostet mich das", "kitna
+ * paisa lagta"), or a model's price against another's. A site's pricing
+ * page, a film's credits or another app's users' balance is not.
  */
 export const asksAboutSpend = (text: string): boolean => {
   const prose = normalizedText(proseOf(text));
   if (COST_ASKS.test(prose)) return true;
-  return prose.split(/[.!?¿¡\n]+/u).some(asksAboutCredits);
+  return sentencesOf(prose).some(
+    (sentence) =>
+      (COMPARED.test(sentence) && MODEL.test(sentence)) ||
+      asksAboutCredits(sentence)
+  );
 };
 
+/** Grievance about the spend itself: too many, too fast, wasted (a "why so many?" is a question). */
+const GRIEVANCE = wordsPattern([
+  "too many",
+  "so fast",
+  "so quickly",
+  "wasted",
+  "waste",
+  "burned",
+  "burnt",
+  "ate",
+  "eating",
+  "rip-off",
+  "ripoff",
+  "too expensive",
+  "tão rápido",
+  "desperdiç*",
+  "demasiados",
+  "tan rápido",
+  "malgast*",
+  "çok hızlı",
+  "boşa",
+  "so schnell",
+  "verschwendet",
+  "zu viele",
+  "si vite",
+  "gaspill*",
+  "trop de",
+  "così presto",
+  "sprecat*",
+  "troppi",
+  "cepat habis",
+  "boros",
+  "sia-sia",
+  "itni jaldi",
+  "itna jaldi",
+  "barbaad",
+  "इतनी जल्दी",
+  "बर्बाद",
+]);
+
 /**
- * A complaint about what this app spends ("it ate my credits and still
- * didn't work", "you wasted my credits, this is wrong"): a question about
- * its spend that is also a complaint. A cost word in an ask ("a pricing note,
- * title not blue") is neither.
+ * A complaint about what this app spends: a question about its spend that
+ * says the result failed ("it still doesn't work and it ate my credits") or
+ * aggrieves the spend itself ("you wasted my credits", "too many credits
+ * for one page"). A neutral "how many credits will this cost me?" is not one, nor
+ * a cost word in an ask.
  */
 export const isCreditComplaint = (text: string): boolean =>
-  asksAboutSpend(text) && isComplaint(proseOf(text));
+  asksAboutSpend(text) &&
+  (isResultComplaint(text) || GRIEVANCE.test(normalizedText(proseOf(text))));
