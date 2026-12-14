@@ -871,7 +871,7 @@ export class ForeverEngine {
     this.applyReactionRule();
     // A resumed chat: its earlier turns tell whose words the replies follow.
     this.userWords.seed(this.session.messages, (text) => ownWords(text));
-    this.userSends.seed(this.userWords.window);
+    this.userSends.seed(this.userWords.window, this.session.messages);
     // The language model loads off the turn's path; a turn before it has is judged by script.
     void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
