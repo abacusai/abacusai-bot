@@ -80,11 +80,17 @@ export const LARGE_CONTEXT_CAP = 400_000;
  * The models that run long: Opus and GPT, by the id's last segment
  * (`abacus/claude-opus-5-5`, `openai/gpt-5.6-sol`). The one definition the
  * agent and the app read.
+ *
+ * Not GPT's Astra tier (`gpt-6.3-astra`): at about twice Opus's price
+ * ($8/$40 per million against $4/$20) it keeps the usual ceiling. Named,
+ * not priced, because the app decides from the model id alone.
  */
 export const isLargeContextModel = (modelId: string): boolean => {
   const name = (modelId.split("/").at(-1) ?? "").toLowerCase();
-  return ["claude-opus", "gpt"].some(
-    (prefix) => name === prefix || name.startsWith(`${prefix}-`)
+  return (
+    ["claude-opus", "gpt"].some(
+      (prefix) => name === prefix || name.startsWith(`${prefix}-`)
+    ) && !name.split(/[-_.]/).includes("astra")
   );
 };
 
