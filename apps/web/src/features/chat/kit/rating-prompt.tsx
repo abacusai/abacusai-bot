@@ -249,7 +249,7 @@ export const RatingPromptRow = ({
   };
   const funnel = (step: FunnelStep, detail: string): void => {
     void transport.client.system
-      .funnelStep({ step, detail })
+      .funnelStep({ step, detail, chat: session.threadId })
       .catch(() => undefined);
   };
 

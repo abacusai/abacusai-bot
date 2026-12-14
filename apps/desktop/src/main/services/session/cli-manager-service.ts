@@ -491,6 +491,11 @@ export class AgentManagerService {
     return Promise.all(exits).then(() => undefined);
   }
 
+  /** The model a running session's agent says it runs on, or null. */
+  getSessionModel(sessionId: string): string | null {
+    return this.runtimes.get(sessionId)?.state.model ?? null;
+  }
+
   /**
    * The permission mode a running session was started in, or null. The
    * built-in MCP servers prompt from this process and need to know Bypass.
@@ -1302,6 +1307,7 @@ export class AgentManagerService {
         return;
       }
       if (
+        desktopEvent.type === "user_complaint" ||
         desktopEvent.type === "credit_question" ||
         desktopEvent.type === "credit_complaint"
       ) {
