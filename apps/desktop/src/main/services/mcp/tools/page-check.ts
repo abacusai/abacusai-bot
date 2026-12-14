@@ -67,6 +67,23 @@ const servedByUs = (url: string): boolean => {
  * for reuse, since Electron never frees a session.
  */
 const freeSessions: Session[] = [];
+/**
+ * What a page's code waits on: a script, a stylesheet, data it fetches, a
+ * socket, a frame. A font, an image or a beacon that did not arrive leaves
+ * no script failing and no button unwired.
+ */
+const WAITED_ON = new Set([
+  "mainFrame",
+  "subFrame",
+  "script",
+  "stylesheet",
+  "xhr",
+  "webSocket",
+  "object",
+  "other",
+]);
+/** Errors that are no failure to answer: a load the page itself dropped, a cache miss retried. */
+const NOT_UNANSWERED = /^net::ERR_(ABORTED|CACHE_MISS)$/;
 const unanswered = new WeakMap<Session, string[]>();
 let sessionsMade = 0;
 const sealedSession = (): Session => {
@@ -80,13 +97,15 @@ const sealedSession = (): Session => {
       /^(file|data|blob|devtools):/.test(details.url) ||
       servedByUs(details.url) ||
       (details.url.startsWith("https:") && /^(GET|HEAD)$/.test(details.method));
-    if (!allowed) note(details.url);
+    if (!allowed && WAITED_ON.has(details.resourceType)) note(details.url);
     callback({ cancel: !allowed });
   });
   // Offline, a name that does not resolve, a refused connection: no answer
   // either. The page's own missing file is its own fault and still counts.
   ses.webRequest.onErrorOccurred((details) => {
     if (
+      WAITED_ON.has(details.resourceType) &&
+      !NOT_UNANSWERED.test(details.error) &&
       !/^(file|data|blob|devtools):/.test(details.url) &&
       !servedByUs(details.url)
     )
