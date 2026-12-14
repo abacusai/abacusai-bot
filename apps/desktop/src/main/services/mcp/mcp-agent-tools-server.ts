@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
@@ -209,6 +210,7 @@ import type {
   ToolDefinition,
   ToolResult,
 } from "./tools/definition";
+import type { PageCheck } from "./tools/page-check";
 import {
   type PaidFeatureReply,
   paidFeaturePlace,
@@ -495,6 +497,17 @@ export interface McpAgentToolsServerOptions {
     sessionId: string,
     signal: AbortSignal
   ) => Promise<ServedPageCheck | null>;
+  /**
+   * Looks at a page file (loaded from `url` when the chat serves it) at a
+   * phone's and a desktop's width and presses its controls; null where it
+   * could not be looked at in time.
+   */
+  checkPageLook?: (
+    file: string,
+    url: string | null
+  ) => Promise<PageCheck | null>;
+  /** When the chat began (ms): only a page made since is the bot's to fix. */
+  chatStartedAt?: (sessionId: string) => number | null;
   /** Set for the turn behind a routine page's composer; it sees only cron. */
   routineEditorFor?: (sessionId: string) => string | null;
   /** ServiceHost.handOffSession: a new chat, beside this one, on the task. */
@@ -884,6 +897,11 @@ export class McpAgentToolsServer extends McpHttpServer {
   private readonly servedOrigins = new Map<string, Set<string>>();
   /** The problems each set of files was last presented with: a fix round that changed nothing shows. */
   private readonly lastDeliverableProblems = new Map<string, string>();
+  /** Per chat and page: the content last looked at, what went back, how many rounds. */
+  private readonly pageLooks = new Map<
+    string,
+    { hash: string; sent: Set<string>; rounds: number }
+  >();
 
   private readonly routineSends: RoutineSendLedger;
 
@@ -2502,6 +2520,8 @@ export class McpAgentToolsServer extends McpHttpServer {
     );
     this.lastDeliverableProblems.set(presented, signature);
 
+    const lookLines = await this.lookAtPages(valid, callerSession);
+
     const first = valid[0]!;
     // Only the first item goes to the preview pane; the rest are rows of the
     // files card. A bot's turn opens nothing: a document jumping open over
@@ -2573,6 +2593,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         ...unanswered.map((line) => `- ${line}`)
       );
     if (checked.length > 0) lines.push("", "Checked:", ...checked);
+    lines.push(...lookLines);
     lines.push(...problemLines);
     if (!forBot && channel.pane && unanswered.length === 0 && keptNow)
       lines.push(
@@ -2585,6 +2606,120 @@ export class McpAgentToolsServer extends McpHttpServer {
     lines.push("", ...valid.map((item) => artifactPathLine(item.target)));
 
     return this.ok(lines.join("\n"));
+  }
+
+  /**
+   * The page file a presented page item shows: an .html path, or the file a
+   * folder `serve` handed out shows at that address. Null for anything else
+   * (a server of the app's own: what it shows lives in that server).
+   */
+  private async pageFileOf(item: {
+    target: string;
+    isUrl: boolean;
+  }): Promise<{ file: string; url: string | null } | null> {
+    if (!item.isUrl)
+      return /\.html?$/i.test(item.target)
+        ? { file: item.target, url: null }
+        : null;
+    if (!isLoopbackUrl(item.target)) return null;
+    const dir = previewDirectory(item.target);
+    if (dir == null) return null;
+    let entry: string;
+    try {
+      entry = decodeURIComponent(new URL(item.target).pathname).replace(
+        /^\/+/,
+        ""
+      );
+    } catch {
+      return null;
+    }
+    let full = path.resolve(dir, entry);
+    if (full !== dir && !isWithin(full, dir)) return null;
+    const stat = await fs.promises.stat(full).catch(() => null);
+    if (stat == null) return null;
+    if (stat.isDirectory()) {
+      const page = (await htmlPagesIn(full).catch(() => []))[0];
+      if (page == null) return null;
+      full = path.join(full, page);
+    }
+    return /\.html?$/i.test(full) ? { file: full, url: item.target } : null;
+  }
+
+  /**
+   * Every page this chat made, looked at as a person meets it before the bot
+   * says it is done: the problems go back to fix. The same content is looked
+   * at once; each problem goes back once; after two rounds of fixes the
+   * model is told to say what is left rather than keep editing.
+   */
+  private async lookAtPages(
+    valid: ReadonlyArray<{ label: string; target: string; isUrl: boolean }>,
+    callerSession?: string
+  ): Promise<string[]> {
+    const look = this.options.checkPageLook;
+    if (look == null || callerSession == null) return [];
+    const started = this.options.chatStartedAt?.(callerSession) ?? null;
+    if (started == null) return [];
+    const seen = new Set<string>();
+    const jobs: Array<() => Promise<string[]>> = [];
+    for (const item of valid.filter(isPageItem)) {
+      const page = await this.pageFileOf(item);
+      if (page == null || seen.has(page.file)) continue;
+      seen.add(page.file);
+      jobs.push(async () => {
+        const stat = await fs.promises.stat(page.file).catch(() => null);
+        if (stat == null || !stat.isFile() || stat.size > 2 * 1024 * 1024)
+          return [];
+        // Only a page this chat made: the user's own site is not the bot's
+        // to fix (birth time; 0 where a disk keeps none).
+        if (!(stat.birthtimeMs > 0 && stat.birthtimeMs >= started - 2000))
+          return [];
+        const html = await fs.promises.readFile(page.file).catch(() => null);
+        if (html == null) return [];
+        const hash = createHash("sha256").update(html).digest("hex");
+        const key = `${callerSession}\t${page.file}`;
+        const state = this.pageLooks.get(key) ?? {
+          hash: "",
+          sent: new Set<string>(),
+          rounds: 0,
+        };
+        if (state.hash === hash) return [];
+        const check = await look(page.file, page.url).catch(() => null);
+        // Not looked at in time: looked at again next time.
+        if (check == null) return [];
+        state.hash = hash;
+        this.pageLooks.delete(key);
+        this.pageLooks.set(key, state);
+        if (this.pageLooks.size > 200)
+          this.pageLooks.delete(this.pageLooks.keys().next().value!);
+        if (check.problems.length === 0) {
+          state.rounds = 0;
+          state.sent.clear();
+          return [];
+        }
+        state.rounds++;
+        if (state.rounds > 2)
+          return [
+            "",
+            `${item.label}: still not right after two rounds of fixes (${[...new Set(check.problems.map((p) => p.kind.split("@")[0]))].join(", ")}). Tell the user in one line what is left; do not keep editing for it.`,
+          ];
+        const fresh = check.problems.filter((p) => !state.sent.has(p.kind));
+        for (const p of fresh) state.sent.add(p.kind);
+        if (fresh.length === 0) return [];
+        return [
+          "",
+          `Looked at as a phone (390 px) and a desktop (1280 px) show it, ${item.label} has problems a person would hit:`,
+          ...fresh.map((p) => `- ${p.text}`),
+          "Fix them, then present it again before you tell the user it is done.",
+        ];
+      });
+    }
+    const out: string[] = [];
+    for (let i = 0; i < jobs.length; i += 2)
+      for (const lines of await Promise.all(
+        jobs.slice(i, i + 2).map((job) => job())
+      ))
+        out.push(...lines);
+    return out;
   }
 
   /**
