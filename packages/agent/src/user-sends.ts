@@ -1,14 +1,15 @@
+import type { MessageVerdict } from "./message-judge.js";
 /**
  * The messages the user sends from a desktop chat, for usage counts: the
- * model's group and whether it is the chat's first; each message of theirs
- * that complains about the result (any group's quality signal); and, once
- * per chat, one that asks what this app spends. Read off their own words on any plan, whatever the model
- * does next (usage-words.ts). Never the text or an id.
+ * model's group and whether it is the chat's first, at once; then, from the
+ * message judge's verdict (message-judge.ts), each one that complains about
+ * the result (any group's quality signal) and, once per chat, one that asks
+ * what this app spends. No verdict counts nothing. Never the text or an id.
  */
 import { modelGroup, type ModelGroup } from "./model-group.js";
 import type { UserTextTags } from "./protocol.js";
 import { type RecentOwnWords, roleOf, textOf } from "./reply-language.js";
-import { asksAboutSpend, isResultComplaint } from "./usage-words.js";
+import { asksAboutSpend } from "./usage-words.js";
 import { isSenderChat } from "./user-language.js";
 import { ownWords } from "./user-text.js";
 
@@ -45,7 +46,7 @@ export class UserSends {
   /**
    * A chat opened with the user's own words in its earlier messages (none
    * for a new or reset one): whether they wrote in it, and whether they
-   * already asked what it spends.
+   * already asked what it spends (by the word rules: old messages get no call).
    */
   seed(earlierWords: readonly string[]): void {
     this.spoke = earlierWords.some((words) => words.trim() !== "");
@@ -57,28 +58,47 @@ export class UserSends {
    * to `model`. Nothing for the app's own turns (no words of theirs) or when
    * the user is not here.
    */
+  /**
+   * `judge` gives a message's verdict (the chat's one call per message);
+   * none, no complaint or spend counts.
+   */
+  constructor(
+    private readonly judge: (
+      words: string
+    ) => Promise<MessageVerdict | null> = async () => null
+  ) {}
+
+  /**
+   * A new message from the chat (the app's wire tells it from a retry), going
+   * to `model`: turn_sent `now`, the verdict's counts `later`. Nothing for the
+   * app's own turns (no words of theirs) or when the user is not here.
+   */
   note(
     text: string,
     userText: UserTextTags | undefined,
     model: string
-  ): UsageCount[] {
+  ): { now: UsageCount[]; later: Promise<UsageCount[]> } {
     const words = ownWords(text, userText);
-    if (words.trim() === "" || !userPresent()) return [];
+    if (words.trim() === "" || !userPresent())
+      return { now: [], later: Promise.resolve([]) };
     const group = modelGroup(model);
     const first = !this.spoke;
     this.spoke = true;
     // Spoken words ("no", "wait", "stop") are how a voice turn takes the
-    // floor, not a verdict on the result: a voice turn counts as a message only.
+    // floor, not a verdict on the result: a voice turn is never a complaint.
     const spoken = userText?.voice === true;
-    const asks = !this.asked && asksAboutSpend(words);
-    if (asks) this.asked = true;
-    return [
-      { type: "turn_sent", group, first },
-      ...(!spoken && isResultComplaint(words)
-        ? [{ type: "user_complaint" as const, group }]
-        : []),
-      ...(asks ? [{ type: "credit_question" as const, group }] : []),
-    ];
+    const later = this.judge(words).then((verdict): UsageCount[] => {
+      if (verdict == null) return [];
+      const asks = verdict.spend && !this.asked;
+      if (asks) this.asked = true;
+      return [
+        ...(verdict.complaint && !spoken
+          ? [{ type: "user_complaint" as const, group }]
+          : []),
+        ...(asks ? [{ type: "credit_question" as const, group }] : []),
+      ];
+    });
+    return { now: [{ type: "turn_sent", group, first }], later };
   }
 }
 

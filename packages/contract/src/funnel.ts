@@ -106,14 +106,14 @@ export const FUNNEL_STEPS = [
   // queued message counts when queued, with the model of that moment.
   // Never the text, the model or an id.
   "turn_sent",
-  // Once per chat, on any plan (usage-words.ts): a message of the user's
-  // asking what this app spends ("why so many credits", "how much does this
-  // cost me", "credits ran out"; asksAboutSpend). Detail: the group of the
-  // chat's model. Never the text.
+  // Once per chat, on any plan: a message of the user's asking what this app
+  // spends ("why so many credits", "how much does this cost me"), by the
+  // message judge's verdict (message-judge.ts; none, no count). Detail: the
+  // group of the chat's model. Never the text.
   "credit_question",
   // Each message turn_sent counts that complains about the result ("still
-  // doesn't work", "mesmo erro"; isResultComplaint, never a bare "not"), on
-  // any model, top ones too. Detail: the group of the chat's model.
+  // doesn't work", "mesmo erro"), by the message judge's verdict, on any
+  // model, top ones too. Detail: the group of the chat's model.
   "user_complaint",
   // The cost line under a top model's costly reply (router-after-upgrade.tsx),
   // once per chat; detail: the model's group (modelGroup). Then the

@@ -96,7 +96,10 @@ import {
   summarizerFrom,
 } from "./extensions/spend-governor.js";
 import spill from "./extensions/spill.js";
-import { createStuckGuard, judgeComplaint } from "./extensions/stuck-guard.js";
+import {
+  createStuckGuard,
+  lastAssistantText,
+} from "./extensions/stuck-guard.js";
 import syntaxCheck from "./extensions/syntax-check.js";
 import testRunner from "./extensions/test-runner.js";
 import toolCallRepair from "./extensions/tool-call-repair.js";
@@ -126,6 +129,7 @@ import {
   MEMORY_CONTEXT_TYPE,
   MEMORY_SAVE_CHECK_TYPE,
 } from "./memory/chat.js";
+import { SharedJudge } from "./message-judge.js";
 import { MidRunMessages } from "./mid-run-message.js";
 import { refreshLiveModelIds } from "./model-catalog.js";
 import { modelGroup } from "./model-group.js";
@@ -1238,8 +1242,11 @@ export class AbacusBotSession {
             {
               name: "abacusai-bot-stuck-guard",
               // Its verdict on the opening message rides the turn's outcome.
-              factory: createStuckGuard(judgeComplaint, (complained) =>
-                this.ownedTurn?.noteComplaint(complained)
+              // The message's verdict, from the call its usage count started.
+              factory: createStuckGuard(
+                async (ask, reply) =>
+                  (await this.messageJudge.take(ask, reply))?.complaint ?? null,
+                (complained) => this.ownedTurn?.noteComplaint(complained)
               ) as unknown as (pi: ExtensionAPI) => void,
             },
             {
@@ -2994,16 +3001,26 @@ export class AbacusBotSession {
     await this.session?.waitForIdle();
   }
 
-  private readonly userSends = new UserSends();
+  /** One call per new message, for the usage counts and the stuck guard. */
+  private readonly messageJudge = new SharedJudge();
+  private readonly userSends = new UserSends((words) =>
+    this.messageJudge.start(
+      words,
+      lastAssistantText(this.session?.messages ?? [])
+    )
+  );
 
   /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
   noteUserSend(text: string, userText?: UserTextTags): void {
-    for (const count of this.userSends.note(
+    const { now, later } = this.userSends.note(
       text,
       userText,
       this.currentModelReference()
-    ))
-      this.options.emit(count);
+    );
+    for (const count of now) this.options.emit(count);
+    void later.then((counts) => {
+      for (const count of counts) this.options.emit(count);
+    });
   }
 
   /**

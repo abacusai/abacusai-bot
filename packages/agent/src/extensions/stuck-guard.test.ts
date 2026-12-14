@@ -127,11 +127,12 @@ describe("judgeComplaint", () => {
       }) as Response) as unknown as typeof fetch;
 
   it.each<[string, typeof fetch, string, boolean | null]>([
-    ["A", answering("A"), "key", true],
-    ["B", answering("B."), "key", false],
+    ["A", answering("A N"), "key", true],
+    ["B", answering("B Y"), "key", false],
     ["neither letter", answering("maybe"), "key", null],
-    ["a failed call", answering("A", false), "key", null],
-    ["no key", answering("A"), "", null],
+    ["one letter where two are asked", answering("A"), "key", null],
+    ["a failed call", answering("A N", false), "key", null],
+    ["no key", answering("A N"), "", null],
   ])("%s", async (_, fetchImpl, key, expected) => {
     expect(await judgeComplaint("still broken", "Done.", key, fetchImpl)).toBe(
       expected
