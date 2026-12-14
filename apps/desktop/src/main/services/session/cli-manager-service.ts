@@ -36,6 +36,7 @@ import type {
 import { WORKSPACE_MISSING_ERROR } from "@abacus-ai/contract/contracts";
 import {
   chatSummarizedDetail,
+  funnelDetail,
   turnSentDetail,
 } from "@abacus-ai/contract/funnel";
 
@@ -1298,6 +1299,13 @@ export class AgentManagerService {
       // Counted here; the app has nothing to show.
       if (desktopEvent.type === "turn_sent") {
         reportFunnelStep("turn_sent", turnSentDetail(desktopEvent));
+        return;
+      }
+      if (
+        desktopEvent.type === "credit_question" ||
+        desktopEvent.type === "credit_complaint"
+      ) {
+        reportFunnelStep(desktopEvent.type, funnelDetail(desktopEvent.group));
         return;
       }
       this.options.emitNdjson(

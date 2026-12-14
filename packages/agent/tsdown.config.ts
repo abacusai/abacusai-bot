@@ -76,6 +76,8 @@ export default defineConfig({
     "src/reply-language.ts",
     // How a mid-task message reads, for the hosted app's tests. No imports.
     "src/mid-task-inbox.ts",
+    // The user's words naming a problem: the contract's success pitch reads them. No imports.
+    "src/complaint.ts",
     // The asks only a paid plan answers in full, worded once: main's billing_plan and the hosted app's upgrade line.
     "src/plan-asks.ts",
     // Media for the chat: the hosted app's lane and main's media store read it.
