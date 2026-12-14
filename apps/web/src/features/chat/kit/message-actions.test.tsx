@@ -1080,3 +1080,53 @@ it.each(["bot", "session"] as const)(
     expect(send).toHaveBeenCalledTimes(7);
   }
 );
+
+it("replies to the text selected in one message, quoting all of it; offers nothing across two, and hides on scroll", async () => {
+  const long = `${"word ".repeat(30)}there`;
+  const relay = await mount(
+    new FakeRelay({
+      history: [
+        { ...original, parts: [{ type: "text" as const, content: long }] },
+        second,
+      ],
+    })
+  );
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect(100, 200, 50, 20);
+  const text = (id: string) =>
+    document.querySelector(`[data-message-id="${id}"] [data-message-text] p`)!
+      .firstChild!;
+  const select = (from: Node, to: Node) => {
+    const range = document.createRange();
+    range.setStart(from, 0);
+    range.setEnd(to, to.textContent!.length);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+  };
+  const button = () =>
+    document.querySelector<HTMLElement>('[data-slot="selection-reply"]');
+
+  select(text("a"), text("b"));
+  await act(async () => {});
+  expect(button()).toBeNull();
+
+  select(text("a"), text("a"));
+  await waitFor(() => expect(button()?.textContent).toBe("Reply"));
+  fireEvent.scroll(document);
+  await waitFor(() => expect(button()).toBeNull());
+
+  select(text("a"), text("a"));
+  await waitFor(() => expect(button()?.textContent).toBe("Reply"));
+  fireEvent.click(button()!);
+  expect(draftStore.state[relay.threadId]?.replyTo).toEqual({
+    messageId: "a",
+    role: "assistant",
+    excerpt: long,
+  });
+  expect(button()).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("textbox", { name: "Message Chief of Staff" })
+    )
+  );
+});

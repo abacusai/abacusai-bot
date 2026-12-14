@@ -862,16 +862,18 @@ const focusComposer = (threadId: string) =>
     )
     ?.focus();
 
+/** Put the reply card above the composer and focus it. */
+export const startReply = (threadId: string, replyTo: ReplyTarget) => {
+  updateDraft(threadId, (draft) => ({ ...draft, replyTo }));
+  focusComposer(threadId);
+};
+
 const replyTo = (
   threadId: string,
   messageId: string,
   role: Role,
   text: string
-) => {
-  const replyTo = replyTarget(messageId, role, text);
-  updateDraft(threadId, (draft) => ({ ...draft, replyTo }));
-  focusComposer(threadId);
-};
+) => startReply(threadId, replyTarget(messageId, role, text));
 
 const MotionBubbleReactions = motion.create(BubbleReactions);
 
