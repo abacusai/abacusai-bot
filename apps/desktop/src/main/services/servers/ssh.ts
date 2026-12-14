@@ -19,16 +19,28 @@ export type ServerErrorKind =
   | "badKey"
   | "puttyKey"
   | "hostKey"
+  | "notSsh"
+  | "closed"
   | "other";
 
 export class ServerError extends Error {
   constructor(
     message: string,
-    readonly kind: ServerErrorKind = "other"
+    readonly kind: ServerErrorKind = "other",
+    /** For `other`: a fixed short code for usage counts (an error code), never the message. */
+    readonly code?: string
   ) {
     super(message);
   }
 }
+
+/** An error code like ECONNRESET, or "none": the message itself is never counted. */
+export const errorCode = (error: unknown): string => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^[A-Z][A-Z0-9_]{1,30}$/.test(code)
+    ? code
+    : "none";
+};
 
 export interface ServerAuth {
   password?: string;
@@ -45,9 +57,11 @@ export interface ServerAddress {
 export const fingerprintOf = (key: Buffer): string =>
   `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
 
-const friendly = (
+export const friendly = (
   error: Error & { code?: string; level?: string },
-  name: string
+  name: string,
+  /** The port connected to, where known: tells "not SSH" from "closed". */
+  port?: number
 ): ServerError => {
   if (error instanceof ServerError) return error;
   if (error.level === "client-authentication")
@@ -75,6 +89,19 @@ const friendly = (
         "unreachable"
       );
   }
+  // Closed before SSH's greeting: on SSH's own port the server is refusing
+  // this computer or busy (a firewall, fail2ban, MaxStartups); on another
+  // port, most likely something else answers there (a website, a panel).
+  if (/connection lost before handshake/i.test(error.message))
+    return port === 22
+      ? new ServerError(
+          `${name} closed the connection before SSH started: it may be blocking this computer, or be busy.`,
+          "closed"
+        )
+      : new ServerError(
+          `Something answered at ${name}'s address on that port, but it is not SSH.`,
+          "notSsh"
+        );
   if (/timed out/i.test(error.message))
     return new ServerError(`${name} did not answer in time.`, "timeout");
   if (/passphrase|encrypted|bad decrypt/i.test(error.message))
@@ -87,7 +114,11 @@ const friendly = (
       `The saved key for ${name} is not a private key.`,
       "badKey"
     );
-  return new ServerError(`SSH to ${name} failed: ${error.message}`);
+  return new ServerError(
+    `SSH to ${name} failed: ${error.message}`,
+    "other",
+    errorCode(error)
+  );
 };
 
 const SFTP_TIMEOUT_MS = 60_000;
@@ -139,7 +170,16 @@ export const checkedAuth = (auth: ServerAuth, name: string): ServerAuth => {
       parsed = plain;
     }
   }
-  if (!(parsed instanceof Error)) return auth;
+  if (!(parsed instanceof Error)) {
+    // ssh2 parses a public key (.pub) too, then fails only at sign-in.
+    const first = Array.isArray(parsed) ? parsed[0] : parsed;
+    if (first && !first.isPrivateKey())
+      throw new ServerError(
+        "This is a public key (.pub). Paste the private key instead: the file with the same name without .pub.",
+        "badKey"
+      );
+    return auth;
+  }
   // ssh2 reads only old PuTTY keys (v2, RSA/DSA).
   if (
     auth.key.startsWith("PuTTY-User-Key-File-") &&
@@ -152,11 +192,18 @@ export const checkedAuth = (auth: ServerAuth, name: string): ServerAuth => {
   throw friendly(parsed, name);
 };
 
-const base = (address: ServerAddress): ConnectConfig => ({
+/**
+ * Up to "ready", sign-in included: a slow or far server can take over 10 s
+ * (OpenSSH waits on), while a dead address waits this long before it is told.
+ */
+const PROBE_TIMEOUT_MS = 20_000;
+const SIGN_IN_TIMEOUT_MS = 30_000;
+
+const base = (address: ServerAddress, readyTimeout: number): ConnectConfig => ({
   host: address.host,
   port: address.port,
   username: address.user,
-  readyTimeout: 10_000,
+  readyTimeout,
   keepaliveInterval: 15_000,
 });
 
@@ -175,7 +222,9 @@ export class ServerConnection {
     let seen: string | null = null;
     return new Promise<string>((resolve, reject) => {
       client.on("error", (error) =>
-        seen != null ? resolve(seen) : reject(friendly(error, name))
+        seen != null
+          ? resolve(seen)
+          : reject(friendly(error, name, address.port))
       );
       client.on("close", () =>
         seen != null
@@ -186,14 +235,14 @@ export class ServerConnection {
       );
       try {
         client.connect({
-          ...base(address),
+          ...base(address, PROBE_TIMEOUT_MS),
           hostVerifier: (key: Buffer) => {
             seen = fingerprintOf(key);
             return false;
           },
         });
       } catch (error) {
-        reject(friendly(error as Error, name));
+        reject(friendly(error as Error, name, address.port));
       }
     }).finally(() => client.end());
   }
@@ -213,16 +262,32 @@ export class ServerConnection {
     const client = new Client();
     let seen: string | null = null;
     const config: ConnectConfig = {
-      ...base(address),
-      // The key signs in; a password saved with it is only for sudo.
+      ...base(address, SIGN_IN_TIMEOUT_MS),
+      // The key signs in; a password saved with it is only for sudo. A
+      // password also answers a keyboard-interactive "Password:" prompt, as
+      // OpenSSH does (servers with PasswordAuthentication no, e.g. FreeBSD's).
       ...(auth.key
         ? { privateKey: auth.key, passphrase: auth.passphrase }
-        : { password: auth.password }),
+        : { password: auth.password, tryKeyboard: true }),
       hostVerifier: (key: Buffer) => {
         seen = fingerprintOf(key);
         return seen === trusted;
       },
     };
+    // One round with the password; a second round (it was wrong) gets no answer.
+    let answered = false;
+    client.on(
+      "keyboard-interactive",
+      (_name, _text, _lang, prompts, finish) => {
+        if (prompts.length === 0) return finish([]);
+        if (answered || !auth.password) return finish(prompts.map(() => ""));
+        answered = true;
+        // Only the first hidden prompt is the password; a second one (a
+        // verification code) gets nothing.
+        const first = prompts.findIndex((p) => !p.echo);
+        finish(prompts.map((_p, i) => (i === first ? auth.password! : "")));
+      }
+    );
     return new Promise((resolve, reject) => {
       client.once("ready", () => resolve(new ServerConnection(client, name)));
       // `on`: ssh2 can report a second error after the first (or after
@@ -236,13 +301,13 @@ export class ServerConnection {
                   "reinstalled, the user can remove it in Settings and add it again.",
                 "hostKey"
               )
-            : friendly(error, name)
+            : friendly(error, name, address.port)
         )
       );
       try {
         client.connect(config);
       } catch (error) {
-        reject(friendly(error as Error, name));
+        reject(friendly(error as Error, name, address.port));
       }
     });
   }

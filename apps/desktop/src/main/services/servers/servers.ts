@@ -7,9 +7,10 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, posix } from "node:path";
 
-import type {
-  ServerForm,
-  ServerSummary,
+import {
+  splitServerAddress,
+  type ServerForm,
+  type ServerSummary,
 } from "@abacus-ai/contract/contract/servers";
 import type {
   BrowserPermissionRequest,
@@ -20,6 +21,7 @@ import type { FunnelStep } from "@abacus-ai/contract/funnel";
 
 import {
   checkedAuth,
+  errorCode,
   ServerConnection,
   ServerError,
   shQuote as quote,
@@ -186,7 +188,12 @@ export class RemoteServers {
       this.closeForm(requestId, null);
       return null;
     }
-    const { name, host, port, user } = form;
+    const { name } = form;
+    // The form splits a pasted address too; this holds for any other caller.
+    const address = splitServerAddress(form.host);
+    const host = address.host;
+    const user = address.user ?? form.user;
+    const port = address.port ?? form.port;
     const auth: ServerAuth = {
       ...(form.key?.trim()
         ? {
@@ -198,6 +205,9 @@ export class RemoteServers {
     };
     if (!auth.key && !auth.password)
       return { kind: "missing", message: "Enter a password or a private key." };
+    // A port typed in the address ("host:99999") is checked here, not dropped.
+    if (!(Number.isInteger(port) && port >= 1 && port <= 65535))
+      return { kind: "port", message: "The port is a number from 1 to 65535." };
     try {
       if (trust == null) {
         checkedAuth(auth, name);
@@ -243,7 +253,13 @@ export class RemoteServers {
         error instanceof ServerError
           ? { kind: error.kind, message: error.message }
           : { kind: "other", message: String(error) };
-      this.deps.funnel("server_add_failed", problem.kind);
+      // "other" carries a fixed short code (other_ECONNRESET), never the message.
+      this.deps.funnel(
+        "server_add_failed",
+        problem.kind === "other"
+          ? `other_${error instanceof ServerError ? (error.code ?? "none") : errorCode(error)}`
+          : problem.kind
+      );
       return problem;
     }
     const hostKey = trust;
@@ -454,12 +470,20 @@ export class RemoteServers {
           server: "browser",
           conversationKey,
           remoteChat: this.deps.chatTitle(sessionId) ?? undefined,
-          serverForm: {
-            name: text(args.name),
-            host: text(args.host),
-            user: text(args.user),
-            port: typeof args.port === "number" ? args.port : undefined,
-          },
+          serverForm: (() => {
+            // The agent may pass "root@host:2222" as the host: split it.
+            const address = text(args.host)
+              ? splitServerAddress(String(args.host))
+              : undefined;
+            return {
+              name: text(args.name),
+              host: address?.host,
+              user: address?.user ?? text(args.user),
+              port:
+                address?.port ??
+                (typeof args.port === "number" ? args.port : undefined),
+            };
+          })(),
         },
         emittedAt: new Date().toISOString(),
       });
