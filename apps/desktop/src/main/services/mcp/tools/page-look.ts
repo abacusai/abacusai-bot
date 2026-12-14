@@ -14,6 +14,8 @@ export interface PageLook {
   clipped: string[];
   /** Short button labels that wrap onto a second line. */
   wrapped: string[];
+  /** Text drawn over other text. */
+  overlap: string[];
   /** Stylesheets that did not load. */
   brokenSheets: string[];
   /** No styles at all: the browser's own defaults show. */
@@ -33,8 +35,68 @@ export function lookAtPage(): PageLook {
   const visible = (el: Element): boolean => {
     const r = el.getBoundingClientRect();
     if (r.width <= 2 || r.height <= 2) return false;
+    // Also hidden by an ancestor: closed <details>, opacity 0 (a stacked
+    // slide that is not showing), content-visibility.
+    if (typeof el.checkVisibility === "function")
+      return el.checkVisibility({
+        opacityProperty: true,
+        visibilityProperty: true,
+        contentVisibilityAuto: true,
+      });
     const cs = getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  // Faint text is decoration (a watermark numeral), not words to read.
+  const faint = (cs: CSSStyleDeclaration): boolean => {
+    const alpha =
+      /rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+\s*[,/]\s*([\d.]+%?)\s*\)/.exec(
+        cs.color
+      )?.[1];
+    const a =
+      alpha == null
+        ? 1
+        : alpha.endsWith("%")
+          ? Number(alpha.slice(0, -1)) / 100
+          : Number(alpha);
+    return a < 0.35 || Number(cs.opacity) < 0.3;
+  };
+  // The boxes an element's own words take, one per line piece.
+  const textRects = (el: Element): DOMRect[] => {
+    const out: DOMRect[] = [];
+    for (const n of Array.from(el.childNodes)) {
+      if (n.nodeType !== 3 || (n.textContent ?? "").trim() === "") continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of Array.from(range.getClientRects()))
+        if (r.width > 1 && r.height > 1) out.push(r);
+    }
+    return out;
+  };
+  // The part of those boxes a person sees: cut to every box above that
+  // hides or scrolls what spills (an ellipsis label shows only its start).
+  const seenRects = (el: Element): DOMRect[] => {
+    let rects = textRects(el);
+    for (
+      let p: Element | null = el;
+      p != null && p !== document.body && rects.length > 0;
+      p = p.parentElement
+    ) {
+      const ps = getComputedStyle(p);
+      if (ps.overflowX === "visible" && ps.overflowY === "visible") continue;
+      const b = p.getBoundingClientRect();
+      rects = rects
+        .map(
+          (r) =>
+            new DOMRect(
+              Math.max(r.left, b.left),
+              Math.max(r.top, b.top),
+              Math.min(r.right, b.right) - Math.max(r.left, b.left),
+              Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)
+            )
+        )
+        .filter((r) => r.width > 1 && r.height > 1);
+    }
+    return rects;
   };
   const all = Array.from(document.body?.querySelectorAll("*") ?? []).filter(
     (el) => el.closest("svg") == null || el.tagName.toLowerCase() === "svg"
@@ -78,15 +140,47 @@ export function lookAtPage(): PageLook {
     const ownText = Array.from(el.childNodes).some(
       (n) => n.nodeType === 3 && (n.textContent ?? "").trim() !== ""
     );
-    if (!ownText || clipped.length >= 3) continue;
+    if (!ownText || clipped.length >= 3 || faint(cs)) continue;
     const clipsX =
       /hidden|clip/.test(cs.overflowX) || cs.textOverflow === "ellipsis";
     const clipsY = /hidden|clip/.test(cs.overflowY);
-    if (
+    let cut =
       (clipsX && el.scrollWidth > el.clientWidth + 2) ||
-      (clipsY && el.scrollHeight > el.clientHeight + 4)
-    )
-      if (!clipped.some((c) => c.contains(el))) clipped.push(el);
+      (clipsY && el.scrollHeight > el.clientHeight + 4);
+    // Or cut by a box above it that hides what spills: only an element
+    // partly inside it counts (wholly outside is a slide or panel kept off
+    // screen).
+    if (!cut) {
+      const rects = textRects(el);
+      const own = el.getBoundingClientRect();
+      for (
+        let p = el.parentElement;
+        p != null && p !== document.body && !cut && rects.length > 0;
+        p = p.parentElement
+      ) {
+        const ps = getComputedStyle(p);
+        // Inside a box people can scroll, the rest is a scroll away.
+        if (/auto|scroll/.test(ps.overflowX + ps.overflowY)) break;
+        const hidesX = /hidden|clip/.test(ps.overflowX);
+        const hidesY = /hidden|clip/.test(ps.overflowY);
+        if (!hidesX && !hidesY) continue;
+        const b = p.getBoundingClientRect();
+        if (b.width <= 2 || b.height <= 2) break;
+        const inside =
+          own.right > b.left + 1 &&
+          own.left < b.right - 1 &&
+          own.bottom > b.top + 1 &&
+          own.top < b.bottom - 1;
+        cut =
+          inside &&
+          rects.some(
+            (r) =>
+              (hidesX && (r.right > b.right + 2 || r.left < b.left - 2)) ||
+              (hidesY && (r.bottom > b.bottom + 4 || r.top < b.top - 4))
+          );
+      }
+    }
+    if (cut && !clipped.some((c) => c.contains(el))) clipped.push(el);
   }
   const wrapped: Element[] = [];
   for (const el of document.querySelectorAll(
@@ -96,14 +190,50 @@ export function lookAtPage(): PageLook {
     const label = (el.textContent ?? "").trim();
     if (label.length === 0 || label.length > 40 || el.querySelector("br"))
       continue;
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const tops = new Set(
-      Array.from(range.getClientRects())
-        .filter((r) => r.width > 1)
-        .map((r) => Math.round(r.top / 4))
-    );
-    if (tops.size > 1) wrapped.push(el);
+    // Lines of words only, per block inside the button: an icon or a
+    // second line laid out as its own block is a design, not a wrap.
+    const lines = new Map<Element, Set<number>>();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n != null; n = walker.nextNode()) {
+      if ((n.textContent ?? "").trim() === "") continue;
+      let block = n.parentElement ?? el;
+      while (
+        block !== el &&
+        getComputedStyle(block).display.startsWith("inline")
+      )
+        block = block.parentElement ?? el;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const tops = lines.get(block) ?? new Set<number>();
+      for (const r of Array.from(range.getClientRects()))
+        if (r.width > 1) tops.add(Math.round(r.top / 4));
+      lines.set(block, tops);
+    }
+    if ([...lines.values()].some((tops) => tops.size > 1)) wrapped.push(el);
+  }
+  // Words drawn over other words (neither inside the other): a badge over a
+  // label, two lines of a header on top of each other.
+  const overlap: string[] = [];
+  const texts = all
+    .filter((el) => visible(el) && !faint(getComputedStyle(el)))
+    .slice(0, 1500)
+    .flatMap((el) => seenRects(el).map((r) => ({ el, r })))
+    .sort((a, b) => a.r.top - b.r.top);
+  for (let i = 0; i < texts.length && overlap.length < 3; i++) {
+    const a = texts[i];
+    for (let j = i + 1; j < texts.length; j++) {
+      const b = texts[j];
+      if (b.r.top >= a.r.bottom) break;
+      if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+      const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (w <= 0 || h <= 0) continue;
+      const small = Math.min(a.r.width * a.r.height, b.r.width * b.r.height);
+      if (w * h < small * 0.25) continue;
+      const pair = `${name(a.el)} and ${name(b.el)}`;
+      if (!overlap.includes(pair)) overlap.push(pair);
+      if (overlap.length >= 3) break;
+    }
   }
   const links = Array.from(
     document.querySelectorAll('link[rel~="stylesheet"]')
@@ -140,6 +270,7 @@ export function lookAtPage(): PageLook {
     innerScroll,
     clipped: clipped.map(name),
     wrapped: wrapped.map(name),
+    overlap,
     brokenSheets,
     unstyled,
   };
@@ -299,12 +430,17 @@ export const lookProblems = (look: PageLook, at: string): PageProblem[] => {
   if (look.clipped.length > 0)
     out.push({
       kind: `clipped@${at}`,
-      text: `On ${at} text is cut off in ${list(look.clipped)}: its box is too small for its words. Let the box grow or the text wrap instead of hiding it.`,
+      text: `On ${at} text is cut off in ${list(look.clipped)}: the words do not fit the box that holds them. Let the box grow or the text wrap instead of hiding it.`,
     });
   if (look.wrapped.length > 0)
     out.push({
       kind: `wrapped@${at}`,
       text: `On ${at} the label of ${list(look.wrapped)} wraps onto two lines. Give the button room, a shorter label, or white-space: nowrap with a smaller font.`,
+    });
+  if (look.overlap.length > 0)
+    out.push({
+      kind: `overlap@${at}`,
+      text: `On ${at} text is drawn over other text: ${list(look.overlap)}. Give each its own room (a positioned badge or label needs space kept for it).`,
     });
   if (look.brokenSheets.length > 0)
     out.push({
