@@ -159,6 +159,8 @@ export interface ToolDefinition {
   run: (
     host: ToolHost,
     args: Record<string, unknown>,
-    callerSession?: string
+    callerSession?: string,
+    /** Aborts when the caller stops waiting (Stop, or the call is cancelled). */
+    signal?: AbortSignal
   ) => ToolResult | Promise<ToolResult>;
 }
