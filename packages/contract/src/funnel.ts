@@ -98,7 +98,8 @@ export const FUNNEL_STEPS = [
   "chat_summarized",
   // A message the user sent in a desktop chat (normal or a bot's; not a
   // retry or the app's own turn); detail: the model's group, then first (the
-  // chat's first message) or next (turnSentDetail), e.g. opus_gpt_first.
+  // chat's first message) or next (turnSentDetail), e.g. opus_gpt_first. A
+  // queued message counts when queued, with the model of that moment.
   // Never the text, the model or an id.
   "turn_sent",
   // The cost line under a top model's costly reply (router-after-upgrade.tsx),
