@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   chatSummarizedDetail,
+  funnelDetail,
   FUNNEL_STEPS,
   modelProviderDetail,
   withModelGroup,
 } from "./funnel";
+import { RATING_TASK_TYPES } from "./rating-prompt";
 
 describe("feature usage steps", () => {
   it("says who summarized a chat and its model's group, short enough to send whole", () => {
@@ -60,5 +62,10 @@ describe("withModelGroup", () => {
       withModelGroup("good", "abacus/deepseek-ai/DeepSeek-V4.1-Flash-1017")
     ).toBe("good_deepseek");
     expect(withModelGroup("up", null)).toBe("up");
+    // The longest detail it ends still keeps its group whole within funnelDetail's cut.
+    for (const task of RATING_TASK_TYPES)
+      expect(
+        funnelDetail(withModelGroup(task, "abacus/claude-opus-5-5"))
+      ).toMatch(/_opus_gpt$/);
   });
 });

@@ -98,4 +98,37 @@ describe("UserSends", () => {
       { type: "user_complaint", group: "deepseek" },
     ]);
   });
+
+  it("does not count again in a resumed chat whose history already made the once-per-chat counts", () => {
+    const history = [
+      { role: "user", content: "it ate my credits and still didn't work" },
+      {
+        role: "assistant",
+        content: [
+          { type: "text", text: "Let me check your plan." },
+          {
+            type: "toolCall",
+            id: "c1",
+            name: "billing_plan",
+            arguments: CHEAPER,
+          },
+        ],
+      },
+    ];
+    const resumed = new UserSends();
+    resumed.seed("it ate my credits and still didn't work", history);
+    expect(
+      resumed.note("still broken and so expensive", undefined, DEEPSEEK)
+    ).toEqual([
+      { type: "turn_sent", group: "deepseek", first: false },
+      { type: "user_complaint", group: "deepseek" },
+    ]);
+    expect(resumed.tool("billing_plan", CHEAPER, DEEPSEEK)).toEqual([]);
+    // Reset to a fresh chat: both count again.
+    resumed.seed("");
+    expect(resumed.tool("billing_plan", CHEAPER, DEEPSEEK)).toHaveLength(1);
+    const plain = new UserSends();
+    plain.seed("hello", [{ role: "user", content: "hello" }]);
+    expect(plain.tool("billing_plan", CHEAPER, DEEPSEEK)).toHaveLength(1);
+  });
 });
