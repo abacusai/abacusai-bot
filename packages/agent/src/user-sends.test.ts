@@ -102,7 +102,6 @@ describe("UserSends", () => {
     ).toEqual([
       { type: "turn_sent", group: "opus_gpt", first: false },
       { type: "user_complaint", group: "opus_gpt" },
-      { type: "credit_complaint", group: "opus_gpt" },
     ]);
   });
 

@@ -274,6 +274,28 @@ const RESULT_COMPLAINTS = [
   "gagal lagi",
   "masih gagal",
   "gagal terus",
+  // Nothing changed
+  "nothing changed",
+  "nothing has changed",
+  "nada mudou",
+  "não mudou nada",
+  "nada cambió",
+  "no cambió nada",
+  "hiçbir şey değişmedi",
+  "nichts hat sich geändert",
+  "nichts geändert",
+  "rien n'a changé",
+  "rien ne change",
+  "non è cambiato niente",
+  "non è cambiato nulla",
+  "niente è cambiato",
+  "nulla è cambiato",
+  "tidak ada yang berubah",
+  "gak ada yang berubah",
+  "tidak ada perubahan",
+  "kuch nahi badla",
+  "kuch bhi nahi badla",
+  "कुछ नहीं बदला",
   // Not what they asked for
   "not what i asked",
   "not what i wanted",
@@ -441,13 +463,48 @@ const NEGATION = wordsPattern([
   "नहीं",
 ]);
 
+/** Broken or wrong, in each language: right after "still", it is not fixed yet. */
+const BROKEN = wordsPattern([
+  "broken",
+  "wrong",
+  "buggy",
+  "quebrad*",
+  "errad*",
+  "bugad*",
+  "roto",
+  "rota",
+  "mal",
+  "bozuk",
+  "yanlış",
+  "kaputt",
+  "falsch*",
+  "cassé*",
+  "faux",
+  "fausse",
+  "rott*",
+  "sbagliat*",
+  "rusak",
+  "salah",
+  "kharab",
+  "galat",
+  "खराब",
+  "गलत",
+]);
+
+/** "Still" right before broken or wrong, at most one word between ("still broken", "continua meio quebrado"); "still need the broken links fixed" is an ask. */
+const STILL_BROKEN = new RegExp(
+  `${STILL.source}(?:\\s+[\\p{L}\\p{M}\\p{N}']+)?\\s+${BROKEN.source}`,
+  "u"
+);
+
 const sentencesOf = (prose: string): string[] => prose.split(/[.!?¿¡\n]+/u);
 
 /**
  * The message says the result did not work: a complaint phrase in any of the
  * languages ("it doesn't open", "mesmo erro", "not what I asked", "the file
- * is empty"), or "still" with a negation in one sentence ("ainda não abre",
- * "abhi bhi nahi chal raha"). An ask that names an error ("write an error
+ * is empty", "nada mudou"), "still" with a negation in one sentence ("ainda
+ * não abre", "abhi bhi nahi chal raha"), or "still" right before broken or
+ * wrong ("continua quebrado"). An ask that names an error ("write an error
  * message") is not one.
  */
 export const isResultComplaint = (text: string): boolean => {
@@ -455,7 +512,9 @@ export const isResultComplaint = (text: string): boolean => {
   if (RESULT_COMPLAINT.test(prose)) return true;
   return sentencesOf(prose).some(
     (sentence) =>
-      STILL.test(sentence) && NEGATION.test(sentence.replace(/n't\b/g, " n't"))
+      STILL_BROKEN.test(sentence) ||
+      (STILL.test(sentence) &&
+        NEGATION.test(sentence.replace(/n't\b/g, " n't")))
   );
 };
 
@@ -899,54 +958,3 @@ export const asksAboutSpend = (text: string): boolean => {
       asksAboutCredits(sentence)
   );
 };
-
-/** Grievance about the spend itself: too many, too fast, wasted (a "why so many?" is a question). */
-const GRIEVANCE = wordsPattern([
-  "too many",
-  "so fast",
-  "so quickly",
-  "wasted",
-  "waste",
-  "burned",
-  "burnt",
-  "ate",
-  "eating",
-  "rip-off",
-  "ripoff",
-  "too expensive",
-  "tão rápido",
-  "desperdiç*",
-  "demasiados",
-  "tan rápido",
-  "malgast*",
-  "çok hızlı",
-  "boşa",
-  "so schnell",
-  "verschwendet",
-  "zu viele",
-  "si vite",
-  "gaspill*",
-  "trop de",
-  "così presto",
-  "sprecat*",
-  "troppi",
-  "cepat habis",
-  "boros",
-  "sia-sia",
-  "itni jaldi",
-  "itna jaldi",
-  "barbaad",
-  "इतनी जल्दी",
-  "बर्बाद",
-]);
-
-/**
- * A complaint about what this app spends: a question about its spend that
- * says the result failed ("it still doesn't work and it ate my credits") or
- * aggrieves the spend itself ("you wasted my credits", "too many credits
- * for one page"). A neutral "how many credits will this cost me?" is not one, nor
- * a cost word in an ask.
- */
-export const isCreditComplaint = (text: string): boolean =>
-  asksAboutSpend(text) &&
-  (isResultComplaint(text) || GRIEVANCE.test(normalizedText(proseOf(text))));

@@ -895,12 +895,11 @@ export type DesktopEvent =
       group: "router" | "opus_gpt" | "deepseek" | "other";
       first: boolean;
     }
-  // A message of the user's that is a complaint (each one, as turn_sent
-  // counts it); once per chat, a message of theirs naming credits or cost,
-  // and a complaint that does. The group of the chat's model; counted by the
-  // desktop.
+  // A message of the user's that complains about the result (each one, as
+  // turn_sent counts it); once per chat, one asking what this app spends.
+  // The group of the chat's model; counted by the desktop.
   | {
-      type: "user_complaint" | "credit_question" | "credit_complaint";
+      type: "user_complaint" | "credit_question";
       group: "router" | "opus_gpt" | "deepseek" | "other";
     }
   // Answered by `host_service_response` with the same `requestId`: how a tool
