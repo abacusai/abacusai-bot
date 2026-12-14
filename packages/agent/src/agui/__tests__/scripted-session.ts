@@ -251,6 +251,8 @@ export class ScriptedSession {
 
   setMode(): void {}
 
+  noteUserSend(): void {}
+
   async setModel(): Promise<void> {}
 
   async refreshProviders(): Promise<void> {}

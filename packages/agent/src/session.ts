@@ -273,6 +273,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "./user-language.js";
+import { UserSends } from "./user-sends.js";
 import { isAppTurnForPerson, ownWords } from "./user-text.js";
 import { webHostPrompt } from "./web-host-prompt.js";
 import { desktopXSearchAvailable, searchAvailable } from "./web/search.js";
@@ -1434,6 +1435,7 @@ export class AbacusBotSession {
     );
     // A resumed chat: its earlier turns tell whose words the replies follow.
     this.userWords.seed(this.session.messages, (text) => ownWords(text));
+    this.userSends.seed(this.userWords.window);
     // The language model loads off the turn's path; a turn before it has is judged by script.
     void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
@@ -2993,6 +2995,18 @@ export class AbacusBotSession {
     await this.session?.waitForIdle();
   }
 
+  private readonly userSends = new UserSends();
+
+  /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
+  noteUserSend(text: string, userText?: UserTextTags): void {
+    const sent = this.userSends.note(
+      text,
+      userText,
+      this.currentModelReference()
+    );
+    if (sent != null) this.options.emit(sent);
+  }
+
   /**
    * Mid-turn input. pi keeps its own steering queue; the text is remembered
    * here so its arrival (a user message_start) can be reported to the desktop.
@@ -3499,6 +3513,7 @@ export class AbacusBotSession {
       this.session = created.session;
       this.pi = this.loadedPi;
       this.userWords.clear();
+      this.userSends.seed("");
       userSaid.clear();
       this.wordsLanguage.clear();
       endTurnOnClosedReply(this.session.agent);
