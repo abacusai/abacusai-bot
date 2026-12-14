@@ -1308,8 +1308,7 @@ export class AgentManagerService {
       }
       if (
         desktopEvent.type === "user_complaint" ||
-        desktopEvent.type === "credit_question" ||
-        desktopEvent.type === "credit_complaint"
+        desktopEvent.type === "credit_question"
       ) {
         reportFunnelStep(desktopEvent.type, funnelDetail(desktopEvent.group));
         return;

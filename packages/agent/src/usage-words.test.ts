@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  asksAboutSpend,
-  isCreditComplaint,
-  isResultComplaint,
-} from "./usage-words.js";
+import { asksAboutSpend, isResultComplaint } from "./usage-words.js";
 
 /** [message, a complaint about the result, a question about this app's spend] */
 const ROWS: [string, boolean, boolean][] = [
@@ -100,6 +96,20 @@ const ROWS: [string, boolean, boolean][] = [
   ["wahi error aa raha hai", true, false],
   ["login kaam nahi kar raha", true, false],
   ["अभी भी काम नहीं कर रहा", true, false],
+  // Still broken, nothing changed.
+  ["continua quebrado", true, false],
+  ["nada mudou", true, false],
+  ["sigue roto", true, false],
+  ["no cambió nada después del cambio", true, false],
+  ["hala bozuk", true, false],
+  ["immer noch kaputt", true, false],
+  ["toujours cassé", true, false],
+  ["rien n'a changé", true, false],
+  ["ancora rotto", true, false],
+  ["masih rusak setelah diubah", true, false],
+  ["abhi bhi kharab hai", true, false],
+  ["कुछ नहीं बदला", true, false],
+  ["still need the broken links fixed on my blog", false, false],
   // Asks that name an error, empty or blank.
   ["write an error message for a wrong password", false, false],
   ["add an empty state to the cart page", false, false],
@@ -176,29 +186,5 @@ describe("usage words, over realistic messages in eight languages", () => {
     report("spend", result);
     expect(result.precision).toBeGreaterThanOrEqual(0.95);
     expect(result.recall).toBeGreaterThanOrEqual(0.85);
-  });
-
-  it("counts a complaint about this app's spend, not a cost word beside a 'not' in an ask", () => {
-    expect(
-      isCreditComplaint("it still doesn't work and it ate my credits")
-    ).toBe(true);
-    expect(isCreditComplaint("you wasted my credits, this is not right")).toBe(
-      true
-    );
-    expect(
-      isCreditComplaint(
-        "Make a one-line pricing note for a cake shop, and make the title not blue."
-      )
-    ).toBe(false);
-    expect(isCreditComplaint("why is this using so many credits")).toBe(false);
-    expect(isCreditComplaint("how many credits will this cost me?")).toBe(
-      false
-    );
-    expect(isCreditComplaint("you wasted my credits on a blank page")).toBe(
-      true
-    );
-    expect(isCreditComplaint("the pricing page still doesn't load")).toBe(
-      false
-    );
   });
 });

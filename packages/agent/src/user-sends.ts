@@ -2,35 +2,22 @@
  * The messages the user sends from a desktop chat, for usage counts: the
  * model's group and whether it is the chat's first; each message of theirs
  * that complains about the result (any group's quality signal); and, once
- * per chat, one that asks what this app spends, and a complaint naming
- * credits or cost. Read off their own words on any plan, whatever the model
+ * per chat, one that asks what this app spends. Read off their own words on any plan, whatever the model
  * does next (usage-words.ts). Never the text or an id.
  */
 import { modelGroup, type ModelGroup } from "./model-group.js";
 import type { UserTextTags } from "./protocol.js";
 import { type RecentOwnWords, roleOf, textOf } from "./reply-language.js";
-import {
-  asksAboutSpend,
-  isCreditComplaint,
-  isResultComplaint,
-} from "./usage-words.js";
+import { asksAboutSpend, isResultComplaint } from "./usage-words.js";
 import { isSenderChat } from "./user-language.js";
 import { ownWords } from "./user-text.js";
 
 export type UsageCount =
   | { type: "turn_sent"; group: ModelGroup; first: boolean }
   | {
-      type: "user_complaint" | "credit_question" | "credit_complaint";
+      type: "user_complaint" | "credit_question";
       group: ModelGroup;
     };
-
-type OncePerChat = "credit_question" | "credit_complaint";
-
-/** The once-per-chat counts a message of theirs makes. */
-const oncePerChat = (words: string): OncePerChat[] => [
-  ...(asksAboutSpend(words) ? (["credit_question"] as const) : []),
-  ...(isCreditComplaint(words) ? (["credit_complaint"] as const) : []),
-];
 
 /** The user is here: not a sender's chat, a routine or a run nobody is in. */
 const userPresent = (): boolean =>
@@ -52,19 +39,17 @@ const earlierOwnWords = (text: string): string =>
 export class UserSends {
   /** The user has written in this chat (its history, or a send since). */
   private spoke = false;
-  /** The once-per-chat counts made: in this run, or read off the chat's history. */
-  private readonly counted = new Set<OncePerChat>();
+  /** They asked what this app spends (credit_question): in this run, or in the chat's history. */
+  private asked = false;
 
   /**
    * A chat opened with the user's own words in its earlier messages (none
-   * for a new or reset one): whether they wrote in it, and which
-   * once-per-chat counts those messages already made.
+   * for a new or reset one): whether they wrote in it, and whether they
+   * already asked what it spends.
    */
   seed(earlierWords: readonly string[]): void {
     this.spoke = earlierWords.some((words) => words.trim() !== "");
-    this.counted.clear();
-    for (const words of earlierWords)
-      for (const type of oncePerChat(words)) this.counted.add(type);
+    this.asked = earlierWords.some(asksAboutSpend);
   }
 
   /**
@@ -85,17 +70,14 @@ export class UserSends {
     // Spoken words ("no", "wait", "stop") are how a voice turn takes the
     // floor, not a verdict on the result: a voice turn counts as a message only.
     const spoken = userText?.voice === true;
-    const once = oncePerChat(words).filter(
-      (type) =>
-        !this.counted.has(type) && !(spoken && type === "credit_complaint")
-    );
-    for (const type of once) this.counted.add(type);
+    const asks = !this.asked && asksAboutSpend(words);
+    if (asks) this.asked = true;
     return [
       { type: "turn_sent", group, first },
       ...(!spoken && isResultComplaint(words)
         ? [{ type: "user_complaint" as const, group }]
         : []),
-      ...once.map((type) => ({ type, group })),
+      ...(asks ? [{ type: "credit_question" as const, group }] : []),
     ];
   }
 }

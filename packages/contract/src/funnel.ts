@@ -108,10 +108,9 @@ export const FUNNEL_STEPS = [
   "turn_sent",
   // Once per chat, on any plan (usage-words.ts): a message of the user's
   // asking what this app spends ("why so many credits", "how much does this
-  // cost me"; asksAboutSpend), and a complaint naming credits or cost
-  // (isCreditComplaint). Detail: the group of the chat's model. Never the text.
+  // cost me", "credits ran out"; asksAboutSpend). Detail: the group of the
+  // chat's model. Never the text.
   "credit_question",
-  "credit_complaint",
   // Each message turn_sent counts that complains about the result ("still
   // doesn't work", "mesmo erro"; isResultComplaint, never a bare "not"), on
   // any model, top ones too. Detail: the group of the chat's model.
