@@ -496,12 +496,15 @@ export class ThreadSession {
       .join("");
     if (this.hostStore.state.outbox.length > 0)
       return { kind: "rejected", reason: "busy" };
+    // Retry is a click, not voice mode's turn: its reply is not spoken back.
+    const { voice: _voice, ...tags } = (last.metadata?.abacus?.userText ??
+      {}) as UserTextTags;
     return submitAdmission(
       this.#admission,
       text,
       forwardedProps,
       last.id,
-      last.metadata?.abacus?.userText as UserTextTags | undefined
+      Object.keys(tags).length > 0 ? tags : undefined
     ).result;
   }
 

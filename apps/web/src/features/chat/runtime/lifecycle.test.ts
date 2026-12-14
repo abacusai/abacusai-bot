@@ -377,3 +377,30 @@ it("retries the last visible user with its full prompt and display tags", async 
     session.retire();
   }
 });
+
+it("a retry is not a voice turn: the voice tag of the message it retries is dropped", async () => {
+  const userText = { voice: true as const };
+  const events = golden("plain-text").map((chunk) =>
+    chunk.event.type === "TEXT_MESSAGE_START" &&
+    (chunk.event as { role?: string }).role === "user"
+      ? {
+          ...chunk,
+          event: { ...chunk.event, metadata: { abacus: { userText } } },
+        }
+      : chunk
+  );
+  const relay = new FakeRelay({ events });
+  const session = new ThreadSession({ ai: relay.ai, threadId: relay.threadId });
+  try {
+    await session.load();
+    await session.retry();
+    const sent = relay.stats.send[0]?.messages[0] as {
+      id: string;
+      metadata?: { abacus?: { userText?: { voice?: true } } };
+    };
+    expect(sent.id).toBe("u-1");
+    expect(sent.metadata?.abacus?.userText?.voice).toBeUndefined();
+  } finally {
+    session.retire();
+  }
+});
