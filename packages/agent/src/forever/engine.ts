@@ -2742,12 +2742,6 @@ export class ForeverEngine {
             status: AgentStatus.ExecutingTool,
           });
           this.emitAgentEvent({ type: "tool_execution_start", tool });
-          for (const count of this.userSends.tool(
-            event.toolName,
-            event.args,
-            this.currentModelReference()
-          ))
-            this.options.emit(count);
         }
 
         return;

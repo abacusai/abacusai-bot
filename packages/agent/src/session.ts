@@ -3674,12 +3674,6 @@ export class AbacusBotSession {
 
         this.toolInputs.set(event.toolCallId, tool.input);
         this.heartbeat.started(event.toolCallId, tool);
-        for (const count of this.userSends.tool(
-          event.toolName,
-          event.args,
-          this.currentModelReference()
-        ))
-          this.options.emit(count);
 
         // A tool call is as much proof the provider answered as a token is.
         this.settleRoutingLine();

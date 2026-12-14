@@ -105,10 +105,10 @@ export const FUNNEL_STEPS = [
   // queued message counts when queued, with the model of that moment.
   // Never the text, the model or an id.
   "turn_sent",
-  // Once per chat: the user asked about credits or something cheaper (the
-  // model called billing_plan with ask "cheaper", the free plan's line; never
-  // the card itself), and a complaint of theirs that names credits or cost
-  // (isCreditComplaint). Detail: the group of the chat's model. Never the text.
+  // Once per chat, on any plan: a message of the user's that names credits,
+  // cost, price or spending (namesCredits, outside pasted code), and a
+  // complaint that does (isCreditComplaint). Detail: the group of the chat's
+  // model. Never the text.
   "credit_question",
   "credit_complaint",
   // Each message turn_sent counts that is a complaint (isComplaint: a
