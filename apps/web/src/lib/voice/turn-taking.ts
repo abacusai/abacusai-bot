@@ -18,6 +18,9 @@
  *   restart it). While the count is up, its frames are kept out of the leak's
  *   level, so the user talking never raises the bar they must clear; if it
  *   falls back to none, they were the leak after all and are learned.
+ * - A turn waiting out its extension when the reply plays again is over (the
+ *   reply goes on only when nothing was heard): from then on the same rule
+ *   holds, and only a barge-in starts a turn.
  */
 export const FRAME_SAMPLES = 512;
 export const FRAME_MS = 32;
@@ -85,6 +88,10 @@ export class TurnTaking {
     playing = false
   ): TurnEvent[] {
     const o = this.options;
+    // A turn waiting out its extension while the reply plays: the reply went
+    // on because nothing was heard (a cough), so that turn is over, and the
+    // reply's own voice must not continue it.
+    if (playing && this.#phase === "extended") this.#reset();
     // The reply's sound never overrides a turn already in progress: the
     // user's words are followed to their pause as usual.
     if (playing && this.#phase === "waiting") {

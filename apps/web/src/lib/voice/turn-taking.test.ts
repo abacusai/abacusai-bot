@@ -83,6 +83,20 @@ describe("TurnTaking", () => {
     ]);
   });
 
+  it("a cough that let the reply go on: the reply's own voice, while it waits, is never the user's turn", () => {
+    const t = new TurnTaking();
+    feed(t, 0.9, 300);
+    const pause = feedEvents(t, 0.05, DEFAULT_TURN_TAKING.hangoverMs);
+    // Nothing written down: the reply goes on, and the turn waits its extension.
+    t.settle((pause[0] as { id: number }).id, false);
+    expect(t.phase).toBe("extended");
+    // The reply plays; the VAD hears its leak as speech.
+    expect(feed(t, 0.99, 3000, true)).toEqual([]);
+    // It ends: nothing of it is a pause to write down, nor a turn.
+    expect(feed(t, 0.05, 2000)).toEqual([]);
+    expect(t.phase).toBe("waiting");
+  });
+
   it("a short blip is not a turn", () => {
     const t = new TurnTaking();
     expect(feed(t, 0.9, 64)).toEqual([]);
