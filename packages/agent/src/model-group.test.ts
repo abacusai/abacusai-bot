@@ -12,6 +12,7 @@ describe("modelGroup", () => {
     ["abacus/gpt-5.6-terra", "opus_gpt"],
     ["openai/gpt-oss-120b", "opus_gpt"],
     ["abacus/deepseek-ai/DeepSeek-V4.1-Flash-1017", "deepseek"],
+    ["abacus/gpt-6.3-astra", "other"],
     ["abacus/claude-sonnet-5-5", "other"],
     ["abacus/kimi-k3", "other"],
     ["", "other"],

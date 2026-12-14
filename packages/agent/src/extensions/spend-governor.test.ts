@@ -1153,6 +1153,8 @@ describe("the summary before a send, every time", () => {
     expect(cap("claude-opus-5-5", false)).toBe(160_000);
     expect(cap("deepseek-ai/DeepSeek-V4-Flash-0731")).toBe(160_000);
     expect(cap("claude-sonnet-5-5")).toBe(160_000);
+    // GPT's Astra tier costs about twice Opus: the usual ceiling.
+    expect(cap("abacus/gpt-6.3-astra")).toBe(160_000);
     // A small window and a stated limit still bound it.
     expect(cap("gpt-oss-120b", true, { window: 131_072 })).toBe(104_857);
     expect(cap("claude-opus-5-5", true, { learned: 300_000 })).toBe(300_000);
