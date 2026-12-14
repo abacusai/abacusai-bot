@@ -130,4 +130,18 @@ describe("UserSends", () => {
       { type: "credit_question", group: "deepseek" },
     ]);
   });
+
+  it("counts a voice turn as a message, never as a complaint", () => {
+    const sends = new UserSends();
+    expect(
+      sends.note(
+        "no wait, it still doesn't work and it ate my credits",
+        { voice: true },
+        DEEPSEEK
+      )
+    ).toEqual([
+      { type: "turn_sent", group: "deepseek", first: true },
+      { type: "credit_question", group: "deepseek" },
+    ]);
+  });
 });

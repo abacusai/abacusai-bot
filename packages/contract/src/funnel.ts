@@ -100,8 +100,9 @@ export const FUNNEL_STEPS = [
   // or other, e.g. auto_router. Never the model.
   "chat_summarized",
   // A message the user sent in a desktop chat (normal or a bot's; not a
-  // retry or the app's own turn); detail: the model's group, then first (the
-  // chat's first message) or next (turnSentDetail), e.g. opus_gpt_first. A
+  // retry or the app's own turn); detail: first (the chat's first message) or
+  // next, then the model's group last as everywhere (turnSentDetail), e.g.
+  // first_opus_gpt. A
   // queued message counts when queued, with the model of that moment.
   // Never the text, the model or an id.
   "turn_sent",
@@ -451,11 +452,11 @@ export const funnelId = (id: string): string =>
 export const withModelGroup = (detail: string, model: string | null): string =>
   model == null ? detail : `${detail}_${modelGroup(model)}`;
 
-/** turn_sent's detail: the model's group, then first (the chat's first message) or next. */
+/** turn_sent's detail: first (the chat's first message) or next, then the model's group. */
 export const turnSentDetail = (event: {
   group: string;
   first: boolean;
-}): string => funnelDetail(`${event.group}_${event.first ? "first" : "next"}`);
+}): string => funnelDetail(`${event.first ? "first" : "next"}_${event.group}`);
 
 /** chat_summarized's detail: who, then the model's group when the agent says it. */
 export const chatSummarizedDetail = (event: {
