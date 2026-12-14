@@ -148,13 +148,16 @@ export function lookAtPage(): PageLook {
 /**
  * In the page: presses each visible control once and says which did
  * nothing a person could see: no change to the page, no scroll, no address,
- * dialog, print, copy, download, submit or validation message. Links to
- * another page are not pressed (they navigate). A page drawn on a large
+ * dialog, print, copy, submit or validation message. Links to another page
+ * and downloads are not pressed. A control that changed nothing may still
+ * be fine (Clear on an empty form): `withoutListeners` keeps only those
+ * nothing listens to. A page drawn on a large
  * canvas answers on the canvas, which this cannot see: none are judged.
  */
 export function pressControls(max: number): Promise<{
   pressed: number;
-  dead: string[];
+  /** Changed nothing when pressed, marked data-page-check-quiet="<id>". */
+  quiet: Array<{ id: number; label: string }>;
 }> {
   const canvas = Array.from(document.querySelectorAll("canvas")).some((c) => {
     const r = c.getBoundingClientRect();
@@ -203,17 +206,6 @@ export function pressControls(max: number): Promise<{
       },
       true
     );
-  document.addEventListener(
-    "click",
-    (event) => {
-      const a = (event.target as Element | null)?.closest?.("a[download]");
-      if (a != null) {
-        note();
-        event.preventDefault();
-      }
-    },
-    true
-  );
   const observer = new MutationObserver((records) => {
     effects += records.length;
   });
@@ -223,14 +215,13 @@ export function pressControls(max: number): Promise<{
     attributes: true,
     characterData: true,
   });
+  // A link to another page or a download does its work by leaving or saving.
   const pageLink = (el: Element): boolean => {
     if (el.tagName !== "A") return false;
     const href = (el.getAttribute("href") ?? "").trim();
     return (
-      href !== "" &&
-      href !== "#" &&
-      !/^javascript:/i.test(href) &&
-      el.getAttribute("download") == null
+      el.getAttribute("download") != null ||
+      (href !== "" && href !== "#" && !/^javascript:/i.test(href))
     );
   };
   const controls = Array.from(
@@ -257,7 +248,7 @@ export function pressControls(max: number): Promise<{
       .replace(/\s+/g, " ")
       .slice(0, 30);
   return (async () => {
-    const dead: string[] = [];
+    const quiet: Element[] = [];
     let pressed = 0;
     for (const el of controls.slice(0, max)) {
       if (!el.isConnected) continue;
@@ -272,10 +263,16 @@ export function pressControls(max: number): Promise<{
         scrollX !== before.x ||
         scrollY !== before.y ||
         href() !== before.href;
-      if (!did && !canvas) dead.push(label(el));
+      if (!did && !canvas) quiet.push(el);
     }
     observer.disconnect();
-    return { pressed, dead: dead.slice(0, 4) };
+    return {
+      pressed,
+      quiet: quiet.slice(0, 6).map((el, id) => {
+        el.setAttribute("data-page-check-quiet", String(id));
+        return { id, label: label(el) };
+      }),
+    };
   })();
 }
 
@@ -320,4 +317,63 @@ export const lookProblems = (look: PageLook, at: string): PageProblem[] => {
       text: "The page has no styles at all, so it shows in the browser's plain default look. Give it its design back.",
     });
   return out;
+};
+
+/** Events a press is heard by. */
+const PRESS_EVENTS = new Set([
+  "click",
+  "mousedown",
+  "mouseup",
+  "pointerdown",
+  "pointerup",
+  "touchstart",
+  "touchend",
+  "keydown",
+]);
+
+/**
+ * Of the quiet controls, the ones no press listener is attached to, on the
+ * control or anything above it up to the window (event delegation counts):
+ * only those may truly do nothing. `send` is a DevTools protocol command
+ * sender for the page (Electron's debugger, or a test browser's).
+ */
+export const withoutListeners = async (
+  send: (method: string, params?: Record<string, unknown>) => Promise<unknown>,
+  quiet: ReadonlyArray<{ id: number; label: string }>
+): Promise<string[]> => {
+  const dead: string[] = [];
+  type Remote = { result?: { objectId?: string } };
+  try {
+    for (const control of quiet) {
+      const chain = (await send("Runtime.evaluate", {
+        expression: `(() => { const el = document.querySelector('[data-page-check-quiet="${control.id}"]'); if (el == null) return null; const up = []; for (let p = el; p != null; p = p.parentElement) up.push(p); up.push(document, window); return up; })()`,
+        objectGroup: "page-check",
+      })) as Remote;
+      const id = chain.result?.objectId;
+      if (id == null) continue;
+      const props = (await send("Runtime.getProperties", {
+        objectId: id,
+        ownProperties: true,
+      })) as {
+        result?: Array<{ name: string; value?: { objectId?: string } }>;
+      };
+      let heard = false;
+      for (const prop of props.result ?? []) {
+        if (!/^\d+$/.test(prop.name) || prop.value?.objectId == null) continue;
+        const found = (await send("DOMDebugger.getEventListeners", {
+          objectId: prop.value.objectId,
+        })) as { listeners?: Array<{ type: string }> };
+        if ((found.listeners ?? []).some((l) => PRESS_EVENTS.has(l.type))) {
+          heard = true;
+          break;
+        }
+      }
+      if (!heard) dead.push(control.label);
+    }
+  } finally {
+    await send("Runtime.releaseObjectGroup", {
+      objectGroup: "page-check",
+    }).catch(() => undefined);
+  }
+  return dead.slice(0, 4);
 };

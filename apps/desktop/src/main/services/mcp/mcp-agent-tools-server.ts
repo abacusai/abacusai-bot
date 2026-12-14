@@ -2709,7 +2709,7 @@ export class McpAgentToolsServer extends McpHttpServer {
           "",
           `Looked at as a phone (390 px) and a desktop (1280 px) show it, ${item.label} has problems a person would hit:`,
           ...fresh.map((p) => `- ${p.text}`),
-          "Fix them, then present it again before you tell the user it is done.",
+          "Fix only these, in place (do not rebuild the page), then present it again before you tell the user it is done.",
         ];
       });
     }

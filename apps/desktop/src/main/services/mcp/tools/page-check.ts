@@ -5,6 +5,7 @@ import {
   lookAtPage,
   lookProblems,
   pressControls,
+  withoutListeners,
   type PageLook,
   type PageProblem,
 } from "./page-look";
@@ -142,8 +143,23 @@ export const checkPageLook = async (
     const loadErrors = errors.length;
     const pressed = (await contents.executeJavaScript(
       `(${pressControls.toString()})(${MAX_CONTROLS})`
-    )) as { pressed: number; dead: string[] };
+    )) as { pressed: number; quiet: Array<{ id: number; label: string }> };
     await sleep(300);
+    let dead: string[] = [];
+    if (pressed.quiet.length > 0) {
+      const debug = contents.debugger;
+      try {
+        debug.attach("1.3");
+        dead = await withoutListeners(
+          (method, params) => debug.sendCommand(method, params),
+          pressed.quiet
+        );
+      } catch {
+        // No way to ask what listens: say nothing rather than guess.
+      } finally {
+        if (debug.isAttached()) debug.detach();
+      }
+    }
     if (loadErrors > 0)
       problems.push({
         kind: "script",
@@ -154,10 +170,10 @@ export const checkPageLook = async (
         kind: "press-error",
         text: `Pressing its controls makes the page's script fail: ${errors.slice(loadErrors).join(" | ")}`,
       });
-    if (pressed.dead.length > 0)
+    if (dead.length > 0)
       problems.push({
         kind: "dead",
-        text: `Pressing ${pressed.dead.map((d) => `"${d}"`).join(", ")} may do nothing: the page did not change, scroll or open anything. Wire it up, or remove it if it is not needed.`,
+        text: `Pressing ${dead.map((d) => `"${d}"`).join(", ")} may do nothing: nothing listens to it, and the page did not change, scroll or open anything. Wire it up, or remove it if it is not needed.`,
       });
     finished = true;
   };
