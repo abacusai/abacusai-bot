@@ -893,6 +893,13 @@ export type DesktopEvent =
       group: "router" | "opus_gpt" | "deepseek" | "other";
       first: boolean;
     }
+  // Once per chat: the user asked about credits or something cheaper (the
+  // model called billing_plan for it), or complained naming credits or cost.
+  // The group of the chat's model; counted by the desktop.
+  | {
+      type: "credit_question" | "credit_complaint";
+      group: "router" | "opus_gpt" | "deepseek" | "other";
+    }
   // Answered by `host_service_response` with the same `requestId`: how a tool
   // reaches Chromium without living in the desktop process behind an MCP hop.
   | {

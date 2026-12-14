@@ -2999,12 +2999,12 @@ export class AbacusBotSession {
 
   /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
   noteUserSend(text: string, userText?: UserTextTags): void {
-    const sent = this.userSends.note(
+    for (const count of this.userSends.note(
       text,
       userText,
       this.currentModelReference()
-    );
-    if (sent != null) this.options.emit(sent);
+    ))
+      this.options.emit(count);
   }
 
   /**
@@ -3674,6 +3674,12 @@ export class AbacusBotSession {
 
         this.toolInputs.set(event.toolCallId, tool.input);
         this.heartbeat.started(event.toolCallId, tool);
+        for (const count of this.userSends.tool(
+          event.toolName,
+          event.args,
+          this.currentModelReference()
+        ))
+          this.options.emit(count);
 
         // A tool call is as much proof the provider answered as a token is.
         this.settleRoutingLine();

@@ -102,6 +102,12 @@ export const FUNNEL_STEPS = [
   // queued message counts when queued, with the model of that moment.
   // Never the text, the model or an id.
   "turn_sent",
+  // Once per chat: the user asked about credits or something cheaper (the
+  // model called billing_plan with ask "cheaper", the free plan's line; never
+  // the card itself), and a complaint of theirs that names credits or cost
+  // (isCreditComplaint). Detail: the group of the chat's model. Never the text.
+  "credit_question",
+  "credit_complaint",
   // The cost line under a top model's costly reply (router-after-upgrade.tsx),
   // once per chat; detail: opus_gpt or other (the model's group). Then the
   // switch to the plan's router taken, or Stay.
