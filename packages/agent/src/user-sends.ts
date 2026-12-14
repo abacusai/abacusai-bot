@@ -82,11 +82,17 @@ export class UserSends {
     const group = modelGroup(model);
     const first = !this.spoke;
     this.spoke = true;
-    const once = oncePerChat(words).filter((type) => !this.counted.has(type));
+    // Spoken words ("no", "wait", "stop") are how a voice turn takes the
+    // floor, not a verdict on the result: a voice turn counts as a message only.
+    const spoken = userText?.voice === true;
+    const once = oncePerChat(words).filter(
+      (type) =>
+        !this.counted.has(type) && !(spoken && type === "credit_complaint")
+    );
     for (const type of once) this.counted.add(type);
     return [
       { type: "turn_sent", group, first },
-      ...(isResultComplaint(words)
+      ...(!spoken && isResultComplaint(words)
         ? [{ type: "user_complaint" as const, group }]
         : []),
       ...once.map((type) => ({ type, group })),
