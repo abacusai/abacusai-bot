@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { asksAboutSpend, isResultComplaint } from "./usage-words.js";
+import {
+  asksAboutSpend,
+  isCreditComplaint,
+  isResultComplaint,
+} from "./usage-words.js";
 
 /** [message, a complaint about the result, a question about this app's spend] */
 const ROWS: [string, boolean, boolean][] = [
@@ -110,5 +114,23 @@ describe("usage words, over realistic messages in eight languages", () => {
     const result = score(asksAboutSpend, (row) => row[2]);
     expect(result.wrong).toEqual([]);
     expect(result.precision).toBe(1);
+  });
+
+  it("counts a complaint about this app's spend, not a cost word beside a 'not' in an ask", () => {
+    expect(
+      isCreditComplaint("it still doesn't work and it ate my credits")
+    ).toBe(true);
+    expect(isCreditComplaint("you wasted my credits, this is not right")).toBe(
+      true
+    );
+    expect(
+      isCreditComplaint(
+        "Make a one-line pricing note for a cake shop, and make the title not blue."
+      )
+    ).toBe(false);
+    expect(isCreditComplaint("why is this using so many credits")).toBe(false);
+    expect(isCreditComplaint("the pricing page still doesn't load")).toBe(
+      false
+    );
   });
 });
