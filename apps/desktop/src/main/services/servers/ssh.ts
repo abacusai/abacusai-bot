@@ -20,6 +20,7 @@ export type ServerErrorKind =
   | "puttyKey"
   | "hostKey"
   | "notSsh"
+  | "closed"
   | "other";
 
 export class ServerError extends Error {
@@ -56,9 +57,11 @@ export interface ServerAddress {
 export const fingerprintOf = (key: Buffer): string =>
   `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
 
-const friendly = (
+export const friendly = (
   error: Error & { code?: string; level?: string },
-  name: string
+  name: string,
+  /** The port connected to, where known: tells "not SSH" from "closed". */
+  port?: number
 ): ServerError => {
   if (error instanceof ServerError) return error;
   if (error.level === "client-authentication")
@@ -86,12 +89,19 @@ const friendly = (
         "unreachable"
       );
   }
-  // Something answered on that port, but not SSH (a website, a panel).
+  // Closed before SSH's greeting: on SSH's own port the server is refusing
+  // this computer or busy (a firewall, fail2ban, MaxStartups); on another
+  // port, most likely something else answers there (a website, a panel).
   if (/connection lost before handshake/i.test(error.message))
-    return new ServerError(
-      `Something answered at ${name}'s address on that port, but it is not SSH.`,
-      "notSsh"
-    );
+    return port === 22
+      ? new ServerError(
+          `${name} closed the connection before SSH started: it may be blocking this computer, or be busy.`,
+          "closed"
+        )
+      : new ServerError(
+          `Something answered at ${name}'s address on that port, but it is not SSH.`,
+          "notSsh"
+        );
   if (/timed out/i.test(error.message))
     return new ServerError(`${name} did not answer in time.`, "timeout");
   if (/passphrase|encrypted|bad decrypt/i.test(error.message))
@@ -212,7 +222,9 @@ export class ServerConnection {
     let seen: string | null = null;
     return new Promise<string>((resolve, reject) => {
       client.on("error", (error) =>
-        seen != null ? resolve(seen) : reject(friendly(error, name))
+        seen != null
+          ? resolve(seen)
+          : reject(friendly(error, name, address.port))
       );
       client.on("close", () =>
         seen != null
@@ -230,7 +242,7 @@ export class ServerConnection {
           },
         });
       } catch (error) {
-        reject(friendly(error as Error, name));
+        reject(friendly(error as Error, name, address.port));
       }
     }).finally(() => client.end());
   }
@@ -270,7 +282,10 @@ export class ServerConnection {
         if (prompts.length === 0) return finish([]);
         if (answered || !auth.password) return finish(prompts.map(() => ""));
         answered = true;
-        finish(prompts.map((p) => (p.echo ? "" : auth.password!)));
+        // Only the first hidden prompt is the password; a second one (a
+        // verification code) gets nothing.
+        const first = prompts.findIndex((p) => !p.echo);
+        finish(prompts.map((_p, i) => (i === first ? auth.password! : "")));
       }
     );
     return new Promise((resolve, reject) => {
@@ -286,13 +301,13 @@ export class ServerConnection {
                   "reinstalled, the user can remove it in Settings and add it again.",
                 "hostKey"
               )
-            : friendly(error, name)
+            : friendly(error, name, address.port)
         )
       );
       try {
         client.connect(config);
       } catch (error) {
-        reject(friendly(error as Error, name));
+        reject(friendly(error as Error, name, address.port));
       }
     });
   }

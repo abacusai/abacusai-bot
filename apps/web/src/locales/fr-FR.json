@@ -6095,6 +6095,7 @@
       "notFound": "Aucun serveur n’a été trouvé à cette adresse. Vérifiez l’orthographe et saisissez seulement l’adresse, par exemple 203.0.113.5 ou example.com.",
       "refused": "Le serveur a refusé la connexion. SSH ne tourne peut-être pas sur ce port, ou un pare-feu le bloque.",
       "notSsh": "Quelque chose a répondu sur le port {{port}}, mais ce n’est pas SSH. SSH utilise en général le port 22 ; le panneau de votre hébergeur indique le bon.",
+      "closed": "Le serveur a fermé la connexion avant le démarrage de SSH. Il bloque peut-être cet ordinateur (un pare-feu, ou trop de connexions échouées), ou il est occupé. Réessayez dans quelques minutes.",
       "unreachable": "Le serveur est injoignable sur le réseau. Vérifiez l’adresse et votre connexion internet. Une adresse comme 192.168.x.x ne fonctionne que sur le même réseau.",
       "timeout": "Le serveur n’a pas répondu à temps. Vérifiez l’adresse, que le serveur est allumé et que son pare-feu (ou le groupe de sécurité de votre hébergeur) autorise SSH sur le port {{port}}. Une adresse comme 192.168.x.x ne fonctionne que sur le même réseau.",
       "passphrase": "Cette clé demande une phrase secrète, ou la phrase secrète est incorrecte.",

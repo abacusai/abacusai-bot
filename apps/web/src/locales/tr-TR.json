@@ -6095,6 +6095,7 @@
       "notFound": "Bu adreste sunucu bulunamadı. Yazımı kontrol edin ve yalnızca adresi girin, örneğin 203.0.113.5 veya example.com.",
       "refused": "Sunucu bağlantıyı reddetti. Bu portta SSH çalışmıyor olabilir ya da bir güvenlik duvarı engelliyor olabilir.",
       "notSsh": "{{port}} numaralı portta bir şey yanıt verdi ama bu SSH değil. SSH genellikle 22 numaralı portu kullanır; doğru portu barındırma panelinizde görebilirsiniz.",
+      "closed": "Sunucu, SSH başlamadan bağlantıyı kapattı. Bu bilgisayarı engelliyor (bir güvenlik duvarı ya da çok fazla başarısız giriş) ya da meşgul olabilir. Birkaç dakika sonra yeniden deneyin.",
       "unreachable": "Sunucuya ağ üzerinden ulaşılamadı. Adresi ve internet bağlantınızı kontrol edin. 192.168.x.x gibi bir adres yalnızca aynı ağda çalışır.",
       "timeout": "Sunucu zamanında yanıt vermedi. Adresi, sunucunun açık olduğunu ve güvenlik duvarının (ya da sağlayıcınızın güvenlik grubunun) {{port}} numaralı portta SSH’ye izin verdiğini kontrol edin. 192.168.x.x gibi bir adres yalnızca aynı ağda çalışır.",
       "passphrase": "Bu anahtar bir parola istiyor ya da parola yanlış.",

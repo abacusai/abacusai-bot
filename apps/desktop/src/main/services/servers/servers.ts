@@ -205,6 +205,9 @@ export class RemoteServers {
     };
     if (!auth.key && !auth.password)
       return { kind: "missing", message: "Enter a password or a private key." };
+    // A port typed in the address ("host:99999") is checked here, not dropped.
+    if (!(Number.isInteger(port) && port >= 1 && port <= 65535))
+      return { kind: "port", message: "The port is a number from 1 to 65535." };
     try {
       if (trust == null) {
         checkedAuth(auth, name);

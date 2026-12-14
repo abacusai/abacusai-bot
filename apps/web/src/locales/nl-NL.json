@@ -6095,6 +6095,7 @@
       "notFound": "Er is geen server op dit adres gevonden. Controleer de spelling en vul alleen het adres in, bijvoorbeeld 203.0.113.5 of example.com.",
       "refused": "De server weigerde de verbinding. Misschien draait SSH niet op deze poort, of blokkeert een firewall die.",
       "notSsh": "Er antwoordde iets op poort {{port}}, maar dat is geen SSH. SSH gebruikt meestal poort 22; het paneel van je hostingprovider toont de juiste.",
+      "closed": "De server sloot de verbinding voordat SSH begon. Misschien blokkeert hij deze computer (een firewall, of te veel mislukte aanmeldingen) of is hij druk. Probeer het over een paar minuten opnieuw.",
       "unreachable": "De server was niet bereikbaar via het netwerk. Controleer het adres en je internetverbinding. Een adres als 192.168.x.x werkt alleen op hetzelfde netwerk.",
       "timeout": "De server antwoordde niet op tijd. Controleer het adres, of de server aanstaat en of de firewall (of de security group van je provider) SSH op poort {{port}} toestaat. Een adres als 192.168.x.x werkt alleen op hetzelfde netwerk.",
       "passphrase": "Deze sleutel heeft een wachtwoordzin nodig, of de wachtwoordzin klopt niet.",

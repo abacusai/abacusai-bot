@@ -6095,6 +6095,7 @@
       "notFound": "No se encontró ningún servidor con esta dirección. Revisa cómo está escrita y escribe solo la dirección, por ejemplo 203.0.113.5 o example.com.",
       "refused": "El servidor rechazó la conexión. Puede que SSH no esté funcionando en este puerto o que un firewall lo bloquee.",
       "notSsh": "Algo respondió en el puerto {{port}}, pero no es SSH. SSH suele usar el puerto 22; el panel de tu hosting muestra el correcto.",
+      "closed": "El servidor cerró la conexión antes de que empezara SSH. Puede que esté bloqueando esta computadora (un firewall o demasiados inicios de sesión fallidos) o que esté ocupado. Inténtalo de nuevo en unos minutos.",
       "unreachable": "No se pudo llegar al servidor por la red. Revisa la dirección y tu conexión a internet. Una dirección como 192.168.x.x solo funciona en la misma red.",
       "timeout": "El servidor no respondió a tiempo. Revisa la dirección, que el servidor esté encendido y que su firewall (o el grupo de seguridad de tu proveedor) permita SSH en el puerto {{port}}. Una dirección como 192.168.x.x solo funciona en la misma red.",
       "passphrase": "Esta clave necesita una frase de contraseña, o la frase es incorrecta.",

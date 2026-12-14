@@ -6095,6 +6095,7 @@
       "notFound": "Tidak ada server yang ditemukan di alamat ini. Periksa ejaannya, dan masukkan alamatnya saja, misalnya 203.0.113.5 atau example.com.",
       "refused": "Server menolak koneksi. Mungkin SSH tidak berjalan di port ini, atau firewall memblokirnya.",
       "notSsh": "Ada yang menjawab di port {{port}}, tetapi itu bukan SSH. SSH biasanya memakai port 22; panel hosting Anda menunjukkan port yang benar.",
+      "closed": "Server menutup koneksi sebelum SSH dimulai. Mungkin server memblokir komputer ini (firewall, atau terlalu banyak percobaan masuk yang gagal) atau sedang sibuk. Coba lagi dalam beberapa menit.",
       "unreachable": "Server tidak dapat dijangkau lewat jaringan. Periksa alamatnya dan koneksi internet Anda. Alamat seperti 192.168.x.x hanya berfungsi di jaringan yang sama.",
       "timeout": "Server tidak menjawab tepat waktu. Periksa alamatnya, bahwa server menyala, dan bahwa firewall-nya (atau security group penyedia Anda) mengizinkan SSH di port {{port}}. Alamat seperti 192.168.x.x hanya berfungsi di jaringan yang sama.",
       "passphrase": "Kunci ini memerlukan frasa sandi, atau frasa sandinya salah.",
