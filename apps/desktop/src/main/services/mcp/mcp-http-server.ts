@@ -84,7 +84,8 @@ export abstract class McpHttpServer {
   protected abstract executeTool(
     name: string,
     args: Record<string, unknown>,
-    callerSession?: string
+    callerSession?: string,
+    signal?: AbortSignal
   ): Promise<McpToolResult>;
 
   /**
@@ -196,11 +197,12 @@ export abstract class McpHttpServer {
       sdk.ListToolsRequestSchema,
       () => ({ tools: this.listTools(callerSession) }) as ListToolsResult
     );
-    server.setRequestHandler(sdk.CallToolRequestSchema, (request) =>
+    server.setRequestHandler(sdk.CallToolRequestSchema, (request, extra) =>
       this.executeTool(
         request.params.name,
         request.params.arguments ?? {},
-        callerSession
+        callerSession,
+        extra.signal
       )
     );
     return server;

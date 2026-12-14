@@ -326,7 +326,7 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
       },
       required: ["items"],
     }),
-    run: (host, args, callerSession) =>
-      host.presentDeliverable(args, callerSession),
+    run: (host, args, callerSession, signal) =>
+      host.presentDeliverable(args, callerSession, signal),
   },
 ];

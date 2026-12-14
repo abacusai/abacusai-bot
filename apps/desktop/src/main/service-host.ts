@@ -2242,8 +2242,10 @@ export class ServiceHost {
         : ((await this.browserRuntime?.checkServedPage(url, signal)) ?? null),
     // Every page the chat made is looked at as a person meets it before it
     // is called done (this app's own hidden window; not on a hosted computer).
-    checkPageLook: async (file, url) =>
-      this.platform === "electron" ? await checkPageLook(file, url) : null,
+    checkPageLook: async (file, url, signal) =>
+      this.platform === "electron"
+        ? await checkPageLook(file, url, signal)
+        : null,
     chatStartedAt: (sessionId) => {
       const at = Date.parse(
         this.agentSessionManagerService.get(sessionId)?.createdAt ?? ""

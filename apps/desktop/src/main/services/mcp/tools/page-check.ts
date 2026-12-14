@@ -25,9 +25,22 @@ const WIDTHS = [
 const LOAD_MS = 6_000;
 export const PAGE_LOOK_BUDGET_MS = 20_000;
 const MAX_CONTROLS = 12;
-/** Libraries and fonts a page may load; anything else remote is refused. */
-const LIBRARIES =
-  /^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|cdn\.tailwindcss\.com|code\.jquery\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
+/**
+ * Findings a missing answer from the network could cause: a library or API
+ * the page reads that did not arrive leaves its script failing and its
+ * buttons unwired. They are not evidence the page is broken when any of its
+ * requests was refused here or failed.
+ */
+const NEEDS_NETWORK = new Set([
+  "script",
+  "press-error",
+  "dead",
+  "sheet",
+  "unstyled",
+]);
+/** A script error that is a request failing, not the page's own code. */
+const NETWORK_ERROR =
+  /Failed to fetch|NetworkError|Load failed|blocked by CORS|Fetch API cannot load|URL scheme "?file"? is not supported|net::ERR_(?!FILE_NOT_FOUND)/i;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -46,20 +59,38 @@ const servedByUs = (url: string): boolean => {
 };
 
 /**
- * In-memory sessions, sealed: the page's own files and the common
- * libraries only, no permissions, no downloads. One per check running at
- * once; kept for reuse, since Electron never frees a session.
+ * In-memory sessions, sealed: the page's own files, and the web read the way
+ * the preview reads it (https GET), nothing that could change anything
+ * elsewhere (no other method, no local servers but the chat's own), no
+ * permissions, no downloads. Each records the requests it refused or that
+ * failed, for the check running in it. One per check running at once; kept
+ * for reuse, since Electron never frees a session.
  */
 const freeSessions: Session[] = [];
+const unanswered = new WeakMap<Session, string[]>();
 let sessionsMade = 0;
 const sealedSession = (): Session => {
   const ses = session.fromPartition(`page-look-${++sessionsMade}`);
+  const note = (url: string) => {
+    const list = unanswered.get(ses);
+    if (list != null && list.length < 20) list.push(url.slice(0, 120));
+  };
   ses.webRequest.onBeforeRequest((details, callback) => {
     const allowed =
       /^(file|data|blob|devtools):/.test(details.url) ||
       servedByUs(details.url) ||
-      LIBRARIES.test(details.url);
+      (details.url.startsWith("https:") && /^(GET|HEAD)$/.test(details.method));
+    if (!allowed) note(details.url);
     callback({ cancel: !allowed });
+  });
+  // Offline, a name that does not resolve, a refused connection: no answer
+  // either. The page's own missing file is its own fault and still counts.
+  ses.webRequest.onErrorOccurred((details) => {
+    if (
+      !/^(file|data|blob|devtools):/.test(details.url) &&
+      !servedByUs(details.url)
+    )
+      note(details.url);
   });
   ses.setPermissionRequestHandler((_wc, _permission, callback) =>
     callback(false)
@@ -87,6 +118,8 @@ export const checkPageLook = async (
   const started = Date.now();
   const problems: PageProblem[] = [];
   const ses = freeSessions.pop() ?? sealedSession();
+  const failed: string[] = [];
+  unanswered.set(ses, failed);
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
@@ -109,12 +142,12 @@ export const checkPageLook = async (
   contents.on("will-redirect", (event) => event.preventDefault());
   const errors: string[] = [];
   contents.on("console-message", (event) => {
-    if (
-      event.level === "error" &&
-      event.message.startsWith("Uncaught") &&
-      errors.length < 6
-    )
-      errors.push(event.message.split("\n")[0]!.slice(0, 160));
+    if (event.level !== "error") return;
+    const line = event.message.split("\n")[0]!.slice(0, 160);
+    // A request the page made that got no answer (a file page's fetch, CORS).
+    if (NETWORK_ERROR.test(line)) failed.push(line);
+    else if (line.startsWith("Uncaught") && errors.length < 6)
+      errors.push(line);
   });
   let finished = false;
   const look = async () => {
@@ -178,8 +211,10 @@ export const checkPageLook = async (
     finished = true;
   };
   try {
+    if (signal?.aborted) return null;
     await Promise.race([
-      look(),
+      // Past the budget or a Stop the window is gone under it: its end is moot.
+      look().catch(() => undefined),
       sleep(PAGE_LOOK_BUDGET_MS),
       new Promise<void>((resolve) =>
         signal?.addEventListener("abort", () => resolve(), { once: true })
@@ -189,6 +224,7 @@ export const checkPageLook = async (
     // A page that cannot be opened here is still the model's to present.
   } finally {
     if (!win.isDestroyed()) win.destroy();
+    unanswered.delete(ses);
     void ses
       .clearStorageData()
       .catch(() => undefined)
@@ -199,8 +235,20 @@ export const checkPageLook = async (
     console.info(`[page-check] ${ms}ms: not finished`);
     return null;
   }
+  // No finding without evidence the page itself is at fault.
+  const kept =
+    failed.length > 0
+      ? problems.filter((p) => !NEEDS_NETWORK.has(p.kind))
+      : problems;
   console.info(
-    `[page-check] ${ms}ms: ${problems.map((p) => p.kind).join(",") || "nothing"} found`
+    `[page-check] ${ms}ms: ${kept.map((p) => p.kind).join(",") || "nothing"} found${
+      kept.length < problems.length
+        ? ` (not said, ${failed.length} request(s) unanswered: ${problems
+            .filter((p) => !kept.includes(p))
+            .map((p) => p.kind)
+            .join(",")})`
+        : ""
+    }`
   );
-  return { problems, ms };
+  return { problems: kept, ms };
 };
