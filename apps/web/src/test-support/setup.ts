@@ -73,6 +73,10 @@ if (typeof window !== "undefined") {
   if (window.HTMLElement.prototype.scrollIntoView == null) {
     window.HTMLElement.prototype.scrollIntoView = () => {};
   }
+  // jsdom lays nothing out: a selection's Range has no box.
+  if (window.Range.prototype.getBoundingClientRect == null) {
+    window.Range.prototype.getBoundingClientRect = () => new DOMRect();
+  }
   window.scrollTo = () => undefined;
   // index-next.html has one; axe checks it.
   document.title = "AbacusAI Bot";
