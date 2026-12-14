@@ -548,76 +548,11 @@ export const asksAboutSpend = (text: string): boolean => {
   return prose.split(/[.!?¿¡\n]+/u).some(asksAboutCredits);
 };
 
-/** Credits, cost, price, spending or paying, in the languages the complaint words cover. */
-const COST_WORDS = [
-  "spend*",
-  "spent",
-  "gasta*",
-  "gaste*",
-  "gasto*",
-  "gastou",
-  "harca*",
-  "dépens*",
-  "spesa",
-  "spese",
-  "ausgeben",
-  "verbrauch*",
-  "boros",
-  "credit*",
-  "crédit*",
-  "kredi*",
-  "kredit*",
-  "cost*",
-  "custo*",
-  "coût*",
-  "kosten",
-  "biaya",
-  "price*",
-  "pricing",
-  "preço*",
-  "precio*",
-  "preis*",
-  "prix",
-  "prezzo",
-  "fiyat*",
-  "harga",
-  "expensive",
-  "pricey",
-  "caro",
-  "teuer",
-  "cher",
-  "chère",
-  "pahalı",
-  "mahal",
-  "money",
-  "dinheiro",
-  "dinero",
-  "geld",
-  "argent",
-  "soldi",
-  "uang",
-  "pay",
-  "paid",
-  "paying",
-  "charged",
-  "pagar",
-  "pago",
-  "cobr*",
-  "ödeme*",
-  "zahlen",
-  "payer",
-  "pagare",
-  "bayar*",
-];
-
-const COST = wordsPattern(COST_WORDS);
-
 /**
- * A complaint that names credits or cost ("it ate my credits and still
- * didn't work"): the success pitch's complaint words with a cost word, in
- * their own prose.
+ * A complaint about what this app spends ("it ate my credits and still
+ * didn't work", "you wasted my credits, this is wrong"): a question about
+ * its spend that is also a complaint. A cost word in an ask ("a pricing note,
+ * title not blue") is neither.
  */
-export const isCreditComplaint = (text: string): boolean => {
-  const prose = proseOf(text);
-  return isComplaint(prose) && COST.test(normalizedText(prose));
-};
+export const isCreditComplaint = (text: string): boolean =>
+  asksAboutSpend(text) && isComplaint(proseOf(text));
