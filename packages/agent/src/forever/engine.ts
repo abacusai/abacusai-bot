@@ -164,6 +164,7 @@ import {
   type SessionActionResult,
   type ToolRequest,
   type TurnOutcome,
+  type UserTextTags,
 } from "../protocol.js";
 import {
   createModelRuntime,
@@ -239,6 +240,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "../user-language.js";
+import { UserSends } from "../user-sends.js";
 import { isAppTurnForPerson, ownWords } from "../user-text.js";
 import webTools from "../web/tools.js";
 import { botComponentExtensions, botComponentTools } from "./components.js";
@@ -439,6 +441,17 @@ export class ForeverEngine {
   private languageRepairsThisTurn = 0;
   /** The words of whoever writes here (the user, or a sender) over recent turns. */
   private readonly userWords = new RecentOwnWords();
+  private readonly userSends = new UserSends();
+
+  /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
+  noteUserSend(text: string, userText?: UserTextTags): void {
+    const sent = this.userSends.note(
+      text,
+      userText,
+      this.currentModelReference()
+    );
+    if (sent != null) this.options.emit(sent);
+  }
   /** The run a romanized candidate came from, until its check is done. */
   private languageCheckRun: {
     messages: readonly unknown[];
@@ -858,6 +871,7 @@ export class ForeverEngine {
     this.applyReactionRule();
     // A resumed chat: its earlier turns tell whose words the replies follow.
     this.userWords.seed(this.session.messages, (text) => ownWords(text));
+    this.userSends.seed(this.userWords.window);
     // The language model loads off the turn's path; a turn before it has is judged by script.
     void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);

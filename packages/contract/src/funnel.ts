@@ -96,6 +96,17 @@ export const FUNNEL_STEPS = [
   // not fit, or the agent's own threshold), then router, opus_gpt, deepseek
   // or other, e.g. auto_router. Never the model.
   "chat_summarized",
+  // A message the user sent in a desktop chat (normal or a bot's; not a
+  // retry or the app's own turn); detail: the model's group, then first (the
+  // chat's first message) or next (turnSentDetail), e.g. opus_gpt_first.
+  // Never the text, the model or an id.
+  "turn_sent",
+  // The cost line under a top model's costly reply (router-after-upgrade.tsx),
+  // once per chat; detail: opus_gpt or other (the model's group). Then the
+  // switch to the plan's router taken, or Stay.
+  "cost_note_shown",
+  "cost_note_switched",
+  "cost_note_stayed",
   // A model picked in a chat's picker, and Settings' model for new chats
   // changed; detail: the model's provider (abacus, openrouter, ...), never the model.
   "chat_model_picked",
@@ -413,6 +424,12 @@ export const featureIntroAccountStep = (
 /** A template or connector id as a detail: "abacus-gmailuser" is gmailuser, "personal-admin" personal_admin. */
 export const funnelId = (id: string): string =>
   id.replace(/^abacus-/, "").replace(/-/g, "_");
+
+/** turn_sent's detail: the model's group, then first (the chat's first message) or next. */
+export const turnSentDetail = (event: {
+  group: string;
+  first: boolean;
+}): string => funnelDetail(`${event.group}_${event.first ? "first" : "next"}`);
 
 /** chat_summarized's detail: who, then the model's group when the agent says it. */
 export const chatSummarizedDetail = (event: {
