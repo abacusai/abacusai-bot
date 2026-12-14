@@ -6133,11 +6133,18 @@ export class ServiceHost {
       []) as TranscriptSegment[];
   }
 
-  /** A funnel detail, then the group of the model `sessionId`'s agent runs on (withModelGroup). */
+  /**
+   * A funnel detail, then the group of the chat's model (withModelGroup): the
+   * one its agent runs on, else, with no agent running, the one it is set to
+   * (its own, the app's default, the plan's router), so a step keeps one form.
+   */
   chatFunnelDetail(sessionId: string, detail: string): string {
     return withModelGroup(
       detail,
-      this.agentManagerService.getSessionModel(sessionId)
+      this.agentManagerService.getSessionModel(sessionId) ??
+        this.agentSessionManagerService.get(sessionId)?.model ??
+        readSettings().defaultModel ??
+        OPENLLM_ID
     );
   }
 

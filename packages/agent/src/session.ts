@@ -273,7 +273,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "./user-language.js";
-import { UserSends } from "./user-sends.js";
+import { seedChat, UserSends } from "./user-sends.js";
 import { isAppTurnForPerson, ownWords } from "./user-text.js";
 import { webHostPrompt } from "./web-host-prompt.js";
 import { desktopXSearchAvailable, searchAvailable } from "./web/search.js";
@@ -1434,8 +1434,7 @@ export class AbacusBotSession {
       new Set(this.session.getAllTools().map((tool) => tool.name))
     );
     // A resumed chat: its earlier turns tell whose words the replies follow.
-    this.userWords.seed(this.session.messages, (text) => ownWords(text));
-    this.userSends.seed(this.userWords.window, this.session.messages);
+    seedChat(this.session.messages, this.userWords, this.userSends);
     // The language model loads off the turn's path; a turn before it has is judged by script.
     void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
@@ -3512,8 +3511,7 @@ export class AbacusBotSession {
 
       this.session = created.session;
       this.pi = this.loadedPi;
-      this.userWords.clear();
-      this.userSends.seed("");
+      seedChat([], this.userWords, this.userSends);
       userSaid.clear();
       this.wordsLanguage.clear();
       endTurnOnClosedReply(this.session.agent);

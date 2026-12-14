@@ -246,14 +246,15 @@ export class AguiHost {
 
   /**
    * A message the user sent from the chat, counted once per id (turn_sent). A
-   * resend is their earlier message sent again by the app: not a new one.
+   * resend (a retry of a message a run already had, sent again by the app)
+   * and a regenerate (the newest message answered again) are not new ones.
    */
   private countSend(
     text: string,
     message: { id?: string; userText?: UserTextTags } | undefined,
     intent: unknown
   ): void {
-    if (intent === "resend") return;
+    if (intent === "resend" || intent === "regenerate") return;
     if (message?.id != null) {
       if (this.countedIds.has(message.id)) return;
       this.countedIds.add(message.id);

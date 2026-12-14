@@ -12,7 +12,7 @@
  * in memory: a restart can bring the line back under that same reply, never
  * under a later one.
  */
-import { isLargeContextModel } from "@abacus-ai/agent/spend-policy";
+import { modelGroup } from "@abacus-ai/agent/model-group";
 import { planTopModelIds } from "@abacus-ai/contract/billing-plan";
 import {
   cheaperModelOffer,
@@ -167,11 +167,7 @@ export const RouterAfterUpgradeRow = ({
     });
     // The cost line, counted once per chat with the model's group.
     if (costly != null && before == null)
-      costNote(
-        transport,
-        "cost_note_shown",
-        isLargeContextModel(currentId ?? "") ? "opus_gpt" : "other"
-      );
+      costNote(transport, "cost_note_shown", modelGroup(currentId ?? ""));
   }, [session.threadId, showing, costly, currentId, transport]);
   useTailCardClaim(session.threadId, showing);
   if (offer == null || showing == null) return null;

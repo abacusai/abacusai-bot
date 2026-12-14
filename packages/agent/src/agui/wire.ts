@@ -84,8 +84,8 @@ export type RunInput = Omit<AguiRunAgentInput, "forwardedProps"> & {
      * "regenerate": an explicit request to answer the newest user message
      * again. "continue": pick up the reply Google cut off on that message
      * (the cut-off card's Continue and Switch), rather than ask it again.
-     * "resend": the user's earlier message sent again by the app (a retry
-     * in a new chat): answered as a send, not counted as a new message.
+     * "resend": the user's earlier message sent again by the app (a retry,
+     * here or in a new chat): answered as a send, not counted as a new message.
      */
     intent?: "send" | "regenerate" | "continue" | "resend";
   };

@@ -455,7 +455,9 @@ export class ThreadSession {
 
   /**
    * Retry after a failed or cancelled run (§3.7): a new run id with the last
-   * user message's id and text.
+   * user message's id and text. A run already had that message, so it goes as
+   * a resend (not a new message for the usage count), unless the caller says
+   * otherwise; an agent started since never saw its id.
    */
   async retry(
     forwardedProps?: Record<string, unknown>,
@@ -479,7 +481,7 @@ export class ThreadSession {
     return submitAdmission(
       this.#admission,
       text,
-      forwardedProps,
+      { intent: "resend", ...forwardedProps },
       last.id,
       last.metadata?.abacus?.userText as UserTextTags | undefined
     ).result;
