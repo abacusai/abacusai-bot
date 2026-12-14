@@ -15,6 +15,57 @@ export interface ServerSummary {
   hostKey: string | null;
 }
 
+/** ssh options that take a value: `-i key.pem` is skipped whole. */
+const SSH_VALUE_FLAGS = new Set("BbcDEeFIiJLlmOoPpQRSWw");
+
+/**
+ * The address as people paste it: `ssh root@host -p 2222`, `root@host`,
+ * `host:2222`, `ssh://…` or `https://host/path`, `[::1]:22`. Returns only the
+ * host, plus the user and port when the text named them. A bare IPv6 stays whole.
+ */
+export const splitServerAddress = (
+  text: string
+): { host: string; user?: string; port?: number } => {
+  let user: string | undefined;
+  let port: number | undefined;
+  let host = "";
+  const words = text.trim().split(/\s+/);
+  if (words[0] === "ssh") words.shift();
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    const flag = /^-([A-Za-z])(.*)$/.exec(word);
+    if (!flag) {
+      host ||= word;
+      continue;
+    }
+    if (!SSH_VALUE_FLAGS.has(flag[1]!)) continue;
+    const value = flag[2] || words[++i] || "";
+    if (flag[1] === "p" && /^\d+$/.test(value)) port = Number(value);
+    if (flag[1] === "l" && value) user = value;
+  }
+  host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/[/?#].*$/, "");
+  const at = host.lastIndexOf("@");
+  if (at >= 0) {
+    user = host.slice(0, at) || user;
+    host = host.slice(at + 1);
+  }
+  const bracketed = /^\[([^\]]+)\](?::(\d+))?$/.exec(host);
+  const hostPort = /^([^:]+):(\d+)$/.exec(host);
+  if (bracketed) {
+    host = bracketed[1]!;
+    if (bracketed[2]) port = Number(bracketed[2]);
+  } else if (hostPort) {
+    host = hostPort[1]!;
+    port = Number(hostPort[2]);
+  }
+  if (port != null && !(port >= 1 && port <= 65535)) port = undefined;
+  return {
+    host: host || text.trim(),
+    ...(user ? { user } : {}),
+    ...(port != null ? { port } : {}),
+  };
+};
+
 export const ServerFormSchema = v.object({
   name: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(60)),
   host: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(255)),
