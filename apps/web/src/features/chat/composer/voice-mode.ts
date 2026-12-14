@@ -16,17 +16,25 @@ import {
  * Taking the floor back, one rule for every case: when the user starts
  * talking, the reply's sound holds; at their pause, words take the floor and
  * nothing (a cough, a "mm") lets the reply go on.
- * - Words before the reply made a sound (a pause mid sentence, a second
- *   thought): the reply is cancelled and the new words join the same turn.
- * - Words over the sound: the reply is cancelled, and they are the next turn.
+ * - Words before the turn was sent (a pause mid sentence, a second thought)
+ *   join it: one turn.
+ * - Words after it was sent: its reply is cancelled, and they are the next
+ *   turn (what was sent is never sent again, so nothing it did is redone).
+ * Only words take the floor: noise written down as no words does not.
  * Stop takes the floor at once, and drops the turn's words.
  *
- * One conversation: a voice turn is sent only when no run is going (one
- * still going, a reply cut short or a typed message, is cancelled first), so
- * it starts at once and its reply is the run its send started. A question
- * card the reply asks is read out, and what the user says next answers it.
- * Words that could not be sent are never dropped silently: the bar says so,
- * and so does the voice.
+ * One conversation: a voice turn is sent only when no run is going. A reply
+ * of voice mode's own still going is cancelled first; a run the user typed
+ * is waited for, never cancelled. So the turn starts at once and its reply
+ * is the run its send started. A question card the reply asks is read out,
+ * and what the user says next answers it. Words that could not be sent, at
+ * once or later, are never dropped silently: the bar says so, and so does
+ * the voice.
+ *
+ * Leaving the chat (or the composer going away) ends voice mode and its
+ * sound, but a run it started goes on, as a typed one would; only End
+ * cancels it. If the in-app voice breaks, the bar says so once and replies
+ * go on in the system's voice, or in the chat only.
  *
  * Every stage is timed into the log ([voice]) for the plan's latency table.
  */
@@ -50,6 +58,7 @@ import { SentenceSplitter } from "#renderer/lib/voice/sentences";
 import {
   chooseVoice,
   createSpeaker,
+  systemEnglishVoice,
   type Speaker,
   type Synth,
 } from "#renderer/lib/voice/speak";
@@ -81,14 +90,29 @@ export type VoiceSent =
   | { kind: "answered" }
   | { kind: "not-sent" };
 
-/** Why voice mode stopped, or (not-sent) what went wrong on a turn. */
-export type VoiceModeError = VoiceError | "not-sent";
+/**
+ * Why voice mode stopped, or what went wrong on the way: a turn not sent, a
+ * model that could not be got ready, the in-app voice breaking.
+ */
+export type VoiceModeError =
+  | VoiceError
+  | "not-sent"
+  | "download-failed"
+  | "voice-lost";
 
 /** Each reason's line for the user. */
 export const VOICE_MODE_ERROR_KEYS = {
   ...VOICE_ERROR_KEYS,
   "not-sent": "chat.composer.voiceMode.notSent",
+  "download-failed": "chat.composer.voiceMode.downloadFailed",
+  "voice-lost": "chat.composer.voiceMode.voiceLost",
 } as const satisfies Record<VoiceModeError, string>;
+
+/** A model voice mode needs could not be loaded (its download, or the worker). */
+class ModelsNotReady extends Error {}
+
+/** Speech written down as no words at all (a dash, dots): noise, not the user talking. */
+const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
 
 /** Said when a turn could not be sent (the voice speaks English only). */
 const NOT_SENT_LINE = "Sorry, I couldn't send that.";
@@ -109,6 +133,8 @@ interface Turn {
   text: string;
   speechEnd: number;
   transcribed: number;
+  /** Its words went to the chat (the send was made): they are never sent again. */
+  sent: boolean;
   /** The user message and run this send made: its reply follows that message and ends with that run. */
   messageId: string | null;
   runId: string | null;
@@ -138,6 +164,12 @@ class VoiceLoop {
   /** The in-app voice, in a worker; null when the system's voice speaks. */
   #speaker: ModelWorker | null = null;
   #synth: Synth | null = null;
+  /** No voice at all (the in-app one broke, and the system has none): replies show in the chat only. */
+  #mute = false;
+  /** Runs voice mode's own turns started: only these does a new turn cancel. */
+  readonly #ownRuns = new Set<string>();
+  /** How it ended: End cancels the turn's run; leaving the chat does not. */
+  #cancelsRun = true;
   #unsubscribe: (() => void) | null = null;
   /** A line voice mode says on its own (a turn not sent). */
   #notice: Speaker | null = null;
@@ -210,10 +242,17 @@ class VoiceLoop {
         );
         this.#speaker = speaker;
         this.#synth = (text) => speaker.tts(text);
+        void speaker.failed.then((error) => this.#voiceLost(error));
       }
       this.#vad = await createVad();
       if (!this.alive) return;
-      await Promise.all([this.#listener.ready, this.#speaker?.ready]);
+      await Promise.all([this.#listener.ready, this.#speaker?.ready]).catch(
+        (error: unknown) => {
+          throw new ModelsNotReady("a voice model is not ready", {
+            cause: error,
+          });
+        }
+      );
       if (!this.alive) return;
       // The microphone opens only now: from the moment the system shows it
       // on, voice mode is listening (a first download takes a while, and
@@ -232,23 +271,53 @@ class VoiceLoop {
       if (!this.alive) return;
       console.warn("[voice] could not start", thrown);
       this.deps.error(
-        thrown instanceof MicrophoneError ? thrown.reason : "unsupported"
+        thrown instanceof MicrophoneError
+          ? thrown.reason
+          : thrown instanceof ModelsNotReady
+            ? "download-failed"
+            : "unsupported"
       );
       this.stop();
       return;
     }
-    const subscription = this.session.hostStore.subscribe(() =>
-      this.#watchReply()
-    );
-    this.#unsubscribe = () => subscription.unsubscribe();
+    this.#follow();
     this.#ready = true;
     this.#set("listening");
   }
 
-  /** Voice mode ends: the turn in flight, its sound and its run, end with it. */
-  stop(): void {
+  /**
+   * The reply's words come on the host store (messages, the outbox); its
+   * question cards and its run's end on the thread's store, which a reload
+   * replaces: both are followed.
+   */
+  #follow(): void {
+    let followed: ThreadSession["hostStore"]["state"]["store"] | null = null;
+    let thread: { unsubscribe(): void } | null = null;
+    const watch = () => {
+      const store = this.session.hostStore.state.store;
+      if (store !== followed) {
+        thread?.unsubscribe();
+        followed = store;
+        thread = store.subscribe(() => this.#watchReply());
+      }
+      this.#watchReply();
+    };
+    watch();
+    const host = this.session.hostStore.subscribe(watch);
+    this.#unsubscribe = () => {
+      host.unsubscribe();
+      thread?.unsubscribe();
+    };
+  }
+
+  /**
+   * Voice mode ends with its sound. `cancelRun` (End): the turn's run ends
+   * too; otherwise (the user left the chat) it goes on, as a typed one would.
+   */
+  stop(cancelRun = true): void {
     if (!this.alive) return;
     this.alive = false;
+    this.#cancelsRun = cancelRun;
     this.#downloads.abort();
     this.deps.progress(null);
     this.#mic?.stop();
@@ -257,7 +326,7 @@ class VoiceLoop {
     const turn = this.#turn;
     this.#turn = null;
     turn?.speaker.stop();
-    if (turn?.runId != null) this.#cancel(turn.runId);
+    if (cancelRun && turn?.runId != null) this.#cancel(turn.runId);
     this.#unsubscribe?.();
     this.#listener?.stop();
     this.#speaker?.stop();
@@ -265,12 +334,35 @@ class VoiceLoop {
     this.deps.state("off");
   }
 
-  /** Writing down failed (the worker is gone): voice mode ends and says why. */
+  /** Writing down failed (the worker is gone): voice mode ends and says why; a reply under way goes on. */
   #failed(error: unknown): void {
     console.warn("[voice] could not write down speech", error);
     if (!this.alive) return;
     this.deps.error("transcription-failed");
-    this.stop();
+    this.stop(false);
+  }
+
+  /**
+   * The in-app voice's worker broke: said once on the bar, and the rest is
+   * said in the system's voice, or shown in the chat only when it has none.
+   */
+  #voiceLost(error: Error): void {
+    if (!this.alive) return;
+    console.warn("[voice] the in-app voice stopped", error);
+    this.#speaker = null;
+    this.#synth = null;
+    this.#mute = systemEnglishVoice() == null;
+    if (this.#mute) {
+      this.#turn?.speaker.stop();
+      this.#notice?.stop();
+    }
+    this.deps.error("voice-lost");
+    if (this.#turn != null && this.#mute) this.#set("thinking");
+  }
+
+  /** A sentence to say, unless there is no voice to say it. */
+  #say(speaker: Speaker, sentence: string): void {
+    if (!this.#mute) speaker.say(sentence);
   }
 
   /** The Stop button: the reply stops, and its words are not kept. */
@@ -310,31 +402,39 @@ class VoiceLoop {
     this.#turn = null;
     turn.speaker.stop();
     if (turn.runId != null) this.#cancel(turn.runId);
-    if (turn.speaker.firstSoundAt() == null) {
+    if (!turn.sent) {
       this.#carry = [this.#carry, turn.text].filter(Boolean).join(" ");
-      this.#log("went on before the reply: one turn");
+      this.#log("went on before it was sent: one turn");
     } else this.#log("cut in");
     return turn;
   }
 
-  /** A stretch of speech written down. */
+  /** A stretch of speech written down; noise written down as no words is nothing. */
   async #listenIn(audio: Float32Array): Promise<string> {
     if (silent(audio) || this.#listener == null) return "";
-    return cleanTranscript(await this.#listener.asr(audio));
+    const heard = cleanTranscript(await this.#listener.asr(audio));
+    return hasWords(heard) ? heard : "";
   }
 
   /**
-   * Until no run is going: one still going is cancelled first. False when it
-   * has not ended after RUN_END_WAIT_MS. Ends early when the turn loses the floor.
+   * Until no run is going. One of voice mode's own is cancelled first, and
+   * false when it has not ended after RUN_END_WAIT_MS; one the user typed is
+   * waited for, never cancelled. Ends early when the turn loses the floor.
    */
   async #noRunGoing(turn: Turn): Promise<boolean> {
     const active = () => this.session.hostStore.state.store.state.runs.active;
-    const going = active();
-    if (going == null) return true;
-    this.#cancel(going.runId);
     const until = performance.now() + RUN_END_WAIT_MS;
-    while (active() != null && this.alive && this.#turn === turn) {
-      if (performance.now() > until) return false;
+    const cancelled = new Set<string>();
+    for (
+      let going = active();
+      going != null && this.alive && this.#turn === turn;
+      going = active()
+    ) {
+      if (this.#ownRuns.has(going.runId)) {
+        if (!cancelled.has(going.runId)) this.#cancel(going.runId);
+        cancelled.add(going.runId);
+        if (performance.now() > until) return false;
+      }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     return true;
@@ -350,7 +450,11 @@ class VoiceLoop {
     this.#log(`could not send: ${text}`);
     this.deps.error("not-sent");
     this.#notice?.stop();
-    const notice = createSpeaker(this.#synth, this.#output);
+    if (this.#mute) {
+      this.#frames = this.#frames.then(() => this.#listen());
+      return;
+    }
+    const notice = createSpeaker(() => this.#synth, this.#output);
     this.#notice = notice;
     notice.onIdle(() => {
       if (this.#notice === notice) this.#notice = null;
@@ -428,10 +532,12 @@ class VoiceLoop {
     this.#carry = "";
     if (!this.alive) return;
     // Nothing heard at all (a cough): a turn in flight goes on (#decide).
+    // Speech that started since is the user's, followed to its pause.
     if (text === "") {
-      this.#frames = this.#frames.then(() =>
-        this.#turn == null ? this.#listen() : this.#turns.reset()
-      );
+      this.#frames = this.#frames.then(() => {
+        if (this.#turn == null) this.#listen();
+        else if (this.#turns.phase === "waiting") this.#turns.reset();
+      });
       return;
     }
     // The user is already speaking again (they went on while this was being
@@ -460,11 +566,12 @@ class VoiceLoop {
       text,
       speechEnd,
       transcribed,
+      sent: false,
       messageId: null,
       runId: null,
       spokenUpTo: 0,
       splitter: new SentenceSplitter(),
-      speaker: createSpeaker(this.#synth, this.#output),
+      speaker: createSpeaker(() => this.#synth, this.#output),
       firstText: null,
       firstClause: null,
       asked: null,
@@ -482,6 +589,7 @@ class VoiceLoop {
     const free = await this.#noRunGoing(turn);
     if (!this.alive || this.#turn !== turn) return;
     this.#log(`heard: ${text}`);
+    turn.sent = free;
     const sent = free
       ? await this.deps
           .send()(text)
@@ -495,9 +603,11 @@ class VoiceLoop {
     }
     turn.messageId = sent.messageId;
     turn.runId = sent.runId;
-    // The floor was taken while it was being sent: its run goes too.
+    this.#ownRuns.add(sent.runId);
+    // The floor was taken while it was being sent, or End: its run goes too.
+    // Leaving the chat lets it go on.
     if (this.#turn !== turn) {
-      this.#cancel(sent.runId);
+      if (this.alive || this.#cancelsRun) this.#cancel(sent.runId);
       return;
     }
     this.#watchReply();
@@ -507,18 +617,30 @@ class VoiceLoop {
     const turn = this.#turn;
     if (turn == null || turn.ended) return;
     if (turn.messageId == null) return;
-    const { messages, store } = this.session.hostStore.state;
+    const { messages, store, outbox } = this.session.hostStore.state;
     const at = messages.findIndex((message) => message.id === turn.messageId);
-    if (at < 0) return;
+    if (at < 0) {
+      // Sent but not confirmed, then given up on: not sent after all.
+      if (
+        outbox.some(
+          (entry) => entry.id === turn.messageId && entry.state === "failed"
+        )
+      ) {
+        this.#turn = null;
+        turn.speaker.stop();
+        this.#notSent(turn.text);
+      }
+      return;
+    }
     const text = replyAfter(messages, at);
     if (text.length > turn.spokenUpTo) {
       turn.firstText ??= performance.now();
       for (const sentence of turn.splitter.push(text.slice(turn.spokenUpTo))) {
         turn.firstClause ??= performance.now();
-        turn.speaker.say(sentence);
+        this.#say(turn.speaker, sentence);
       }
       turn.spokenUpTo = text.length;
-      this.#set("speaking");
+      if (!this.#mute) this.#set("speaking");
     }
     // The run waits on a question card: what the reply said so far, then the question.
     const asking = pendingQuestion(store.state);
@@ -526,15 +648,16 @@ class VoiceLoop {
       turn.asked = asking.id;
       // A line break ends what was being said (a code fence stays unsaid).
       for (const sentence of turn.splitter.push("\n"))
-        turn.speaker.say(sentence);
-      turn.speaker.say(questionLine(cardQuestions(asking)));
-      this.#set("speaking");
+        this.#say(turn.speaker, sentence);
+      this.#say(turn.speaker, questionLine(cardQuestions(asking)));
+      if (!this.#mute) this.#set("speaking");
     }
     if (
       store.state.runs.outcomes.some((outcome) => outcome.runId === turn.runId)
     ) {
       turn.ended = true;
-      for (const sentence of turn.splitter.flush()) turn.speaker.say(sentence);
+      for (const sentence of turn.splitter.flush())
+        this.#say(turn.speaker, sentence);
       if (!turn.speaker.busy()) this.#finish(turn);
     }
   }
@@ -573,12 +696,13 @@ export const useVoiceMode = ({
     sendRef.current = send;
   });
 
-  const stop = () => {
-    loop.current?.stop();
+  const end = (cancelRun: boolean) => {
+    loop.current?.stop(cancelRun);
     loop.current = null;
   };
-  // Another chat, or the composer gone: voice mode ends.
-  useEffect(() => stop, [threadId]);
+  // Another chat, or the composer gone: voice mode ends, but a run it
+  // started goes on, as a typed one would.
+  useEffect(() => () => end(false), [threadId]);
 
   const start = () => {
     if (loop.current != null || transport == null) return;
@@ -604,7 +728,8 @@ export const useVoiceMode = ({
     /** First-time model downloads while it starts: how far, or null. */
     progress,
     start,
-    stop,
+    /** End: voice mode ends, and the turn's run with it. */
+    stop: () => end(true),
     /** The Stop button: the same as talking over the reply. */
     interrupt: () => loop.current?.cutIn(),
   };

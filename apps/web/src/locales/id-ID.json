@@ -3366,6 +3366,8 @@
         "speaking": "Berbicara — bicara untuk menyela",
         "interrupt": "Hentikan",
         "notSent": "Ucapan Anda tidak dapat dikirim. Coba lagi, atau ketikkan.",
+        "downloadFailed": "Obrolan suara tidak dapat disiapkan. Periksa koneksi Anda, lalu coba lagi.",
+        "voiceLost": "Suara aplikasi berhenti berfungsi. Balasan tetap muncul di obrolan.",
         "downloading": "Menyiapkan suara… {{percent}}%"
       }
     },

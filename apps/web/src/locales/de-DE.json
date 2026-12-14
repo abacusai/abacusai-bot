@@ -3366,6 +3366,8 @@
         "speaking": "Spreche – sprich, um zu unterbrechen",
         "interrupt": "Stopp",
         "notSent": "Das Gesagte konnte nicht gesendet werden. Versuche es erneut oder tippe es.",
+        "downloadFailed": "Der Sprachchat konnte nicht vorbereitet werden. Prüfe deine Verbindung und versuche es erneut.",
+        "voiceLost": "Die Stimme der App funktioniert nicht mehr. Antworten erscheinen weiterhin im Chat.",
         "downloading": "Sprache wird vorbereitet… {{percent}}%"
       }
     },

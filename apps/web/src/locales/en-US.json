@@ -3366,6 +3366,8 @@
         "speaking": "Speaking — talk to cut in",
         "interrupt": "Stop",
         "notSent": "Couldn't send what you said. Try again, or type it.",
+        "downloadFailed": "Couldn't get voice chat ready. Check your connection, then try again.",
+        "voiceLost": "The app's voice stopped working. Replies still show in the chat.",
         "downloading": "Getting voice ready… {{percent}}%"
       }
     },

@@ -23,6 +23,7 @@ vi.mock("#renderer/lib/voice/mic-frames", () => ({
 vi.mock("#renderer/lib/voice/model-client", () => ({
   startModelWorker: () => ({
     ready: mocked.ready,
+    failed: new Promise(() => {}),
     asr: vi.fn(),
     tts: vi.fn(),
     stop: vi.fn(),
@@ -43,8 +44,9 @@ vi.mock("#renderer/data/queries/notices", () => ({
   followNotices: () => new Promise(() => {}),
 }));
 
+const subscribable = { subscribe: () => ({ unsubscribe: () => {} }) };
 const session = {
-  hostStore: { subscribe: () => ({ unsubscribe: () => {} }) },
+  hostStore: { ...subscribable, state: { store: subscribable } },
 } as unknown as ThreadSession;
 const transport = {} as Transport;
 

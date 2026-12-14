@@ -3412,6 +3412,8 @@
         "speaking": "Mówię — zacznij mówić, aby przerwać",
         "interrupt": "Zatrzymaj",
         "notSent": "Nie udało się wysłać tego, co powiedziałeś. Spróbuj ponownie lub wpisz to.",
+        "downloadFailed": "Nie udało się przygotować czatu głosowego. Sprawdź połączenie i spróbuj ponownie.",
+        "voiceLost": "Głos aplikacji przestał działać. Odpowiedzi nadal pojawiają się na czacie.",
         "downloading": "Przygotowuję głos… {{percent}}%"
       }
     },

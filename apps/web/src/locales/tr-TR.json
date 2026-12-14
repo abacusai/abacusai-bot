@@ -3366,6 +3366,8 @@
         "speaking": "Konuşuyorum, araya girmek için konuşun",
         "interrupt": "Durdur",
         "notSent": "Söyledikleriniz gönderilemedi. Tekrar deneyin veya yazın.",
+        "downloadFailed": "Sesli sohbet hazırlanamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+        "voiceLost": "Uygulamanın sesi çalışmayı durdurdu. Yanıtlar sohbette görünmeye devam eder.",
         "downloading": "Ses hazırlanıyor… %{{percent}}"
       }
     },

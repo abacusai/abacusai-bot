@@ -3366,6 +3366,8 @@
         "speaking": "正在说话，开口即可打断",
         "interrupt": "停止",
         "notSent": "未能发送你说的话。请重试，或直接输入。",
+        "downloadFailed": "无法准备语音聊天。请检查网络连接，然后重试。",
+        "voiceLost": "应用的语音已停止工作。回复仍会显示在聊天中。",
         "downloading": "正在准备语音… {{percent}}%"
       }
     },

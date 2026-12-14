@@ -3366,6 +3366,8 @@
         "speaking": "Sto parlando: parla per interrompere",
         "interrupt": "Interrompi",
         "notSent": "Impossibile inviare ciò che hai detto. Riprova o scrivilo.",
+        "downloadFailed": "Impossibile preparare la chat vocale. Controlla la connessione e riprova.",
+        "voiceLost": "La voce dell'app ha smesso di funzionare. Le risposte restano visibili nella chat.",
         "downloading": "Preparazione della voce… {{percent}}%"
       }
     },

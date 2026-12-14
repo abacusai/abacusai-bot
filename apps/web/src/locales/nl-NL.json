@@ -3366,6 +3366,8 @@
         "speaking": "Aan het praten: praat om te onderbreken",
         "interrupt": "Stoppen",
         "notSent": "Wat je zei kon niet worden verzonden. Probeer het opnieuw of typ het.",
+        "downloadFailed": "Spraakchat kon niet worden voorbereid. Controleer je verbinding en probeer het opnieuw.",
+        "voiceLost": "De stem van de app werkt niet meer. Antwoorden blijven in de chat staan.",
         "downloading": "Spraak wordt voorbereid… {{percent}}%"
       }
     },

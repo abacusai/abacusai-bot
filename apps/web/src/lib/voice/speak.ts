@@ -19,7 +19,7 @@ export type Synth = (
   text: string
 ) => Promise<{ audio: Float32Array; rate: number }>;
 
-const systemEnglishVoice = (): SpeechSynthesisVoice | undefined =>
+export const systemEnglishVoice = (): SpeechSynthesisVoice | undefined =>
   typeof speechSynthesis === "undefined"
     ? undefined
     : speechSynthesis
@@ -75,8 +75,11 @@ interface Piece {
 }
 
 export const createSpeaker = (
-  /** The in-app voice; null says it with the system's. */
-  synth: Synth | null,
+  /**
+   * The in-app voice; null says it with the system's. Read for each piece, so
+   * a voice that breaks mid-reply hands the rest to the system's.
+   */
+  voice: () => Synth | null,
   /** Made on the click that started voice mode: a later one may stay muted. */
   context: AudioContext
 ): Speaker => {
@@ -147,7 +150,7 @@ export const createSpeaker = (
       prepare(current);
       if (queue[0] != null) prepare(queue[0]);
       try {
-        await (synth != null
+        await (current.sound != null
           ? playApp(current, mine)
           : playSystem(current.text, mine));
       } catch (error) {
@@ -162,6 +165,7 @@ export const createSpeaker = (
   };
 
   const prepare = (piece: Piece) => {
+    const synth = voice();
     if (synth == null || piece.sound != null) return;
     piece.sound = synth(piece.text);
     piece.sound.catch(() => undefined);

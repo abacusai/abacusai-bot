@@ -10,6 +10,8 @@ type Done = { text?: string; audio?: Float32Array; rate?: number };
 export interface ModelWorker {
   /** The model loaded. */
   readonly ready: Promise<void>;
+  /** Settles when the worker itself breaks (not when it is stopped). */
+  readonly failed: Promise<Error>;
   asr(samples: Float32Array): Promise<string>;
   tts(text: string): Promise<{ audio: Float32Array; rate: number }>;
   /** Ends the worker; whatever was waiting on it fails. */
@@ -27,6 +29,8 @@ export const startModelWorker = (
   });
   let next = 0;
   let broken: Error | null = null;
+  let crashed!: (error: Error) => void;
+  const failed = new Promise<Error>((resolve) => (crashed = resolve));
   const waiting = new Map<
     number,
     { resolve: (done: Done) => void; reject: (error: Error) => void }
@@ -63,7 +67,9 @@ export const startModelWorker = (
   };
   worker.onerror = (event) => {
     console.warn(`[voice] the ${label} worker failed`, event.message);
-    fail(new Error(`the ${label} worker failed`));
+    const error = new Error(`the ${label} worker failed`);
+    fail(error);
+    crashed(error);
   };
   const ask = (
     message: Record<string, unknown>,
@@ -80,6 +86,7 @@ export const startModelWorker = (
     });
   return {
     ready: ask({ type: "load", task, model }).then(() => undefined),
+    failed,
     asr: async (samples) => {
       const copy = samples.slice();
       const done = await ask({ type: "asr", samples: copy }, [copy.buffer]);
