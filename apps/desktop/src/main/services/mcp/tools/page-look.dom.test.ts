@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { pressControls } from "./page-look";
+import { pressControls, withoutListeners } from "./page-look";
 
 const box = Element.prototype.getBoundingClientRect;
 
@@ -45,7 +45,7 @@ describe("pressControls", () => {
     });
     const result = await pressControls(12);
     // A link to another page is not pressed; Save submits (or is refused).
-    expect(result.dead).toEqual(["Export", "Settings"]);
+    expect(result.quiet.map((q) => q.label)).toEqual(["Export", "Settings"]);
     expect(result.pressed).toBe(5);
   });
 
@@ -60,7 +60,7 @@ describe("pressControls", () => {
         right: 2000,
         bottom: 2000,
       }) as DOMRect;
-    expect((await pressControls(12)).dead).toEqual([]);
+    expect((await pressControls(12)).quiet).toEqual([]);
   });
 
   it("presses no more than it is told", async () => {
@@ -69,5 +69,41 @@ describe("pressControls", () => {
       (_, i) => `<button>b${i}</button>`
     ).join("");
     expect((await pressControls(12)).pressed).toBe(12);
+  });
+});
+
+describe("withoutListeners", () => {
+  it("keeps only the quiet controls nothing listens to, on them or above", async () => {
+    // Control 0 has a click listener above it (delegation); control 1 none.
+    const send = async (method: string, params?: Record<string, unknown>) => {
+      if (method === "Runtime.evaluate") {
+        const id = /quiet="(\d)"/.exec(String(params?.expression))![1];
+        return { result: { objectId: `chain-${id}` } };
+      }
+      if (method === "Runtime.getProperties") {
+        const id = String(params?.objectId).slice(-1);
+        return {
+          result: [
+            { name: "0", value: { objectId: `el-${id}` } },
+            { name: "1", value: { objectId: `parent-${id}` } },
+            { name: "length", value: {} },
+          ],
+        };
+      }
+      if (method === "DOMDebugger.getEventListeners")
+        return {
+          listeners:
+            params?.objectId === "parent-0"
+              ? [{ type: "click" }]
+              : [{ type: "scroll" }],
+        };
+      return {};
+    };
+    expect(
+      await withoutListeners(send, [
+        { id: 0, label: "Clear signature" },
+        { id: 1, label: "Export" },
+      ])
+    ).toEqual(["Export"]);
   });
 });
