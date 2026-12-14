@@ -7,7 +7,6 @@ afterEach(() => vi.unstubAllEnvs());
 describe("UserSends", () => {
   const DEEPSEEK = "abacus/deepseek-ai/DeepSeek-V4.1-Flash-1017";
   const OPUS = "abacus/claude-opus-5-5";
-  const CHEAPER = { upgrade: true, ask: "cheaper" };
 
   it("counts the chat's first message, then the next, with the model's group", () => {
     const sends = new UserSends();
@@ -58,21 +57,55 @@ describe("UserSends", () => {
     ["ABACUSAI_BOT_NOBODY_PRESENT"],
   ])("counts nothing in a chat with %s", (flag) => {
     vi.stubEnv(flag, "1");
-    const sends = new UserSends();
     expect(
-      sends.note("it ate my credits and didn't work", undefined, DEEPSEEK)
+      new UserSends().note(
+        "it ate my credits and didn't work",
+        undefined,
+        DEEPSEEK
+      )
     ).toEqual([]);
-    expect(sends.tool("billing_plan", CHEAPER, DEEPSEEK)).toEqual([]);
   });
 
-  it("counts the free-or-cheaper ask once per chat, with the chat's group, and no other billing_plan call", () => {
+  it("counts a message naming credits or cost once per chat, whatever the plan or the model does", () => {
     const sends = new UserSends();
-    expect(sends.tool("billing_plan", { upgrade: true }, OPUS)).toEqual([]);
-    expect(sends.tool("other_tool", CHEAPER, OPUS)).toEqual([]);
-    expect(sends.tool("mcp__agent-tools__billing_plan", CHEAPER, OPUS)).toEqual(
-      [{ type: "credit_question", group: "opus_gpt" }]
-    );
-    expect(sends.tool("billing_plan", CHEAPER, DEEPSEEK)).toEqual([]);
+    sends.seed("hello");
+    expect(
+      sends.note("why is this using so many credits", undefined, OPUS)
+    ).toEqual([
+      { type: "turn_sent", group: "opus_gpt", first: false },
+      { type: "credit_question", group: "opus_gpt" },
+    ]);
+    expect(sends.note("is there a cheaper price?", undefined, OPUS)).toEqual([
+      { type: "turn_sent", group: "opus_gpt", first: false },
+    ]);
+    expect(
+      new UserSends().note(
+        "quanto custa? estou gastando muito",
+        undefined,
+        DEEPSEEK
+      )
+    ).toContainEqual({ type: "credit_question", group: "deepseek" });
+  });
+
+  it("does not count the word in pasted code or in the app's own text", () => {
+    const sends = new UserSends();
+    expect(
+      sends.note(
+        "fix this:\n```js\nconst credits = cost * price;\n```",
+        undefined,
+        DEEPSEEK
+      )
+    ).toEqual([{ type: "turn_sent", group: "deepseek", first: true }]);
+    expect(
+      sends.note("rename `creditLimit` please", undefined, DEEPSEEK)
+    ).toEqual([{ type: "turn_sent", group: "deepseek", first: false }]);
+    expect(
+      sends.note(
+        "[first run] Tell them about credits and prices.",
+        undefined,
+        DEEPSEEK
+      )
+    ).toEqual([]);
   });
 
   it("counts every complaint, on any model, and one that names credits or cost once per chat", () => {
@@ -82,13 +115,11 @@ describe("UserSends", () => {
       { type: "user_complaint", group: "opus_gpt" },
     ]);
     expect(
-      sends.note("how many credits do I have?", undefined, DEEPSEEK)
-    ).toHaveLength(1);
-    expect(
       sends.note("não funcionou e gastou meus créditos", undefined, DEEPSEEK)
     ).toEqual([
       { type: "turn_sent", group: "deepseek", first: false },
       { type: "user_complaint", group: "deepseek" },
+      { type: "credit_question", group: "deepseek" },
       { type: "credit_complaint", group: "deepseek" },
     ]);
     expect(
@@ -101,18 +132,15 @@ describe("UserSends", () => {
 
   it("does not count again in a resumed chat whose history already made the once-per-chat counts", () => {
     const history = [
-      { role: "user", content: "it ate my credits and still didn't work" },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "it ate my credits and still didn't work" },
+        ],
+      },
       {
         role: "assistant",
-        content: [
-          { type: "text", text: "Let me check your plan." },
-          {
-            type: "toolCall",
-            id: "c1",
-            name: "billing_plan",
-            arguments: CHEAPER,
-          },
-        ],
+        content: [{ type: "text", text: "Sorry about the credits." }],
       },
     ];
     const resumed = new UserSends();
@@ -123,12 +151,16 @@ describe("UserSends", () => {
       { type: "turn_sent", group: "deepseek", first: false },
       { type: "user_complaint", group: "deepseek" },
     ]);
-    expect(resumed.tool("billing_plan", CHEAPER, DEEPSEEK)).toEqual([]);
     // Reset to a fresh chat: both count again.
     resumed.seed("");
-    expect(resumed.tool("billing_plan", CHEAPER, DEEPSEEK)).toHaveLength(1);
+    expect(
+      resumed.note("still broken and so expensive", undefined, DEEPSEEK)
+    ).toHaveLength(4);
+    // The assistant's words never count as the user's.
     const plain = new UserSends();
-    plain.seed("hello", [{ role: "user", content: "hello" }]);
-    expect(plain.tool("billing_plan", CHEAPER, DEEPSEEK)).toHaveLength(1);
+    plain.seed("hi", [history[1]]);
+    expect(
+      plain.note("what does a credit cost?", undefined, DEEPSEEK)
+    ).toContainEqual({ type: "credit_question", group: "deepseek" });
   });
 });

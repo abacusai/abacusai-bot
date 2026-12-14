@@ -140,8 +140,21 @@ const COMPLAINT = wordsPattern(COMPLAINT_WORDS);
 export const isComplaint = (text: string): boolean =>
   COMPLAINT.test(normalizedText(text));
 
-/** Credits, cost or paying, in the languages the complaint words cover. */
+/** Credits, cost, price, spending or paying, in the languages the complaint words cover. */
 const CREDIT_WORDS = [
+  "spend*",
+  "spent",
+  "gasta*",
+  "gaste*",
+  "gasto*",
+  "gastou",
+  "harca*",
+  "dépens*",
+  "spesa",
+  "spese",
+  "ausgeben",
+  "verbrauch*",
+  "boros",
   "credit*",
   "crédit*",
   "kredi*",
@@ -191,6 +204,16 @@ const CREDIT_WORDS = [
 
 const CREDITS = wordsPattern(CREDIT_WORDS);
 
+/** Code pasted in a message: a fenced block (closed or not) or inline code. */
+const CODE = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
+
+/**
+ * Words of theirs that name credits, cost, price or spending ("why is this
+ * using so many credits?"), outside any code they pasted.
+ */
+export const namesCredits = (text: string): boolean =>
+  CREDITS.test(normalizedText(text.replace(CODE, " ")));
+
 /** A complaint that names credits or cost ("it ate my credits and still didn't work"). */
 export const isCreditComplaint = (text: string): boolean =>
-  isComplaint(text) && CREDITS.test(normalizedText(text));
+  isComplaint(text) && namesCredits(text);

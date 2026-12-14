@@ -894,9 +894,9 @@ export type DesktopEvent =
       first: boolean;
     }
   // A message of the user's that is a complaint (each one, as turn_sent
-  // counts it); once per chat, the user asked about credits or something
-  // cheaper (the model called billing_plan for it), or complained naming
-  // credits or cost. The group of the chat's model; counted by the desktop.
+  // counts it); once per chat, a message of theirs naming credits or cost,
+  // and a complaint that does. The group of the chat's model; counted by the
+  // desktop.
   | {
       type: "user_complaint" | "credit_question" | "credit_complaint";
       group: "router" | "opus_gpt" | "deepseek" | "other";
