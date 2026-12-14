@@ -16,7 +16,8 @@ import * as path from "node:path";
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-import { judgeMessage } from "../message-judge.js";
+import { abacusV1BaseUrl } from "../abacus-endpoint.js";
+import { TURN_END_JUDGE_MODEL } from "../promised-work.js";
 import { ownWords } from "../user-text.js";
 
 export const STUCK_GUARD_TYPE = "abacusai-bot-stuck-guard";
@@ -36,6 +37,9 @@ const DELETE_LINES_FLOOR = 40;
 const DELETE_SHARE_FLOOR = 0.3;
 const SAME_ERROR_LIMIT = 3;
 const SAME_FILE_EDIT_LIMIT = 6;
+const JUDGE_TIMEOUT_MS = 3_000;
+const JUDGE_ASK_CHARS = 600;
+const JUDGE_REPLY_CHARS = 600;
 
 /** The user asked to remove or rewrite something: a big deletion is the task. */
 const ASKED_TO_REMOVE =
@@ -121,21 +125,61 @@ const noteFor = (stage: StuckStage): string | null =>
         ? STEP_BACK_NOTE
         : null;
 
+const judgePrompt = (ask: string, reply: string): string =>
+  [
+    "An assistant just changed files or ran commands for the user. Its last message ended:",
+    "<<<",
+    reply.replace(/<<<|>>>/g, "").slice(-JUDGE_REPLY_CHARS),
+    ">>>",
+    "The user then wrote:",
+    "<<<",
+    ask.replace(/<<<|>>>/g, "").slice(0, JUDGE_ASK_CHARS),
+    ">>>",
+    "Answer A if the user says it did not work, nothing changed, it got worse, or something broke or disappeared. Answer B for anything else (a new request, a question, more changes, thanks, continue). One letter only.",
+  ].join("\n");
+
 /**
- * Does this message say the last change did not work? The complaint half of
- * the chat's one call per message (message-judge.ts). Null when there is no
- * answer; the guard reads that as "no", the retry offer as not judged.
+ * One-letter call: does this message say the last change did not work? Null
+ * when there is no answer (no key, an error, a timeout, neither letter); the
+ * guard reads that as "no", the retry offer as not judged.
  */
-export const judgeComplaint = async (
+export async function judgeComplaint(
   ask: string,
   reply: string,
-  apiKey?: string,
-  fetchImpl?: typeof fetch
-): Promise<boolean | null> =>
-  (await judgeMessage(ask, reply, apiKey, fetchImpl))?.complaint ?? null;
+  apiKey: string = (process.env.ABACUS_API_KEY ?? "").trim(),
+  fetchImpl: typeof fetch = fetch
+): Promise<boolean | null> {
+  if (apiKey.length === 0 || ask.trim().length === 0) return null;
+  try {
+    const response = await fetchImpl(`${abacusV1BaseUrl()}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: TURN_END_JUDGE_MODEL,
+        messages: [{ role: "user", content: judgePrompt(ask, reply) }],
+        max_tokens: 3,
+        temperature: 0,
+      }),
+      signal: AbortSignal.timeout(JUDGE_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as {
+      choices?: Array<{ message?: { content?: unknown } }>;
+    };
+    const answer = body.choices?.[0]?.message?.content;
+    if (typeof answer !== "string") return null;
+    if (/^\W*A\W*$/i.test(answer)) return true;
+    if (/^\W*B\W*$/i.test(answer)) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
 
-/** The last assistant message with words, as text. */
-export const lastAssistantText = (messages: readonly unknown[]): string => {
+const lastAssistantText = (messages: unknown[]): string => {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i] as { role?: unknown; content?: unknown };
     if (message.role !== "assistant") continue;

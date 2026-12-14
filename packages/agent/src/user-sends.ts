@@ -42,6 +42,8 @@ export class UserSends {
   private spoke = false;
   /** They asked what this app spends (credit_question): in this run, or in the chat's history. */
   private asked = false;
+  /** Bumped by each seed (open, reset): a verdict for an earlier chat counts nothing. */
+  private generation = 0;
 
   /**
    * A chat opened with the user's own words in its earlier messages (none
@@ -49,6 +51,7 @@ export class UserSends {
    * already asked what it spends (by the word rules: old messages get no call).
    */
   seed(earlierWords: readonly string[]): void {
+    this.generation += 1;
     this.spoke = earlierWords.some((words) => words.trim() !== "");
     this.asked = earlierWords.some(asksAboutSpend);
   }
@@ -59,8 +62,8 @@ export class UserSends {
    * the user is not here.
    */
   /**
-   * `judge` gives a message's verdict (the chat's one call per message);
-   * none, no complaint or spend counts.
+   * `judge` gives a message's verdict (message-judge.ts, the counts' own
+   * call); none, no complaint or spend counts.
    */
   constructor(
     private readonly judge: (
@@ -87,8 +90,9 @@ export class UserSends {
     // Spoken words ("no", "wait", "stop") are how a voice turn takes the
     // floor, not a verdict on the result: a voice turn is never a complaint.
     const spoken = userText?.voice === true;
+    const generation = this.generation;
     const later = this.judge(words).then((verdict): UsageCount[] => {
-      if (verdict == null) return [];
+      if (verdict == null || generation !== this.generation) return [];
       const asks = verdict.spend && !this.asked;
       if (asks) this.asked = true;
       return [
