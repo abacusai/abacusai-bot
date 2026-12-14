@@ -213,14 +213,17 @@ class VoiceLoop {
       }
       this.#vad = await createVad();
       if (!this.alive) return;
+      await Promise.all([this.#listener.ready, this.#speaker?.ready]);
+      if (!this.alive) return;
+      // The microphone opens only now: from the moment the system shows it
+      // on, voice mode is listening (a first download takes a while, and
+      // words said during it were heard by no one).
       const mic = await startMicFrames((frame) => this.#onFrame(frame));
       if (!this.alive) {
         mic.stop();
         return;
       }
       this.#mic = mic;
-      await Promise.all([this.#listener.ready, this.#speaker?.ready]);
-      if (!this.alive) return;
       this.#downloads.abort();
       this.deps.progress(null);
       this.#log(`ready (voice ${voice})`);
