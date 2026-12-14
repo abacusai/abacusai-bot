@@ -14,6 +14,11 @@ import type { ReplyTarget } from "./reply";
 const ITEM = '[data-slot="message-scroller-item"][data-message-id]';
 const GAP_PX = 6;
 const EDGE_PX = 48;
+/** How long the page stays still after a scroll or resize before the button comes back. */
+const SETTLE_MS = 150;
+/** Focus here is not the selected text: Tab keeps its own way. */
+const CONTROL =
+  'a,button,input,textarea,select,[role="button"],[contenteditable="true"]';
 
 const elementOf = (node: Node | null): Element | null =>
   node instanceof Element ? node : (node?.parentElement ?? null);
@@ -38,22 +43,20 @@ const selectionReply = (
   const range = selection.getRangeAt(0);
   const excerpt = selectedText(range.cloneContents()).trim();
   if (excerpt === "") return null;
-  const role =
-    elementOf(selection.anchorNode)
-      ?.closest("[data-role]")
-      ?.getAttribute("data-role") === "user"
-      ? "user"
-      : "assistant";
-  return {
-    target: { messageId: item.dataset.messageId, role, excerpt },
-    range,
-  };
+  // The innermost author: a quoted message inside this one is its own.
+  const author = elementOf(selection.anchorNode)?.closest<HTMLElement>(
+    "[data-role]"
+  );
+  const role = author?.dataset.role === "user" ? "user" : "assistant";
+  const messageId = author?.dataset.quotedId ?? item.dataset.messageId;
+  return { target: { messageId, role, excerpt }, range };
 };
 
 /**
  * A floating Reply over text selected in one message: it opens the reply
- * card with the whole selection. Tab from the message reaches it; it goes
- * away when the selection does, and on scroll.
+ * card with the whole selection. Tab from the selected text reaches it, and
+ * Shift+Tab goes back; it goes away when the selection does, and while the
+ * page scrolls or resizes, coming back where the selection is once it stops.
  */
 export const SelectionReply = ({
   root,
@@ -81,14 +84,23 @@ export const SelectionReply = ({
           : null
       );
     };
-    const hide = () => setShown(null);
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const moved = () => {
+      setShown(null);
+      clearTimeout(settle);
+      settle = setTimeout(update, SETTLE_MS);
+    };
+    const resized = new ResizeObserver(moved);
+    if (root.current) resized.observe(root.current);
     document.addEventListener("selectionchange", update);
-    document.addEventListener("scroll", hide, true);
-    window.addEventListener("resize", hide);
+    document.addEventListener("scroll", moved, true);
+    window.addEventListener("resize", moved);
     return () => {
+      clearTimeout(settle);
+      resized.disconnect();
       document.removeEventListener("selectionchange", update);
-      document.removeEventListener("scroll", hide, true);
-      window.removeEventListener("resize", hide);
+      document.removeEventListener("scroll", moved, true);
+      window.removeEventListener("resize", moved);
       setShown(null);
     };
   }, [readOnly, root]);
@@ -97,13 +109,15 @@ export const SelectionReply = ({
     if (shown == null) return;
     const tab = (event: KeyboardEvent) => {
       const active = document.activeElement;
+      const anchor = document.getSelection()?.anchorNode ?? null;
+      // Only from the selected text itself: a link or button in the message keeps Tab.
       if (
         event.key !== "Tab" ||
         event.shiftKey ||
         event.defaultPrevented ||
         !(active instanceof HTMLElement) ||
-        active.closest<HTMLElement>(ITEM)?.dataset.messageId !==
-          shown.target.messageId
+        active.closest(CONTROL) != null ||
+        !active.contains(anchor)
       )
         return;
       event.preventDefault();
@@ -138,6 +152,11 @@ export const SelectionReply = ({
       // Keep the selection while the pointer presses the button.
       onPointerDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
+        if (event.key === "Tab" && event.shiftKey) {
+          event.preventDefault();
+          returnTo.current?.focus();
+          return;
+        }
         if (event.key !== "Escape") return;
         event.preventDefault();
         setShown(null);

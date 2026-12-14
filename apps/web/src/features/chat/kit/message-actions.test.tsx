@@ -1112,7 +1112,9 @@ it("replies to the text selected in one message, quoting all of it; offers nothi
   select(text("a"), text("a"));
   await waitFor(() => expect(button()?.textContent).toBe("Reply"));
   fireEvent.scroll(document);
-  await waitFor(() => expect(button()).toBeNull());
+  expect(button()).toBeNull();
+  // Once the scroll stops, it comes back over the selection still there.
+  await waitFor(() => expect(button()?.textContent).toBe("Reply"));
 
   select(text("a"), text("a"));
   await waitFor(() => expect(button()?.textContent).toBe("Reply"));
@@ -1128,4 +1130,86 @@ it("replies to the text selected in one message, quoting all of it; offers nothi
       screen.getByRole("textbox", { name: "Message Chief of Staff" })
     )
   );
+});
+
+it("quotes the author of the innermost message, leaves screen-reader text out, and takes Tab only from the selected text", async () => {
+  const relay = new FakeRelay({
+    history: [
+      original,
+      {
+        id: "u",
+        role: "user" as const,
+        parts: [{ type: "text" as const, content: "Revisit this" }],
+        metadata: {
+          abacus: {
+            userText: {
+              replyTo: {
+                messageId: "a",
+                role: "assistant",
+                excerpt: "Quoted words",
+              },
+            },
+          },
+        },
+      },
+    ],
+  });
+  relay.emitAll(b.sessionReady());
+  current = await renderRelay(relay, "bot");
+  await screen.findByText("Revisit this");
+  const select = (node: Node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+  };
+  const button = () =>
+    document.querySelector<HTMLElement>('[data-slot="selection-reply"]');
+  const quote = document.querySelector<HTMLElement>(
+    '[data-message-id="u"] [data-slot="reply-quote"]'
+  )!;
+  const quoted = [...quote.querySelectorAll("span")].find(
+    (span) => span.textContent === "Quoted words"
+  )!;
+  select(quoted);
+  await waitFor(() => expect(button()).not.toBeNull());
+  fireEvent.click(button()!);
+  const draft = Object.values(draftStore.state).find((d) => d?.replyTo != null);
+  expect(draft?.replyTo).toEqual({
+    messageId: "a",
+    role: "assistant",
+    excerpt: "Quoted words",
+  });
+
+  // Screen-reader-only words are not part of what was selected.
+  const paragraph = document.querySelector<HTMLElement>(
+    '[data-message-id="u"] [data-message-text] p'
+  )!;
+  const hidden = document.createElement("span");
+  hidden.className = "sr-only";
+  hidden.textContent = " (hidden)";
+  paragraph.append(hidden);
+  paragraph.tabIndex = -1;
+  select(paragraph);
+  await waitFor(() => expect(button()).not.toBeNull());
+
+  // Tab from a control in the message keeps its own way; from the text it reaches Reply.
+  const link = document.createElement("a");
+  link.href = "#x";
+  link.textContent = "link";
+  paragraph.append(link);
+  link.focus();
+  fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+  expect(document.activeElement).toBe(link);
+  link.remove();
+  paragraph.focus();
+  fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+  expect(document.activeElement).toBe(button());
+  fireEvent.keyDown(button()!, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(paragraph);
+  fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+  fireEvent.click(button()!);
+  const all = Object.values(draftStore.state).map((d) => d?.replyTo?.excerpt);
+  expect(all).toContain("Revisit this");
 });
