@@ -1,14 +1,14 @@
 /**
- * One small model call on each new message of the user's: does it say the
- * last change did not work (the stuck guard's complaint), and does it ask what
- * this app spends (usage counts)? One call serves both: the usage count starts
- * it when the message is sent, and the stuck guard takes its answer for the
- * same message. No answer (no key, a timeout, an error, an answer it cannot
- * read) is null, and null counts nothing: it can miss, never invent.
+ * For the usage counts only: one small model call on each new message of the
+ * user's, made when it is counted, against the reply before it. Does it say
+ * the last change did not work, and does it ask what this app spends? No
+ * answer (no key, a timeout, an error, an answer it cannot read) is null, and
+ * null counts nothing: it can miss, never invent. The stuck guard keeps its
+ * own one-letter call (stuck-guard.ts); this never feeds it.
  *
- * The complaint rule is the guard's own; a blind eval on two sets of real-style
- * messages found the two-answer prompt's first letter agreeing with the old
- * one-letter prompt on 98.7% and 98.8% of them, with no new complaint.
+ * The complaint rule is the guard's, word for word; a blind eval found this
+ * prompt's first letter agreeing with the guard's on 98.7% and 98.8% of two
+ * sets of messages, with no new complaint.
  */
 import { abacusV1BaseUrl } from "./abacus-endpoint.js";
 import { TURN_END_JUDGE_MODEL } from "./promised-work.js";
@@ -90,33 +90,21 @@ export async function judgeMessage(
   }
 }
 
-/**
- * A chat's one call per message. The usage count `start`s it on a new
- * message; the stuck guard `take`s it at the run's start when its words are
- * that message's, else (a resend, a steer, an app turn) asks on its own.
- */
-export class SharedJudge {
-  private pending: {
-    ask: string;
-    verdict: Promise<MessageVerdict | null>;
-  } | null = null;
+const textOf = (content: unknown): string =>
+  Array.isArray(content)
+    ? content
+        .map((part) => (part as { text?: unknown }).text)
+        .filter((text): text is string => typeof text === "string")
+        .join("\n")
+    : String(content ?? "");
 
-  constructor(private readonly judge: typeof judgeMessage = judgeMessage) {}
-
-  start(ask: string, reply: string): Promise<MessageVerdict | null> {
-    const verdict = this.judge(ask, reply);
-    this.pending = { ask: ask.trim(), verdict };
-    return verdict;
+/** The last assistant message with words, as text: the reply a message answers. */
+export const lastAssistantText = (messages: readonly unknown[]): string => {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i] as { role?: unknown; content?: unknown };
+    if (message.role !== "assistant") continue;
+    const text = textOf(message.content).trim();
+    if (text.length > 0) return text;
   }
-
-  take(ask: string, reply: string): Promise<MessageVerdict | null> {
-    const pending = this.pending;
-    this.pending = null;
-    const words = ask.trim();
-    return pending != null &&
-      pending.ask !== "" &&
-      (words === pending.ask || words.includes(pending.ask))
-      ? pending.verdict
-      : this.judge(ask, reply);
-  }
-}
+  return "";
+};

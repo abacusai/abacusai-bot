@@ -162,6 +162,23 @@ describe("UserSends", () => {
     ]);
   });
 
+  it("drops a verdict that lands after the chat was reset", async () => {
+    let answer: (verdict: MessageVerdict) => void = () => {};
+    const chat = new UserSends(
+      () => new Promise((resolve) => (answer = resolve))
+    );
+    const { later } = chat.note("why so many credits", undefined, DEEPSEEK);
+    seedChat([], new RecentOwnWords(), chat);
+    answer({ complaint: true, spend: true });
+    expect(await later).toEqual([]);
+    // The new chat's own spend question still counts.
+    const next = chat.note("why so many credits", undefined, DEEPSEEK);
+    answer({ complaint: false, spend: true });
+    expect(await next.later).toEqual([
+      { type: "credit_question", group: "deepseek" },
+    ]);
+  });
+
   it("counts a voice turn as a message and its spend question, never as a complaint", async () => {
     expect(
       await counted(

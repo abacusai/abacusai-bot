@@ -84,7 +84,6 @@ import {
   summarizerFrom,
 } from "../extensions/spend-governor.js";
 import spill from "../extensions/spill.js";
-import { lastAssistantText } from "../extensions/stuck-guard.js";
 import toolCallRepair from "../extensions/tool-call-repair.js";
 import toolTimeouts from "../extensions/tool-timeouts.js";
 import { githubPrompt } from "../github-prompt.js";
@@ -104,7 +103,7 @@ import {
 } from "../mcp/index.js";
 import { McpToolSync } from "../mcp/tool-sync.js";
 import { buildMcpToolDefinitions, mcpToolCaller } from "../mcp/tools.js";
-import { judgeMessage } from "../message-judge.js";
+import { judgeMessage, lastAssistantText } from "../message-judge.js";
 import { MidRunMessages } from "../mid-run-message.js";
 import { MidTaskInbox, type MidTaskMessage } from "../mid-task-inbox.js";
 import { refreshLiveModelIds } from "../model-catalog.js";
@@ -443,7 +442,7 @@ export class ForeverEngine {
   private languageRepairsThisTurn = 0;
   /** The words of whoever writes here (the user, or a sender) over recent turns. */
   private readonly userWords = new RecentOwnWords();
-  /** No stuck guard here to share it: the message judge is the counts' own. */
+  /** The usage counts' own judge call. */
   private readonly userSends = new UserSends((words) =>
     judgeMessage(words, lastAssistantText(this.session?.messages ?? []))
   );
@@ -456,9 +455,11 @@ export class ForeverEngine {
       this.currentModelReference()
     );
     for (const count of now) this.options.emit(count);
-    void later.then((counts) => {
-      for (const count of counts) this.options.emit(count);
-    });
+    later
+      .then((counts) => {
+        for (const count of counts) this.options.emit(count);
+      })
+      .catch(() => {});
   }
   /** The run a romanized candidate came from, until its check is done. */
   private languageCheckRun: {
