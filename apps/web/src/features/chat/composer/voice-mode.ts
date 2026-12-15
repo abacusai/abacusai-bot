@@ -483,10 +483,14 @@ class VoiceLoop {
   #overheard(from: number, audio: Float32Array): void {
     void this.#listenIn(audio)
       .then((heard) => {
-        if (!userWords(heard, this.#said)) return;
+        if (heard === "") return;
+        const theirs = userWords(heard, this.#said);
+        this.#log(
+          `over the reply: "${heard}" (${theirs ? "the user" : "its own voice"})`
+        );
+        if (!theirs) return;
         this.#frames = this.#frames.then(() => {
           if (!this.alive || !this.#turns.cutIn(from)) return;
-          this.#log(`heard over the reply: "${heard}"`);
           this.#notice?.stop();
           this.#takeFloor();
           this.#set("hearing");

@@ -133,6 +133,24 @@ describe("TurnTaking", () => {
     }
   });
 
+  it("where echo cancelling took the reply out, the user talking over it cuts in at once", () => {
+    const t = new TurnTaking();
+    const sound = (amplitude: number) =>
+      new Float32Array(FRAME_SAMPLES).map(
+        (_, i) => Math.sin(i / 3) * amplitude
+      );
+    const events: string[] = [];
+    // What is left of the reply: the room, never speech to the VAD.
+    for (let i = 0; i < 60; i++)
+      events.push(...t.frame(0.02, sound(0.001), true).map((e) => e.type));
+    for (let i = 0; i < 8; i++)
+      events.push(...t.frame(0.95, sound(0.05), true).map((e) => e.type));
+    expect(events.filter((type) => type !== "overheard")).toEqual([
+      "barge-in",
+      "speech-start",
+    ]);
+  });
+
   it("the reply's echo reaching the microphone a moment late, sentence after sentence, never cuts in", () => {
     const t = new TurnTaking();
     const sound = (amplitude: number) =>
@@ -160,8 +178,8 @@ describe("TurnTaking", () => {
       );
     const t = new TurnTaking();
     const events: string[] = [];
-    // A second of the leak, quiet.
-    for (let i = 0; i < 32; i++)
+    // A second and a half of the leak, quiet.
+    for (let i = 0; i < 48; i++)
       events.push(...t.frame(0.99, loud(0.01), true).map((e) => e.type));
     // The user: loud frames with a quieter one (the leak's level) every third.
     for (let i = 0; i < 30; i++)

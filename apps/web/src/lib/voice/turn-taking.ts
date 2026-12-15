@@ -13,9 +13,11 @@
  *   the VAD hears that as speech at any level (it is speech). So a barge-in
  *   needs speech (`bargeOn`) that is also `bargeMarginDb` louder than the
  *   leak, whose level is learned from the last `echoWindowFrames` frames of
- *   the reply the VAD hears as speech (the 90th percentile; its silences,
- *   such as the moment before its sound reaches the microphone, are no
- *   measure of it), kept from one sentence to the next. Such frames count up to `bargeFrames`;
+ *   the reply (the 90th percentile), kept from one sentence to the next; no
+ *   one cuts in on its level until that many are learned, so the moment
+ *   before its sound reaches the microphone is never taken for it. Where
+ *   echo cancelling removes the leak, its level is the room's, and a voice
+ *   clears it at once. Such frames count up to `bargeFrames`;
  *   one that falls short counts one down (a word's quiet edge does not
  *   restart it). While the count is up, its frames are kept out of the leak's
  *   level, so the user talking never raises the bar they must clear; if it
@@ -125,14 +127,14 @@ export class TurnTaking {
       const echo = percentile(this.#echo, 0.9);
       const user =
         probability >= o.bargeOn &&
-        this.#echo.length >= Math.min(16, o.echoWindowFrames) &&
+        this.#echo.length >= o.echoWindowFrames &&
         level >= echo + o.bargeMarginDb;
       if (user) this.#barge++;
       else if (this.#barge > 0) {
         this.#barge--;
         this.#held.push(level);
         if (this.#barge === 0) this.#learn(this.#held.splice(0));
-      } else if (probability >= o.on) this.#learn([level]);
+      } else this.#learn([level]);
       if (this.#barge < o.bargeFrames)
         return this.#overhear(n, probability, samples);
       this.#barge = 0;
