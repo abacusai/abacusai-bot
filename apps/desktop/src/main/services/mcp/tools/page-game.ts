@@ -452,7 +452,7 @@ export const playGame = async (
     /** Run once it is known whether this is a game, on the page as it was, before any play. */
     between?: () => Promise<void>;
     /** Asked after `between`: false, and the game is not played. */
-    mayPlay?: () => boolean;
+    mayPlay?: (running: boolean) => boolean;
   } = {}
 ): Promise<GamePlay> => {
   const play: GamePlay = {
@@ -511,7 +511,7 @@ export const playGame = async (
     (look0.canvas != null && looping && (heard0.pointer || heard0.anyKeys));
   await opts.between?.();
   if (!play.game || signal?.aborted) return play;
-  if (opts.mayPlay?.() === false) return { ...play, game: false };
+  if (opts.mayPlay?.(looping) === false) return { ...play, game: false };
   // A game whose loop is still running is played as it is. One that is not
   // is played from its start: reloaded with its animation frames counted
   // from load, so a loop that died in its first second is seen.
@@ -720,8 +720,10 @@ export const devtoolsGameDriver = (
  */
 /** Less time than this left: no button is double-clicked. */
 export const DIALOGS_MIN_MS = 1500;
-/** Less time than this left: the game is not played (a full play, measured in a real window, takes about 6.5 s). */
+/** Less time than this left: a game that has to be reloaded and watched from its start is not played. */
 export const GAME_MIN_MS = 8000;
+/** Less time than this left: a game already running (played as it is, no reload) is not played. */
+export const GAME_RUNNING_MIN_MS = 5000;
 
 export const checkGameIn = async (
   contents: WebContents,
@@ -777,8 +779,10 @@ export const checkGameIn = async (
         between: async () => {
           if (!stop.signal.aborted) dialogs = await doubleDialogs(driver);
         },
-        mayPlay: () => {
-          const may = deadline - Date.now() >= GAME_MIN_MS;
+        mayPlay: (running) => {
+          const may =
+            deadline - Date.now() >=
+            (running ? GAME_RUNNING_MIN_MS : GAME_MIN_MS);
           outcome = may ? "played" : "a game, not played: too little time left";
           return may;
         },
