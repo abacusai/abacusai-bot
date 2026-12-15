@@ -49,8 +49,16 @@ const mocked = vi.hoisted(() => {
     /** The in-app voice's worker breaking. */
     speakFailed: deferred<Error>(),
     speakers: [] as FakeSpeaker[],
+    /** Smart Turn's probability that a turn is finished; null: it never loaded. */
+    finished: null as number | null,
   };
 });
+vi.mock("#renderer/lib/voice/smart-turn", () => ({
+  loadTurnEnd: async () => {
+    if (mocked.finished == null) throw new Error("no end-of-turn model");
+    return async () => mocked.finished!;
+  },
+}));
 
 vi.mock("#renderer/lib/voice/mic-frames", () => ({
   startMicFrames: async (onFrame: (frame: Float32Array) => void) => {
@@ -339,6 +347,35 @@ describe("voice mode's loop", () => {
     await settle();
     expect(hook.result.current.words).toBeNull();
     hook.unmount();
+  });
+
+  it("Smart Turn decides the end of a turn by how it was said, not its words; an unfinished one still ends after a long silence", async () => {
+    talker.replies.push(say("Canberra."));
+    mocked.finished = 0.1;
+    try {
+      const hook = await mount();
+      // Reads finished, sounds unfinished: it waits.
+      await speak("What's the capital of Australia?");
+      await settle();
+      expect(talker.calls).toHaveLength(0);
+      // About two more seconds of silence: the turn ends anyway (written
+      // down whole once more).
+      mocked.heard.push("What's the capital of Australia?");
+      await frames(0.05, 70);
+      await settle();
+      expect(talker.calls).toHaveLength(1);
+      // Reads unfinished, sounds finished: it ends at the pause.
+      act(() => mocked.speakers.at(-1)!.idle());
+      await settle();
+      mocked.finished = 0.9;
+      talker.replies.push(say("Sure, for how many?"));
+      await speak("I want to book a table for");
+      await settle();
+      expect(talker.calls).toHaveLength(2);
+      hook.unmount();
+    } finally {
+      mocked.finished = null;
+    }
   });
 
   it("a hand-off starts the work, the talker hears the result, and the task's end is always told", async () => {

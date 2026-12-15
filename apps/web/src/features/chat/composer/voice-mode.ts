@@ -44,6 +44,7 @@ import {
 } from "#renderer/lib/voice/operation";
 import { MicrophoneError } from "#renderer/lib/voice/recorder";
 import { SentenceSplitter } from "#renderer/lib/voice/sentences";
+import { loadTurnEnd, type TurnEnd } from "#renderer/lib/voice/smart-turn";
 import {
   chooseVoice,
   createSpeaker,
@@ -53,6 +54,7 @@ import {
 } from "#renderer/lib/voice/speak";
 import { spokenForm } from "#renderer/lib/voice/spoken-form";
 import {
+  DEFAULT_TURN_TAKING,
   soundsFinished,
   TurnTaking,
   FRAME_MS,
@@ -170,6 +172,14 @@ const STOP_WORD_MS = 200;
  */
 const LIVE_WORDS_FRAMES = 10;
 
+/** Smart Turn's probability at or above which a turn is finished (Pipecat's). */
+const SMART_TURN_FINISHED = 0.5;
+/**
+ * After a pause Smart Turn hears as unfinished, this much more silence ends
+ * the turn anyway (with the pause's own, about 2.4 s): a thinking pause.
+ */
+const SMART_TURN_EXTEND_MS = 2_000;
+
 /**
  * A turn that only says to stop ("Stop.", "Wait a second", "OK, stop
  * please"): the reply stops, and nothing is sent; voice mode listens.
@@ -256,7 +266,9 @@ class VoiceLoop {
   #ready = false;
   #mic: MicFrames | null = null;
   #vad: Vad | null = null;
-  #turns = new TurnTaking();
+  #turns = new TurnTaking({ ...DEFAULT_TURN_TAKING });
+  /** Smart Turn, once loaded: until then (or if it cannot load) the words decide. */
+  #turnEnd: TurnEnd | null = null;
   #frames = Promise.resolve();
   #turn: Turn | null = null;
   /** Words of a turn the user went on with before its reply made a sound. */
@@ -417,6 +429,17 @@ class VoiceLoop {
       }
       this.#vad = await createVad();
       if (!this.alive) return;
+      // Not waited for: the words decide until it is ready.
+      void loadTurnEnd().then(
+        (turnEnd) => {
+          this.#turnEnd = turnEnd;
+          // It hears an unfinished turn well: a thinking pause can be longer.
+          this.#turns.options.extendMs = SMART_TURN_EXTEND_MS;
+          stage("end of turn ready");
+        },
+        (error: unknown) =>
+          this.#log(`end of turn not ready, the words decide: ${String(error)}`)
+      );
       stage("turn detector ready");
       void this.#listener.ready.then(
         () => stage("speech to text ready"),
@@ -874,13 +897,26 @@ class VoiceLoop {
             const speechEnd =
               performance.now() - this.#turns.options.hangoverMs - FRAME_MS;
             // Off the frame chain: frames keep coming while it is written
-            // down, so speech that resumes continues the same turn.
+            // down, so speech that resumes continues the same turn. How it
+            // was said is judged meanwhile.
+            const judged = performance.now();
+            const ended = this.#turnEnd?.(event.audio).then(
+              (probability) => ({
+                probability,
+                ms: Math.round(performance.now() - judged),
+              }),
+              () => null
+            );
             void this.#listenIn(event.audio)
-              .then((heard) => {
+              .then(async (heard) => {
                 this.#decide(heard);
-                const finished = soundsFinished(heard);
+                const intonation = (await ended) ?? null;
+                const finished =
+                  intonation == null
+                    ? soundsFinished(heard)
+                    : intonation.probability >= SMART_TURN_FINISHED;
                 this.#log(
-                  `pause (${(event.audio.length / 16000).toFixed(1)} s): "${heard}" ${finished ? "finished" : "unfinished, waiting"}`
+                  `pause (${(event.audio.length / 16000).toFixed(1)} s): "${heard}" ${finished ? "finished" : "unfinished, waiting"} (${intonation == null ? "words" : `intonation ${intonation.probability.toFixed(2)} in ${intonation.ms} ms`})`
                 );
                 const called = performance.now();
                 for (const next of this.#turns.settle(event.id, finished))

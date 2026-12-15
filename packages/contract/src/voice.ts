@@ -19,6 +19,12 @@ export const WHISPER_REMOTE_HOST = "https://huggingface.co/";
 export const SILERO_VAD_MODEL_ID = "onnx-community/silero-vad";
 export const SILERO_VAD_FILE = "onnx/model.onnx";
 /**
+ * Voice mode's end of turn: Pipecat's Smart Turn v3.2 (BSD-2), one 8.7 MB
+ * file. It hears from the intonation whether the user has finished.
+ */
+export const SMART_TURN_MODEL_ID = "pipecat-ai/smart-turn-v3";
+export const SMART_TURN_FILE = "smart-turn-v3.2-cpu.onnx";
+/**
  * Voice mode's speech to text for English: Moonshine encodes only the audio
  * it is given, where Whisper always encodes a 30 s window (about 5 s on one
  * CPU thread, however short the turn).
@@ -26,9 +32,10 @@ export const SILERO_VAD_FILE = "onnx/model.onnx";
 export const MOONSHINE_MODEL_ID = "onnx-community/moonshine-base-ONNX";
 /** Voice mode's in-app English voice (MMS VITS). */
 export const SPEECH_VOICE_MODEL_ID = "Xenova/mms-tts-eng";
-/** Voice mode's models: the turn detector, speech to text, the voice. */
+/** Voice mode's models: the turn detector, the end of turn, speech to text, the voice. */
 export const VOICE_MODE_MODEL_IDS = [
   SILERO_VAD_MODEL_ID,
+  SMART_TURN_MODEL_ID,
   MOONSHINE_MODEL_ID,
   SPEECH_VOICE_MODEL_ID,
 ] as const;
