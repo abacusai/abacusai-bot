@@ -338,6 +338,9 @@ export const FUNNEL_STEPS = [
   "activity_file_opened",
   "activity_task_action",
   "activity_closed_fast",
+  // A voice session's card rated (voice-session-part.tsx): the detail is the
+  // rating, its turns and its minutes ("up_t3_m5"); no words of it.
+  "voice_session_rated",
 ] as const;
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];

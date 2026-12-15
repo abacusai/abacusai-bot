@@ -15,6 +15,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "#renderer/lib/cn";
+import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import { Marker, MarkerContent, MarkerIcon } from "#renderer/ui/marker";
 
@@ -75,18 +76,33 @@ export const VoiceTranscript = ({
 const Card = ({ record }: { record: VoiceSessionRecord }) => {
   const { t } = useTranslation();
   const { session } = useChatView();
+  const { client } = useAppContext().transport;
   const [open, setOpen] = useState(false);
   const entries = record.entries ?? [];
   const turns = entries.filter((entry) => entry.role === "user").length;
-  const rate = (rating: "up" | "down") =>
+  const rate = (rating: "up" | "down") => {
+    const cleared = record.rating === rating;
     void session
       .voiceSession({
         ...record,
-        ...(record.rating === rating ? { rating: undefined } : { rating }),
+        ...(cleared ? { rating: undefined } : { rating }),
       })
       .catch((error: unknown) =>
         console.warn("[voice] could not keep the rating", error)
       );
+    // Counted with the other product steps: the rating, turns and minutes; no words.
+    if (!cleared) {
+      const minutes = Math.round(
+        (record.at - (record.startedAt ?? record.at)) / 60_000
+      );
+      void client.system
+        .funnelStep({
+          step: "voice_session_rated",
+          detail: `${rating}_t${turns}_m${minutes}`,
+        })
+        .catch(() => {});
+    }
+  };
   return (
     <div
       data-slot="voice-session-card"
