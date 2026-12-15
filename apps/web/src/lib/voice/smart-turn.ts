@@ -2,7 +2,8 @@
  * Whether the user has finished their turn, heard from how they said it
  * (the intonation of its end), not from its words: Pipecat's Smart Turn
  * v3.2, a Whisper-tiny encoder of 8.7 MB, run on onnxruntime-web's
- * WebAssembly in the renderer like the VAD. On Pipecat's real English
+ * WebAssembly in a worker of its own (a call takes 0.2–0.4 s there: on the
+ * page it held the microphone's frames and the live words up). On Pipecat's real English
  * clips it was right 94 times in 100 where a rule on the words was right
  * 76 (bot-work/designs/voice-mode-plan.md).
  *
@@ -15,8 +16,6 @@ import {
   WHISPER_REMOTE_HOST,
 } from "@abacus-ai/contract/voice";
 import ortWasmUrl from "ort-dist/ort-wasm-simd-threaded.asyncify.wasm?url";
-
-import { fetchVoiceModel } from "./whisper";
 
 const RATE = 16_000;
 const SECONDS = 8;
@@ -142,38 +141,33 @@ export const turnFeatures = (audio: Float32Array): Float32Array => {
   return out;
 };
 
-export type TurnEnd = (audio: Float32Array) => Promise<number>;
+/** Smart Turn's probability at or above which a turn is finished (Pipecat's). */
+export const SMART_TURN_FINISHED = 0.5;
 
-let loading: Promise<TurnEnd> | null = null;
-
-/** The probability that a turn, as heard so far, is finished. */
-export const loadTurnEnd = (): Promise<TurnEnd> => {
-  loading ??= (async () => {
-    const ort = await import("onnxruntime-web/webgpu");
-    ort.env.wasm.wasmPaths = { wasm: ortWasmUrl };
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.proxy = false;
-    const response = await fetchVoiceModel(
-      `${WHISPER_REMOTE_HOST}${SMART_TURN_MODEL_ID}/resolve/main/${SMART_TURN_FILE}`
-    );
-    if (!response.ok)
-      throw new Error(`end-of-turn model: HTTP ${response.status}`);
-    const session = await ort.InferenceSession.create(
-      new Uint8Array(await response.arrayBuffer()),
-      { executionProviders: ["wasm"] }
-    );
-    const input = session.inputNames[0]!;
-    const output = session.outputNames[0]!;
-    return async (audio: Float32Array) => {
-      const data = turnFeatures(audio);
-      const result = await session.run({
-        [input]: new ort.Tensor("float32", data, [1, MELS, FRAMES]),
-      });
-      return Number((result[output]!.data as Float32Array)[0]);
-    };
-  })().catch((error: unknown) => {
-    loading = null;
-    throw error;
+/** The model's session on onnxruntime-web, in the worker that judges turns. */
+export const createTurnEnd = async (
+  bytes: Uint8Array
+): Promise<(audio: Float32Array) => Promise<number>> => {
+  const ort = await import("onnxruntime-web/webgpu");
+  ort.env.wasm.wasmPaths = { wasm: ortWasmUrl };
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = false;
+  const session = await ort.InferenceSession.create(bytes, {
+    executionProviders: ["wasm"],
   });
-  return loading;
+  const input = session.inputNames[0]!;
+  const output = session.outputNames[0]!;
+  return async (audio) => {
+    const result = await session.run({
+      [input]: new ort.Tensor("float32", turnFeatures(audio), [
+        1,
+        MELS,
+        FRAMES,
+      ]),
+    });
+    return Number((result[output]!.data as Float32Array)[0]);
+  };
 };
+
+/** Where the model is fetched from (through main). */
+export const SMART_TURN_URL = `${WHISPER_REMOTE_HOST}${SMART_TURN_MODEL_ID}/resolve/main/${SMART_TURN_FILE}`;

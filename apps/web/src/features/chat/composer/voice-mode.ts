@@ -1,6 +1,7 @@
 import {
   isWhisperModel,
   MOONSHINE_MODEL_ID,
+  SMART_TURN_MODEL_ID,
   SPEECH_VOICE_MODEL_ID,
 } from "@abacus-ai/contract/voice";
 /**
@@ -44,7 +45,7 @@ import {
 } from "#renderer/lib/voice/operation";
 import { MicrophoneError } from "#renderer/lib/voice/recorder";
 import { SentenceSplitter } from "#renderer/lib/voice/sentences";
-import { loadTurnEnd, type TurnEnd } from "#renderer/lib/voice/smart-turn";
+import { SMART_TURN_FINISHED } from "#renderer/lib/voice/smart-turn";
 import {
   chooseVoice,
   createSpeaker,
@@ -141,10 +142,20 @@ const STOP_WORDS = new Set([
  * own when it was just said, or shares its first four letters with a word
  * that was (its voice in the microphone is often misheard: "lamp" for
  * "lamplighter"); a lone unknown word is a fragment of it.
+ *
+ * Where echo cancelling takes its voice out of the microphone, what is
+ * heard under it is the user, misheard as often as not (a lone "Stop" comes
+ * out "Start", "Star", "The starter"): any one word it did not just say is
+ * theirs.
  */
-const userWords = (heard: string, said: string): boolean => {
+const userWords = (
+  heard: string,
+  said: string,
+  echoCancelled: boolean
+): boolean => {
   const saidWords = wordsOf(said);
   const exact = new Set(saidWords);
+  if (echoCancelled) return wordsOf(heard).some((word) => !exact.has(word));
   const stems = new Set(
     saidWords.filter((word) => word.length >= 4).map((w) => w.slice(0, 4))
   );
@@ -172,8 +183,6 @@ const STOP_WORD_MS = 200;
  */
 const LIVE_WORDS_FRAMES = 10;
 
-/** Smart Turn's probability at or above which a turn is finished (Pipecat's). */
-const SMART_TURN_FINISHED = 0.5;
 /**
  * After a pause Smart Turn hears as unfinished, this much more silence ends
  * the turn anyway (with the pause's own, about 2.4 s): a thinking pause.
@@ -268,7 +277,9 @@ class VoiceLoop {
   #vad: Vad | null = null;
   #turns = new TurnTaking({ ...DEFAULT_TURN_TAKING });
   /** Smart Turn, once loaded: until then (or if it cannot load) the words decide. */
-  #turnEnd: TurnEnd | null = null;
+  #turnEnd: ((audio: Float32Array) => Promise<number>) | null = null;
+  /** Smart Turn's own worker: it judges a pause while the speech-to-text writes it down. */
+  #judge: ModelWorker | null = null;
   #frames = Promise.resolve();
   #turn: Turn | null = null;
   /** Words of a turn the user went on with before its reply made a sound. */
@@ -430,9 +441,11 @@ class VoiceLoop {
       this.#vad = await createVad();
       if (!this.alive) return;
       // Not waited for: the words decide until it is ready.
-      void loadTurnEnd().then(
-        (turnEnd) => {
-          this.#turnEnd = turnEnd;
+      const judge = startModelWorker("turn-end", SMART_TURN_MODEL_ID);
+      this.#judge = judge;
+      void judge.ready.then(
+        () => {
+          this.#turnEnd = (audio) => judge.turnEnd(audio);
           // It hears an unfinished turn well: a thinking pause can be longer.
           this.#turns.options.extendMs = SMART_TURN_EXTEND_MS;
           stage("end of turn ready");
@@ -529,6 +542,7 @@ class VoiceLoop {
     turn?.speaker.stop();
     this.#unsubscribe?.();
     this.#listener?.stop();
+    this.#judge?.stop();
     this.#speaker?.stop();
     void this.#output.close().catch(() => undefined);
     this.deps.state("off");
@@ -650,9 +664,11 @@ class VoiceLoop {
           this.#unduck();
           return;
         }
+        const echoCancelled = this.#turns.duckOnSpeech;
         const theirs =
-          userWords(heard, this.#said) &&
+          userWords(heard, this.#said, echoCancelled) &&
           (speechMs >= MIN_CUT_SPEECH_MS ||
+            echoCancelled ||
             wordsOf(heard).some((word) => STOP_WORDS.has(word)));
         this.#log(
           `over the reply: "${heard}" (${theirs ? "the user" : "its own voice"})`

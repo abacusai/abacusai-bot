@@ -1,6 +1,7 @@
 /**
  * One of voice mode's models off the page's thread: speech to text
- * (Moonshine) or the in-app voice (MMS VITS), so listening (the microphone
+ * (Moonshine), the in-app voice (MMS VITS) or the end of turn (Smart Turn),
+ * so listening (the microphone
  * frames, the VAD, a cut-in) never waits on them. One instance per model,
  * each with its own runtime.
  *
@@ -8,13 +9,17 @@
  * message out, the bytes back.
  *
  * In:  { type: "load", id, task, model } (first) · { type: "asr", id, samples }
- *      { type: "tts", id, text } · { type: "fetched", id, status, data }
- * Out: { type: "done", id, text?, audio?, rate? } · { type: "failed", id, error }
+ *      { type: "tts", id, text } · { type: "turn-end", id, samples }
+ *      { type: "fetched", id, status, data }
+ * Out: { type: "done", id, text?, audio?, rate?, probability? }
+ *      { type: "failed", id, error }
  *      { type: "fetch", id, url }
  */
 import ortWasmUrl from "ort-dist/ort-wasm-simd-threaded.asyncify.wasm?url";
 
-type Task = "automatic-speech-recognition" | "text-to-speech";
+import { createTurnEnd, SMART_TURN_URL } from "./smart-turn";
+
+type Task = "automatic-speech-recognition" | "text-to-speech" | "turn-end";
 type Pipe = (input: unknown) => Promise<unknown>;
 
 const scope = self as unknown as {
@@ -34,6 +39,15 @@ const fetchThroughPage = (url: string): Promise<Response> =>
   });
 
 const load = async (task: Task, model: string): Promise<Pipe> => {
+  if (task === "turn-end") {
+    const response = await fetchThroughPage(SMART_TURN_URL);
+    if (!response.ok)
+      throw new Error(`end-of-turn model: HTTP ${response.status}`);
+    const judge = await createTurnEnd(
+      new Uint8Array(await response.arrayBuffer())
+    );
+    return (input) => judge(input as Float32Array);
+  }
   const transformers = await import("@huggingface/transformers");
   const { env } = transformers;
   env.allowLocalModels = false;
@@ -64,7 +78,8 @@ type Message =
   | { type: "fetched"; id: number; status: number; data: ArrayBuffer | null }
   | { type: "load"; id: number; task: Task; model: string }
   | { type: "asr"; id: number; samples: Float32Array }
-  | { type: "tts"; id: number; text: string };
+  | { type: "tts"; id: number; text: string }
+  | { type: "turn-end"; id: number; samples: Float32Array };
 
 const run = async (message: Exclude<Message, { type: "fetched" }>) => {
   if (message.type === "load") {
@@ -74,6 +89,13 @@ const run = async (message: Exclude<Message, { type: "fetched" }>) => {
   }
   if (pipe == null) throw new Error("no model loaded");
   const model = await pipe;
+  if (message.type === "turn-end") {
+    const probability = (await model(message.samples)) as number;
+    return {
+      message: { type: "done", id: message.id, probability },
+      transfer: [],
+    };
+  }
   if (message.type === "asr") {
     const out = (await model(message.samples)) as
       | { text?: string }

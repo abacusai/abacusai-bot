@@ -51,41 +51,52 @@ const mocked = vi.hoisted(() => {
     speakers: [] as FakeSpeaker[],
     /** Smart Turn's probability that a turn is finished; null: it never loaded. */
     finished: null as number | null,
+    echoCancelled: false,
   };
 });
-vi.mock("#renderer/lib/voice/smart-turn", () => ({
-  loadTurnEnd: async () => {
-    if (mocked.finished == null) throw new Error("no end-of-turn model");
-    return async () => mocked.finished!;
-  },
-}));
 
 vi.mock("#renderer/lib/voice/mic-frames", () => ({
   startMicFrames: async (onFrame: (frame: Float32Array) => void) => {
     mocked.onFrame = onFrame;
-    return { echoCancelled: false, stop: () => (mocked.onFrame = null) };
+    return {
+      echoCancelled: mocked.echoCancelled,
+      stop: () => (mocked.onFrame = null),
+    };
   },
 }));
 vi.mock("#renderer/lib/voice/model-client", () => ({
   startModelWorker: (task: string) =>
-    task === "text-to-speech"
+    task === "turn-end"
       ? {
-          ready: Promise.resolve(),
-          failed: mocked.speakFailed.promise,
-          asr: vi.fn(),
-          tts: vi.fn(async () => ({ audio: new Float32Array(1), rate: 16000 })),
+          ready:
+            mocked.finished == null
+              ? Promise.reject(new Error("no end-of-turn model"))
+              : Promise.resolve(),
+          failed: new Promise(() => {}),
+          turnEnd: async () => mocked.finished!,
           stop: vi.fn(),
         }
-      : {
-          ready: mocked.listenReady,
-          failed: new Promise(() => {}),
-          asr: async () => {
-            mocked.asrCalls++;
-            return (await mocked.heard.shift()) ?? "";
+      : task === "text-to-speech"
+        ? {
+            ready: Promise.resolve(),
+            failed: mocked.speakFailed.promise,
+            asr: vi.fn(),
+            tts: vi.fn(async () => ({
+              audio: new Float32Array(1),
+              rate: 16000,
+            })),
+            stop: vi.fn(),
+          }
+        : {
+            ready: mocked.listenReady,
+            failed: new Promise(() => {}),
+            asr: async () => {
+              mocked.asrCalls++;
+              return (await mocked.heard.shift()) ?? "";
+            },
+            tts: vi.fn(),
+            stop: vi.fn(),
           },
-          tts: vi.fn(),
-          stop: vi.fn(),
-        },
 }));
 vi.mock("#renderer/lib/voice/vad", () => ({
   createVad: async () => ({
@@ -714,6 +725,35 @@ describe("voice mode's loop", () => {
     await settle();
     expect(mocked.asrCalls).toBe(before + 1);
     hook.unmount();
+  });
+
+  it('with echo cancelling, a lone word misheard under the reply ("Stop" as "Start") is the user: the reply stops', async () => {
+    mocked.echoCancelled = true;
+    try {
+      talker.replies.push(
+        say("Once upon a time there was a lighthouse keeper.")
+      );
+      const hook = await mount();
+      await speak("Tell me a story.");
+      await settle();
+      const reply = mocked.speakers.at(-1)!;
+      reply.playing = true;
+      reply.first = performance.now();
+      // A word it just said is still its own.
+      mocked.heard.push("lighthouse");
+      await frames(0.9, 12);
+      await frames(0.05, 14);
+      await settle();
+      expect(reply.stopped).toBe(false);
+      mocked.heard.push("Start");
+      await frames(0.9, 12);
+      await frames(0.05, 14);
+      await settle();
+      expect(reply.stopped).toBe(true);
+      hook.unmount();
+    } finally {
+      mocked.echoCancelled = false;
+    }
   });
 
   it("talking over the talker at its own loudness: its voice is never a turn; the user's words stop it", async () => {

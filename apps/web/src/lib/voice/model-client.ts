@@ -5,7 +5,12 @@
  */
 import { fetchVoiceModel } from "./whisper";
 
-type Done = { text?: string; audio?: Float32Array; rate?: number };
+type Done = {
+  text?: string;
+  audio?: Float32Array;
+  rate?: number;
+  probability?: number;
+};
 
 export interface ModelWorker {
   /** The model loaded. */
@@ -14,15 +19,22 @@ export interface ModelWorker {
   readonly failed: Promise<Error>;
   asr(samples: Float32Array): Promise<string>;
   tts(text: string): Promise<{ audio: Float32Array; rate: number }>;
+  /** The probability that the turn heard so far is finished (Smart Turn). */
+  turnEnd(samples: Float32Array): Promise<number>;
   /** Ends the worker; whatever was waiting on it fails. */
   stop(): void;
 }
 
 export const startModelWorker = (
-  task: "automatic-speech-recognition" | "text-to-speech",
+  task: "automatic-speech-recognition" | "text-to-speech" | "turn-end",
   model: string
 ): ModelWorker => {
-  const label = task === "text-to-speech" ? "speak" : "listen";
+  const label =
+    task === "text-to-speech"
+      ? "speak"
+      : task === "turn-end"
+        ? "turn"
+        : "listen";
   const worker = new Worker(new URL("./model-worker.ts", import.meta.url), {
     type: "module",
     name: `voice-${label}`,
@@ -96,6 +108,14 @@ export const startModelWorker = (
       const done = await ask({ type: "tts", text });
       if (done.audio == null) throw new Error("no sound");
       return { audio: done.audio, rate: done.rate ?? 16000 };
+    },
+    turnEnd: async (samples) => {
+      const copy = samples.slice();
+      const done = await ask({ type: "turn-end", samples: copy }, [
+        copy.buffer,
+      ]);
+      if (done.probability == null) throw new Error("no answer");
+      return done.probability;
     },
     stop: () => {
       worker.terminate();
