@@ -106,6 +106,21 @@ export const itemFormat = (
     formats[0]!
   );
 };
+/** The kinds a card's badge names: one word for what the item is. */
+export type ItemKind = "page" | "app" | "document" | "image" | "link" | "file";
+
+/** A card's kind, from its format (itemFormat); a kept tool or game is an app. */
+export const kindOf = (format: string, app = false): ItemKind => {
+  if (format === "page") return app ? "app" : "page";
+  if (format === "image") return "image";
+  if (format === "web") return "link";
+  return ["pdf", "word", "spreadsheet", "slides", "markdown", "text"].includes(
+    format
+  )
+    ? "document"
+    : "file";
+};
+
 export const openArtifact = async (
   transport: Pick<Transport, "client">,
   a: ArtifactRow
@@ -293,7 +308,7 @@ export const chatsWithArtifacts = (
     .toSorted((a, b) => b.at.localeCompare(a.at));
 };
 
-const TWIN = /\.(pdf|docx|pptx)$/i;
+const TWIN = /\.(pdf|docx|pptx|xlsx)$/i;
 
 /**
  * One card per thing: a document or deck in two formats (report.pdf and

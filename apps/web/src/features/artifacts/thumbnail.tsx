@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { useAppContext } from "#renderer/lib/use-app-context";
 
-import { dirname, itemFormat } from "./data";
+import { dirname, itemFormat, kindOf } from "./data";
 
 /** A format's glyph and tint, for the badge and for a card with no picture. */
 const LOOK: Record<string, { Icon: ComponentType; tint: string }> = {
@@ -45,13 +45,19 @@ const pictureQuery = (
   queryKey: ["artifact-thumbnail", artifact.location, artifact.updatedAt],
 });
 
-/** The small type badge: a tinted glyph and a plain word; what the item is, with its other formats. */
+/**
+ * The small badge: a tinted glyph for its format and one word for what the
+ * item is (Page, App, Document, Image, Link); its formats are in its menu.
+ */
 export const ArtifactBadge = ({
   artifact,
   twins,
+  app = false,
 }: {
   artifact: ArtifactRow;
   twins?: readonly ArtifactRow[];
+  /** A kept tool or game. */
+  app?: boolean;
 }) => {
   const { t } = useTranslation();
   const format = itemFormat(artifact, twins);
@@ -64,7 +70,7 @@ export const ArtifactBadge = ({
       <span aria-hidden style={{ color: tint }} className="[&_svg]:size-3.5">
         <Icon />
       </span>
-      {t(`phase5.formats.${format}`)}
+      {t(`artifacts.gallery.kinds.${kindOf(format, app)}`)}
     </span>
   );
 };

@@ -62,17 +62,17 @@ const ALONG_THE_WAY = new Set([
 ]);
 
 /**
- * What the page lists: a page the bot built and handed over, a page file or
- * one it served on this computer. Documents, pictures, addresses on the web
- * and files it only wrote along the way stay in their chat.
+ * What the page lists: what a chat handed over (a page, a document, a
+ * picture, a link it presented), never its work along the way.
  */
-export const isBuiltPage = (
-  a: Pick<ArtifactRow, "kind" | "location" | "toolName">
-): boolean =>
-  (a.kind === "file"
-    ? /\.html?$/i.test(a.location)
-    : a.kind === "link" && LOOPBACK.test(a.location)) &&
+export const isHandedOver = (a: Pick<ArtifactRow, "toolName">): boolean =>
   !ALONG_THE_WAY.has(a.toolName);
+
+/** A page: a page file, or one served on this computer. */
+const isPage = (a: Pick<ArtifactRow, "kind" | "location">): boolean =>
+  a.kind === "file"
+    ? /\.html?$/i.test(a.location)
+    : a.kind === "link" && LOOPBACK.test(a.location);
 
 /**
  * Each row's name: the first of what its page calls itself and its app's
@@ -103,17 +103,27 @@ export const withNames = <T extends ArtifactRow>(
 };
 
 /**
- * One page, one card: an address a chat served whose page (the host's
- * answer, `pageOf`) it also handed over as a file is that file's card.
+ * One thing, one card: rows of one file (handed over twice, or by two chats)
+ * and an address served here whose page (the host's answer, `pageOf`) is that
+ * file are one card. The card is the file's newest row, else the newest
+ * address, so it opens the chat that last handed it over; it is dated by
+ * the group's newest hand-over.
  */
-export const onePerPage = <T extends ArtifactRow>(
+export const oneCardEach = <T extends ArtifactRow>(
   rows: readonly T[],
   pageOf: (row: T) => string | null | undefined
 ): T[] => {
-  const files = new Set(rows.filter((a) => a.kind === "file").map(rowKey));
-  return rows.filter((a) => {
-    const page = a.kind === "link" ? pageOf(a) : null;
-    return page == null || !files.has(rowKey({ ...a, location: page }));
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = (row.kind === "link" && pageOf(row)) || row.location;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()].map((group) => {
+    const newest = (list: T[]) =>
+      list.toSorted((x, y) => y.updatedAt.localeCompare(x.updatedAt))[0];
+    const card =
+      newest(group.filter((row) => row.kind !== "link")) ?? newest(group)!;
+    return { ...card, updatedAt: newest(group)!.updatedAt };
   });
 };
 
@@ -132,8 +142,9 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       ...appsApi.list.queryOptions({ input: {} }),
       enabled: desktop,
     }).data ?? [];
-  // Pages the agent built, and which of them are apps: the host decides.
-  const pageRows = chatRows.filter(isBuiltPage);
+  // What the chats handed over; which pages are apps, the host decides.
+  const handedOver = chatRows.filter(isHandedOver);
+  const pageRows = handedOver.filter(isPage);
   const statusInput = {
     items: pageRows.map((a) => ({
       target: a.location,
@@ -199,8 +210,8 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
     }));
   // An address served here whose page was deleted since has nothing to show.
   const all: ListedRow[] = [
-    ...onePerPage(
-      pageRows.filter((a) => !statuses?.get(rowKey(a))?.gone),
+    ...oneCardEach(
+      handedOver.filter((a) => !statuses?.get(rowKey(a))?.gone),
       (a) => statuses?.get(rowKey(a))?.page
     ),
     ...keptRows,

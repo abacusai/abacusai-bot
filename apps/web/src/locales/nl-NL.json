@@ -42,7 +42,7 @@
     "unknownSession": "Verwijderde sessie",
     "page": {
       "emptyTitle": "Nog niets gemaakt",
-      "emptyDescription": "Pagina’s en apps die de agent voor je bouwt, verzamelen zich hier."
+      "emptyDescription": "Pagina’s, documenten, presentaties en afbeeldingen die de agent maakt, komen hier terecht."
     },
     "sidebar": {
       "label": "Artefacten"
@@ -66,6 +66,14 @@
         "yesterday": "Gisteren",
         "thisWeek": "Eerder deze week",
         "lastWeek": "Vorige week"
+      },
+      "kinds": {
+        "page": "Pagina",
+        "app": "App",
+        "document": "Document",
+        "image": "Afbeelding",
+        "link": "Link",
+        "file": "Bestand"
       }
     }
   },

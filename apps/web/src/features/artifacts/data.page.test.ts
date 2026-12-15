@@ -7,6 +7,7 @@ import {
   chatsWithArtifacts,
   dateBucket,
   itemFormat,
+  kindOf,
   mergeFormats,
   viewArtifacts,
   type ArtifactSource,
@@ -170,5 +171,27 @@ describe("itemFormat", () => {
     // One format only: that format, a PDF too.
     expect(itemFormat(file("/w/scan.pdf"))).toBe("pdf");
     expect(itemFormat(file("/w/deck.pptx"))).toBe("slides");
+  });
+});
+
+describe("a card's badge", () => {
+  it("names what the item is: page, app, document, image, link, else file", () => {
+    const kind = (location: string, app = false) =>
+      kindOf(itemFormat(row(location)), app);
+    expect(kind("/w/menu/index.html")).toBe("page");
+    expect(kind("/w/tip/index.html", true)).toBe("app");
+    for (const file of ["n.docx", "r.pdf", "d.pptx", "s.xlsx", "n.md"])
+      expect(kind(`/w/${file}`)).toBe("document");
+    expect(kind("/w/logo.png")).toBe("image");
+    expect(kind("https://example.com/")).toBe("link");
+    expect(kind("http://127.0.0.1:4000/")).toBe("page");
+    expect(kind("/w/song.mp3")).toBe("file");
+  });
+
+  it("a spreadsheet and its PDF are one card", () => {
+    const xlsx = row("/w/budget.xlsx");
+    const pdf = row("/w/budget.pdf");
+    expect(mergeFormats([xlsx, pdf]).rows).toEqual([pdf]);
+    expect(itemFormat(pdf, [xlsx])).toBe("spreadsheet");
   });
 });

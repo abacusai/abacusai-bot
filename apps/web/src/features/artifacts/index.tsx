@@ -1,5 +1,6 @@
 import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
 import { sessionConversationKey } from "@abacus-ai/contract/conversation-scope";
+import { isShareableFile } from "@abacus-ai/contract/share";
 import { useSearch } from "@tanstack/react-router";
 import { Ellipsis } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -10,6 +11,8 @@ import { ArtifactsIllustration } from "#renderer/components/empty-state/illustra
 import { FilePreview } from "#renderer/components/file-preview";
 import { useSaveFiles } from "#renderer/components/file-preview/save-files";
 import { NavList } from "#renderer/components/nav-list";
+import { useCanShare } from "#renderer/components/share/share-row-button";
+import { requestShare } from "#renderer/components/share/share-store";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showInfo, showError } from "#renderer/lib/toast";
@@ -139,6 +142,7 @@ export const ArtifactsPage = ({
   const [width, setWidth] = useState(800);
   const [notice, setNotice] = useState<Record<string, string>>({});
   const saver = useSaveFiles();
+  const canShare = useCanShare();
   // Phone widths fit two narrower cards instead of one stretched card.
   const minCard = width < NARROW ? CARD_MIN.narrow : CARD_MIN.wide;
   const columns = Math.max(1, Math.floor((width + GAP) / (minCard + GAP)));
@@ -353,6 +357,27 @@ export const ArtifactsPage = ({
         run: () => void open(twin),
       })),
       ...appActions(a),
+      // A public link to the file (the share dialog), or a link's address.
+      ...(canShare && a.kind !== "link" && isShareableFile(a.location)
+        ? [
+            {
+              label: t("share.action"),
+              run: () => requestShare(a.location, "artifacts"),
+            },
+          ]
+        : []),
+      ...(a.kind === "link"
+        ? [
+            {
+              label: t("phase5.copy"),
+              run: () =>
+                void navigator.clipboard
+                  .writeText(a.location)
+                  .then(() => showInfo(t("phase5.copied")))
+                  .catch(() => showError(t("phase5.failed"))),
+            },
+          ]
+        : []),
       ...(!IS_ELECTRON || a.kind === "link"
         ? []
         : [
@@ -435,7 +460,11 @@ export const ArtifactsPage = ({
           <span className="bg-card group-data-[selected]:ring-ring relative block overflow-hidden rounded-xl border group-focus-within:ring-2 group-data-[selected]:ring-2">
             <ArtifactThumbnail artifact={a} twins={twins.get(a.id)} />
             <span className="absolute bottom-2 left-2">
-              <ArtifactBadge artifact={a} twins={twins.get(a.id)} />
+              <ArtifactBadge
+                artifact={a}
+                twins={twins.get(a.id)}
+                app={appOf(a)?.kind === "app"}
+              />
             </span>
           </span>
           <span className="mt-2 block truncate text-[13px] font-medium">

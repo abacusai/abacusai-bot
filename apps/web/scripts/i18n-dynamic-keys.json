@@ -760,7 +760,7 @@
       "web",
       "page"
     ],
-    "sources": ["features/artifacts/thumbnail.tsx"]
+    "sources": ["features/artifacts/index.tsx"]
   },
   {
     "prefix": "phase5.imports.",
@@ -814,6 +814,11 @@
     "prefix": "phase5.open.",
     "values": ["directory", "revealed", "refused"],
     "sources": ["features/artifacts/index.tsx"]
+  },
+  {
+    "prefix": "artifacts.gallery.kinds.",
+    "values": ["page", "app", "document", "image", "link", "file"],
+    "sources": ["features/artifacts/thumbnail.tsx"]
   },
   {
     "prefix": "artifacts.gallery.sections.",

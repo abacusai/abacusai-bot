@@ -42,7 +42,7 @@
     "unknownSession": "已删除的会话",
     "page": {
       "emptyTitle": "还没有任何成果",
-      "emptyDescription": "智能体为你制作的页面和应用都会汇集在这里。"
+      "emptyDescription": "智能体制作的页面、文档、演示文稿和图片都会汇集在这里。"
     },
     "sidebar": {
       "label": "成果"
@@ -66,6 +66,14 @@
         "yesterday": "昨天",
         "thisWeek": "本周早些时候",
         "lastWeek": "上周"
+      },
+      "kinds": {
+        "page": "页面",
+        "app": "应用",
+        "document": "文档",
+        "image": "图片",
+        "link": "链接",
+        "file": "文件"
       }
     }
   },

@@ -42,7 +42,7 @@
     "unknownSession": "Deleted session",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "Pages and apps the agent builds for you collect here."
+      "emptyDescription": "Pages, documents, decks and images the agent makes collect here."
     },
     "sidebar": {
       "label": "Artifacts"
@@ -66,6 +66,14 @@
         "yesterday": "Yesterday",
         "thisWeek": "Earlier this week",
         "lastWeek": "Last week"
+      },
+      "kinds": {
+        "page": "Page",
+        "app": "App",
+        "document": "Document",
+        "image": "Image",
+        "link": "Link",
+        "file": "File"
       }
     }
   },

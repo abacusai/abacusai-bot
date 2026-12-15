@@ -42,7 +42,7 @@
     "unknownSession": "삭제된 세션",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "에이전트가 만들어 준 페이지와 앱이 여기에 모입니다."
+      "emptyDescription": "에이전트가 만든 페이지, 문서, 프레젠테이션, 이미지가 여기에 모입니다."
     },
     "sidebar": {
       "label": "산출물"
@@ -66,6 +66,14 @@
         "yesterday": "어제",
         "thisWeek": "이번 주 초",
         "lastWeek": "지난주"
+      },
+      "kinds": {
+        "page": "페이지",
+        "app": "앱",
+        "document": "문서",
+        "image": "이미지",
+        "link": "링크",
+        "file": "파일"
       }
     }
   },

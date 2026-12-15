@@ -42,7 +42,7 @@
     "unknownSession": "Sessione eliminata",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "Qui si raccolgono le pagine e le app che l’agente crea per te."
+      "emptyDescription": "Qui si raccolgono le pagine, i documenti, le presentazioni e le immagini creati dall’agente."
     },
     "sidebar": {
       "label": "Artefatti"
@@ -66,6 +66,14 @@
         "yesterday": "Ieri",
         "thisWeek": "All’inizio di questa settimana",
         "lastWeek": "La settimana scorsa"
+      },
+      "kinds": {
+        "page": "Pagina",
+        "app": "App",
+        "document": "Documento",
+        "image": "Immagine",
+        "link": "Link",
+        "file": "File"
       }
     }
   },

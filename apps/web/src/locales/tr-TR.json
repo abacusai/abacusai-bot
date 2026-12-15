@@ -42,7 +42,7 @@
     "unknownSession": "Silinmiş oturum",
     "page": {
       "emptyTitle": "Henüz bir şey üretilmedi",
-      "emptyDescription": "Ajanın senin için yaptığı sayfalar ve uygulamalar burada toplanır."
+      "emptyDescription": "Ajanın ürettiği sayfalar, belgeler, sunumlar ve görseller burada toplanır."
     },
     "sidebar": {
       "label": "Çıktılar"
@@ -66,6 +66,14 @@
         "yesterday": "Dün",
         "thisWeek": "Bu haftanın başında",
         "lastWeek": "Geçen hafta"
+      },
+      "kinds": {
+        "page": "Sayfa",
+        "app": "Uygulama",
+        "document": "Belge",
+        "image": "Görsel",
+        "link": "Bağlantı",
+        "file": "Dosya"
       }
     }
   },

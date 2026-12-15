@@ -44,7 +44,7 @@
     "unknownSession": "Usunięta sesja",
     "page": {
       "emptyTitle": "Nic jeszcze nie powstało",
-      "emptyDescription": "Tu zbierają się strony i aplikacje, które agent dla Ciebie tworzy."
+      "emptyDescription": "Tutaj zbierają się strony, dokumenty, prezentacje i obrazy tworzone przez agenta."
     },
     "sidebar": {
       "label": "Artefakty"
@@ -68,6 +68,14 @@
         "yesterday": "Wczoraj",
         "thisWeek": "Wcześniej w tym tygodniu",
         "lastWeek": "W zeszłym tygodniu"
+      },
+      "kinds": {
+        "page": "Strona",
+        "app": "Aplikacja",
+        "document": "Dokument",
+        "image": "Obraz",
+        "link": "Link",
+        "file": "Plik"
       }
     }
   },

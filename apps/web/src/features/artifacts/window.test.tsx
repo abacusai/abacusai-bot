@@ -109,8 +109,7 @@ it("a grid appearing after an empty snapshot observes later viewport resizes", a
   );
 });
 
-// Only pages are listed; a document's preview is its chat's.
-it.each(["html"])(
+it.each(["pdf", "html"])(
   "Artifacts %s uses the real host reader and releases its lease",
   async (extension) => {
     const seed = defaultSeed();
