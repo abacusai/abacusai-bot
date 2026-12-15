@@ -44,11 +44,10 @@
     "unknownSession": "Usunięta sesja",
     "page": {
       "emptyTitle": "Nic jeszcze nie powstało",
-      "emptyDescription": "Tutaj zbierają się strony, dokumenty, prezentacje i obrazy tworzone przez agenta."
+      "emptyDescription": "Tu zbierają się strony i aplikacje, które agent dla Ciebie tworzy."
     },
     "sidebar": {
-      "label": "Artefakty",
-      "type": "Typ"
+      "label": "Artefakty"
     },
     "gallery": {
       "search": "Szukaj po nazwie lub czacie",
@@ -64,13 +63,6 @@
       "opened": "Otwarto {{when}}",
       "found_one": "{{count}} wynik dla „{{q}}”",
       "found_other": "Wyniki dla „{{q}}”: {{count}}",
-      "chips": {
-        "all": "Wszystko",
-        "pages": "Strony i aplikacje",
-        "documents": "Dokumenty",
-        "images": "Obrazy",
-        "links": "Linki"
-      },
       "sections": {
         "today": "Dzisiaj",
         "yesterday": "Wczoraj",

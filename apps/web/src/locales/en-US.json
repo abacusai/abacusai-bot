@@ -42,11 +42,10 @@
     "unknownSession": "Deleted session",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "Pages, documents, decks and images the agent makes collect here."
+      "emptyDescription": "Pages and apps the agent builds for you collect here."
     },
     "sidebar": {
-      "label": "Artifacts",
-      "type": "Type"
+      "label": "Artifacts"
     },
     "gallery": {
       "search": "Search by name or chat",
@@ -62,13 +61,6 @@
       "opened": "Opened {{when}}",
       "found_one": "{{count}} found for “{{q}}”",
       "found_other": "{{count}} found for “{{q}}”",
-      "chips": {
-        "all": "All",
-        "pages": "Pages & apps",
-        "documents": "Documents",
-        "images": "Images",
-        "links": "Links"
-      },
       "sections": {
         "today": "Today",
         "yesterday": "Yesterday",

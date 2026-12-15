@@ -44,13 +44,13 @@ describe("search schemas", () => {
     });
     expect(
       parse(ArtifactsSearch, {
+        // A link saved while the page had kind chips still opens it.
         show: "documents",
         from: "s-1",
         q: "plan",
         item: "x",
       })
     ).toEqual({
-      show: "documents",
       from: "s-1",
       q: "plan",
       item: "x",

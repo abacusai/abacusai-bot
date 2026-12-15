@@ -142,28 +142,9 @@ export const artifactTarget = (
   source: ArtifactSource,
   sessionId: string
 ): ChatTarget | null => chatTarget(source.session, sessionId);
-/** The chips above the grid; All holds everything, links included. */
-export type ArtifactShow = "pages" | "documents" | "images" | "links";
-
-/** Which chip a row belongs to; `null`: All only (audio, an archive, any other file). */
-export const showOf = (
-  a: Pick<ArtifactRow, "kind" | "location">
-): ArtifactShow | null => {
-  const format = formatForArtifact(a);
-  if (format === "web") return "links";
-  if (format === "image") return "images";
-  if (format === "page") return "pages";
-  return ["pdf", "word", "spreadsheet", "slides", "markdown", "text"].includes(
-    format
-  )
-    ? "documents"
-    : null;
-};
-
-/** The page's own filter: a chip, one chat, and the words searched for. */
+/** The page's own filter: one chat, and the words searched for. */
 export interface ArtifactView {
   q?: string;
-  show?: ArtifactShow;
   /** A chat's id: what that chat made. */
   from?: string;
 }
@@ -173,7 +154,7 @@ const baseName = (location: string): string =>
     Math.max(location.lastIndexOf("/"), location.lastIndexOf("\\")) + 1
   );
 
-/** Whether a row is in the view, its chip aside: its chat and the words. */
+/** Whether a row is in the view: its chat and the words. */
 export const inView =
   (sources: ReadonlyMap<string, ArtifactSource>, view: ArtifactView) =>
   (a: ListedRow): boolean => {
@@ -185,10 +166,6 @@ export const inView =
     ).includes(foldSearch(view.q));
   };
 
-/** Whether a row is under the chip shown; All holds everything. */
-const underChip = (a: ArtifactRow, show: ArtifactShow | undefined) =>
-  show == null || showOf(a) === show;
-
 export const viewArtifacts = <T extends ListedRow>(
   rows: readonly T[],
   sources: ReadonlyMap<string, ArtifactSource>,
@@ -196,16 +173,8 @@ export const viewArtifacts = <T extends ListedRow>(
 ): T[] => {
   const matches = inView(sources, view);
   return rows
-    .filter((a) => underChip(a, view.show) && matches(a))
+    .filter(matches)
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-};
-
-/** The chips that have something, in their order. */
-export const shownChips = (rows: readonly ArtifactRow[]): ArtifactShow[] => {
-  const present = new Set(rows.map(showOf));
-  return (["pages", "documents", "images", "links"] as const).filter((show) =>
-    present.has(show)
-  );
 };
 
 const startOfDay = (date: Date): number =>

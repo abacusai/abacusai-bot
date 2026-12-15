@@ -37,14 +37,11 @@ import {
   artifactTarget,
   formatForArtifact,
   viewArtifacts,
-  inView,
   nameOf,
-  shownChips,
   artifactSections,
   cardTime,
   chatsWithArtifacts,
   DAY,
-  type ArtifactShow,
   type ListedRow,
 } from "./data";
 import { artifactStressRows } from "./gallery";
@@ -56,7 +53,6 @@ import {
 } from "./use-artifact-window";
 type Search = {
   q?: string;
-  show?: ArtifactShow;
   /** A chat's id: what that chat made. */
   from?: string;
   item?: string;
@@ -135,8 +131,6 @@ export const ArtifactsPage = ({
   const search = useSearch({ strict: false }) as Search;
   const navigate = useAppNavigate();
   const filtered = viewArtifacts(rows, sources, search);
-  // A chip shows only when, with the chat and words chosen, it has something.
-  const chips = shownChips(rows.filter(inView(sources, search)));
   const selected = rows.find((a) => a.id === search.item);
   const viewport = useRef<HTMLDivElement>(null);
   // The grid lives in the wide content column (tokens.css), so columns
@@ -154,7 +148,7 @@ export const ArtifactsPage = ({
   // changed). Only on the plain page (a card may be selected): a search or
   // filter lists all.
   const [now] = useState(() => new Date());
-  const grouped = !search.q && !search.show && !search.from;
+  const grouped = !search.q && !search.from;
   const appRows = new Map<string, ListedRow>();
   if (grouped)
     for (const row of filtered) {
@@ -547,26 +541,6 @@ export const ArtifactsPage = ({
             }}
           />
         </div>
-        {chips.length > 0 && (
-          <div
-            role="toolbar"
-            aria-label={t("artifacts.sidebar.type")}
-            className="mt-3 flex flex-wrap gap-2"
-          >
-            {([undefined, ...chips] as const).map((show) => (
-              <Button
-                key={show ?? "all"}
-                size="sm"
-                variant={search.show === show ? "default" : "outline"}
-                className="rounded-full"
-                aria-pressed={search.show === show}
-                onClick={() => set({ show })}
-              >
-                {t(`artifacts.gallery.chips.${show ?? "all"}`)}
-              </Button>
-            ))}
-          </div>
-        )}
       </header>
       <div className="flex min-h-0 flex-1">
         {filtered.length === 0 ? (
@@ -581,11 +555,7 @@ export const ArtifactsPage = ({
             description={t("artifacts.page.emptyDescription")}
             action={
               rows.length ? (
-                <Button
-                  onClick={() =>
-                    set({ q: undefined, show: undefined, from: undefined })
-                  }
-                >
+                <Button onClick={() => set({ q: undefined, from: undefined })}>
                   {t("phase5.clearSearch")}
                 </Button>
               ) : undefined

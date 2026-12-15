@@ -816,11 +816,6 @@
     "sources": ["features/artifacts/index.tsx"]
   },
   {
-    "prefix": "artifacts.gallery.chips.",
-    "values": ["all", "pages", "documents", "images", "links"],
-    "sources": ["features/artifacts/index.tsx"]
-  },
-  {
     "prefix": "artifacts.gallery.sections.",
     "values": ["today", "yesterday", "thisWeek", "lastWeek"],
     "sources": ["features/artifacts/index.tsx"]

@@ -43,8 +43,36 @@ export type KeptApp = {
   openedAt: string | null;
 };
 
-const isPage = (a: ArtifactRow): boolean =>
-  a.kind === "file" ? /\.html?$/i.test(a.location) : LOOPBACK.test(a.location);
+/**
+ * A chat's work along the way, never what it handed over: a file it wrote or
+ * edited, an address it visited (the same tools as session-artifacts.utils).
+ */
+const ALONG_THE_WAY = new Set([
+  "write",
+  "edit",
+  "write_file",
+  "patch",
+  "notebook_edit",
+  "multi_edit",
+  "browser_navigate",
+  "web_fetch",
+  "scrape_url_content",
+  "fetch",
+  "read_preview",
+]);
+
+/**
+ * What the page lists: a page the bot built and handed over, a page file or
+ * one it served on this computer. Documents, pictures, addresses on the web
+ * and files it only wrote along the way stay in their chat.
+ */
+export const isBuiltPage = (
+  a: Pick<ArtifactRow, "kind" | "location" | "toolName">
+): boolean =>
+  (a.kind === "file"
+    ? /\.html?$/i.test(a.location)
+    : a.kind === "link" && LOOPBACK.test(a.location)) &&
+  !ALONG_THE_WAY.has(a.toolName);
 
 /**
  * Each row's name: the first of what its page calls itself and its app's
@@ -74,6 +102,21 @@ export const withNames = <T extends ArtifactRow>(
   }));
 };
 
+/**
+ * One page, one card: an address a chat served whose page (the host's
+ * answer, `pageOf`) it also handed over as a file is that file's card.
+ */
+export const onePerPage = <T extends ArtifactRow>(
+  rows: readonly T[],
+  pageOf: (row: T) => string | null | undefined
+): T[] => {
+  const files = new Set(rows.filter((a) => a.kind === "file").map(rowKey));
+  return rows.filter((a) => {
+    const page = a.kind === "link" ? pageOf(a) : null;
+    return page == null || !files.has(rowKey({ ...a, location: page }));
+  });
+};
+
 export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const c = useCollections();
   const { transport } = useAppContext();
@@ -89,8 +132,8 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       ...appsApi.list.queryOptions({ input: {} }),
       enabled: desktop,
     }).data ?? [];
-  // Pages the agent made, and which of them are apps: the host decides.
-  const pageRows = chatRows.filter(isPage);
+  // Pages the agent built, and which of them are apps: the host decides.
+  const pageRows = chatRows.filter(isBuiltPage);
   const statusInput = {
     items: pageRows.map((a) => ({
       target: a.location,
@@ -154,7 +197,10 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       createdAt: app.installedAt,
       updatedAt: app.updatedAt,
     }));
-  const all: ListedRow[] = [...chatRows, ...keptRows];
+  const all: ListedRow[] = [
+    ...onePerPage(pageRows, (a) => statuses?.get(rowKey(a))?.page),
+    ...keptRows,
+  ];
   // What each page or document calls itself, read by main in one call.
   const files = [
     ...new Set(all.filter((a) => a.kind === "file").map((a) => a.location)),
@@ -184,8 +230,6 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
     titleOf.get(row.location),
     appOf(row)?.title,
   ]);
-  // Everything the chats handed over is listed, helper scripts and local
-  // addresses included: the user may be looking for exactly that.
   const { rows, twins } = mergeFormats(named);
   const sessions = useLiveQuery(c.sessions).data ?? [];
   const bots = useLiveQuery(c.bots).data ?? [];

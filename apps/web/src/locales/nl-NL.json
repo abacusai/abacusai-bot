@@ -42,11 +42,10 @@
     "unknownSession": "Verwijderde sessie",
     "page": {
       "emptyTitle": "Nog niets gemaakt",
-      "emptyDescription": "Pagina’s, documenten, presentaties en afbeeldingen die de agent maakt, komen hier terecht."
+      "emptyDescription": "Pagina’s en apps die de agent voor je bouwt, verzamelen zich hier."
     },
     "sidebar": {
-      "label": "Artefacten",
-      "type": "Type"
+      "label": "Artefacten"
     },
     "gallery": {
       "search": "Zoek op naam of chat",
@@ -62,13 +61,6 @@
       "opened": "Geopend {{when}}",
       "found_one": "{{count}} gevonden voor ‘{{q}}’",
       "found_other": "{{count}} gevonden voor ‘{{q}}’",
-      "chips": {
-        "all": "Alles",
-        "pages": "Pagina's en apps",
-        "documents": "Documenten",
-        "images": "Afbeeldingen",
-        "links": "Links"
-      },
       "sections": {
         "today": "Vandaag",
         "yesterday": "Gisteren",

@@ -42,11 +42,10 @@
     "unknownSession": "Session supprimée",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "Les pages, documents, présentations et images que crée l’agent se rassemblent ici."
+      "emptyDescription": "Les pages et applis que l’agent crée pour vous se retrouvent ici."
     },
     "sidebar": {
-      "label": "Artefacts",
-      "type": "Type"
+      "label": "Artefacts"
     },
     "gallery": {
       "search": "Rechercher par nom ou discussion",
@@ -62,13 +61,6 @@
       "opened": "Ouvert {{when}}",
       "found_one": "{{count}} résultat pour « {{q}} »",
       "found_other": "{{count}} résultats pour « {{q}} »",
-      "chips": {
-        "all": "Tout",
-        "pages": "Pages et apps",
-        "documents": "Documents",
-        "images": "Images",
-        "links": "Liens"
-      },
       "sections": {
         "today": "Aujourd’hui",
         "yesterday": "Hier",

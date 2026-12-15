@@ -1007,6 +1007,8 @@ export interface AppStatus {
   kindSaid: boolean;
   /** Not installable: why, in one plain line for the user (the install's own refusal). */
   why?: string;
+  /** The page file it is (a served address's own page), so one page is one card. */
+  page?: string;
 }
 
 /** A row asks on every change; the checks walk the page's files. */
@@ -1061,6 +1063,7 @@ export const appStatus = async (
       kind: "site",
       kindSaid: false,
     };
+  const page = join(realDir(source.dir), source.entry);
   // The app this row's chat knows at this page: the live one, or the chat's
   // own older app a newer one replaced (it opens its own last version).
   const entry = knownAppAt(source, sessionId);
@@ -1071,6 +1074,7 @@ export const appStatus = async (
       installed: false,
       kind: "site",
       kindSaid: false,
+      page,
     };
   const said = entry ? null : asAppKind(readPresented()[pageKey(source)]?.kind);
   // Not kept yet: Install is offered only where it would work, the same
@@ -1087,6 +1091,7 @@ export const appStatus = async (
       kind: said ?? "site",
       kindSaid: said != null,
       why,
+      page,
     };
   return {
     installable: true,
@@ -1094,6 +1099,7 @@ export const appStatus = async (
     installed: entry != null && hasLauncher(entry),
     kind: entry ? kindOfApp(entry) : (said ?? "site"),
     kindSaid: entry != null || said != null,
+    page,
   };
 };
 

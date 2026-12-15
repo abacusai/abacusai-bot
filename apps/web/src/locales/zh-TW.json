@@ -42,11 +42,10 @@
     "unknownSession": "已刪除的工作階段",
     "page": {
       "emptyTitle": "還沒有任何成果",
-      "emptyDescription": "AI 代理製作的頁面、文件、簡報和圖片都會集中在這裡。"
+      "emptyDescription": "AI 代理為你製作的頁面和應用程式都會集中在這裡。"
     },
     "sidebar": {
-      "label": "成果",
-      "type": "類型"
+      "label": "成果"
     },
     "gallery": {
       "search": "依名稱或對話搜尋",
@@ -62,13 +61,6 @@
       "opened": "{{when}}開啟過",
       "found_one": "找到 {{count}} 項「{{q}}」",
       "found_other": "找到 {{count}} 項「{{q}}」",
-      "chips": {
-        "all": "全部",
-        "pages": "頁面和應用程式",
-        "documents": "文件",
-        "images": "圖片",
-        "links": "連結"
-      },
       "sections": {
         "today": "今天",
         "yesterday": "昨天",

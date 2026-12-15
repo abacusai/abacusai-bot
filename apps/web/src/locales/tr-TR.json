@@ -42,11 +42,10 @@
     "unknownSession": "Silinmiş oturum",
     "page": {
       "emptyTitle": "Henüz bir şey üretilmedi",
-      "emptyDescription": "Ajanın ürettiği sayfalar, belgeler, sunumlar ve görseller burada toplanır."
+      "emptyDescription": "Ajanın senin için yaptığı sayfalar ve uygulamalar burada toplanır."
     },
     "sidebar": {
-      "label": "Çıktılar",
-      "type": "Tür"
+      "label": "Çıktılar"
     },
     "gallery": {
       "search": "Ada veya sohbete göre ara",
@@ -62,13 +61,6 @@
       "opened": "{{when}} açıldı",
       "found_one": "“{{q}}” için {{count}} sonuç",
       "found_other": "“{{q}}” için {{count}} sonuç",
-      "chips": {
-        "all": "Tümü",
-        "pages": "Sayfalar ve uygulamalar",
-        "documents": "Belgeler",
-        "images": "Görseller",
-        "links": "Bağlantılar"
-      },
       "sections": {
         "today": "Bugün",
         "yesterday": "Dün",

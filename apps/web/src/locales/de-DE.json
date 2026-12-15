@@ -42,11 +42,10 @@
     "unknownSession": "Gelöschte Sitzung",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "Seiten, Dokumente, Präsentationen und Bilder, die der Agent erstellt, sammeln sich hier."
+      "emptyDescription": "Seiten und Apps, die der Agent für dich baut, sammeln sich hier."
     },
     "sidebar": {
-      "label": "Artefakte",
-      "type": "Type"
+      "label": "Artefakte"
     },
     "gallery": {
       "search": "Nach Name oder Chat suchen",
@@ -62,13 +61,6 @@
       "opened": "Geöffnet {{when}}",
       "found_one": "{{count}} Treffer für „{{q}}“",
       "found_other": "{{count}} Treffer für „{{q}}“",
-      "chips": {
-        "all": "Alle",
-        "pages": "Seiten & Apps",
-        "documents": "Dokumente",
-        "images": "Bilder",
-        "links": "Links"
-      },
       "sections": {
         "today": "Heute",
         "yesterday": "Gestern",

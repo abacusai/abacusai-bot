@@ -42,11 +42,10 @@
     "unknownSession": "削除されたセッション",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "エージェントが作ったページ、ドキュメント、スライド、画像がここに集まります。"
+      "emptyDescription": "エージェントが作ったページとアプリはここに集まります。"
     },
     "sidebar": {
-      "label": "成果物",
-      "type": "Type"
+      "label": "成果物"
     },
     "gallery": {
       "search": "名前またはチャットで検索",
@@ -62,13 +61,6 @@
       "opened": "{{when}}に開きました",
       "found_one": "「{{q}}」の検索結果 {{count}} 件",
       "found_other": "「{{q}}」の検索結果 {{count}} 件",
-      "chips": {
-        "all": "すべて",
-        "pages": "ページとアプリ",
-        "documents": "ドキュメント",
-        "images": "画像",
-        "links": "リンク"
-      },
       "sections": {
         "today": "今日",
         "yesterday": "昨日",

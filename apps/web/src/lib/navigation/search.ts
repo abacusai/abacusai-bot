@@ -104,9 +104,6 @@ export const RoutineSearch = v.object({
 });
 
 export const ArtifactsSearch = v.object({
-  show: optionalField(
-    v.picklist(["pages", "documents", "images", "links"] as const)
-  ),
   /** A chat's id: what that chat made. */
   from: optionalField(v.pipe(v.string(), v.regex(/^[A-Za-z0-9._-]{1,120}$/))),
   q: optionalField(v.pipe(v.string(), v.maxLength(200))),

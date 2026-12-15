@@ -23,7 +23,6 @@ const ArtifactsRoute = () => {
 export const Route = createFileRoute("/_shell/(artifacts)/artifacts/")({
   validateSearch: ArtifactsSearch,
   loaderDeps: ({ search }) => ({
-    show: search.show,
     from: search.from,
     q: search.q,
   }),

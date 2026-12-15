@@ -42,11 +42,10 @@
     "unknownSession": "Sesi terhapus",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "Halaman, dokumen, presentasi, dan gambar yang dibuat agen terkumpul di sini."
+      "emptyDescription": "Halaman dan aplikasi yang dibuat agen untukmu terkumpul di sini."
     },
     "sidebar": {
-      "label": "Artefak",
-      "type": "Type"
+      "label": "Artefak"
     },
     "gallery": {
       "search": "Cari menurut nama atau obrolan",
@@ -62,13 +61,6 @@
       "opened": "Dibuka {{when}}",
       "found_one": "{{count}} hasil untuk “{{q}}”",
       "found_other": "{{count}} hasil untuk “{{q}}”",
-      "chips": {
-        "all": "Semua",
-        "pages": "Halaman & aplikasi",
-        "documents": "Dokumen",
-        "images": "Gambar",
-        "links": "Tautan"
-      },
       "sections": {
         "today": "Hari ini",
         "yesterday": "Kemarin",

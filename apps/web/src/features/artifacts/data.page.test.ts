@@ -8,8 +8,6 @@ import {
   dateBucket,
   itemFormat,
   mergeFormats,
-  showOf,
-  shownChips,
   viewArtifacts,
   type ArtifactSource,
 } from "./data";
@@ -35,27 +33,16 @@ const row = (location: string, extra: Partial<ArtifactRow> = {}): ArtifactRow =>
 const sourceOf = (label: string) =>
   ({ label, sessionLabel: label }) as ArtifactSource;
 
-describe("which chip a thing is under", () => {
-  it("puts pages, documents, images and links each under their own", () => {
-    expect(showOf(row("/w/tip/index.html"))).toBe("pages");
-    for (const file of ["r.pdf", "r.docx", "d.pptx", "s.xlsx", "n.md", "t.txt"])
-      expect(showOf(row(`/w/${file}`))).toBe("documents");
-    expect(showOf(row("/w/logo.png"))).toBe("images");
-    expect(showOf(row("https://example.com"))).toBe("links");
-    expect(showOf(row("/w/song.mp3"))).toBeNull();
-  });
-
-  it("puts a page the chat served on this computer under pages, never links", () => {
+describe("a page served on this computer", () => {
+  it("is a page, never a web address", () => {
     // Mac: three served sites sat under Links, badged "Web".
     for (const url of [
       "http://127.0.0.1:41234/menu.html",
       "http://localhost:3000/",
       "http://[::1]:8080/index.html",
-    ]) {
-      expect(showOf(row(url))).toBe("pages");
+    ])
       expect(itemFormat(row(url))).toBe("page");
-    }
-    expect(showOf(row("https://127.0.0.1.example.com/"))).toBe("links");
+    expect(itemFormat(row("https://127.0.0.1.example.com/"))).toBe("web");
   });
 });
 
@@ -75,7 +62,7 @@ describe("the page's view", () => {
     [link.id, sourceOf("Web menu for my café")],
   ]);
 
-  it("All shows everything, links too, newest first", () => {
+  it("shows every row it is given, newest first", () => {
     expect(viewArtifacts([page, pdf, link], sources, {})).toEqual([
       pdf,
       link,
@@ -83,10 +70,7 @@ describe("the page's view", () => {
     ]);
   });
 
-  it("a chip, one chat, and words narrow it", () => {
-    expect(
-      viewArtifacts([page, pdf, link], sources, { show: "links" })
-    ).toEqual([link]);
+  it("one chat and words narrow it", () => {
     expect(viewArtifacts([page, pdf, link], sources, { from: "s2" })).toEqual([
       pdf,
     ]);
@@ -94,10 +78,6 @@ describe("the page's view", () => {
       link,
       page,
     ]);
-  });
-
-  it("shows a chip only when it has something", () => {
-    expect(shownChips([page, pdf])).toEqual(["pages", "documents"]);
   });
 
   it("lists the chats that made something, newest first, with counts", () => {

@@ -149,6 +149,8 @@ export type ArtifactAppStatus = {
   kindSaid?: boolean;
   /** Not installable: why, in one plain line for the user. */
   why?: string;
+  /** The page file it is: a served address's own page, so one page is one card. */
+  page?: string;
 };
 
 export const system = {

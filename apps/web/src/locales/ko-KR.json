@@ -42,11 +42,10 @@
     "unknownSession": "삭제된 세션",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "에이전트가 만든 페이지, 문서, 프레젠테이션, 이미지가 여기에 모입니다."
+      "emptyDescription": "에이전트가 만들어 준 페이지와 앱이 여기에 모입니다."
     },
     "sidebar": {
-      "label": "산출물",
-      "type": "Type"
+      "label": "산출물"
     },
     "gallery": {
       "search": "이름이나 채팅으로 검색",
@@ -62,13 +61,6 @@
       "opened": "{{when}} 열람",
       "found_one": "“{{q}}” 검색 결과 {{count}}개",
       "found_other": "“{{q}}” 검색 결과 {{count}}개",
-      "chips": {
-        "all": "전체",
-        "pages": "페이지 및 앱",
-        "documents": "문서",
-        "images": "이미지",
-        "links": "링크"
-      },
       "sections": {
         "today": "오늘",
         "yesterday": "어제",

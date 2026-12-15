@@ -2,7 +2,7 @@ import fs from "fs";
 
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
-import { extractArtifacts } from "./session-artifacts.utils";
+import { extractArtifacts, isAlongTheWay } from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
 
 const ARTIFACTS_STORAGE_KEY = "localCode.sessionArtifacts";
@@ -121,10 +121,15 @@ export class SessionArtifactsService {
       );
 
       if (existingIndex >= 0) {
-        // Same file touched twice in one session is one artifact, freshly stamped.
+        // Same file touched twice in one session is one artifact, freshly
+        // stamped. Edited after it was handed over, it is still what was
+        // handed over (its tool and label), so it stays on the Artifacts page.
+        const before = this.artifacts[existingIndex]!;
+        const handedOver =
+          isAlongTheWay(draft.toolName) && !isAlongTheWay(before.toolName);
         this.artifacts[existingIndex] = {
-          ...this.artifacts[existingIndex],
-          ...draft,
+          ...before,
+          ...(handedOver ? {} : draft),
           location,
           updatedAt: now,
         };
