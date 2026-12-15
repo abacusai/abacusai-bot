@@ -1,0 +1,180 @@
+/**
+ * The page check itself, run in a real Electron on real files: what it says
+ * about a page with a broken picture, faint or tiny text, template text left
+ * in, a list that loses its entries on reload, and a dead button beside an
+ * offline analytics script; and that a clean page gets nothing. jsdom has no
+ * layout, network or reload, which is all of this.
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { harnessAvailability } from "../../browser/browser-snapshot-harness";
+
+type Found = Record<
+  string,
+  { problems: Array<{ kind: string; text: string }> } | null
+>;
+
+const availability = harnessAvailability();
+// A 1x1 PNG.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64"
+);
+const page = (body: string, head = "") =>
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>t</title><style>body{font:16px/1.5 sans-serif;margin:0;padding:16px;color:#1a1a1a;background:#fff}</style>${head}</head><body>${body}</body></html>`;
+
+const PAGES: Record<string, string> = {
+  clean: page(
+    `<h1>Rosa Bakery</h1><p>Fresh bread every morning from seven.</p><img src="ok.png" alt="Loaf" width="40" height="40"><button id="b">Order</button><script>document.getElementById("b").onclick=()=>{document.body.append("Ordered")}</script>`
+  ),
+  analytics: page(
+    `<button id="go">Order</button><button>Export</button><script>document.getElementById("go").onclick=()=>{document.body.append("Ordered")}</script>`,
+    `<script src="https://analytics.invalid/tag.js"></script>`
+  ),
+  needsLibrary: page(
+    `<button id="go">Draw</button><script>Chart.init();document.getElementById("go").onclick=()=>{}</script>`,
+    `<script src="https://cdn.invalid/chart.js"></script>`
+  ),
+  pictures: page(
+    `<img src="ok.png" alt="Logo" width="40" height="40"><img src="missing.png" alt="Shop front" width="80" height="60"><div class="hero" style="background:url(gone.jpg);width:120px;height:60px">Hero</div>`
+  ),
+  faint: page(
+    `<p style="color:#bbbbbb">Opening hours are nine to five</p><p>Plain readable text here</p><div style="background:url(ok.png);padding:20px"><p style="color:#fff">Over a photo</p></div><p style="font-size:10px">Terms apply to all orders</p>`
+  ),
+  template: page(
+    `<p>Lorem ipsum dolor sit amet, consectetur.</p><p>TODO: add photos of the shop</p><label>Company name <input></label><div><span>Company Name</span><input></div>`
+  ),
+  forgets: page(
+    `<input id="t" placeholder="Task"><button id="a">Add</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
+  ),
+  keeps: page(
+    `<input id="t" placeholder="Task"><button id="a">Add</button><ul id="l"></ul><script>const items=JSON.parse(localStorage.getItem("items")||"[]");const draw=()=>{document.getElementById("l").innerHTML="";for(const i of items){const li=document.createElement("li");li.textContent=i;document.getElementById("l").append(li)}};draw();document.getElementById("a").onclick=()=>{items.push(document.getElementById("t").value);localStorage.setItem("items",JSON.stringify(items));draw()}</script>`
+  ),
+};
+
+let dir = "";
+let found: Found = {};
+
+beforeAll(async () => {
+  if (!availability.usable) return;
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "page-check-electron-"));
+  const { build } = await import("esbuild");
+  const bundle = path.join(dir, "page-check.cjs");
+  await build({
+    entryPoints: [path.join(import.meta.dirname, "page-check.ts")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    target: "node22",
+    external: ["electron"],
+    outfile: bundle,
+    logLevel: "silent",
+  });
+  const files: Record<string, string> = {};
+  for (const [name, html] of Object.entries(PAGES)) {
+    const site = path.join(dir, name);
+    fs.mkdirSync(site);
+    fs.writeFileSync(path.join(site, "ok.png"), PNG);
+    fs.writeFileSync(path.join(site, "index.html"), html);
+    files[name] = path.join(site, "index.html");
+  }
+  const input = path.join(dir, "input.json");
+  fs.writeFileSync(input, JSON.stringify({ bundle, files }));
+  const entry = path.join(dir, "entry.cjs");
+  fs.writeFileSync(
+    entry,
+    `const { app } = require("electron");
+const fs = require("fs");
+const input = process.argv[process.argv.length - 1];
+const { bundle, files } = JSON.parse(fs.readFileSync(input, "utf8"));
+app.setPath("userData", require("path").join(require("path").dirname(input), "profile"));
+app.on("window-all-closed", () => {});
+app.whenReady().then(async () => {
+  const { checkPageLook } = require(bundle);
+  const out = {};
+  for (const [name, file] of Object.entries(files))
+    out[name] = await checkPageLook(file, null, undefined, "");
+  fs.writeFileSync(input + ".out.json", JSON.stringify(out));
+  app.exit(0);
+});
+`
+  );
+  const electron = createRequire(import.meta.url)("electron") as string;
+  const args = [
+    entry,
+    "--no-sandbox",
+    "--disable-gpu",
+    "--disable-dev-shm-usage",
+    input,
+  ];
+  const command = availability.wrapper?.command ?? electron;
+  execFileSync(
+    command,
+    availability.wrapper != null
+      ? [...availability.wrapper.args, electron, ...args]
+      : args,
+    { timeout: 240_000, killSignal: "SIGKILL", stdio: "ignore" }
+  );
+  found = JSON.parse(fs.readFileSync(`${input}.out.json`, "utf8")) as Found;
+}, 300_000);
+
+afterAll(() => {
+  if (dir !== "") fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const kinds = (name: string) =>
+  found[name]?.problems.map((p) => p.kind) ?? null;
+const said = (name: string, kind: string) =>
+  found[name]?.problems.find((p) => p.kind === kind)?.text ?? "";
+
+describe.skipIf(!availability.usable)(
+  "the page check, in a real window",
+  () => {
+    it("says nothing about a clean page", () => {
+      expect(kinds("clean")).toEqual([]);
+    });
+
+    it("still names a dead button beside an analytics script that did not load", () => {
+      expect(kinds("analytics")).toEqual(["dead"]);
+      expect(said("analytics", "dead")).toContain('"Export"');
+    });
+
+    it("holds back what a library the page's code needed explains", () => {
+      expect(kinds("needsLibrary")).toEqual([]);
+    });
+
+    it("names the page's own pictures that do not show, and only those", () => {
+      expect(kinds("pictures")).toEqual(["picture"]);
+      expect(said("pictures", "picture")).toContain('"Shop front"');
+      expect(said("pictures", "picture")).toContain("gone.jpg");
+      expect(said("pictures", "picture")).not.toContain('"Logo"');
+    });
+
+    it("names faint text and tiny text, not text over a photo", () => {
+      expect(kinds("faint")?.sort()).toEqual(["contrast", "tiny"]);
+      expect(said("faint", "contrast")).toContain("Opening hours");
+      expect(said("faint", "contrast")).not.toContain("Over a photo");
+      expect(said("faint", "contrast")).not.toContain("Plain readable");
+      expect(said("faint", "tiny")).toContain("Terms apply");
+    });
+
+    it("names template text left in, not a form's own labels", () => {
+      expect(kinds("template")).toEqual(["placeholder"]);
+      expect(said("template", "placeholder")).toContain("lorem ipsum");
+      expect(said("template", "placeholder")).toContain("TODO");
+      expect(said("template", "placeholder")).not.toContain("Company");
+    });
+
+    it("says a list loses its entries on reload when it does, and not when it keeps them", () => {
+      expect(kinds("forgets")).toEqual(["lost"]);
+      expect(said("forgets", "lost")).toContain('"Add"');
+      expect(kinds("keeps")).toEqual([]);
+    });
+  }
+);

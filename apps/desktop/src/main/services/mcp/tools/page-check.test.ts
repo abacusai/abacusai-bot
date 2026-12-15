@@ -1,6 +1,7 @@
 /**
  * A request that got no answer holds back only the findings it could cause:
- * an analytics script offline does not hide a button the page never wired.
+ * an offline font sheet, or an analytics script the page's own code never
+ * needed, does not hide a button the page never wired.
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -15,8 +16,8 @@ const found = [
   { kind: "unstyled" },
   { kind: "sideways@390" },
 ];
-const kinds = (failed: Array<[string, string]>) =>
-  heldBack(found, new Map(failed)).map((p) => p.kind);
+const kinds = (failed: Array<[string, string]>, scriptNeeded = true) =>
+  heldBack(found, new Map(failed), scriptNeeded).map((p) => p.kind);
 
 describe("held back by a request that got no answer", () => {
   it("is nothing when every request was answered", () => {
@@ -38,6 +39,15 @@ describe("held back by a request that got no answer", () => {
     expect(kinds([["https://fonts.example/css", "stylesheet"]])).toEqual([
       "dead",
       "script",
+      "sideways@390",
+    ]);
+  });
+
+  it("is nothing for a script the page did not need: its own code ran without an error", () => {
+    expect(kinds([["https://ads.example/tag.js", "script"]], false)).toEqual([
+      "dead",
+      "script",
+      "unstyled",
       "sideways@390",
     ]);
   });

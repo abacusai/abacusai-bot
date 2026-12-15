@@ -1,14 +1,21 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { isLoopbackUrl } from "@abacus-ai/agent/deliverable-url";
 import { BrowserWindow, session, type Session } from "electron";
 
 import { listServed } from "../../agent-tools/static-server";
 import {
+  addEntry,
   lookAtPage,
   lookProblems,
   pressControls,
+  readingProblems,
+  readPage,
   withoutListeners,
   type PageLook,
   type PageProblem,
+  type PageReading,
 } from "./page-look";
 
 /**
@@ -32,8 +39,8 @@ const MAX_CONTROLS = 12;
  * unwired; a stylesheet leaves it unstyled; the page or a frame, anything.
  * Only those are held back: a missing font sheet says nothing of a button.
  */
-const CODE = ["script", "press-error", "dead"];
-const STYLE = ["sheet", "unstyled"];
+const CODE = ["script", "press-error", "dead", "lost"];
+const STYLE = ["sheet", "unstyled", "contrast", "tiny"];
 const EXPLAINS: Record<string, readonly string[]> = {
   mainFrame: [...CODE, ...STYLE],
   subFrame: [...CODE, ...STYLE],
@@ -48,14 +55,20 @@ const EXPLAINS: Record<string, readonly string[]> = {
 /**
  * The findings that stand: none a request that got no answer could explain.
  * `failed`: what each such request was (a resourceType; "xhr" for one the
- * page's console reported failing).
+ * page's console reported failing). A script that did not arrive explains
+ * the page's code failing only where the page shows it was needed: its code
+ * stopped on an error, or it loads modules, whose missing imports stop them
+ * silently. An analytics script offline leaves a dead button dead.
  */
 export const heldBack = <P extends { kind: string }>(
   problems: readonly P[],
-  failed: ReadonlyMap<string, string>
+  failed: ReadonlyMap<string, string>,
+  scriptNeeded: boolean
 ): P[] => {
   const explained = new Set(
-    [...failed.values()].flatMap((type) => EXPLAINS[type] ?? [])
+    [...failed.values()].flatMap((type) =>
+      type === "script" && !scriptNeeded ? [] : (EXPLAINS[type] ?? [])
+    )
   );
   return problems.filter((p) => !explained.has(p.kind));
 };
@@ -107,6 +120,8 @@ const WAITED_ON = new Set([
 const NOT_UNANSWERED = /^net::ERR_(ABORTED|CACHE_MISS)$/;
 /** Per session: each request that got no answer (its URL) and what it was. */
 const unanswered = new WeakMap<Session, Map<string, string>>();
+/** Per session: the page's own pictures (a file, our server) that failed. */
+const missingPictures = new WeakMap<Session, Set<string>>();
 let sessionsMade = 0;
 const sealedSession = (): Session => {
   const ses = session.fromPartition(`page-look-${++sessionsMade}`);
@@ -126,7 +141,19 @@ const sealedSession = (): Session => {
   });
   // Offline, a name that does not resolve, a refused connection: no answer
   // either. The page's own missing file is its own fault and still counts.
+  const ownPicture = (url: string, type: string) => {
+    if (type !== "image" || !(url.startsWith("file:") || servedByUs(url)))
+      return;
+    const set = missingPictures.get(ses);
+    if (set != null && set.size < 20) set.add(url);
+  };
+  ses.webRequest.onCompleted((details) => {
+    if (details.statusCode >= 400)
+      ownPicture(details.url, details.resourceType);
+  });
   ses.webRequest.onErrorOccurred((details) => {
+    if (!NOT_UNANSWERED.test(details.error))
+      ownPicture(details.url, details.resourceType);
     if (
       WAITED_ON.has(details.resourceType) &&
       !NOT_UNANSWERED.test(details.error) &&
@@ -156,16 +183,27 @@ export interface PageCheck {
 export const checkPageLook = async (
   file: string,
   url: string | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** The user's own words in this chat: a phrase they wrote is theirs. */
+  asked = ""
 ): Promise<PageCheck | null> => {
   // Shown at another program's server (a dev server): its file alone does
   // not run, and this window may not reach that server. Not looked at.
   if (url != null && isLoopbackUrl(url) && !servedByUs(url)) return null;
+  // A project's page built by a tool (package.json beside it): its source
+  // file is not what runs (a Vite index.html names /src/main.tsx).
+  if (
+    !(url != null && servedByUs(url)) &&
+    fs.existsSync(path.join(path.dirname(file), "package.json"))
+  )
+    return null;
   const started = Date.now();
   const problems: PageProblem[] = [];
   const ses = freeSessions.pop() ?? sealedSession();
   const failed = new Map<string, string>();
   unanswered.set(ses, failed);
+  const pictures = new Set<string>();
+  missingPictures.set(ses, pictures);
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
@@ -190,12 +228,16 @@ export const checkPageLook = async (
   contents.on("console-message", (event) => {
     if (event.level !== "error") return;
     const line = event.message.split("\n")[0]!.slice(0, 160);
-    // A request the page made that got no answer (a file page's fetch, CORS).
+    // A request the page's code made that got no answer (a file page's
+    // fetch, CORS). Chromium's own line for any failed resource (a picture, a
+    // font) is not one: the requests themselves are noted by what they were.
+    if (line.startsWith("Failed to load resource")) return;
     if (NETWORK_ERROR.test(line)) failed.set(line, "xhr");
     else if (line.startsWith("Uncaught") && errors.length < 6)
       errors.push(line);
   });
   let finished = false;
+  let modules = false;
   const look = async () => {
     await Promise.race([
       (url != null && servedByUs(url)
@@ -205,6 +247,9 @@ export const checkPageLook = async (
       sleep(LOAD_MS),
     ]);
     await sleep(400);
+    modules = (await contents
+      .executeJavaScript(`!!document.querySelector('script[type="module"]')`)
+      .catch(() => false)) as boolean;
     for (const [i, view] of WIDTHS.entries()) {
       if (signal?.aborted) return;
       if (i > 0) {
@@ -214,12 +259,47 @@ export const checkPageLook = async (
       const seen = (await contents.executeJavaScript(
         `(${lookAtPage.toString()})()`
       )) as PageLook;
-      for (const problem of lookProblems(seen, view.name))
+      const found = lookProblems(seen, view.name);
+      if (i === 0) {
+        const reading = (await contents.executeJavaScript(
+          `(${readPage.toString()})(${JSON.stringify([...pictures])}, true)`
+        )) as PageReading;
+        found.push(...readingProblems(reading, asked));
+      }
+      for (const problem of found)
         // Stylesheet findings are the same at every width: once.
         if (!problems.some((p) => p.kind === problem.kind))
           problems.push(problem);
     }
     const loadErrors = errors.length;
+    // One entry added as a person would, then the page reloaded: a list
+    // that showed it and lost it loses people's entries.
+    const token = `pagecheck${Math.floor(Math.random() * 9000 + 1000)}`;
+    const has = `document.body.innerText.toLowerCase().includes(${JSON.stringify(token)})`;
+    const entry = (await contents
+      .executeJavaScript(`(${addEntry.toString()})(${JSON.stringify(token)})`)
+      .catch(() => null)) as { label: string } | null;
+    if (entry != null && !signal?.aborted) {
+      await sleep(600);
+      if ((await contents.executeJavaScript(has).catch(() => false)) === true) {
+        const atReload = errors.length;
+        await Promise.race([
+          new Promise<void>((resolve) => {
+            contents.once("did-finish-load", () => resolve());
+            contents.reload();
+          }),
+          sleep(LOAD_MS),
+        ]);
+        await sleep(800);
+        // The page's load errors again: already said.
+        errors.length = atReload;
+        if ((await contents.executeJavaScript(has).catch(() => true)) === false)
+          problems.push({
+            kind: "lost",
+            text: `Entries may be lost when the page is reloaded: one added with "${entry.label}" was gone after a reload. Save entries (localStorage) on every change and read them back on load.`,
+          });
+      }
+    }
     const pressed = (await contents.executeJavaScript(
       `(${pressControls.toString()})(${MAX_CONTROLS})`
     )) as { pressed: number; quiet: Array<{ id: number; label: string }> };
@@ -271,6 +351,7 @@ export const checkPageLook = async (
   } finally {
     if (!win.isDestroyed()) win.destroy();
     unanswered.delete(ses);
+    missingPictures.delete(ses);
     void ses
       .clearStorageData()
       .catch(() => undefined)
@@ -282,7 +363,7 @@ export const checkPageLook = async (
     return null;
   }
   // No finding without evidence the page itself is at fault.
-  const kept = heldBack(problems, failed);
+  const kept = heldBack(problems, failed, errors.length > 0 || modules);
   console.info(
     `[page-check] ${ms}ms: ${kept.map((p) => p.kind).join(",") || "nothing"} found${
       kept.length < problems.length
