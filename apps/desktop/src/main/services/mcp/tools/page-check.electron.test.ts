@@ -80,10 +80,15 @@ const PAGES: Record<string, string> = {
     `<div class="card"><p>Opening hours are nine to five</p></div>`,
     `<style>.card{background:#fff;color:#1a1a1a;padding:16px}@media (prefers-color-scheme: dark){body{background:#111;color:#eee}.card{background:#1c1c1c;color:#eee}}</style>`
   ),
-  // A game loop that skips frames over 100 ms, as games do after a pause; it
-  // wires its button after 30 smooth frames, so it only works at a real rate.
+  // A small canvas game: its button works only while frames come at a real
+  // rate (15 in the last half second), and the frame test below loads it.
   smoothLoop: page(
-    `<button id="b">Jump</button><p id="o"></p><script>let n=0,last=0;const loop=(t)=>{if(last&&t-last<=100&&++n===30)document.getElementById("b").onclick=()=>{document.getElementById("o").textContent="Jumped"};last=t;requestAnimationFrame(loop)};requestAnimationFrame(loop)</script>`
+    `<canvas width="300" height="200"></canvas><button id="b">Jump</button><p id="o"></p><script>const c=document.querySelector("canvas"),g=c.getContext("2d");const seen=[];let x=0;(function loop(){x=(x+2)%280;g.fillStyle="#123";g.fillRect(0,0,300,200);g.fillStyle="#fc3";g.fillRect(x,90,20,20);g.fillStyle="#fff";g.font="16px sans-serif";g.fillText("Score: 0",10,20);seen.push(performance.now());if(seen.length>120)seen.shift();requestAnimationFrame(loop)})();document.getElementById("b").onclick=()=>{const now=performance.now();if(seen.filter((t)=>now-t<500).length>=15)document.getElementById("o").textContent="Jumped"}</script>`,
+    `<style>body{margin:0;background:#000;color:#fff}button{color:#000}</style>`
+  ),
+  // An Export button that saves a file, as a log or a sheet does.
+  exports: page(
+    `<h1>Site logs</h1><p>Export your logs to a spreadsheet file.</p><button id="x">Export to Excel</button><script>document.getElementById("x").onclick=()=>{const b=new Blob(["a,b\\n1,2\\n"],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="site-work-logs.csv";document.body.append(a);a.click();a.remove()}</script>`
   ),
   forgetsSpanish: page(
     `<input id="t" placeholder="Tarea"><button id="a">Agregar</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
@@ -98,6 +103,8 @@ const PAGES: Record<string, string> = {
 
 let dir = "";
 let found: Found = {};
+let frames = 0;
+let saved: string[] = [];
 
 beforeAll(async () => {
   if (!availability.usable) return;
@@ -132,9 +139,16 @@ const fs = require("fs");
 const input = process.argv[process.argv.length - 1];
 const { bundle, files } = JSON.parse(fs.readFileSync(input, "utf8"));
 app.setPath("userData", require("path").join(require("path").dirname(input), "profile"));
+app.setPath("downloads", require("path").join(require("path").dirname(input), "downloads"));
 app.on("window-all-closed", () => {});
 app.whenReady().then(async () => {
-  const { checkPageLook } = require(bundle);
+  const { checkPageLook, checkWindow } = require(bundle);
+  const win = checkWindow(require("electron").session.fromPartition("frames"));
+  await win.loadFile(files.smoothLoop);
+  await new Promise((r) => setTimeout(r, 1500));
+  const frames = await win.webContents.executeJavaScript("new Promise((r)=>{let n=0;const t=performance.now();const f=()=>{n++;performance.now()-t<1000?requestAnimationFrame(f):r(n)};requestAnimationFrame(f)})");
+  fs.writeFileSync(input + ".frames", String(frames));
+  win.destroy();
   const out = {};
   for (const [name, file] of Object.entries(files))
     out[name] = await checkPageLook(file, null, undefined, "");
@@ -160,6 +174,9 @@ app.whenReady().then(async () => {
     { timeout: 240_000, killSignal: "SIGKILL", stdio: "ignore" }
   );
   found = JSON.parse(fs.readFileSync(`${input}.out.json`, "utf8")) as Found;
+  frames = Number(fs.readFileSync(`${input}.frames`, "utf8"));
+  const downloads = path.join(dir, "downloads");
+  saved = fs.existsSync(downloads) ? fs.readdirSync(downloads) : [];
 }, 300_000);
 
 afterAll(() => {
@@ -228,6 +245,14 @@ describe.skipIf(!availability.usable)(
 
     it("runs a page's animation frames at a real rate, so a game loop works", () => {
       expect(kinds("smoothLoop")).toEqual([]);
+      // A game drawing a canvas still gets full frames in the check window
+      // (a plain hidden window gets about 2 a second).
+      expect(frames).toBeGreaterThanOrEqual(30);
+    });
+
+    it("presses an Export button without saving anything to the user's Downloads", () => {
+      expect(kinds("exports")).toEqual([]);
+      expect(saved).toEqual([]);
     });
 
     it("reads a page with a dark set in dark too", () => {
