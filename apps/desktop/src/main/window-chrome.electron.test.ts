@@ -101,7 +101,12 @@ describe.skipIf(!availability.usable)(
       "the title bar's drag region is a caption to Windows, and a real mouse drag moves the window",
       () => {
         console.log("[win-drag]", JSON.stringify(result.winDrags));
-        for (const stage of ["initial", "afterSwap", "withBrowserView"]) {
+        for (const stage of [
+          "initial",
+          "afterSwap",
+          "withBrowserView",
+          "mica",
+        ]) {
           const probe = result.winDrags[stage];
           expect(probe.error, stage).toBeUndefined();
           expect(probe.hit.top, `${stage}: top-level WM_NCHITTEST`).toBe(2);

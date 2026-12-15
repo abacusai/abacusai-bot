@@ -234,6 +234,41 @@ app.whenReady().then(async () => {
     }
     await probeDrag("withBrowserView");
     browser.webContents.close();
+    if (process.platform === "win32") {
+      // The default Windows 11 window: Mica behind a transparent page.
+      const mica = new BaseWindow({
+        width: 960,
+        height: 600,
+        x: 40,
+        y: 40,
+        show: true,
+        ...windowChromeOptions({
+          platform: "win32",
+          dark: false,
+          reducedTransparency: false,
+          overlayHeight: 40,
+        }),
+      });
+      const micaHost = new RendererHost({
+        window: mica,
+        backgroundColor: "#00000000",
+        webPreferences: { backgroundThrottling: false },
+        wire: () => {},
+        readiness: { wait: async () => "ready" },
+      });
+      await micaHost.webContents.loadURL(page);
+      await sleep(500);
+      try {
+        winDrags.mica = {
+          hit: await winHitTest(mica, 200, 20),
+          drag: await winDrag(mica, 200, 20),
+        };
+      } catch (error) {
+        winDrags.mica = { error: String(error) };
+      }
+      micaHost.webContents.close();
+      mica.destroy();
+    }
     let native: unknown = null;
     if (process.platform === "linux") {
       const missing = await probeWindowChrome(async () => null);
