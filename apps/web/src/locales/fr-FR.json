@@ -456,7 +456,7 @@
       "pause": "Suspendre la réponse automatique",
       "resume": "Reprendre",
       "paused": "Points de suivi suspendus.",
-      "senderReadOnly": "Conversation de réponse automatique : {{bot}} répond à {{sender}} ici en votre nom. Vous pouvez lire mais pas écrire ; pour changer ses réponses, dites-le à {{bot}} dans sa propre discussion.",
+      "senderReadOnly": "{{bot}} répond ici à {{sender}}.",
       "openError": "Impossible d'ouvrir la discussion du bot.",
       "senderReadOnlyFallback": "{{bot}} répond dans cette conversation.",
       "sessionOfferHeading": "Le créer dans une session",

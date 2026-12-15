@@ -456,7 +456,7 @@
       "pause": "Pausar resposta automática",
       "resume": "Retomar",
       "paused": "Check-ins pausados.",
-      "senderReadOnly": "Conversa de resposta automática: {{bot}} responde a {{sender}} aqui em seu nome. Você pode acompanhar, mas não digitar; para mudar as respostas, fale com {{bot}} no chat dele.",
+      "senderReadOnly": "{{bot}} responde a {{sender}} aqui.",
       "openError": "Não foi possível abrir o chat do bot.",
       "senderReadOnlyFallback": "{{bot}} responde nesta conversa.",
       "sessionOfferHeading": "Crie isso em uma sessão",
