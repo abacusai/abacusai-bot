@@ -39,7 +39,8 @@ const MAX_CONTROLS = 12;
  * unwired; a stylesheet leaves it unstyled; the page or a frame, anything.
  * Only those are held back: a missing font sheet says nothing of a button.
  */
-const CODE = ["script", "press-error", "dead", "lost"];
+// A template library that did not arrive leaves its {{name}} showing.
+const CODE = ["script", "press-error", "dead", "lost", "placeholder"];
 const STYLE = ["sheet", "unstyled", "contrast", "tiny"];
 const EXPLAINS: Record<string, readonly string[]> = {
   mainFrame: [...CODE, ...STYLE],
@@ -192,7 +193,9 @@ export const checkPageLook = async (
   if (url != null && isLoopbackUrl(url) && !servedByUs(url)) return null;
   // A project's page built by a tool (package.json beside it): its source
   // file is not what runs (a Vite index.html names /src/main.tsx), from a
-  // file or served as it is. A built folder (dist) has none.
+  // file or served as it is. A built folder (dist) has none. Not looked at
+  // also means a plain page in a folder where npm installed a library is
+  // never checked: no findings there is not "checked".
   if (fs.existsSync(path.join(path.dirname(file), "package.json"))) return null;
   const started = Date.now();
   const problems: PageProblem[] = [];
