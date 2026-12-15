@@ -138,6 +138,9 @@ const ownWords = (heard: string, said: string): boolean => {
   return own * 2 >= words.length;
 };
 
+/** The microphone's first frames (about 0.5 s) are not listened to. */
+export const MIC_SETTLE_FRAMES = 16;
+
 /** How often the words of a turn being spoken are written down for the bar (frames: about 0.6 s). */
 const LIVE_WORDS_FRAMES = 20;
 
@@ -211,6 +214,8 @@ class VoiceLoop {
   #said = "";
   /** Live words: frames since they were last written down, and whether that is under way. */
   #sinceWords = 0;
+  /** Frames since the microphone opened: its first moments are not listened to. */
+  #micFrames = 0;
   #writingWords = false;
   readonly #output = new AudioContext();
 
@@ -283,6 +288,10 @@ class VoiceLoop {
         this.transport.client.voice.whisper.progress({}, { signal }),
       (event) => {
         if (isWhisperModel(event.model)) return;
+        if (event.done)
+          this.#log(
+            `downloaded ${event.model}/${event.file}: ${Math.round(event.loadedBytes / 1e6)} MB${event.totalBytes > 0 ? "" : " (size not known ahead: no percent shown)"}${event.failed === true ? ", FAILED" : ""}`
+          );
         files.set(`${event.model}/${event.file}`, {
           loaded: event.loadedBytes,
           total: event.totalBytes,
@@ -297,10 +306,14 @@ class VoiceLoop {
   async start(): Promise<void> {
     configureVoice(this.transport);
     this.#set("starting");
+    const t0 = performance.now();
+    const stage = (name: string) =>
+      this.#log(`start: ${name} at ${Math.round(performance.now() - t0)} ms`);
     this.#followDownloads();
     try {
       const voice = await chooseVoice();
       if (!this.alive) return;
+      stage(`voice chosen (${voice})`);
       // Each model loads now, in its own worker: none loads on a turn.
       this.#listener = startModelWorker(
         "automatic-speech-recognition",
@@ -317,6 +330,9 @@ class VoiceLoop {
       }
       this.#vad = await createVad();
       if (!this.alive) return;
+      stage("turn detector ready");
+      void this.#listener.ready.then(() => stage("speech to text ready"));
+      void this.#speaker?.ready.then(() => stage("in-app voice ready"));
       await Promise.all([this.#listener.ready, this.#speaker?.ready]).catch(
         (error: unknown) => {
           throw new ModelsNotReady("a voice model is not ready", {
@@ -334,6 +350,7 @@ class VoiceLoop {
         return;
       }
       this.#mic = mic;
+      stage("microphone open");
       this.#downloads.abort();
       this.deps.progress(null);
       this.#log(`ready (voice ${voice})`);
@@ -572,6 +589,9 @@ class VoiceLoop {
     this.#frames = this.#frames
       .then(async () => {
         if (!this.alive || !this.#ready || this.#vad == null) return;
+        // The microphone's first moments (its gain settling, the click of
+        // it opening) are not speech.
+        if (++this.#micFrames <= MIC_SETTLE_FRAMES) return;
         const probability = await this.#vad.probability(frame);
         const turn = this.#turn;
         // Any sound voice mode makes (a reply, a notice) is not the user;

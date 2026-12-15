@@ -11,7 +11,7 @@ import type { Transport } from "#renderer/data/transport";
 import { FRAME_SAMPLES } from "#renderer/lib/voice/turn-taking";
 
 import type { ThreadSession } from "../runtime/session";
-import { useVoiceMode, type VoiceSent } from "./voice-mode";
+import { MIC_SETTLE_FRAMES, useVoiceMode, type VoiceSent } from "./voice-mode";
 
 interface FakeSpeaker {
   said: string[];
@@ -180,6 +180,8 @@ const mount = async () => {
   await act(async () => hook.result.current.start());
   await settle();
   expect(hook.result.current.state).toBe("listening");
+  // The microphone's first moments are not listened to.
+  await frames(0.05, MIC_SETTLE_FRAMES);
   return hook;
 };
 /** Run `runId` going, as a send that started it makes it. */
