@@ -833,8 +833,10 @@ const VoiceModeBar = () => {
 const SendOrStop = () => {
   const { t } = useTranslation();
   const { skin, composer: config } = useChatView();
-  const { draft, busy, submit, stop, cancelling } = useComposer();
+  const { draft, busy, submit, stop, cancelling, voiceMode } = useComposer();
   const hasText = draft.text.trim() !== "" || draft.attachments.length > 0;
+  // Voice mode sends by voice and stops from its bar: the button shows only for typed words.
+  if (voiceMode.state !== "off" && !hasText) return null;
   if (busy && !hasText)
     return (
       <Button
