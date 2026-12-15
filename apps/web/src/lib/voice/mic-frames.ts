@@ -10,6 +10,8 @@ import { MicrophoneError } from "./recorder";
 import { FRAME_SAMPLES } from "./turn-taking";
 
 export interface MicFrames {
+  /** The browser takes the page's own sound out of what the microphone hears. */
+  echoCancelled: boolean;
   stop(): void;
 }
 
@@ -59,6 +61,9 @@ export const startMicFrames = async (
   mute.gain.value = 0;
   processor.connect(mute).connect(context.destination);
   return {
+    echoCancelled: stream
+      .getAudioTracks()
+      .some((track) => track.getSettings().echoCancellation === true),
     stop() {
       processor.onaudioprocess = null;
       source.disconnect();

@@ -55,7 +55,7 @@ const mocked = vi.hoisted(() => {
 vi.mock("#renderer/lib/voice/mic-frames", () => ({
   startMicFrames: async (onFrame: (frame: Float32Array) => void) => {
     mocked.onFrame = onFrame;
-    return { stop: () => (mocked.onFrame = null) };
+    return { echoCancelled: false, stop: () => (mocked.onFrame = null) };
   },
 }));
 vi.mock("#renderer/lib/voice/model-client", () => ({
@@ -115,6 +115,7 @@ vi.mock("#renderer/lib/voice/speak", async (original) => ({
       },
       hold: () => (speaker.playing = false),
       release: () => {},
+      duck: () => {},
       busy: () => speaker.playing,
       sounding: () => speaker.playing,
       firstSoundAt: () => speaker.first,

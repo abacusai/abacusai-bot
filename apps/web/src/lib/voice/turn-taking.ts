@@ -22,9 +22,16 @@
  *   restart it). While the count is up, its frames are kept out of the leak's
  *   level, so the user talking never raises the bar they must clear; if it
  *   falls back to none, they were the leak after all and are learned.
+ *   From `duckFrames` on the reply is ducked (quieter at once, before the
+ *   cut decides), and back to full if the count falls to none.
+ * - Where echo cancelling takes the reply out (`duckOnSpeech`), speech under
+ *   it is almost always the user: a stretch starting ducks it at once, and
+ *   the caller undoes that (`unduck`) when the stretch is not theirs.
  * - Speech under the reply is never lost to that bar: a stretch of it is
  *   handed out (`overheard`) every `overheardMs` and at its pause, for the
- *   caller to write down. Words that are not the reply's own are the user:
+ *   caller to write down, each time whole from where it began (its latest
+ *   three `overheardMs` at most: a sentence said over it), so words are
+ *   never read in pieces. Words that are not the reply's own are the user:
  *   `cutIn` makes the turn from that stretch on (the reply's sound stopped),
  *   and it goes on as any turn. On a system whose echo cancelling cannot
  *   hear the reply (a voice played outside the page), this is the only way
@@ -45,6 +52,7 @@ export interface TurnTakingOptions {
   prerollFrames: number;
   bargeOn: number;
   bargeFrames: number;
+  duckFrames: number;
   bargeMarginDb: number;
   echoWindowFrames: number;
   overheardMs: number;
@@ -60,9 +68,13 @@ export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
   bargeOn: 0.8,
   // About 0.3 s of speech before the reply is cut: a cough or a click is shorter.
   bargeFrames: 10,
+  // About 0.1 s of it: the reply goes quiet at once, and is cut at bargeFrames.
+  duckFrames: 3,
   bargeMarginDb: 9,
   echoWindowFrames: 47,
-  overheardMs: 1000,
+  // Half a second of speech (a cut needs 0.4 s) once its lead-in is
+  // counted; speech that goes on is written down again, whole.
+  overheardMs: 800,
 };
 
 export type TurnEvent =
@@ -73,16 +85,23 @@ export type TurnEvent =
   | { type: "end"; audio: Float32Array }
   /** The user cut in while the reply played. */
   | { type: "barge-in" }
+  /** Maybe the user, over the reply: it goes quiet until `unduck` or the cut. */
+  | { type: "duck" }
+  | { type: "unduck" }
   /** Speech while the reply played, from frame `from`: the reply's own, or the user (then `cutIn(from)`). */
   | { type: "overheard"; from: number; audio: Float32Array; speechMs: number };
 
 type Phase = "waiting" | "speaking" | "paused" | "extended";
 
 export class TurnTaking {
+  /** Echo cancelling is on: speech starting under the reply ducks it. */
+  duckOnSpeech = false;
   #phase: Phase = "waiting";
   #onset = 0;
   #quiet = 0;
   #barge = 0;
+  /** The reply is ducked, and by what: speech louder than its leak, or any speech (`duckOnSpeech`). */
+  #ducked: "loud" | "speech" | null = null;
   /** Levels held out of the leak's while a barge-in builds. */
   #held: number[] = [];
   /** The latest pause: only its transcript may settle the turn. */
@@ -97,6 +116,8 @@ export class TurnTaking {
   #heard: { n: number; samples: Float32Array }[] = [];
   #stretch: number | null = null;
   #stretchOnset = 0;
+  /** The frame the stretch was last handed out at (or the one before it began). */
+  #stretchTold = 0;
   #stretchQuiet = 0;
   /** Frames of the stretch the VAD heard as speech. */
   #stretchSpeech = 0;
@@ -111,6 +132,18 @@ export class TurnTaking {
     probability: number,
     samples: Float32Array,
     playing = false
+  ): TurnEvent[] {
+    // The reply stopped while ducked: what plays next is at full again.
+    if (playing || this.#ducked == null)
+      return this.#step(probability, samples, playing);
+    this.#ducked = null;
+    return [{ type: "unduck" }, ...this.#step(probability, samples, playing)];
+  }
+
+  #step(
+    probability: number,
+    samples: Float32Array,
+    playing: boolean
   ): TurnEvent[] {
     const o = this.options;
     const n = ++this.#frameNo;
@@ -132,15 +165,24 @@ export class TurnTaking {
         probability >= o.bargeOn &&
         this.#echo.length >= o.echoWindowFrames &&
         level >= echo + o.bargeMarginDb;
+      const duck: TurnEvent[] = [];
       if (user) this.#barge++;
       else if (this.#barge > 0) {
         this.#barge--;
         this.#held.push(level);
         if (this.#barge === 0) this.#learn(this.#held.splice(0));
       } else this.#learn([level]);
+      if (this.#ducked == null && this.#barge >= o.duckFrames) {
+        this.#ducked = "loud";
+        duck.push({ type: "duck" });
+      } else if (this.#ducked === "loud" && this.#barge === 0) {
+        this.#ducked = null;
+        duck.push({ type: "unduck" });
+      }
       if (this.#barge < o.bargeFrames)
-        return this.#overhear(n, probability, samples);
+        return [...duck, ...this.#overhear(n, probability, samples)];
       this.#barge = 0;
+      this.#ducked = null;
       this.#held = [];
       this.#echo = [];
       const heard = this.#preroll;
@@ -189,27 +231,40 @@ export class TurnTaking {
     samples: Float32Array
   ): TurnEvent[] {
     const o = this.options;
+    const out: TurnEvent[] = [];
     this.#heard.push({ n, samples });
     const keep = Math.ceil((4 * o.overheardMs) / FRAME_MS);
     if (this.#heard.length > keep) this.#heard.shift();
     this.#stretchOnset = probability >= o.on ? this.#stretchOnset + 1 : 0;
     if (this.#stretch == null) {
-      if (this.#stretchOnset < o.onsetFrames) return [];
+      if (this.#stretchOnset < o.onsetFrames) return out;
       this.#stretch = n - o.onsetFrames - o.prerollFrames + 1;
+      this.#stretchTold = this.#stretch - 1;
       this.#stretchQuiet = 0;
       this.#stretchSpeech = o.onsetFrames - 1;
+      if (this.duckOnSpeech && this.#ducked == null) {
+        this.#ducked = "speech";
+        out.push({ type: "duck" });
+      }
     }
     if (probability >= o.on) this.#stretchSpeech++;
     if (probability >= o.on) this.#stretchQuiet = 0;
     else if (probability < o.off) this.#stretchQuiet++;
+    // A long stretch (the reply's own leak, with no echo cancelling) slides:
+    // only its latest part is written down each time.
+    const longest = Math.ceil((3 * o.overheardMs) / FRAME_MS);
+    if (n - this.#stretch + 1 > longest) this.#stretch = n - longest + 1;
     const from = this.#stretch;
     const paused = this.#stretchQuiet * FRAME_MS >= o.hangoverMs;
-    if (!paused && (n - from + 1) * FRAME_MS < o.overheardMs) return [];
-    // Handed out: the next stretch starts now if the speech goes on.
-    this.#stretch = paused ? null : n + 1;
+    if (!paused && (n - this.#stretchTold) * FRAME_MS < o.overheardMs)
+      return out;
+    // Handed out whole, from where it started: speech that goes on is handed
+    // out again, longer, so its words are never read in pieces.
+    this.#stretchTold = n;
+    if (paused) this.#stretch = null;
     const speechMs = this.#stretchSpeech * FRAME_MS;
-    this.#stretchSpeech = 0;
-    return [{ type: "overheard", from, audio: this.#since(from), speechMs }];
+    out.push({ type: "overheard", from, audio: this.#since(from), speechMs });
+    return out;
   }
 
   #since(from: number): Float32Array {
@@ -232,12 +287,18 @@ export class TurnTaking {
     this.#heard = [];
     this.#stretch = null;
     this.#barge = 0;
+    this.#ducked = null;
     this.#held = [];
     this.#echo = [];
     this.#preroll = [];
     this.#quiet = 0;
     this.#phase = "speaking";
     return true;
+  }
+
+  /** The speech that ducked the reply was not the user's: it is at full again. */
+  unduck(): void {
+    this.#ducked = null;
   }
 
   /** What the turn being spoken holds so far, for live words; null when no one is speaking. */
@@ -275,6 +336,7 @@ export class TurnTaking {
   reset(): void {
     this.#reset();
     this.#barge = 0;
+    this.#ducked = null;
     this.#held = [];
     this.#echo = [];
   }

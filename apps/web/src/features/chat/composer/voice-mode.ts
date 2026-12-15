@@ -439,6 +439,7 @@ class VoiceLoop {
         return;
       }
       this.#mic = mic;
+      this.#turns.duckOnSpeech = mic.echoCancelled;
       stage("microphone open");
       this.#downloads.abort();
       this.deps.progress(null);
@@ -612,10 +613,16 @@ class VoiceLoop {
    * (not its own voice) stop the sound and start their turn from there.
    */
   #overheard(from: number, audio: Float32Array, speechMs: number): void {
-    if (speechMs < STOP_WORD_MS) return;
+    if (speechMs < STOP_WORD_MS) {
+      this.#unduck();
+      return;
+    }
     void this.#listenIn(audio)
       .then((heard) => {
-        if (heard === "") return;
+        if (heard === "") {
+          this.#unduck();
+          return;
+        }
         const theirs =
           userWords(heard, this.#said) &&
           (speechMs >= MIN_CUT_SPEECH_MS ||
@@ -623,7 +630,10 @@ class VoiceLoop {
         this.#log(
           `over the reply: "${heard}" (${theirs ? "the user" : "its own voice"})`
         );
-        if (!theirs) return;
+        if (!theirs) {
+          this.#unduck();
+          return;
+        }
         this.#frames = this.#frames.then(() => {
           if (!this.alive || !this.#turns.cutIn(from)) return;
           this.#notice?.stop();
@@ -632,6 +642,13 @@ class VoiceLoop {
         });
       })
       .catch((error: unknown) => this.#failed(error));
+  }
+
+  /** What ducked the reply was not the user: it is at full again. */
+  #unduck(): void {
+    this.#turns.unduck();
+    this.#turn?.speaker.duck(false);
+    this.#notice?.duck(false);
   }
 
   /** The Stop button: the reply stops, and its words are not kept. */
@@ -829,7 +846,16 @@ class VoiceLoop {
         this.deps.level(sounding ? 0 : levelOf(frame));
         this.#liveWords(probability);
         for (const event of this.#turns.frame(probability, frame, sounding)) {
-          if (event.type === "barge-in") continue;
+          if (event.type === "duck" || event.type === "unduck") {
+            turn?.speaker.duck(event.type === "duck");
+            this.#notice?.duck(event.type === "duck");
+            if (event.type === "duck") this.#log("over the reply: ducked");
+            continue;
+          }
+          if (event.type === "barge-in") {
+            this.#log("over the reply: the user, cut");
+            continue;
+          }
           if (event.type === "overheard") {
             this.#overheard(event.from, event.audio, event.speechMs);
             continue;

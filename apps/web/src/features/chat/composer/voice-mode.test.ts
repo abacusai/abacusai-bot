@@ -14,7 +14,10 @@ const mocked = vi.hoisted(() => {
     reset(this: { ready: Promise<void> }) {
       this.ready = new Promise<void>((resolve) => (loaded = resolve));
     },
-    startMicFrames: vi.fn(async () => ({ stop: vi.fn() })),
+    startMicFrames: vi.fn(async () => ({
+      echoCancelled: true,
+      stop: vi.fn(),
+    })),
   };
 });
 vi.mock("#renderer/lib/voice/mic-frames", () => ({

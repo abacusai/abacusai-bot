@@ -91,6 +91,8 @@ export interface Speaker {
   hold(): void;
   /** Go on after a hold (it was not the user's turn after all). */
   release(): void;
+  /** Quieter at once while the user may be cutting in (true), or back to full. */
+  duck(on: boolean): void;
   /** Sound is playing, or about to (queued). */
   busy(): boolean;
   /**
@@ -111,6 +113,14 @@ export interface Speaker {
 
 /** How long a sound's echo still reaches the microphone after it ends (output and capture latency, the room). */
 export const ECHO_TAIL_MS = 400;
+
+/**
+ * A sound that stops (the user cut in) fades out over this long: cut at
+ * once, a wave ends mid-cycle with a click. Short enough to hear as at once.
+ */
+export const FADE_MS = 60;
+/** How loud a ducked reply is: still heard, clearly giving way. */
+const DUCKED = 0.2;
 
 interface Piece {
   text: string;
@@ -135,6 +145,15 @@ export const createSpeaker = (
   let firstSound: number | null = null;
   let idle: () => void = () => undefined;
   const sources = new Set<AudioBufferSourceNode>();
+  /** What the in-app voice plays through: a fresh one after each fade out. */
+  let out: GainNode | null = null;
+  const output = (): GainNode => {
+    if (out == null) {
+      out = context.createGain();
+      out.connect(context.destination);
+    }
+    return out;
+  };
   /** Each sentence that made a sound: when, until when it is planned to, and whether it played to its end. */
   const played_ = new Map<
     Piece,
@@ -163,7 +182,7 @@ export const createSpeaker = (
         buffer.getChannelData(0).set(audio);
         const source = context.createBufferSource();
         source.buffer = buffer;
-        source.connect(context.destination);
+        source.connect(output());
         source.onended = () => sources.delete(source);
         // Back to back; after a gap in what came, from now.
         at = Math.max(at, context.currentTime + 0.02);
@@ -269,14 +288,25 @@ export const createSpeaker = (
     piece.sound.abort.signal.addEventListener("abort", () => abort.abort());
   };
 
-  /** Whatever is sounding stops; the loop that played it ends. */
+  /** Whatever is sounding fades out and stops; the loop that played it ends. */
   const silence = () => {
     generation++;
     running = false;
     ended();
+    const now = context.currentTime;
+    const until = now + FADE_MS / 1000;
+    if (out != null) {
+      // From where it is now down to none: what plays next has its own.
+      out.gain.cancelScheduledValues(now);
+      out.gain.setValueAtTime(out.gain.value, now);
+      out.gain.linearRampToValueAtTime(0, until);
+      const faded = out;
+      setTimeout(() => faded.disconnect(), FADE_MS + 50);
+      out = null;
+    }
     for (const source of sources)
       try {
-        source.stop();
+        source.stop(until);
       } catch {
         /* already stopped */
       }
@@ -308,6 +338,13 @@ export const createSpeaker = (
       if (current != null) queue.unshift(current);
       current = null;
       silence();
+    },
+    duck(on) {
+      if (out == null) return;
+      const now = context.currentTime;
+      out.gain.cancelScheduledValues(now);
+      out.gain.setValueAtTime(out.gain.value, now);
+      out.gain.linearRampToValueAtTime(on ? DUCKED : 1, now + FADE_MS / 1000);
     },
     release() {
       if (!held) return;

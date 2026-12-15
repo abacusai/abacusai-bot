@@ -22,7 +22,9 @@ const feed = (t: TurnTaking, p: number, ms: number, playing = false) => {
   const events: TurnEvent[] = [];
   for (let i = 0; i < Math.round(ms / FRAME_MS); i++)
     events.push(...t.frame(p, frame(), playing));
-  return events.map((e) => e.type).filter((type) => type !== "overheard");
+  return events
+    .map((e) => e.type)
+    .filter((type) => type !== "overheard" && !type.includes("duck"));
 };
 
 describe("TurnTaking", () => {
@@ -112,7 +114,9 @@ describe("TurnTaking", () => {
       const events: string[] = [];
       for (let i = 0; i < Math.round(ms / FRAME_MS); i++)
         events.push(...t.frame(p, loud(amplitude), true).map((e) => e.type));
-      return events.filter((type) => type !== "overheard");
+      return events.filter(
+        (type) => type !== "overheard" && !type.includes("duck")
+      );
     };
     for (const echo of [0.01, 0.05, 0.2]) {
       const t = new TurnTaking();
@@ -146,10 +150,9 @@ describe("TurnTaking", () => {
     // About 0.3 s of their speech: no cough is that long.
     for (let i = 0; i < 12; i++)
       events.push(...t.frame(0.95, sound(0.05), true).map((e) => e.type));
-    expect(events.filter((type) => type !== "overheard")).toEqual([
-      "barge-in",
-      "speech-start",
-    ]);
+    expect(
+      events.filter((type) => type !== "overheard" && !type.includes("duck"))
+    ).toEqual(["barge-in", "speech-start"]);
   });
 
   it("the reply's echo reaching the microphone a moment late, sentence after sentence, never cuts in", () => {
@@ -169,7 +172,9 @@ describe("TurnTaking", () => {
       for (let i = 0; i < 30; i++)
         events.push(...t.frame(0.05, sound(0.0005)).map((e) => e.type));
     }
-    expect(events.filter((type) => type !== "overheard")).toEqual([]);
+    expect(
+      events.filter((type) => type !== "overheard" && !type.includes("duck"))
+    ).toEqual([]);
   });
 
   it("the user's own words never raise the bar they must clear: quiet edges and dips still cut in", () => {
@@ -189,10 +194,115 @@ describe("TurnTaking", () => {
           .frame(0.99, loud(i % 3 === 2 ? 0.01 : 0.2), true)
           .map((e) => e.type)
       );
-    expect(events.filter((type) => type !== "overheard")).toEqual([
-      "barge-in",
-      "speech-start",
+    expect(
+      events.filter((type) => type !== "overheard" && !type.includes("duck"))
+    ).toEqual(["barge-in", "speech-start"]);
+  });
+
+  it("over the reply, about 0.1 s of the user ducks it at once; it comes back if they were not cutting in", () => {
+    const sound = (amplitude: number) =>
+      new Float32Array(FRAME_SAMPLES).map(
+        (_, i) => Math.sin(i / 3) * amplitude
+      );
+    const t = new TurnTaking();
+    const events: string[] = [];
+    const frames = (
+      n: number,
+      p: number,
+      amplitude: number,
+      playing = true
+    ) => {
+      for (let i = 0; i < n; i++)
+        events.push(
+          ...t
+            .frame(p, sound(amplitude), playing)
+            .map((e) => e.type)
+            .filter((type) => type !== "overheard")
+        );
+    };
+    frames(60, 0.02, 0.001);
+    // A short sound: ducked, then back.
+    frames(4, 0.95, 0.05);
+    frames(8, 0.02, 0.001);
+    expect(events).toEqual(["duck", "unduck"]);
+    // Speech that goes on: ducked, then cut.
+    events.length = 0;
+    frames(12, 0.95, 0.05);
+    expect(events).toEqual(["duck", "barge-in", "speech-start"]);
+    // Ducked when the reply ends by itself: back to full for what plays next.
+    const u = new TurnTaking();
+    const seen: string[] = [];
+    for (let i = 0; i < 60; i++) u.frame(0.02, sound(0.001), true);
+    for (let i = 0; i < 4; i++)
+      seen.push(...u.frame(0.95, sound(0.05), true).map((e) => e.type));
+    seen.push(...u.frame(0.02, sound(0.001), false).map((e) => e.type));
+    expect(seen.filter((type) => type.includes("duck"))).toEqual([
+      "duck",
+      "unduck",
     ]);
+  });
+
+  it("with echo cancelling on, speech starting under the reply ducks it at once, at no louder than its leak", () => {
+    const sound = (amplitude: number) =>
+      new Float32Array(FRAME_SAMPLES).map(
+        (_, i) => Math.sin(i / 3) * amplitude
+      );
+    const run = (duckOnSpeech: boolean, leak: number) => {
+      const t = new TurnTaking();
+      t.duckOnSpeech = duckOnSpeech;
+      const events: string[] = [];
+      // The reply's leak; with echo cancelling, the room.
+      for (let i = 0; i < 60; i++)
+        t.frame(leak > 0.01 ? 0.99 : 0.02, sound(leak), true);
+      for (let i = 0; i < 6; i++)
+        events.push(...t.frame(0.99, sound(0.05), true).map((e) => e.type));
+      for (let i = 0; i < 3; i++)
+        events.push(...t.frame(0.02, sound(0.001), true).map((e) => e.type));
+      for (let i = 0; i < 4; i++)
+        events.push(...t.frame(0.99, sound(0.05), true).map((e) => e.type));
+      return { t, events: events.filter((type) => type !== "overheard") };
+    };
+    // Without it, speech as loud as the leak may be the leak: never ducked.
+    expect(run(false, 0.05).events).toEqual([]);
+    const { t, events } = run(true, 0.001);
+    // Once for the stretch, however it dips.
+    expect(events).toEqual(["duck"]);
+    // Judged not the user: it may duck again on the next stretch.
+    t.unduck();
+    for (let i = 0; i < 40; i++) t.frame(0.02, sound(0.001), true);
+    expect(
+      t
+        .frame(0.99, sound(0.05), true)
+        .map((e) => e.type)
+        .concat(
+          t.frame(0.99, sound(0.05), true).map((e) => e.type),
+          t.frame(0.99, sound(0.05), true).map((e) => e.type)
+        )
+    ).toContain("duck");
+  });
+
+  it("speech going on under the reply is handed out again from where it began, longer, never in pieces", () => {
+    const t = new TurnTaking();
+    const out: { from: number; length: number }[] = [];
+    const sound = (amplitude: number) =>
+      new Float32Array(FRAME_SAMPLES).map(
+        (_, i) => Math.sin(i / 3) * amplitude
+      );
+    const frames = (n: number, p: number, amplitude: number) => {
+      for (let i = 0; i < n; i++)
+        for (const e of t.frame(p, sound(amplitude), true))
+          if (e.type === "overheard")
+            out.push({ from: e.from, length: e.audio.length });
+    };
+    // The room under the reply, then 1.3 s of speech no louder than it, then quiet.
+    frames(60, 0.02, 0.001);
+    frames(40, 0.6, 0.001);
+    frames(20, 0.02, 0.001);
+    expect(out.length).toBeGreaterThan(1);
+    for (const [i, each] of out.entries()) {
+      expect(each.from).toBe(out[0]!.from);
+      if (i > 0) expect(each.length).toBeGreaterThan(out[i - 1]!.length);
+    }
   });
 
   it("speech under the reply, no louder than it, is handed out in stretches; one judged the user's becomes their turn from where it started", () => {
