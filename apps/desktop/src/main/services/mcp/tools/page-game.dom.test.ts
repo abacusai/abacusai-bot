@@ -50,6 +50,29 @@ describe("doubleClickDialogs", () => {
     expect(await doubleClickDialogs(12)).toEqual(["Settings"]);
   });
 
+  it("names a button whose double-click adds two copies of a modal and its backdrop", async () => {
+    document.body.innerHTML = `<button id="open">Book a call</button>`;
+    document.getElementById("open")!.addEventListener("click", () => {
+      const bd = document.createElement("div");
+      bd.className = "overlay backdrop";
+      bd.style.cssText = "position:fixed;z-index:40";
+      const md = document.createElement("div");
+      md.setAttribute("role", "dialog");
+      md.textContent = "Pick a time";
+      document.body.append(bd, md);
+    });
+    expect(await doubleClickDialogs(12)).toEqual(["Book a call"]);
+  });
+
+  it("says nothing for a modal shown with its backdrop, once", async () => {
+    document.body.innerHTML = `<button id="open">Book a call</button><div id="bd" class="overlay" style="position:fixed;z-index:40;display:none"></div><div id="md" role="dialog" aria-modal="true" style="display:none">Pick a time</div>`;
+    document.getElementById("open")!.addEventListener("click", () => {
+      document.getElementById("bd")!.style.display = "block";
+      document.getElementById("md")!.style.display = "block";
+    });
+    expect(await doubleClickDialogs(12)).toEqual([]);
+  });
+
   it("says nothing when a second press is ignored while it is open", async () => {
     document.body.innerHTML = `<button id="open">Settings</button><dialog id="d">Settings</dialog>`;
     const dialog = document.getElementById("d") as HTMLDialogElement;
@@ -77,18 +100,9 @@ describe("doubleClickDialogs", () => {
 });
 
 describe("gameProbe and countFrames", () => {
-  it("finds the game's canvas and its words", () => {
-    document.title = "Snake";
+  it("finds the game's canvas", () => {
     document.body.innerHTML = `<canvas id="game"></canvas><p>Score: 0</p>`;
-    const probe = gameProbe();
-    expect(probe.canvas).not.toBeNull();
-    expect(probe.words).toBe(true);
-  });
-
-  it("finds no game words on a landing page with a canvas background", () => {
-    document.title = "Acme Cloud";
-    document.body.innerHTML = `<canvas class="bg"></canvas><h1>Ship faster</h1><a>Start free trial</a><p>Display your data</p>`;
-    expect(gameProbe().words).toBe(false);
+    expect(gameProbe().canvas).not.toBeNull();
   });
 
   it("counts the page's animation frames from then on", async () => {

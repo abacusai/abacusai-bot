@@ -10,6 +10,7 @@ import {
   changed,
   checkGame,
   isBlank,
+  playKeyHandler,
   type GameDriver,
   type Shot,
 } from "./page-game";
@@ -44,6 +45,10 @@ interface FakeGame {
   doubleDialogs?: string[];
   /** Pictures cannot be taken. */
   noShots?: boolean;
+  /** The key listener's source. */
+  keySource?: string;
+  /** The script fails on every frame, pressed or not. */
+  failsEachFrame?: boolean;
 }
 
 const fake = (g: FakeGame): GameDriver => {
@@ -52,6 +57,10 @@ const fake = (g: FakeGame): GameDriver => {
   let raf = 0;
   let probes = 0;
   const errors: string[] = [];
+  const frameError = () => {
+    if (g.failsEachFrame)
+      errors.push("Uncaught ReferenceError: drawHud is not defined");
+  };
   return {
     eval: async <T>(expression: string): Promise<T> => {
       const name = /function (\w+)/.exec(expression)?.[1];
@@ -59,7 +68,6 @@ const fake = (g: FakeGame): GameDriver => {
         return {
           canvas: g.canvas ? { x: 0, y: 0, width: W, height: H } : null,
           canvases: g.canvas ? 1 : 0,
-          words: g.words ?? false,
         } as T;
       if (name === "rafCalls") {
         probes++;
@@ -67,8 +75,10 @@ const fake = (g: FakeGame): GameDriver => {
         if (g.loop === "runs" || (g.loop === "stops" && probes <= 1)) raf += 30;
         return raf as T;
       }
-      if (name === "domState")
+      if (name === "domState") {
+        frameError();
         return `state ${moved} ${g.animates ? tick++ : 0}` as T;
+      }
       if (name === "doubleClickDialogs") return (g.doubleDialogs ?? []) as T;
       if (expression === "[scrollX, scrollY]") return [0, 0] as T;
       if (expression === "performance.now()") return 10_000 as T;
@@ -79,6 +89,7 @@ const fake = (g: FakeGame): GameDriver => {
       throw new Error(`unexpected ${expression.slice(0, 40)}`);
     },
     shot: async () => {
+      frameError();
       if (g.noShots) return null;
       if (g.blank) return picture();
       return picture((g.animates ? tick++ * 37 : 0) + moved * 101, 60);
@@ -99,7 +110,18 @@ const fake = (g: FakeGame): GameDriver => {
       if (method === "DOMDebugger.getEventListeners")
         return {
           listeners: [
-            ...(g.keys ? [{ type: "keydown" }] : []),
+            ...(g.keys
+              ? [
+                  {
+                    type: "keydown",
+                    handler: {
+                      description:
+                        g.keySource ??
+                        "(e) => { if (e.key === 'ArrowLeft') p.x--; }",
+                    },
+                  },
+                ]
+              : []),
             ...(g.pointer ? [{ type: "pointerdown" }] : []),
           ],
         };
@@ -113,6 +135,31 @@ const fake = (g: FakeGame): GameDriver => {
 const LOADED = 0;
 const kinds = async (g: FakeGame) =>
   (await checkGame(fake(g), LOADED)).map((p) => p.kind);
+
+describe("playKeyHandler", () => {
+  it("counts arrows, space, held-key maps, WASD, and sources it cannot read", () => {
+    for (const src of [
+      "(e) => { if (e.key === 'ArrowUp') jump(); }",
+      "e => { if (e.code === 'Space') fire(); }",
+      "function (e) { keys[e.code] = true; }",
+      "e => { if (e.key === 'w') up(); }",
+      "e => { if (e.keyCode === 37) left(); }",
+      "e => onKey(e)",
+      "function () { [native code] }",
+      undefined,
+    ])
+      expect(playKeyHandler(src)).toBe(true);
+  });
+  it("does not count a page's shortcuts", () => {
+    for (const src of [
+      "(e) => { if (e.key === 'Escape') close(); }",
+      "e => { if ((e.ctrlKey || e.metaKey) && e.key === 'k') palette(); }",
+      "e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') save(); }",
+      "e => { if (e.key === 'Enter') send(); }",
+    ])
+      expect(playKeyHandler(src)).toBe(false);
+  });
+});
 
 describe("pictures", () => {
   it("one colour is blank; a few drawn pixels are not", () => {
@@ -144,14 +191,8 @@ describe("checkGame finds", () => {
     ).toEqual(["game-still"]);
   });
 
-  it("a game made of page elements that keys do not change", async () => {
-    expect(await kinds({ words: true, keys: true })).toEqual(["game-still"]);
-  });
-
-  it("a game that moves on its own with nothing listening to the player", async () => {
-    expect(
-      await kinds({ canvas: true, words: true, animates: true, loop: "runs" })
-    ).toEqual(["game-keys"]);
+  it("a game made of page elements, looping, that keys do not change", async () => {
+    expect(await kinds({ keys: true, loop: "runs" })).toEqual(["game-still"]);
   });
 
   it("a loop that stops within 3 seconds with nothing pressed", async () => {
@@ -238,6 +279,38 @@ describe("checkGame says nothing", () => {
 
   it("on a page with no canvas, loop or keys", async () => {
     expect(await kinds({ words: true })).toEqual([]);
+  });
+
+  it("on a page whose only key listener is a shortcut (Escape closes help)", async () => {
+    expect(
+      await kinds({
+        keys: true,
+        loop: "runs",
+        keySource: "(e) => { if (e.key === 'Escape') help.hidden = true; }",
+      })
+    ).toEqual([]);
+  });
+
+  it("on an animated canvas that nothing listens to (it could be a background)", async () => {
+    expect(
+      await kinds({ canvas: true, words: true, animates: true, loop: "runs" })
+    ).toEqual([]);
+  });
+
+  it("on a page with keys and game words but no canvas and no running loop", async () => {
+    expect(await kinds({ words: true, keys: true })).toEqual([]);
+  });
+
+  it("about a script failing on every frame, pressed or not, as the play's", async () => {
+    expect(
+      await kinds({
+        canvas: true,
+        keys: true,
+        answers: true,
+        loop: "runs",
+        failsEachFrame: true,
+      })
+    ).toEqual([]);
   });
 
   it("when no picture can be taken", async () => {

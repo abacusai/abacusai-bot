@@ -90,11 +90,10 @@ export function countFrames(): void {
   }
 }
 
-/** In the page: the largest visible canvas and whether game words show. Self-contained. */
+/** In the page: the largest visible canvas. Self-contained. */
 export function gameProbe(): {
   canvas: Rect | null;
   canvases: number;
-  words: boolean;
 } {
   let best: Rect | null = null;
   let bestEl: HTMLCanvasElement | null = null;
@@ -124,12 +123,7 @@ export function gameProbe(): {
     };
     if (best.width < 20 || best.height < 20) best = null;
   }
-  // Words a game shows or is named by; a page's moving background has none.
-  const words =
-    /\b(game|games|score|scores|level|lives|high ?score|player|enemy|enemies|snake|tetris|pong|breakout|asteroids|platformer|fighter|fight|jump|game over|press (space|enter|any key)|arrow keys|wasd)\b/i.test(
-      `${document.title} ${(document.body?.innerText ?? "").slice(0, 3000)} ${all.map((c) => `${c.id} ${c.className}`).join(" ")}`
-    );
-  return { canvas: best, canvases: all.length, words };
+  return { canvas: best, canvases: all.length };
 }
 
 /** In the page: requestAnimationFrame calls counted so far (gameProbe started it). */
@@ -232,7 +226,13 @@ export function doubleClickDialogs(max: number): Promise<string[]> {
       (button as HTMLElement).click();
       await settle();
       const added = dialogs().filter((d) => !before.has(d));
-      if (added.length >= 2) twice.push(label(button));
+      // Twice is two copies of one dialog; a modal and its backdrop are one.
+      const same = (d: Element) =>
+        `${d.tagName}|${d.getAttribute("class") ?? ""}|${d.getAttribute("role") ?? ""}|${(d.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 200)}`;
+      const copies = new Map<string, number>();
+      for (const d of added)
+        copies.set(same(d), (copies.get(same(d)) ?? 0) + 1);
+      if ([...copies.values()].some((n) => n >= 2)) twice.push(label(button));
       // Close what it opened, so the next button is pressed on the page.
       for (const d of added) {
         const dialog = d as HTMLDialogElement;
@@ -299,6 +299,26 @@ const POINTER_EVENTS = new Set([
 ]);
 
 /** What listens on the window, the document, the body and each canvas: keys, and presses or pointers. */
+/**
+ * Whether a key listener may play a game, from its source: arrows, space, a
+ * map of held keys, or WASD letters do; one that names only a page's
+ * shortcuts (Escape, Tab, Enter, Ctrl or Cmd with a key) does not. A source
+ * that cannot be read counts.
+ */
+export const playKeyHandler = (source: string | undefined): boolean => {
+  if (source == null || source === "" || source.includes("[native code]"))
+    return true;
+  if (
+    /Arrow|\bSpace\b|["'`] ["'`]|keyCode|\.which\b|\[\s*[\w.]+\.(?:key|code)\s*\]/.test(
+      source
+    )
+  )
+    return true;
+  const shortcut = /ctrlKey|metaKey/.test(source);
+  if (!shortcut && /Key[WASD]\b|["'`][wasdWASD]["'`]/.test(source)) return true;
+  return !(shortcut || /Escape|\bEsc\b|\bTab\b|\bEnter\b/.test(source));
+};
+
 export const gameListeners = async (
   send: GameDriver["send"]
 ): Promise<{ keys: boolean; pointer: boolean }> => {
@@ -320,9 +340,12 @@ export const gameListeners = async (
       if (!/^\d+$/.test(prop.name) || prop.value?.objectId == null) continue;
       const found = (await send("DOMDebugger.getEventListeners", {
         objectId: prop.value.objectId,
-      })) as { listeners?: Array<{ type: string }> };
+      })) as {
+        listeners?: Array<{ type: string; handler?: { description?: string } }>;
+      };
       for (const l of found.listeners ?? []) {
-        if (KEY_EVENTS.has(l.type)) heard.keys = true;
+        if (KEY_EVENTS.has(l.type) && playKeyHandler(l.handler?.description))
+          heard.keys = true;
         if (POINTER_EVENTS.has(l.type)) heard.pointer = true;
       }
     }
@@ -353,6 +376,20 @@ export interface GamePlay {
   doubleDialogs: string[];
 }
 
+/** Not played (not a game, or cut short): says nothing about a game. */
+const NO_PLAY: GamePlay = {
+  game: false,
+  seen: false,
+  blank: null,
+  animating: false,
+  answered: false,
+  keys: false,
+  pointer: false,
+  loopStopped: false,
+  playErrors: [],
+  doubleDialogs: [],
+};
+
 /** What a play means for a person, in the checker's "may…" words. */
 export const gameProblems = (play: GamePlay): PageProblem[] => {
   const out: PageProblem[] = [];
@@ -366,11 +403,6 @@ export const gameProblems = (play: GamePlay): PageProblem[] => {
       out.push({
         kind: "game-still",
         text: "Pressing the arrow keys, space, WASD and Enter, and clicking the game, may change nothing on screen: the controls may not be wired up, or it needs a visible way to start (say which key starts it).",
-      });
-    else if (play.animating && !play.answered && !play.keys && !play.pointer)
-      out.push({
-        kind: "game-keys",
-        text: "The game moves on its own but may not answer the player: nothing listens to keys, clicks or touches, and pressing arrows, space, WASD and Enter changed nothing. Wire up its controls.",
       });
   }
   if (play.game) {
@@ -415,57 +447,73 @@ export const playGame = async (
     playErrors: [],
     doubleDialogs: [],
   };
-  const look0 = await driver.eval<{ canvas: Rect | null; words: boolean }>(
+  const look0 = await driver.eval<{ canvas: Rect | null }>(
     `(${gameProbe.toString()})()`
   );
   const heard0 = await gameListeners(driver.send).catch(() => ({
     keys: false,
     pointer: false,
   }));
-  // A page that may be a game is played from its start: reloaded with its
-  // animation frames counted from load (a loop that died in its first second
-  // is seen), and its time since load known.
-  const candidate = look0.canvas != null || heard0.keys || look0.words;
+  // Is a loop still running RUNNING_AFTER_MS after load (an intro animation,
+  // a chart drawing in, has ended by then)? Counted from here, no reload.
+  if (look0.canvas != null || heard0.keys) {
+    const age = await driver
+      .eval<number>("performance.now()")
+      .catch(() => Date.now() - loadedAt);
+    if (age < RUNNING_AFTER_MS && !signal?.aborted)
+      await sleep(RUNNING_AFTER_MS - age);
+  }
+  const counter = `(${countFrames.toString()})()`;
+  await driver.eval(counter).catch(() => undefined);
+  const callsAt = await driver
+    .eval<number>(`(${rafCalls.toString()})()`)
+    .catch(() => 0);
+  await sleep(500);
+  const looping =
+    (await driver.eval<number>(`(${rafCalls.toString()})()`).catch(() => 0)) -
+      callsAt >=
+    LOOP_CALLS;
+  // A game has somewhere to play (a canvas, or a loop still running) and a
+  // player: keys a game takes, or a pointer on a canvas that keeps moving. A
+  // page's shortcuts, an animation that ends, or its words are not a game.
+  play.game =
+    ((look0.canvas != null || looping) && heard0.keys) ||
+    (look0.canvas != null && looping && heard0.pointer);
+  if (!play.game || signal?.aborted) return play;
+  // Played from its start: reloaded with its animation frames counted from
+  // load (a loop that died in its first second is seen), and its time since
+  // load known.
   let probe = look0;
   let heard = heard0;
-  if (candidate && !signal?.aborted) {
-    const counter = `(${countFrames.toString()})()`;
-    try {
-      await driver.send("Page.enable", {});
-      await driver.eval("window.__pageCheckOld = true");
-      await driver.send("Page.addScriptToEvaluateOnNewDocument", {
-        source: counter,
-      });
-      await driver.send("Page.reload", {});
-      for (let i = 0; i < 60; i++) {
-        await sleep(100);
-        if (
-          (await driver
-            .eval<string>('window.__pageCheckOld ? "old" : document.readyState')
-            .catch(() => "loading")) === "complete"
-        )
-          break;
-      }
-      await sleep(300);
-    } catch {
-      // No reload: count from now.
+  try {
+    await driver.send("Page.enable", {});
+    await driver.eval("window.__pageCheckOld = true");
+    await driver.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: counter,
+    });
+    await driver.send("Page.reload", {});
+    for (let i = 0; i < 60; i++) {
+      await sleep(100);
+      if (
+        (await driver
+          .eval<string>('window.__pageCheckOld ? "old" : document.readyState')
+          .catch(() => "loading")) === "complete"
+      )
+        break;
     }
-    await driver.eval(counter).catch(() => undefined);
-    probe = await driver.eval<{ canvas: Rect | null; words: boolean }>(
-      `(${gameProbe.toString()})()`
-    );
-    heard = await gameListeners(driver.send).catch(() => heard0);
+    await sleep(300);
+  } catch {
+    // No reload: count from now.
   }
+  await driver.eval(counter).catch(() => undefined);
+  probe = await driver.eval<{ canvas: Rect | null }>(
+    `(${gameProbe.toString()})()`
+  );
+  heard = await gameListeners(driver.send).catch(() => heard0);
   play.keys = heard.keys;
   play.pointer = heard.pointer;
   await sleep(500);
   const early = await driver.eval<number>(`(${rafCalls.toString()})()`);
-  // Played when it looks like a game: drawn or looping, and keys listened to
-  // or game words on it (a moving background on a landing page is neither).
-  play.game =
-    candidate &&
-    (probe.canvas != null || early >= LOOP_CALLS || heard.keys) &&
-    (heard.keys || probe.words);
   if (play.game && !signal?.aborted) {
     // Keys a game does not take scroll the page (arrows, space): each look
     // is taken from where the page was, so a scroll is not a change.
@@ -491,6 +539,7 @@ export const playGame = async (
     const wait = RUNNING_AFTER_MS - uptime;
     if (wait > 0) await sleep(wait);
     // With nothing pressed: still looping, still changing?
+    const errorsIdle = driver.errors().length;
     const c0 = await driver.eval<number>(`(${rafCalls.toString()})()`);
     const a = await look();
     // Long enough for a few frames even at the hidden window's rate.
@@ -501,6 +550,8 @@ export const playGame = async (
     play.animating = differ(a, b);
     play.loopStopped = early >= LOOP_CALLS && c1 - c0 === 0 && !play.animating;
     const blankBefore = b != null && typeof b !== "string" ? isBlank(b) : null;
+    // A script failing with nothing pressed (each frame) is not the play's.
+    const idle = new Set(driver.errors().slice(errorsIdle));
     // Played: a click on the game (focus, "click to start"), then each key.
     const errorsBefore = driver.errors().length;
     if (probe.canvas != null)
@@ -522,16 +573,23 @@ export const playGame = async (
       blankBefore == null || c == null || typeof c === "string"
         ? null
         : blankBefore && isBlank(c);
-    play.playErrors = driver.errors().slice(errorsBefore, errorsBefore + 3);
+    play.playErrors = [
+      ...new Set(
+        driver
+          .errors()
+          .slice(errorsBefore)
+          .filter((e) => !idle.has(e))
+      ),
+    ].slice(0, 3);
   }
-  if (!signal?.aborted)
-    play.doubleDialogs = await driver
-      .eval<string[]>(
-        `(${doubleClickDialogs.toString()})(${MAX_DOUBLE_CLICKS})`
-      )
-      .catch(() => []);
   return play;
 };
+
+/** Buttons whose double-click opens their dialog twice (any page, not only games). */
+export const doubleDialogs = (driver: GameDriver): Promise<string[]> =>
+  driver
+    .eval<string[]>(`(${doubleClickDialogs.toString()})(${MAX_DOUBLE_CLICKS})`)
+    .catch(() => []);
 
 /**
  * The game checks on a page the checker has open: the problems a person
@@ -541,14 +599,19 @@ export const checkGame = async (
   driver: GameDriver,
   loadedAt: number,
   signal?: AbortSignal
-): Promise<PageProblem[]> =>
-  gameProblems(await playGame(driver, loadedAt, signal));
+): Promise<PageProblem[]> => {
+  // Dialogs first: quick, on every page, and kept if the play is cut short.
+  const dialogs = signal?.aborted ? [] : await doubleDialogs(driver);
+  return gameProblems({
+    ...(await playGame(driver, loadedAt, signal)),
+    doubleDialogs: dialogs,
+  });
+};
 
 /** Kinds a missing answer from the network could cause (a game engine from a CDN that did not arrive). */
 export const GAME_NEEDS_NETWORK = [
   "game-blank",
   "game-still",
-  "game-keys",
   "game-loop",
   "game-error",
 ];
@@ -613,8 +676,10 @@ export const devtoolsGameDriver = (
  * The game checks on the checker's open window. Never throws: a page that
  * cannot be played says nothing.
  */
-/** Less time than this left: the game is not played at all. */
-export const GAME_MIN_MS = 4000;
+/** Less time than this left: no button is double-clicked. */
+export const DIALOGS_MIN_MS = 1500;
+/** Less time than this left: the game is not played (a full play, measured in a real window, takes about 6.5 s). */
+export const GAME_MIN_MS = 8000;
 
 export const checkGameIn = async (
   contents: WebContents,
@@ -624,7 +689,7 @@ export const checkGameIn = async (
    * nothing said about the game, so the rest of the check still counts. */
   deadline = Infinity
 ): Promise<PageProblem[]> => {
-  if (deadline - Date.now() < GAME_MIN_MS || signal?.aborted) return [];
+  if (deadline - Date.now() < DIALOGS_MIN_MS || signal?.aborted) return [];
   const stop = new AbortController();
   const abort = () => stop.abort();
   signal?.addEventListener("abort", abort, { once: true });
@@ -636,7 +701,7 @@ export const checkGameIn = async (
   const onConsole = (event: { level: string; message: string }) => {
     if (event.level !== "error") return;
     const line = event.message.split("\n")[0]!.slice(0, 160);
-    if (line.startsWith("Uncaught") && errors.length < 6) errors.push(line);
+    if (line.startsWith("Uncaught") && errors.length < 60) errors.push(line);
   };
   contents.on("console-message", onConsole);
   const debug = contents.debugger;
@@ -655,17 +720,27 @@ export const checkGameIn = async (
       },
       () => errors
     );
-    const play = checkGame(driver, loadedAt, stop.signal).catch(() => []);
-    const found = await Promise.race([
-      play,
-      new Promise<null>((resolve) =>
-        stop.signal.addEventListener("abort", () => resolve(null), {
-          once: true,
-        })
-      ),
-    ]);
+    const cut = new Promise<null>((resolve) =>
+      stop.signal.addEventListener("abort", () => resolve(null), {
+        once: true,
+      })
+    );
+    // Dialogs first: quick, on every page, and kept if the play is cut short.
+    const dialogs =
+      (await Promise.race([doubleDialogs(driver), cut])) ?? ([] as string[]);
+    // A play that cannot finish in time is not started.
+    const play =
+      deadline - Date.now() < GAME_MIN_MS
+        ? null
+        : await Promise.race([
+            playGame(driver, loadedAt, stop.signal).catch(() => null),
+            cut,
+          ]);
     // Cut short, half a play proves nothing either way.
-    return found == null || stop.signal.aborted ? [] : found;
+    return gameProblems({
+      ...(play == null || stop.signal.aborted ? NO_PLAY : play),
+      doubleDialogs: dialogs,
+    });
   } catch {
     return [];
   } finally {
