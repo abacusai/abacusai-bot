@@ -118,6 +118,7 @@ import {
 import {
   useVoiceMode,
   VOICE_MODE_ERROR_KEYS,
+  type VoiceModeState,
   type VoiceSent,
 } from "./voice-mode";
 
@@ -545,12 +546,21 @@ const Elapsed = () => {
 /**
  * The waveform (ComposerStates "Dictating"): seven 3 px bars. Live, each bar
  * scales with the recorder's level through its own weight, so the shape
- * breathes with the voice; without a level source (the gallery preview) a
- * CSS keyframe sways them. Reduced motion holds them still (chat.css).
+ * breathes with the voice; without a level source (the gallery preview, a
+ * reply being spoken) a CSS keyframe sways them. Reduced motion holds them
+ * still (chat.css). The bars take the text colour: `className` sets it.
  */
 const WAVE_WEIGHTS = [0.4, 0.7, 1, 0.55, 0.85, 0.3, 0.65] as const;
 const WAVE_REST = 0.3;
-const Waveform = ({ level, live }: { level: number; live: boolean }) => {
+const Waveform = ({
+  level,
+  live,
+  className,
+}: {
+  level: number;
+  live: boolean;
+  className?: string;
+}) => {
   const pref = useMotionPreference();
   const quiet = pref === "reduced";
   return (
@@ -559,12 +569,15 @@ const Waveform = ({ level, live }: { level: number; live: boolean }) => {
       data-slot="composer-wave"
       data-live={live ? "" : undefined}
       data-motion={pref}
-      className="flex h-[26px] min-w-0 flex-1 items-center gap-[3px]"
+      className={cn(
+        "text-foreground flex h-[26px] min-w-0 flex-1 items-center gap-[3px]",
+        className
+      )}
     >
       {WAVE_WEIGHTS.map((weight, index) => (
         <span
           key={index}
-          className="bg-foreground block h-full w-[3px] origin-center rounded-[2px]"
+          className="block h-full w-[3px] origin-center rounded-[2px] bg-current"
           style={{
             transform: `scaleY(${(quiet || !live
               ? WAVE_REST + weight * 0.5
@@ -739,6 +752,37 @@ const VoiceModeButton = () => {
   );
 };
 
+/**
+ * What voice mode is doing, at a glance: the microphone's live waveform
+ * while it listens (faint) and hears the user (full), a spinner while the
+ * reply is on its way, and the accent's waveform swaying while it speaks.
+ */
+const VoiceModeSign = ({
+  state,
+  level,
+}: {
+  state: VoiceModeState;
+  level: number;
+}) => (
+  <span
+    aria-hidden
+    data-slot="voice-mode-sign"
+    className="flex h-[26px] w-[46px] shrink-0 items-center justify-center"
+  >
+    {state === "listening" || state === "hearing" ? (
+      <Waveform
+        level={level}
+        live
+        className={state === "listening" ? "text-muted-foreground" : undefined}
+      />
+    ) : state === "speaking" ? (
+      <Waveform level={0} live={false} className="text-primary" />
+    ) : (
+      <Spinner className="size-5" />
+    )}
+  </span>
+);
+
 /** Under the box in voice mode: what it is doing now, a way to cut the reply short, and what went wrong. */
 const VoiceModeBar = () => {
   const { t } = useTranslation();
@@ -760,10 +804,15 @@ const VoiceModeBar = () => {
         role="status"
         data-slot="voice-mode-bar"
         data-state={voiceMode.state}
-        className="text-muted-foreground flex items-center gap-2 px-4 pt-2 text-xs"
+        className="text-muted-foreground flex min-h-9 items-center gap-3 px-4 pt-2 text-sm"
       >
-        <span className="bg-primary size-2 shrink-0 animate-pulse rounded-full" />
-        <span className="flex-1">
+        <VoiceModeSign state={voiceMode.state} level={voiceMode.level} />
+        <span
+          className={cn(
+            "flex-1",
+            voiceMode.state === "hearing" && "text-foreground"
+          )}
+        >
           {voiceMode.state === "starting" && voiceMode.progress != null
             ? t("chat.composer.voiceMode.downloading", {
                 percent: voiceMode.progress,

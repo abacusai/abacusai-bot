@@ -76,11 +76,16 @@ import { pendingQuestion } from "../store/selectors";
 
 /** Below this loudness (RMS) a clip is room noise: nothing to write down, as in dictation. */
 const SILENCE_RMS = 0.003;
-const silent = (samples: Float32Array): boolean => {
+const rms = (samples: Float32Array): number => {
   let sum = 0;
   for (const sample of samples) sum += sample * sample;
-  return Math.sqrt(sum / Math.max(1, samples.length)) < SILENCE_RMS;
+  return Math.sqrt(sum / Math.max(1, samples.length));
 };
+const silent = (samples: Float32Array): boolean => rms(samples) < SILENCE_RMS;
+
+/** A frame's loudness for the bar's waveform, 0–1 in steps (dictation's scale), so a quiet room renders rarely. */
+const levelOf = (frame: Float32Array): number =>
+  Math.round(Math.min(1, rms(frame) * 3) * 20) / 20;
 
 /** What a spoken turn's send did. */
 export type VoiceSent =
@@ -132,7 +137,11 @@ export type VoiceModeState =
 interface Turn {
   text: string;
   speechEnd: number;
+  /** When the turn was called over: its last pause read finished, or its extension ran out. */
+  called: number;
   transcribed: number;
+  /** When its send was made (a run still going waited for first). */
+  sentAt: number | null;
   /** Its words went to the chat (the send was made): they are never sent again. */
   sent: boolean;
   /** The user message and run this send made: its reply follows that message and ends with that run. */
@@ -184,6 +193,8 @@ class VoiceLoop {
       error: (error: VoiceModeError | null) => void;
       /** How far its first-time model downloads are, or null. */
       progress: (percent: number | null) => void;
+      /** The microphone's loudness while nothing of voice mode's own sounds, 0–1. */
+      level: (level: number) => void;
     }
   ) {
     // On the click: the reply's sound plays without another gesture.
@@ -485,6 +496,7 @@ class VoiceLoop {
         const sounding =
           turn?.speaker.sounding() === true ||
           this.#notice?.sounding() === true;
+        this.deps.level(sounding ? 0 : levelOf(frame));
         for (const event of this.#turns.frame(probability, frame, sounding)) {
           if (event.type === "barge-in") continue;
           if (event.type === "speech-start") {
@@ -505,16 +517,23 @@ class VoiceLoop {
                 this.#log(
                   `pause (${(event.audio.length / 16000).toFixed(1)} s): "${heard}" ${finished ? "finished" : "unfinished, waiting"}`
                 );
+                const called = performance.now();
                 for (const next of this.#turns.settle(event.id, finished))
-                  if (next.type === "end") void this.#send(heard, speechEnd);
+                  if (next.type === "end")
+                    void this.#send(heard, speechEnd, called);
               })
               .catch((error: unknown) => this.#failed(error));
           } else if (event.type === "end") {
-            const speechEnd = performance.now() - FRAME_MS;
+            const called = performance.now();
+            const speechEnd =
+              called -
+              FRAME_MS -
+              this.#turns.options.hangoverMs -
+              this.#turns.options.extendMs;
             void this.#listenIn(event.audio)
               .then((heard) => {
                 this.#decide(heard);
-                return this.#send(heard, speechEnd);
+                return this.#send(heard, speechEnd, called);
               })
               .catch((error: unknown) => this.#failed(error));
           }
@@ -526,7 +545,7 @@ class VoiceLoop {
       });
   }
 
-  async #send(heard: string, speechEnd: number): Promise<void> {
+  async #send(heard: string, speechEnd: number, called: number): Promise<void> {
     const transcribed = performance.now();
     const text = [this.#carry, heard.trim()].filter(Boolean).join(" ");
     this.#carry = "";
@@ -565,7 +584,9 @@ class VoiceLoop {
     const turn: Turn = {
       text,
       speechEnd,
+      called,
       transcribed,
+      sentAt: null,
       sent: false,
       messageId: null,
       runId: null,
@@ -595,6 +616,7 @@ class VoiceLoop {
           .send()(text)
           .catch((): VoiceSent => ({ kind: "not-sent" }))
       : ({ kind: "not-sent" } as const);
+    turn.sentAt = performance.now();
     if (sent.kind !== "started") {
       if (this.#turn !== turn) return;
       this.#turn = null;
@@ -667,7 +689,7 @@ class VoiceLoop {
     const ms = (at: number | null) =>
       at == null ? "-" : `${Math.round(at - turn.speechEnd)} ms`;
     this.#log(
-      `turn: transcript ${ms(turn.transcribed)}, first text ${ms(turn.firstText)}, first clause ${ms(turn.firstClause)}, first sound ${ms(first)} after the end of speech`
+      `turn: called ${ms(turn.called)}, transcript ${ms(turn.transcribed)}, sent ${ms(turn.sentAt)}, first text ${ms(turn.firstText)}, first clause ${ms(turn.firstClause)}, first sound ${ms(first)} after the end of speech`
     );
     if (this.#turn === turn) this.#turn = null;
     this.#frames = this.#frames.then(() => this.#listen());
@@ -689,6 +711,7 @@ export const useVoiceMode = ({
   const [state, setState] = useState<VoiceModeState>("off");
   const [error, setError] = useState<VoiceModeError | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const [level, setLevel] = useState(0);
   const loop = useRef<VoiceLoop | null>(null);
   // The composer's latest send: it reads its current state.
   const sendRef = useRef(send);
@@ -715,6 +738,7 @@ export const useVoiceMode = ({
       },
       error: setError,
       progress: setProgress,
+      level: setLevel,
     });
     loop.current = next;
     void next.start();
@@ -727,6 +751,8 @@ export const useVoiceMode = ({
     error,
     /** First-time model downloads while it starts: how far, or null. */
     progress,
+    /** The microphone's loudness while listening, 0–1, for the bar's waveform. */
+    level,
     start,
     /** End: voice mode ends, and the turn's run with it. */
     stop: () => end(true),
