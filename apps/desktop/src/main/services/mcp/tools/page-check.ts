@@ -1,3 +1,4 @@
+import { isLoopbackUrl } from "@abacus-ai/agent/deliverable-url";
 import { BrowserWindow, session, type Session } from "electron";
 
 import { listServed } from "../../agent-tools/static-server";
@@ -26,18 +27,38 @@ const LOAD_MS = 6_000;
 export const PAGE_LOOK_BUDGET_MS = 20_000;
 const MAX_CONTROLS = 12;
 /**
- * Findings a missing answer from the network could cause: a library or API
- * the page reads that did not arrive leaves its script failing and its
- * buttons unwired. They are not evidence the page is broken when any of its
- * requests was refused here or failed.
+ * The findings a request that got no answer could cause, by what it was: a
+ * script or data the page reads leaves its script failing and its buttons
+ * unwired; a stylesheet leaves it unstyled; the page or a frame, anything.
+ * Only those are held back: a missing font sheet says nothing of a button.
  */
-const NEEDS_NETWORK = new Set([
-  "script",
-  "press-error",
-  "dead",
-  "sheet",
-  "unstyled",
-]);
+const CODE = ["script", "press-error", "dead"];
+const STYLE = ["sheet", "unstyled"];
+const EXPLAINS: Record<string, readonly string[]> = {
+  mainFrame: [...CODE, ...STYLE],
+  subFrame: [...CODE, ...STYLE],
+  script: CODE,
+  xhr: CODE,
+  webSocket: CODE,
+  object: CODE,
+  other: CODE,
+  stylesheet: STYLE,
+};
+
+/**
+ * The findings that stand: none a request that got no answer could explain.
+ * `failed`: what each such request was (a resourceType; "xhr" for one the
+ * page's console reported failing).
+ */
+export const heldBack = <P extends { kind: string }>(
+  problems: readonly P[],
+  failed: ReadonlyMap<string, string>
+): P[] => {
+  const explained = new Set(
+    [...failed.values()].flatMap((type) => EXPLAINS[type] ?? [])
+  );
+  return problems.filter((p) => !explained.has(p.kind));
+};
 /** A script error that is a request failing, not the page's own code. */
 const NETWORK_ERROR =
   /Failed to fetch|NetworkError|Load failed|blocked by CORS|Fetch API cannot load|URL scheme "?file"? is not supported|net::ERR_(?!FILE_NOT_FOUND)/i;
@@ -84,20 +105,23 @@ const WAITED_ON = new Set([
 ]);
 /** Errors that are no failure to answer: a load the page itself dropped, a cache miss retried. */
 const NOT_UNANSWERED = /^net::ERR_(ABORTED|CACHE_MISS)$/;
-const unanswered = new WeakMap<Session, string[]>();
+/** Per session: each request that got no answer (its URL) and what it was. */
+const unanswered = new WeakMap<Session, Map<string, string>>();
 let sessionsMade = 0;
 const sealedSession = (): Session => {
   const ses = session.fromPartition(`page-look-${++sessionsMade}`);
-  const note = (url: string) => {
+  // Once per URL: a refused request also errors (ERR_BLOCKED_BY_CLIENT).
+  const note = (url: string, type: string) => {
     const list = unanswered.get(ses);
-    if (list != null && list.length < 20) list.push(url.slice(0, 120));
+    if (list != null && list.size < 20) list.set(url.slice(0, 120), type);
   };
   ses.webRequest.onBeforeRequest((details, callback) => {
     const allowed =
       /^(file|data|blob|devtools):/.test(details.url) ||
       servedByUs(details.url) ||
       (details.url.startsWith("https:") && /^(GET|HEAD)$/.test(details.method));
-    if (!allowed && WAITED_ON.has(details.resourceType)) note(details.url);
+    if (!allowed && WAITED_ON.has(details.resourceType))
+      note(details.url, details.resourceType);
     callback({ cancel: !allowed });
   });
   // Offline, a name that does not resolve, a refused connection: no answer
@@ -109,7 +133,7 @@ const sealedSession = (): Session => {
       !/^(file|data|blob|devtools):/.test(details.url) &&
       !servedByUs(details.url)
     )
-      note(details.url);
+      note(details.url, details.resourceType);
   });
   ses.setPermissionRequestHandler((_wc, _permission, callback) =>
     callback(false)
@@ -134,10 +158,13 @@ export const checkPageLook = async (
   url: string | null,
   signal?: AbortSignal
 ): Promise<PageCheck | null> => {
+  // Shown at another program's server (a dev server): its file alone does
+  // not run, and this window may not reach that server. Not looked at.
+  if (url != null && isLoopbackUrl(url) && !servedByUs(url)) return null;
   const started = Date.now();
   const problems: PageProblem[] = [];
   const ses = freeSessions.pop() ?? sealedSession();
-  const failed: string[] = [];
+  const failed = new Map<string, string>();
   unanswered.set(ses, failed);
   const win = new BrowserWindow({
     show: false,
@@ -164,7 +191,7 @@ export const checkPageLook = async (
     if (event.level !== "error") return;
     const line = event.message.split("\n")[0]!.slice(0, 160);
     // A request the page made that got no answer (a file page's fetch, CORS).
-    if (NETWORK_ERROR.test(line)) failed.push(line);
+    if (NETWORK_ERROR.test(line)) failed.set(line, "xhr");
     else if (line.startsWith("Uncaught") && errors.length < 6)
       errors.push(line);
   });
@@ -255,14 +282,11 @@ export const checkPageLook = async (
     return null;
   }
   // No finding without evidence the page itself is at fault.
-  const kept =
-    failed.length > 0
-      ? problems.filter((p) => !NEEDS_NETWORK.has(p.kind))
-      : problems;
+  const kept = heldBack(problems, failed);
   console.info(
     `[page-check] ${ms}ms: ${kept.map((p) => p.kind).join(",") || "nothing"} found${
       kept.length < problems.length
-        ? ` (not said, ${failed.length} request(s) unanswered: ${problems
+        ? ` (not said, ${failed.size} request(s) unanswered: ${problems
             .filter((p) => !kept.includes(p))
             .map((p) => p.kind)
             .join(",")})`

@@ -28,13 +28,23 @@ export function lookAtPage(): PageLook {
   // Named by its own words too (their start, when long): a class two
   // elements share ("p.keys") says which one only with them.
   const name = (el: Element): string => {
-    const text = (el.textContent ?? "").trim().replace(/\s+/g, " ");
+    // The words a person sees: not a style's or script's text, nor what is
+    // hidden inside it (innerText; textContent where there is no layout).
+    const seen = (el as HTMLElement).innerText ?? el.textContent ?? "";
+    const text = seen.trim().replace(/\s+/g, " ");
     const tag =
       el.tagName.toLowerCase() +
       (el.classList.length > 0 ? `.${[...el.classList].join(".")}` : "");
     if (text.length === 0) return tag;
+    // Cut by characters, never inside an emoji's pair.
+    const chars = Array.from(text);
     const words =
-      text.length <= 40 ? text : `${text.slice(0, 40).replace(/\s+\S*$/, "")}…`;
+      chars.length <= 40
+        ? text
+        : `${chars
+            .slice(0, 40)
+            .join("")
+            .replace(/\s+\S*$/, "")}…`;
     return `${tag} "${words}"`;
   };
   const visible = (el: Element): boolean => {
