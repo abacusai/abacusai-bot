@@ -1012,8 +1012,6 @@ export interface AppStatus {
   page?: string;
   /** An address this app served whose file is gone: nothing to open or draw. */
   gone?: boolean;
-  /** Handed over in a chat: presented there, or kept as an app. */
-  presented?: boolean;
 }
 
 /** A row asks on every change; the checks walk the page's files. */
@@ -1092,8 +1090,6 @@ export const appStatus = async (
     };
   // The ledger's own spelling of the file, so its rows and this answer match.
   const page = canonicalPath(join(source.dir, source.entry));
-  // Handed over in a chat (noted when presented, or kept as an app).
-  const presented = readPresented()[pageKey(source)] != null;
   // The app this row's chat knows at this page: the live one, or the chat's
   // own older app a newer one replaced (it opens its own last version).
   const entry = knownAppAt(source, sessionId);
@@ -1105,7 +1101,6 @@ export const appStatus = async (
       kind: "site",
       kindSaid: false,
       page,
-      presented: presented || entry != null,
     };
   const said = entry ? null : asAppKind(readPresented()[pageKey(source)]?.kind);
   // Not kept yet: Install is offered only where it would work, the same
@@ -1123,7 +1118,6 @@ export const appStatus = async (
       kindSaid: said != null,
       why,
       page,
-      presented: presented || entry != null,
     };
   return {
     installable: true,
@@ -1132,7 +1126,6 @@ export const appStatus = async (
     kind: entry ? kindOfApp(entry) : (said ?? "site"),
     kindSaid: entry != null || said != null,
     page,
-    presented: presented || entry != null,
   };
 };
 

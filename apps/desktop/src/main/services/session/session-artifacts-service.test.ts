@@ -80,16 +80,20 @@ describe("a page handed over, then edited", () => {
 });
 
 describe("a ledger from before rows were marked", () => {
-  it("reads each row's hand-over from its tool, and keeps it once marked", () => {
+  it("shows its rows as before the update, of every kind, but not code only written", () => {
     const page = path.join(dir, "index.html");
-    const helper = path.join(dir, "check.html");
-    for (const file of [page, helper]) fs.writeFileSync(file, "<p>x</p>");
-    // As 1.1.23 stored them: no handedOver field.
-    const old = (location: string, toolName: string) => ({
+    const notes = path.join(dir, "notes.md");
+    const report = path.join(dir, "report.docx");
+    const script = path.join(dir, "make_logo.py");
+    for (const file of [page, notes, report, script])
+      fs.writeFileSync(file, "x");
+    // As 1.1.23 stored them: no handedOver field, and a document presented
+    // then edited reads "edit".
+    const old = (location: string, toolName: string, kind = "file") => ({
       id: `s1::${location}`,
       workspaceId: "w",
       sessionId: "s1",
-      kind: "file",
+      kind,
       title: path.basename(location),
       location,
       toolName,
@@ -98,7 +102,10 @@ describe("a ledger from before rows were marked", () => {
     });
     stored.set("localCode.sessionArtifacts", [
       old(page, "present_deliverable"),
-      old(helper, "write"),
+      old(notes, "edit"),
+      old(report, "write"),
+      old(script, "write"),
+      old("https://www.python.org/", "web_fetch", "link"),
     ]);
     const ledger = new SessionArtifactsService({
       resolveWorkspacePath: () => dir,
@@ -106,11 +113,12 @@ describe("a ledger from before rows were marked", () => {
       onChanged: () => undefined,
     });
     ledger.initialize(["w"]);
-    const by = (file: string) =>
-      ledger.list().find((row) => row.location === file);
-    expect(by(page)).toMatchObject({ handedOver: true });
-    expect(by(helper)).toMatchObject({ handedOver: false });
+    const by = (where: string) =>
+      ledger.list().find((row) => row.location === where)?.handedOver;
+    expect([page, notes, report].map(by)).toEqual([true, true, true]);
+    expect(by(script)).toBe(false);
+    expect(by("https://www.python.org/")).toBe(false);
     ledger.recordFromNdjson("w", "s1", call("edit", { file_path: page }));
-    expect(by(page)).toMatchObject({ handedOver: true });
+    expect(by(page)).toBe(true);
   });
 });

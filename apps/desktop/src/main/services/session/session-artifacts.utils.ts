@@ -448,6 +448,24 @@ function foundIn(payload: unknown, workspacePath: string | null): Found[] {
 export const isAlongTheWay = (toolName: string): boolean =>
   FILE_MUTATION_TOOLS.has(toolName) || LINK_TOOLS.has(toolName);
 
+/** A script, config or style file: the work behind a thing, not the thing. */
+const CODE_FILE =
+  /\.(py|[mc]?js|tsx?|jsx|sh|bash|zsh|ps1|bat|cmd|rb|go|rs|java|kt|c|cc|cpp|h|hpp|cs|php|swift|json|ya?ml|toml|ini|cfg|conf|css|scss|less|lock|log|env|sql|map)$/i;
+
+/**
+ * A row saved before rows were marked: an older ledger kept one row per file
+ * and overwrote its tool with the last one (a document presented, then
+ * edited, reads "edit"). Such a row shows as it did before the update,
+ * unless it is a file of code the chat only wrote or an address it only
+ * visited.
+ */
+export const wasShown = (
+  kind: SessionArtifactKind,
+  location: string,
+  toolName: string
+): boolean =>
+  !isAlongTheWay(toolName) || (kind !== "link" && !CODE_FILE.test(location));
+
 /**
  * What one settled tool call made or reached, each marked as handed over or
  * not. Only the tools named here yield anything, so a new tool is neither.

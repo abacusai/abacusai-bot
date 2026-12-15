@@ -46,24 +46,18 @@ export type KeptApp = {
 /**
  * What the page lists: what a chat handed over (a page, a document, a
  * picture, a link it presented), never its work along the way. The ledger
- * marks each row (session-artifacts.utils); a page handed over and edited on
- * an older ledger is told by the host (`presented`) or by another row of the
- * same file (shownRows).
+ * marks each row (session-artifacts.utils), an older ledger's rows included.
  */
 export const isHandedOver = (a: Pick<ArtifactRow, "handedOver">): boolean =>
   a.handedOver !== false;
 
 /**
- * The rows the page shows: each handed over, or of a file that was handed
- * over in a chat (another row of it, or the host's `presented`).
+ * The rows the page shows: those of a file or address some chat handed over,
+ * a chat that only edited it since included, so its card is dated by the
+ * last change (oneCardEach picks the hand-over to open).
  */
-export const shownRows = <T extends ArtifactRow>(
-  rows: readonly T[],
-  presented: (row: T) => boolean
-): T[] => {
-  const handed = new Set(
-    rows.filter((a) => isHandedOver(a) || presented(a)).map((a) => a.location)
-  );
+export const shownRows = <T extends ArtifactRow>(rows: readonly T[]): T[] => {
+  const handed = new Set(rows.filter(isHandedOver).map((a) => a.location));
   return rows.filter((a) => handed.has(a.location));
 };
 
@@ -102,11 +96,11 @@ export const withNames = <T extends ArtifactRow>(
 };
 
 /**
- * One thing, one card: rows of one file (handed over twice, or by two chats)
- * and an address served here whose page (the host's answer, `pageOf`) is that
- * file are one card. The card is the file's newest row, else the newest
- * address, so it opens the chat that last handed it over; it is dated by
- * the group's newest hand-over.
+ * One thing, one card: rows of one file (handed over twice, or by two chats,
+ * or edited by another chat since) and an address served here whose page (the
+ * host's answer, `pageOf`) is that file are one card. The card is the newest
+ * hand-over of the file, else of an address, so it opens the chat that last
+ * handed it over with its label; it is dated by the group's newest row.
  */
 export const oneCardEach = <T extends ArtifactRow>(
   rows: readonly T[],
@@ -120,8 +114,11 @@ export const oneCardEach = <T extends ArtifactRow>(
   return [...groups.values()].map((group) => {
     const newest = (list: T[]) =>
       list.toSorted((x, y) => y.updatedAt.localeCompare(x.updatedAt))[0];
+    const handed = group.filter(isHandedOver);
     const card =
-      newest(group.filter((row) => row.kind !== "link")) ?? newest(group)!;
+      newest(handed.filter((row) => row.kind !== "link")) ??
+      newest(handed) ??
+      newest(group)!;
     return { ...card, updatedAt: newest(group)!.updatedAt };
   });
 };
@@ -141,8 +138,9 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       ...appsApi.list.queryOptions({ input: {} }),
       enabled: desktop,
     }).data ?? [];
-  // Which pages are apps, and which were handed over: the host decides.
-  const pageRows = chatRows.filter(isPage);
+  // What is shown; which of its pages are apps, the host decides.
+  const shown = shownRows(chatRows);
+  const pageRows = shown.filter(isPage);
   const statusInput = {
     items: pageRows.map((a) => ({
       target: a.location,
@@ -209,9 +207,7 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   // An address served here whose page was deleted since has nothing to show.
   const all: ListedRow[] = [
     ...oneCardEach(
-      shownRows(chatRows, (a) => !!statuses?.get(rowKey(a))?.presented).filter(
-        (a) => !statuses?.get(rowKey(a))?.gone
-      ),
+      shown.filter((a) => !statuses?.get(rowKey(a))?.gone),
       (a) => statuses?.get(rowKey(a))?.page
     ),
     ...keptRows,

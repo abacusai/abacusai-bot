@@ -3,7 +3,7 @@ import fs from "fs";
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
 import { canonicalPath } from "./canonical-path";
-import { extractArtifacts, isAlongTheWay } from "./session-artifacts.utils";
+import { extractArtifacts, wasShown } from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
 
 const ARTIFACTS_STORAGE_KEY = "localCode.sessionArtifacts";
@@ -200,11 +200,14 @@ export class SessionArtifactsService {
       title: typeof title === "string" && title.length > 0 ? title : location,
       location,
       toolName: typeof toolName === "string" ? toolName : "",
-      // A row from before this was recorded: its tool says.
       handedOver:
         typeof candidate.handedOver === "boolean"
           ? candidate.handedOver
-          : !isAlongTheWay(typeof toolName === "string" ? toolName : ""),
+          : wasShown(
+              kind,
+              location,
+              typeof toolName === "string" ? toolName : ""
+            ),
       createdAt:
         typeof createdAt === "string" ? createdAt : new Date(0).toISOString(),
       updatedAt:

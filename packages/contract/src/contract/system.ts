@@ -153,8 +153,6 @@ export type ArtifactAppStatus = {
   page?: string;
   /** An address this app served whose file is gone: nothing to open or draw. */
   gone?: boolean;
-  /** Handed over in a chat: presented there, or kept as an app. */
-  presented?: boolean;
 };
 
 export const system = {

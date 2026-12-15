@@ -15,7 +15,7 @@ vi.mock("electron", () => ({
 
 const { servePreview } = await import("../agent-tools/served-previews");
 const { stopAllServed } = await import("../agent-tools/static-server");
-const { appStatus, presentPage } = await import("./artifact-apps");
+const { appStatus } = await import("./artifact-apps");
 
 let home: string;
 const savedHome = process.env.ABACUSAI_BOT_HOME;
@@ -89,17 +89,5 @@ describe("the page a served address names", () => {
     expect((await appStatus(`${url}/index.html`)).page).toBe(
       canonicalPath(path.join(site, "index.html"))
     );
-  });
-});
-
-describe("a page handed over in a chat", () => {
-  it("is said to be presented, so a later edit does not hide its card", async () => {
-    const site = path.join(home, "menu");
-    fs.mkdirSync(site);
-    const page = path.join(site, "index.html");
-    fs.writeFileSync(page, "<title>Menu</title>");
-    expect((await appStatus(page, "s1")).presented).toBe(false);
-    await presentPage(page, "site", "s1", false);
-    expect((await appStatus(page, "s1")).presented).toBe(true);
   });
 });

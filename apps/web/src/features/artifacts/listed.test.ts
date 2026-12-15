@@ -52,20 +52,11 @@ describe("what the page lists", () => {
     expect(isHandedOver(at("/w/old.html", undefined))).toBe(true);
   });
 
-  it("keeps a page an older ledger marked edited after it was handed over", () => {
-    // 1.1.23 stored present then edit as one row with the tool "edit".
-    const edited = at("/w/menu/index.html", false);
-    const helper = at("/w/build/check.html", false);
-    expect(
-      shownRows([edited, helper], (a) => a.location === "/w/menu/index.html")
-    ).toEqual([edited]);
-  });
-
   it("shows every row of a file one chat handed over, so it is one card with the others", () => {
     const handed = at("/w/menu/index.html", true, "s1");
     const editedElsewhere = at("/w/menu/index.html", false, "s2");
     const script = at("/w/make_logo.py", false, "s2");
-    expect(shownRows([handed, editedElsewhere, script], () => false)).toEqual([
+    expect(shownRows([handed, editedElsewhere, script])).toEqual([
       handed,
       editedElsewhere,
     ]);
@@ -97,6 +88,17 @@ describe("one thing, one card", () => {
       "2026-12-15T10:00:00Z"
     );
     expect(oneCardEach([first, again], () => null)).toEqual([again]);
+  });
+
+  it("a chat that only edited the file since dates the card but does not open it", () => {
+    const handed = at("a", "s1", "file", "/w/notes.md", "2026-12-15T09:00:00Z");
+    const edited = {
+      ...at("b", "s2", "file", "/w/notes.md", "2026-12-15T11:00:00Z"),
+      handedOver: false,
+    };
+    expect(oneCardEach([handed, edited], () => null)).toEqual([
+      { ...handed, updatedAt: "2026-12-15T11:00:00Z" },
+    ]);
   });
 
   it("an address served here is its page file's card, dated by its newest hand-over", () => {
