@@ -10,6 +10,17 @@ import {
 import { mutation, query, subscription } from "./base";
 import { NoInput } from "./ids";
 
+/** One sentence in the cloud voice: pcm16 mono, or why not. */
+export type CloudSpeech =
+  | {
+      status: "ok";
+      data: Uint8Array;
+      rate: number;
+      credits: number | null;
+      replayed: boolean;
+    }
+  | { status: "failed"; error: string };
+
 /** `WhisperFileResult` with its bytes as a `Uint8Array`, which the wire carries. */
 export type WhisperFile = Omit<WhisperFileResult, "data"> & {
   data?: Uint8Array;
@@ -29,6 +40,15 @@ export const voice = {
       .input(NoInput)
       .output(eventIterator(type<VoiceDownloadProgress>())),
   },
+  /**
+   * One sentence of voice mode's reply, said by the cloud voice: its sound as
+   * pcm16, or why not (the page then says it in another voice).
+   */
+  speak: mutation
+    .input(
+      v.object({ text: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)) })
+    )
+    .output(type<CloudSpeech>()),
   /** The user's language, which breaks a tie in the spoken language. */
   language: query.input(NoInput).output(type<DictationLanguage>()),
   /** macOS asks once; elsewhere this is always true. */

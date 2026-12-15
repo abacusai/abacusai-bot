@@ -1,5 +1,7 @@
 import type { VoiceDownloadProgress } from "@abacus-ai/contract/voice";
 
+import { credentialFor } from "../../services/config/settings";
+import { cloudSpeech } from "../../services/voice/cloud-voice";
 import { impl, isType, onIpcEvents, stream } from "./impl";
 
 export const voiceRouter = impl.voice.router({
@@ -28,6 +30,9 @@ export const voiceRouter = impl.voice.router({
       })
     ),
   },
+  speak: impl.voice.speak.handler(({ input }) =>
+    cloudSpeech(input.text, credentialFor("ABACUS_API_KEY"))
+  ),
   language: impl.voice.language.handler(({ context }) =>
     context.deps.serviceHost.dictationLanguage()
   ),

@@ -4,9 +4,9 @@
  *
  * - "system": the computer's own English voice (speechSynthesis): good on
  *   macOS and Windows, often none on Linux, and played outside the page.
- * - "app": the in-app MMS voice (VITS), in a worker the voice loop owns:
- *   offline and free after a one-time download, the same on every system,
- *   and played by the page, so the browser's echo cancellation hears it.
+ * - "app": a voice played by the page, so the browser's echo cancellation
+ *   hears it: the cloud voice (voice-mode.ts), or the in-app MMS voice
+ *   (VITS) in a worker, offline after a one-time download.
  *
  * The system's voice when it has an English one (no cost to the page), else
  * the app's (the owner's choice, voice-mode-plan.md).
@@ -165,8 +165,12 @@ export const createSpeaker = (
           ? playApp(current, mine)
           : playSystem(current.text, mine));
       } catch (error) {
-        // One sentence not said; the reply is still written in the chat.
+        // Not made in the page (the cloud voice failed, no stand-in): the
+        // system's voice says it; with none, one sentence is not said, and
+        // the reply is still written in the chat.
         console.warn("[voice] could not say a sentence", error);
+        if (current.sound != null && systemEnglishVoice() != null)
+          await playSystem(current.text, mine);
       }
       if (mine === generation) current = null;
     }

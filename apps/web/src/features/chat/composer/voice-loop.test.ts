@@ -482,4 +482,37 @@ describe("voice mode's loop", () => {
     expect(sent).toEqual(["Tell me a story.", "Stop. What is two plus two?"]);
     hook.unmount();
   });
+  it('only "stop" over the reply: it stops, its run is cancelled, nothing is sent, and it listens', async () => {
+    started("m1", "r1");
+    const hook = await mount();
+    await speak("Tell me a story.");
+    await settle();
+    host.setState((s) => ({
+      ...s,
+      messages: [
+        userMessage("m1", "Tell me a story."),
+        {
+          id: "a1",
+          role: "assistant",
+          parts: [
+            { type: "text", content: "Once upon a time there was a keeper. " },
+          ],
+        },
+      ],
+    }));
+    await settle();
+    const reply = mocked.speakers.at(-1)!;
+    reply.playing = true;
+    mocked.heard.push("Stop.");
+    await frames(0.9, 32);
+    await settle();
+    expect(reply.stopped).toBe(true);
+    expect(cancelRun).toHaveBeenCalledWith("r1");
+    mocked.heard.push("Stop.");
+    await frames(0.05, 14);
+    await settle();
+    expect(sent).toEqual(["Tell me a story."]);
+    expect(hook.result.current.state).toBe("listening");
+    hook.unmount();
+  });
 });

@@ -163,11 +163,23 @@ export const MIC_SETTLE_FRAMES = 16;
 /** How often the words of a turn being spoken are written down for the bar (frames: about 0.6 s). */
 const LIVE_WORDS_FRAMES = 20;
 
+/**
+ * A turn that only says to stop ("Stop.", "Wait a second", "OK, stop
+ * please"): the reply stops, and nothing is sent; voice mode listens.
+ */
+export const onlyStop = (text: string): boolean =>
+  /^(?:(?:ok|okay|hey|please|just|no)\s+)*(?:stop|wait|pause|hold on|quiet|enough|shh+|be quiet)(?:\s+(?:please|now|there|it|a (?:second|sec|moment|minute)))*$/u.test(
+    wordsOf(text).join(" ")
+  );
+
 /** How much of what voice mode said lately an overheard stretch is matched against. */
 const SAID_WORDS = 80;
 
 /** Said when a turn could not be sent (the voice speaks English only). */
 const NOT_SENT_LINE = "Sorry, I couldn't send that.";
+
+/** The cloud voice failing this many sentences in a row: the rest of voice mode uses the voice on this computer. */
+const CLOUD_FAILURES = 2;
 
 /** How long a turn waits for a run still going to stop. */
 const RUN_END_WAIT_MS = 5_000;
@@ -217,9 +229,11 @@ class VoiceLoop {
   #carry = "";
   /** Speech to text, in a worker. */
   #listener: ModelWorker | null = null;
-  /** The in-app voice, in a worker; null when the system's voice speaks. */
+  /** The in-app voice (MMS), in a worker: the cloud voice's stand-in where the system has no English voice. */
   #speaker: ModelWorker | null = null;
-  #synth: Synth | null = null;
+  #fallback: Synth | null = null;
+  /** The cloud voice is tried until it fails CLOUD_FAILURES times in a row. */
+  #cloudFailures = 0;
   /** No voice at all (the in-app one broke, and the system has none): replies show in the chat only. */
   #mute = false;
   /** Runs voice mode's own turns started: only these does a new turn cancel. */
@@ -344,7 +358,7 @@ class VoiceLoop {
           SPEECH_VOICE_MODEL_ID
         );
         this.#speaker = speaker;
-        this.#synth = (text) => speaker.tts(text);
+        this.#fallback = (text) => speaker.tts(text);
         void speaker.failed.then((error) => this.#voiceLost(error));
       }
       this.#vad = await createVad();
@@ -450,21 +464,69 @@ class VoiceLoop {
   }
 
   /**
-   * The in-app voice's worker broke: said once on the bar, and the rest is
-   * said in the system's voice, or shown in the chat only when it has none.
+   * The in-app voice's worker broke: the cloud voice goes on. Without it and
+   * without a system voice, said once on the bar, and replies show in the
+   * chat only.
    */
   #voiceLost(error: Error): void {
     if (!this.alive) return;
     console.warn("[voice] the in-app voice stopped", error);
     this.#speaker = null;
-    this.#synth = null;
-    this.#mute = systemEnglishVoice() == null;
-    if (this.#mute) {
-      this.#turn?.speaker.stop();
-      this.#notice?.stop();
-    }
+    this.#fallback = null;
+    this.#mute = !this.#cloudOn() && systemEnglishVoice() == null;
+    if (!this.#mute) return;
+    this.#turn?.speaker.stop();
+    this.#notice?.stop();
     this.deps.error("voice-lost");
-    if (this.#turn != null && this.#mute) this.#set("thinking");
+    if (this.#turn != null) this.#set("thinking");
+  }
+
+  #cloudOn(): boolean {
+    return (
+      this.transport.client?.voice?.speak != null &&
+      this.#cloudFailures < CLOUD_FAILURES
+    );
+  }
+
+  /** The voice played in the page (the echo canceller hears it): the cloud one, or MMS; null: the system's. */
+  #voiceFor(): Synth | null {
+    return this.#cloudOn() || this.#fallback != null
+      ? (text) => this.#inPage(text)
+      : null;
+  }
+
+  /**
+   * One sentence's sound: the cloud voice's, else MMS's. A failure says that
+   * sentence in the next voice (the speaker falls back to the system's), so
+   * the reply is never silent.
+   */
+  async #inPage(text: string): Promise<{ audio: Float32Array; rate: number }> {
+    if (this.#cloudOn()) {
+      const started = performance.now();
+      const said = await this.transport.client.voice
+        .speak({ text })
+        .catch((error: unknown) => ({
+          status: "failed" as const,
+          error: String(error),
+        }));
+      if (said.status === "ok") {
+        this.#cloudFailures = 0;
+        this.#log(
+          `cloud voice: ${text.length} chars, ${Math.round(performance.now() - started)} ms, ${(said.data.byteLength / 2 / said.rate).toFixed(1)} s of sound, credits ${said.credits ?? "not given"}${said.replayed ? ", the router replayed it (cut off)" : ""}`
+        );
+        const pcm = new Int16Array(said.data.slice().buffer);
+        return {
+          audio: Float32Array.from(pcm, (sample) => sample / 32768),
+          rate: said.rate,
+        };
+      }
+      this.#cloudFailures++;
+      this.#log(
+        `cloud voice failed (${said.error})${this.#cloudOn() ? "" : ": the rest is said on this computer"}`
+      );
+    }
+    if (this.#fallback != null) return this.#fallback(text);
+    throw new Error("no in-page voice");
   }
 
   /** A sentence to say, unless there is no voice to say it. */
@@ -588,7 +650,7 @@ class VoiceLoop {
       this.#frames = this.#frames.then(() => this.#listen());
       return;
     }
-    const notice = createSpeaker(() => this.#synth, this.#output);
+    const notice = createSpeaker(() => this.#voiceFor(), this.#output);
     this.#notice = notice;
     notice.onIdle(() => {
       if (this.#notice === notice) this.#notice = null;
@@ -690,6 +752,16 @@ class VoiceLoop {
       });
       return;
     }
+    // Only "stop": the reply has stopped (the user took the floor), and nothing is sent.
+    if (onlyStop(heard) && this.#asking() == null) {
+      this.#log(
+        `stopped: "${heard}"${text !== heard.trim() ? " (what came before it is dropped)" : ""}`
+      );
+      this.#frames = this.#frames.then(() => {
+        if (this.#turn == null) this.#listen();
+      });
+      return;
+    }
     // The user is already speaking again (they went on while this was being
     // written down): these words wait to join what they are saying now.
     if (this.#turns.phase !== "waiting") {
@@ -722,7 +794,7 @@ class VoiceLoop {
       messageId: null,
       runId: null,
       spoken: new SpokenReply(),
-      speaker: createSpeaker(() => this.#synth, this.#output),
+      speaker: createSpeaker(() => this.#voiceFor(), this.#output),
       firstText: null,
       firstClause: null,
       asked: null,
