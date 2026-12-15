@@ -37,7 +37,7 @@ const KEPT = 60;
  * about one time in four, despite its prompt): the user hears at once that
  * it is on it, before the action's round trip.
  */
-const ACTION_LINES: Record<string, string> = {
+export const ACTION_LINES: Record<string, string> = {
   start_task: "On it.",
   steer_task: "Got it.",
   stop_task: "Stopping it.",

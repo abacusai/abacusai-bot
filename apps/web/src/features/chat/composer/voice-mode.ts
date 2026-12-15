@@ -61,7 +61,7 @@ import {
   FRAME_MS,
 } from "#renderer/lib/voice/turn-taking";
 import { createVad, type Vad } from "#renderer/lib/voice/vad";
-import { VoiceLayer } from "#renderer/lib/voice/voice-layer";
+import { ACTION_LINES, VoiceLayer } from "#renderer/lib/voice/voice-layer";
 import { cleanTranscript, configureVoice } from "#renderer/lib/voice/whisper";
 import {
   cardLine,
@@ -182,6 +182,12 @@ const STOP_WORD_MS = 200;
  * often, never late.
  */
 const LIVE_WORDS_FRAMES = 10;
+
+/** Lines said often enough to keep made: the actions' own. */
+const ACK_LINES: ReadonlySet<string> = new Set(Object.values(ACTION_LINES));
+/** Their sound in the cloud voice, made once for this window (the voice is one, Kore). */
+const CLIPS = new Map<string, { audio: Float32Array; rate: number }[]>();
+const clipKey = (text: string): string => `cloud:${text}`;
 
 /**
  * After a pause Smart Turn hears as unfinished, this much more silence ends
@@ -455,6 +461,7 @@ class VoiceLoop {
           this.#log(`end of turn not ready, the words decide: ${String(error)}`)
       );
       stage("turn detector ready");
+      this.#warmClips();
       void this.#listener.ready.then(
         () => stage("speech to text ready"),
         () => undefined
@@ -612,6 +619,21 @@ class VoiceLoop {
     if (this.#turn != null) this.#set("thinking");
   }
 
+  /**
+   * The actions' own lines ("On it.", "Let me check.") in the cloud voice,
+   * made once: one is said the moment the talker hands work off without a
+   * word, as an instant acknowledgement, not a second later.
+   */
+  #warmClips(): void {
+    if (!this.#cloudOn()) return;
+    for (const line of new Set(Object.values(ACTION_LINES))) {
+      if (CLIPS.has(clipKey(line))) continue;
+      void (async () => {
+        for await (const _ of this.#inPage(line, new AbortController().signal));
+      })().catch(() => undefined);
+    }
+  }
+
   #cloudOn(): boolean {
     return (
       this.transport.client?.voice?.speak != null &&
@@ -635,10 +657,16 @@ class VoiceLoop {
     text: string,
     signal: AbortSignal
   ): AsyncGenerator<{ audio: Float32Array; rate: number }> {
+    const clip = CLIPS.get(clipKey(text));
+    if (this.#cloudOn() && clip != null) {
+      yield* clip;
+      return;
+    }
     if (this.#cloudOn()) {
       const asked = performance.now();
       let sound = 0;
       let failed: string | null = null;
+      const made: { audio: Float32Array; rate: number }[] = [];
       try {
         const events = await this.transport.client.voice.speak(
           { text },
@@ -648,10 +676,12 @@ class VoiceLoop {
           if (event.type === "audio") {
             const pcm = new Int16Array(event.data.slice().buffer);
             sound += pcm.length / event.rate;
-            yield {
+            const chunk = {
               audio: Float32Array.from(pcm, (sample) => sample / 32768),
               rate: event.rate,
             };
+            made.push(chunk);
+            yield chunk;
           } else if (event.type === "end")
             this.#log(
               `cloud voice: ${text.length} chars, ${sound.toFixed(1)} s of sound in ${Math.round(performance.now() - asked)} ms, credits ${event.credits ?? "not given"}${event.replayed ? ", the router's second copy cut off" : ""}`
@@ -664,6 +694,13 @@ class VoiceLoop {
       }
       if (sound > 0 || signal.aborted) {
         this.#cloudFailures = 0;
+        if (
+          sound > 0 &&
+          !signal.aborted &&
+          failed == null &&
+          ACK_LINES.has(text)
+        )
+          CLIPS.set(clipKey(text), made);
         return;
       }
       this.#cloudFailures++;
