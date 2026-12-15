@@ -4572,15 +4572,15 @@ export class ServiceHost {
         const fsp = await import("fs/promises");
         const { designsGuide } =
           await import("./services/agent-tools/docs-system/designs");
-        const { paperHere } =
-          await import("./services/agent-tools/paper-here");
+        const { paperHere } = await import("./services/agent-tools/paper-here");
         const { SHEETS } = await import("./services/agent-tools/paper");
-        const request = (payload as { request?: string } | null)?.request ?? "";
-        const sheet = SHEETS[paperHere(request)].name;
+        const { isPaper } = await import("./services/agent-tools/paper");
+        const named = (payload as { paper?: unknown } | null)?.paper;
+        const sheet = SHEETS[paperHere(isPaper(named) ? named : null)].name;
         return (
           (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +
           designsGuide() +
-          `\n\n## Paper\nThis document prints on ${sheet} (the size the user named, or the one their country uses). Call it ${sheet} in the brief and the reply; never name another size.\n`
+          `\n\n## Paper\nThis document prints on ${sheet}: the size the user named, else the one their region uses. Say ${sheet} when you name the paper.\n`
         );
       }
       case "render_docs": {
@@ -4600,7 +4600,10 @@ export class ServiceHost {
           slides?: number;
           word?: boolean;
           howTo?: boolean;
+          paper?: string;
         };
+        const { isPaper: namedSheet } =
+          await import("./services/agent-tools/paper");
         const ask = readAsk(p.brief);
         if (p.slides != null) ask.slides = p.slides;
         ask.howTo = p.howTo === true;
@@ -4618,6 +4621,7 @@ export class ServiceHost {
           ...(p.request != null ? { request: p.request } : {}),
           today: p.today,
           dropUnsupported: p.last,
+          ...(namedSheet(p.paper) ? { paper: p.paper } : {}),
         });
         const { SHEETS } = await import("./services/agent-tools/paper");
         return {
