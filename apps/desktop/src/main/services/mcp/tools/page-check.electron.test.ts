@@ -72,6 +72,14 @@ const PAGES: Record<string, string> = {
   syntaxShown: page(
     `<h1>Mail merge</h1><p>Write your letter with fields like this:</p><pre>Dear {{name}},</pre>`
   ),
+  darkBroken: page(
+    `<div class="card"><p>Opening hours are nine to five</p></div>`,
+    `<style>.card{background:#fff;color:#1a1a1a;padding:16px}@media (prefers-color-scheme: dark){body{background:#111;color:#eee}.card{background:#1c1c1c}}</style>`
+  ),
+  darkFine: page(
+    `<div class="card"><p>Opening hours are nine to five</p></div>`,
+    `<style>.card{background:#fff;color:#1a1a1a;padding:16px}@media (prefers-color-scheme: dark){body{background:#111;color:#eee}.card{background:#1c1c1c;color:#eee}}</style>`
+  ),
   forgetsSpanish: page(
     `<input id="t" placeholder="Tarea"><button id="a">Agregar</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
   ),
@@ -211,6 +219,12 @@ describe.skipIf(!availability.usable)(
       expect(kinds("thanks")).toEqual([]);
       expect(kinds("signIn")).toEqual([]);
       expect(kinds("thanksCounted")).toEqual([]);
+    });
+
+    it("reads a page with a dark set in dark too", () => {
+      expect(kinds("darkBroken")).toEqual(["contrast-dark"]);
+      expect(said("darkBroken", "contrast-dark")).toContain("Opening hours");
+      expect(kinds("darkFine")).toEqual([]);
     });
 
     it("says nothing of template syntax shown as an example", () => {

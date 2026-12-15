@@ -918,6 +918,30 @@ export async function addEntries(
   }
 }
 
+/**
+ * In the page: whether it has colours of its own for a dark system (a
+ * prefers-color-scheme: dark rule in a stylesheet it can read).
+ * Self-contained (Function.prototype.toString).
+ */
+export function hasDarkSet(): boolean {
+  const darkIn = (rules: CSSRuleList): boolean =>
+    Array.from(rules).some(
+      (rule) =>
+        (rule instanceof CSSMediaRule &&
+          /prefers-color-scheme:\s*dark/.test(rule.conditionText)) ||
+        ("cssRules" in rule &&
+          rule.cssRules instanceof CSSRuleList &&
+          darkIn(rule.cssRules))
+    );
+  return Array.from(document.styleSheets).some((sheet) => {
+    try {
+      return darkIn(sheet.cssRules);
+    } catch {
+      return false;
+    }
+  });
+}
+
 export interface PageProblem {
   kind: string;
   text: string;
