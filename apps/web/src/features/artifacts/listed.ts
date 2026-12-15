@@ -44,29 +44,28 @@ export type KeptApp = {
 };
 
 /**
- * A chat's work along the way, never what it handed over: a file it wrote or
- * edited, an address it visited (the same tools as session-artifacts.utils).
+ * What the page lists: what a chat handed over (a page, a document, a
+ * picture, a link it presented), never its work along the way. The ledger
+ * marks each row (session-artifacts.utils); a page handed over and edited on
+ * an older ledger is told by the host (`presented`) or by another row of the
+ * same file (shownRows).
  */
-const ALONG_THE_WAY = new Set([
-  "write",
-  "edit",
-  "write_file",
-  "patch",
-  "notebook_edit",
-  "multi_edit",
-  "browser_navigate",
-  "web_fetch",
-  "scrape_url_content",
-  "fetch",
-  "read_preview",
-]);
+export const isHandedOver = (a: Pick<ArtifactRow, "handedOver">): boolean =>
+  a.handedOver !== false;
 
 /**
- * What the page lists: what a chat handed over (a page, a document, a
- * picture, a link it presented), never its work along the way.
+ * The rows the page shows: each handed over, or of a file that was handed
+ * over in a chat (another row of it, or the host's `presented`).
  */
-export const isHandedOver = (a: Pick<ArtifactRow, "toolName">): boolean =>
-  !ALONG_THE_WAY.has(a.toolName);
+export const shownRows = <T extends ArtifactRow>(
+  rows: readonly T[],
+  presented: (row: T) => boolean
+): T[] => {
+  const handed = new Set(
+    rows.filter((a) => isHandedOver(a) || presented(a)).map((a) => a.location)
+  );
+  return rows.filter((a) => handed.has(a.location));
+};
 
 /** A page: a page file, or one served on this computer. */
 const isPage = (a: Pick<ArtifactRow, "kind" | "location">): boolean =>
@@ -142,9 +141,8 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       ...appsApi.list.queryOptions({ input: {} }),
       enabled: desktop,
     }).data ?? [];
-  // What the chats handed over; which pages are apps, the host decides.
-  const handedOver = chatRows.filter(isHandedOver);
-  const pageRows = handedOver.filter(isPage);
+  // Which pages are apps, and which were handed over: the host decides.
+  const pageRows = chatRows.filter(isPage);
   const statusInput = {
     items: pageRows.map((a) => ({
       target: a.location,
@@ -211,7 +209,9 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   // An address served here whose page was deleted since has nothing to show.
   const all: ListedRow[] = [
     ...oneCardEach(
-      handedOver.filter((a) => !statuses?.get(rowKey(a))?.gone),
+      shownRows(chatRows, (a) => !!statuses?.get(rowKey(a))?.presented).filter(
+        (a) => !statuses?.get(rowKey(a))?.gone
+      ),
       (a) => statuses?.get(rowKey(a))?.page
     ),
     ...keptRows,

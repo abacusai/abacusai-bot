@@ -78,3 +78,39 @@ describe("a page handed over, then edited", () => {
     expect(ledger.list()[0]).toMatchObject({ toolName: "edit" });
   });
 });
+
+describe("a ledger from before rows were marked", () => {
+  it("reads each row's hand-over from its tool, and keeps it once marked", () => {
+    const page = path.join(dir, "index.html");
+    const helper = path.join(dir, "check.html");
+    for (const file of [page, helper]) fs.writeFileSync(file, "<p>x</p>");
+    // As 1.1.23 stored them: no handedOver field.
+    const old = (location: string, toolName: string) => ({
+      id: `s1::${location}`,
+      workspaceId: "w",
+      sessionId: "s1",
+      kind: "file",
+      title: path.basename(location),
+      location,
+      toolName,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    });
+    stored.set("localCode.sessionArtifacts", [
+      old(page, "present_deliverable"),
+      old(helper, "write"),
+    ]);
+    const ledger = new SessionArtifactsService({
+      resolveWorkspacePath: () => dir,
+      isWorkspaceRemote: () => false,
+      onChanged: () => undefined,
+    });
+    ledger.initialize(["w"]);
+    const by = (file: string) =>
+      ledger.list().find((row) => row.location === file);
+    expect(by(page)).toMatchObject({ handedOver: true });
+    expect(by(helper)).toMatchObject({ handedOver: false });
+    ledger.recordFromNdjson("w", "s1", call("edit", { file_path: page }));
+    expect(by(page)).toMatchObject({ handedOver: true });
+  });
+});

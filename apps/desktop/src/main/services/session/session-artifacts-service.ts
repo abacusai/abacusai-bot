@@ -2,6 +2,7 @@ import fs from "fs";
 
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
+import { canonicalPath } from "./canonical-path";
 import { extractArtifacts, isAlongTheWay } from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
 
@@ -125,11 +126,10 @@ export class SessionArtifactsService {
         // stamped. Edited after it was handed over, it is still what was
         // handed over (its tool and label), so it stays on the Artifacts page.
         const before = this.artifacts[existingIndex]!;
-        const handedOver =
-          isAlongTheWay(draft.toolName) && !isAlongTheWay(before.toolName);
+        const keep = before.handedOver === true && !draft.handedOver;
         this.artifacts[existingIndex] = {
           ...before,
-          ...(handedOver ? {} : draft),
+          ...(keep ? {} : draft),
           location,
           updatedAt: now,
         };
@@ -166,11 +166,7 @@ export class SessionArtifactsService {
    * row. A path that does not exist yet keeps the string it came with.
    */
   private canonical(location: string): string {
-    try {
-      return fs.realpathSync.native(location);
-    } catch {
-      return location;
-    }
+    return canonicalPath(location);
   }
 
   private normalizeStored(value: unknown): SessionArtifact | null {
@@ -204,6 +200,11 @@ export class SessionArtifactsService {
       title: typeof title === "string" && title.length > 0 ? title : location,
       location,
       toolName: typeof toolName === "string" ? toolName : "",
+      // A row from before this was recorded: its tool says.
+      handedOver:
+        typeof candidate.handedOver === "boolean"
+          ? candidate.handedOver
+          : !isAlongTheWay(typeof toolName === "string" ? toolName : ""),
       createdAt:
         typeof createdAt === "string" ? createdAt : new Date(0).toISOString(),
       updatedAt:

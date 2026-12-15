@@ -1,7 +1,7 @@
 import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
 import { describe, expect, it } from "vitest";
 
-import { isHandedOver, oneCardEach, withNames } from "./listed";
+import { isHandedOver, oneCardEach, shownRows, withNames } from "./listed";
 
 const row = (id: string, sessionId: string, title: string) =>
   ({ id, sessionId, title, location: `/w/${id}/index.html` }) as ArtifactRow;
@@ -34,32 +34,41 @@ describe("a card's name", () => {
 });
 
 describe("what the page lists", () => {
-  const at = (location: string, toolName: string, kind = "file") =>
-    ({ kind, location, toolName }) as ArtifactRow;
+  const at = (
+    location: string,
+    handedOver: boolean | undefined,
+    sessionId = "s1"
+  ) =>
+    ({
+      id: `${sessionId}::${location}`,
+      sessionId,
+      location,
+      handedOver,
+    }) as ArtifactRow;
 
-  it("lists what a chat handed over: pages, documents, pictures and links", () => {
-    for (const row of [
-      at("/w/menu/index.html", "present_deliverable"),
-      at("http://127.0.0.1:41234/", "present_deliverable", "link"),
-      at("/w/notes.docx", "present_deliverable"),
-      at("/w/rota.pdf", "agent-tools_document"),
-      at("/w/logo.png", "present_deliverable", "image"),
-      at("https://example.com/", "present_deliverable", "link"),
-      // A row stored before rows named their tool is read with none.
-      at("/w/old/index.html", ""),
-    ])
-      expect(isHandedOver(row)).toBe(true);
+  it("is what the ledger marks handed over (a row from a host that marks nothing counts)", () => {
+    expect(isHandedOver(at("/w/notes.docx", true))).toBe(true);
+    expect(isHandedOver(at("/w/make_chart.py", false))).toBe(false);
+    expect(isHandedOver(at("/w/old.html", undefined))).toBe(true);
   });
 
-  it("leaves out work along the way: files written or edited, addresses visited", () => {
-    for (const row of [
-      at("/w/build/check.html", "write"),
-      at("/w/make_chart.py", "write_file"),
-      at("/w/menu/index.html", "edit"),
-      at("http://127.0.0.1:41234/", "browser_navigate", "link"),
-      at("https://example.com/docs", "web_fetch", "link"),
-    ])
-      expect(isHandedOver(row)).toBe(false);
+  it("keeps a page an older ledger marked edited after it was handed over", () => {
+    // 1.1.23 stored present then edit as one row with the tool "edit".
+    const edited = at("/w/menu/index.html", false);
+    const helper = at("/w/build/check.html", false);
+    expect(
+      shownRows([edited, helper], (a) => a.location === "/w/menu/index.html")
+    ).toEqual([edited]);
+  });
+
+  it("shows every row of a file one chat handed over, so it is one card with the others", () => {
+    const handed = at("/w/menu/index.html", true, "s1");
+    const editedElsewhere = at("/w/menu/index.html", false, "s2");
+    const script = at("/w/make_logo.py", false, "s2");
+    expect(shownRows([handed, editedElsewhere, script], () => false)).toEqual([
+      handed,
+      editedElsewhere,
+    ]);
   });
 });
 

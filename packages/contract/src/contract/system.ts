@@ -151,8 +151,10 @@ export type ArtifactAppStatus = {
   why?: string;
   /** The page file it is: a served address's own page, so one page is one card. */
   page?: string;
-  /** An address this app served whose page is gone: nothing to open or draw. */
+  /** An address this app served whose file is gone: nothing to open or draw. */
   gone?: boolean;
+  /** Handed over in a chat: presented there, or kept as an app. */
+  presented?: boolean;
 };
 
 export const system = {

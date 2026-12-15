@@ -15,17 +15,16 @@ vi.mock("electron", () => ({
 
 const { servePreview } = await import("../agent-tools/served-previews");
 const { stopAllServed } = await import("../agent-tools/static-server");
-const { appStatus } = await import("./artifact-apps");
+const { appStatus, presentPage } = await import("./artifact-apps");
 
 let home: string;
 const savedHome = process.env.ABACUSAI_BOT_HOME;
 beforeEach(() => {
-  home = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), "status-gone-"))
-  );
+  home = fs.mkdtempSync(path.join(os.tmpdir(), "status-gone-"));
   process.env.ABACUSAI_BOT_HOME = home;
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   stopAllServed();
   if (savedHome == null) delete process.env.ABACUSAI_BOT_HOME;
   else process.env.ABACUSAI_BOT_HOME = savedHome;
@@ -51,5 +50,56 @@ describe("a served page's status", () => {
     expect(
       (await appStatus("http://127.0.0.1:5173/index.html")).gone
     ).toBeUndefined();
+  });
+});
+
+describe("a file handed over by its served address", () => {
+  it("is not gone while it is there, whatever its kind (a picture, a PDF)", async () => {
+    const site = path.join(home, "out");
+    fs.mkdirSync(site);
+    fs.writeFileSync(path.join(site, "chart.png"), "png");
+    fs.writeFileSync(path.join(site, "report.pdf"), "pdf");
+    const { url } = await servePreview(site);
+    expect((await appStatus(`${url}/chart.png`)).gone).toBeUndefined();
+    expect((await appStatus(`${url}/report.pdf`)).gone).toBeUndefined();
+    // A bad escape in the address is not proof the file is gone.
+    expect((await appStatus(`${url}/%E0%A4%A.png`)).gone).toBeUndefined();
+    fs.rmSync(path.join(site, "chart.png"));
+    expect(await appStatus(`${url}/chart.png`)).toMatchObject({ gone: true });
+  });
+});
+
+describe("the page a served address names", () => {
+  it("is spelled as the ledger spells its file, even where the system's own spelling differs", async () => {
+    // Windows' long names and drive-letter case, played here by a second
+    // spelling of the same folder (a link) that only the native call returns.
+    const real = path.join(home, "real");
+    const other = path.join(home, "OTHER");
+    fs.mkdirSync(real);
+    fs.symlinkSync(real, other);
+    const site = path.join(real, "site");
+    fs.mkdirSync(site);
+    fs.writeFileSync(path.join(site, "index.html"), "<title>Menu</title>");
+    const native = fs.realpathSync.native;
+    const realReal = native(real);
+    vi.spyOn(fs.realpathSync, "native").mockImplementation(((p: string) =>
+      native(p).replace(realReal, other)) as typeof fs.realpathSync.native);
+    const { canonicalPath } = await import("../session/canonical-path");
+    const { url } = await servePreview(site);
+    expect((await appStatus(`${url}/index.html`)).page).toBe(
+      canonicalPath(path.join(site, "index.html"))
+    );
+  });
+});
+
+describe("a page handed over in a chat", () => {
+  it("is said to be presented, so a later edit does not hide its card", async () => {
+    const site = path.join(home, "menu");
+    fs.mkdirSync(site);
+    const page = path.join(site, "index.html");
+    fs.writeFileSync(page, "<title>Menu</title>");
+    expect((await appStatus(page, "s1")).presented).toBe(false);
+    await presentPage(page, "site", "s1", false);
+    expect((await appStatus(page, "s1")).presented).toBe(true);
   });
 });
