@@ -1420,7 +1420,7 @@
   },
   "referrals": {
     "title": "invitar amigos",
-    "lead": "Invita a tus amigos al AbacusAI Bot y gana créditos. Te enviamos las invitaciones desde tu propio Gmail o WhatsApp.",
+    "lead": "Invita a tus amigos a AbacusAI Bot y gana créditos. Enviamos las invitaciones por ti desde tu propio Gmail o WhatsApp.",
     "leadWithNumbers": "Invita a amigos de {{count}} al AbacusAI Bot y obtén créditos {{credits}}. Te enviamos las invitaciones desde tu propio Gmail o WhatsApp, y cada amigo que se una te otorga {{perFriend}} más.",
     "notSignedIn": "Inicia sesión en Abacus.AI para invitar amigos.",
     "progressTitle": "{{sent}} de invitaciones {{total}} enviadas",
@@ -1432,7 +1432,7 @@
     "gmailBody": "Las personas a las que envías más correos electrónicos, listas para invitar. Desmarca a cualquiera que prefieras omitir y luego envíalo. Cada invitación proviene de tu propia dirección.",
     "connectGmail": "Conectar Gmail",
     "noGmailContacts": "Aún no se han encontrado contactos en tu correo enviado recientemente. Agrega direcciones arriba.",
-    "addEmailsHint": "Conecta Gmail para elegir entre tus contactos, o agrega direcciones arriba y lo enviaremos desde Abacus.AI.",
+    "addEmailsHint": "Conecta Gmail para elegir entre tus contactos, o añade direcciones arriba y se enviarán desde Abacus.AI.",
     "addEmailsPlaceholder": "Agregar direcciones de correo electrónico, separadas por comas",
     "addEmails": "Añadir",
     "addEmailsEmpty": "Primero escribe una dirección de correo electrónico.",
@@ -1570,7 +1570,7 @@
     "resume": "Reanudar",
     "runAtLabel": "correr en",
     "runAtPast": "Ese tiempo ya pasó.",
-    "runAtRequired": "Elige una fecha y hora para correr.",
+    "runAtRequired": "Elige una fecha y hora para ejecutarla.",
     "runError": "No se ha podido iniciar la rutina.",
     "runHistory": "{{count}} ejecuciones recientes",
     "runNow": "Ejecutar ahora",
@@ -1611,7 +1611,7 @@
         "name": "Clasificación de bandeja de entrada"
       },
       "pr-digest": {
-        "description": "Abre las solicitudes de extracción en este espacio de trabajo; las que se vuelvan obsoletas primero.",
+        "description": "Solicitudes de extracción abiertas en este espacio de trabajo, con las que estén a punto de quedarse obsoletas primero.",
         "name": "Resumen de solicitud de extracción"
       },
       "failing-tests": {
@@ -1767,7 +1767,7 @@
     },
     "paused": {
       "credits": "Pausada: sin créditos.",
-      "planLimit": "Pausada: supera el límite del plan.",
+      "planLimit": "Pausada: se ha superado el límite del plan.",
       "noHost": "Pausada: abre AbacusAI Bot en la web una vez para volver a iniciarla.",
       "account": "Pausada: la cuenta no está activa.",
       "failures": "Pausada tras fallar varias veces.",
@@ -5616,7 +5616,7 @@
     "takenBackTitle": "{{name}} en {{platform}} ya no recibe respuestas",
     "takenBackBody": "Una versión anterior lo aprobó sin preguntarte. Abre Mensajería para aprobarlo de nuevo.",
     "chatsWaitingTitle_one": "{{count}} chat te está esperando",
-    "chatsWaitingTitle_other": "{{count}} chats te están esperando",
+    "chatsWaitingTitle_other": "{{count}} chats están esperando tu respuesta",
     "chatsWaitingBody": "{{names}}. Sin responder hasta que los apruebes en Mensajería.",
     "groupsCount_one": "{{count}} grupo",
     "groupsCount_other": "{{count}} grupos",

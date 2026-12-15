@@ -1420,7 +1420,7 @@
   },
   "referrals": {
     "title": "invitar amigos",
-    "lead": "Invita a tus amigos al AbacusAI Bot y gana créditos. Te enviamos las invitaciones desde tu propio Gmail o WhatsApp.",
+    "lead": "Invita a tus amigos a AbacusAI Bot y gana créditos. Enviamos las invitaciones por ti desde tu propio Gmail o WhatsApp.",
     "leadWithNumbers": "Invita a amigos de {{count}} al AbacusAI Bot y obtén créditos {{credits}}. Te enviamos las invitaciones desde tu propio Gmail o WhatsApp, y cada amigo que se una te otorga {{perFriend}} más.",
     "notSignedIn": "Inicia sesión en Abacus.AI para invitar amigos.",
     "progressTitle": "{{sent}} de invitaciones {{total}} enviadas",

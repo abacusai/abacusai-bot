@@ -1342,7 +1342,7 @@
     "connectedPromiseAgentLead": "Agen Anda sendiri",
     "connectedPromiseAgent": "Agen AI open-source terbaik di kelasnya",
     "connectedPromiseModelsLead": "Akses",
-    "connectedPromiseModels": "Akses ke model gratis",
+    "connectedPromiseModels": "model AI yang kuat secara gratis",
     "connectedPromiseWorkLead": "Selesaikan pekerjaan",
     "connectedPromiseWork": "Menyelesaikan pekerjaan Anda, dan terhubung ke semua layanan Anda",
     "connectedPromiseLocalLead": "Berjalan secara lokal.",
@@ -3002,7 +3002,7 @@
         "agent": "Agen",
         "device": "Perangkat",
         "thread": "Utas",
-        "pr": "Permintaan tarik"
+        "pr": "Pull request"
       },
       "addTab": "Tambah tab",
       "closeTab": "Tutup {{name}}",
@@ -5182,7 +5182,7 @@
       "waitingBody": "Ketuk Buka WhatsApp dan kirim pesan di bawah. Halaman ini diperbarui sendiri setelah pesan masuk.",
       "waitingBodyLaptop": "Pindai kode dengan ponsel Anda dan kirim pesannya. Halaman ini diperbarui sendiri setelah pesan masuk.",
       "scanTitle": "Pindai dengan ponsel Anda",
-      "scanHint": "Kamera Anda membuka WhatsApp dengan pesan yang sudah siap. Ketuk kirim.",
+      "scanHint": "Kamera Anda akan membuka WhatsApp dengan pesan yang sudah siap. Ketuk kirim.",
       "orFromComputer": "atau dari komputer ini",
       "copyMessage": "Salin pesan",
       "message": "Pesan yang dikirim",

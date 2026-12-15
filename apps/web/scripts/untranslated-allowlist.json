@@ -620,6 +620,7 @@
     "workspace.rightPanel.terminal",
     "shell.appName",
     "shell.panel.tabs.terminal",
+    "shell.panel.tabs.pr",
     "settings.pages.browser",
     "settings.appearance.mode",
     "settings.appearance.colors.abacusai",

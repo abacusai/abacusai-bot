@@ -470,7 +470,7 @@
         "followUp": "{{bot}} sana yanıt verdi",
         "asked": "Sordun:",
         "task": "Görev:",
-        "userWrote": "{{bot}} kişisine yazdın:",
+        "userWrote": "{{bot}} adlı bota yazdın:",
         "open": "{{bot}} ile sohbeti aç",
         "messaged": "Mesaj gönderildi",
         "foldMessages_one": "{{count}} mesaj şu kişiyle:",
@@ -3414,7 +3414,7 @@
       "spendBudget_other": "Kredi bütçesinde durdu ({{count}} kredi).",
       "spendCalls_one": "Bu görev {{count}} adımlık sınırına ulaştı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
       "spendCalls_other": "Bu görev {{count}} adımlık sınırına ulaştı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
-      "spendTime_one": "Bu görev {{count}} dakikadır çalıştı, bu da sınırı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
+      "spendTime_one": "Bu görev sınırı olan {{count}} dakika boyunca çalıştı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
       "spendTime_other": "Bu görev {{count}} dakikadır çalıştı, bu da sınırı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
       "compacted": "Bu sohbet hızlı ve ucuz kalsın diye eski mesajlar özetlendi.",
       "showInFolder": "Klasörde göster"
@@ -4413,7 +4413,7 @@
     "autoReplyOwnChat": "Kendi sohbetin",
     "autoReplyAnyonePrivate": "WhatsApp veya Telegram'da sana birebir yazan herkes (gruplar hariç)",
     "autoReplyNobodyElse": "Henüz başka kimse yok. Aşağıdan kişileri onayla veya botundan birini yanıtlamasını iste.",
-    "autoReplyReapprove_one": "{{count}} kişi eski bir sürüm tarafından onaylandı. Yeniden onaylayana kadar yanıtlanmaz.",
+    "autoReplyReapprove_one": "{{count}} eski bir sürüm tarafından onaylandı. Yeniden onaylayana kadar yanıtlanmaz.",
     "autoReplyReapprove_other": "{{count}} kişi eski bir sürüm tarafından onaylandı. Yeniden onaylayana kadar yanıtlanmazlar.",
     "autoReplyRecentlyWrote": "Sana yazdı, yanıtlanmadı: {{names}}",
     "autoReplyConfirmTitle": "Otomatik yanıt açılsın mı?",
@@ -5940,8 +5940,8 @@
       "coral": "Sıcak, grafik odaklı yaşam tarzı ve marka sunumları.",
       "studio": "Canlı, tasarım odaklı stüdyo tanıtımları.",
       "daisy-days": "Çocuklar ve aileler için neşeli oturumlar.",
-      "retro-zine": "Tarifler, menüler ve yiyecek işletmeleri.",
-      "broadside": "Manifestolar, vizyon konuşmaları ve lansmanlar, gür ve grafik.",
+      "retro-zine": "Tarifler, menüler ve gıda işletmeleri.",
+      "broadside": "Manifestolar, vizyon konuşmaları ve lansmanlar, çarpıcı ve grafik.",
       "biennale-yellow": "Programlar, sezonlar ve etkinlikler, sakin ve zarif.",
       "creative-mode": "Ajans sunumları ve konseptler, parlak renk blokları.",
       "editorial-tri-tone": "Üç renkli dergi ve yaşam tarzı sunumları.",
@@ -5958,8 +5958,8 @@
       "pin-and-paper": "Sarı kâğıt üzerinde kişisel, el yapımı hikâyeler.",
       "signal": "Yönetim kurulu ve yatırımcı sunumları, lacivert ve altın.",
       "cobalt-grid": "Kareli kâğıt üzerinde kobalt mavisi araştırma bültenleri.",
-      "cartesian": "Beyaz bültenler ve tezler, sıcak ve ölçülü.",
-      "8-bit-orbit": "Oyun ve geliştirici aracı sunumları, piksel sanatı neon.",
+      "cartesian": "Teknik raporlar ve tezler, sıcak ve ölçülü.",
+      "8-bit-orbit": "Oyun ve geliştirici aracı sunumları, piksel sanatı ve neon.",
       "retro-windows": "Eski masaüstü pencerelerinde şakacı sunumlar.",
       "long-table": "Düğünler, doğum günleri ve yemekler, sıcak ve davetkâr.",
       "sakura-chroma": "Geziler ve rotalar, retro gökkuşağı kataloğu.",
@@ -5988,7 +5988,7 @@
       "flyer": "Broşür / duyuru",
       "invitation": "Davetiye",
       "letter": "Mektup",
-      "proposal": "Öneri"
+      "proposal": "Teklif"
     }
   },
   "connectivity": {

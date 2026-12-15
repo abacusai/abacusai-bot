@@ -5969,7 +5969,7 @@
     },
     "tryLook": "Probeer een andere stijl",
     "lookDone": "Opnieuw afgedrukt in de stijl {{look}}. Open het om te bekijken.",
-    "lookFailed": "Die stijl kon niet worden afgedrukt.",
+    "lookFailed": "Die stijl kon niet worden toegepast.",
     "looks": {
       "classic": "Klassiek",
       "editorial": "Redactioneel",

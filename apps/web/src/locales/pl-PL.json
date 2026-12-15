@@ -6153,7 +6153,7 @@
       "signal": "Prezentacje dla zarządu i inwestorów, granat i złoto.",
       "cobalt-grid": "Biuletyny badawcze na papierze w kratkę, w kolorze kobaltu.",
       "cartesian": "Raporty branżowe i prace dyplomowe, ciepłe i powściągliwe.",
-      "8-bit-orbit": "Rozmowy o grach i narzędziach dla programistów, neonowy pixel art.",
+      "8-bit-orbit": "Prezentacje o grach i narzędziach dla programistów, neonowy pixel art.",
       "retro-windows": "Prezentacje z przymrużeniem oka w oknach starego pulpitu.",
       "long-table": "Wesela, urodziny i kolacje, ciepło i zachęcająco.",
       "sakura-chroma": "Podróże i plany wypraw, retro tęczowy katalog.",
@@ -6162,15 +6162,15 @@
       "blue-professional": "Czyste, nowoczesne prezentacje biznesowe w elektrycznym błękicie."
     },
     "tryLook": "Wypróbuj inny wygląd",
-    "lookDone": "Wydrukowano ponownie w wyglądzie {{look}}. Otwórz, aby zobaczyć.",
-    "lookFailed": "Nie udało się wydrukować tego wyglądu.",
+    "lookDone": "Wygenerowano ponownie w wyglądzie {{look}}. Otwórz, aby zobaczyć.",
+    "lookFailed": "Nie udało się wygenerować tego wyglądu.",
     "looks": {
       "classic": "Klasyczny",
       "editorial": "Redakcyjny",
       "bold": "Wyrazisty",
       "minimal": "Minimalistyczny",
       "warm": "Ciepły",
-      "midnight": "Północ"
+      "midnight": "Północny mrok"
     },
     "designs": "Projekty",
     "classicDesign": "Klasyczny",

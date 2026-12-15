@@ -3414,7 +3414,7 @@
       "spendBudget_other": "Interrotto al raggiungimento del budget di crediti ({{count}} crediti).",
       "spendCalls_one": "Questa attività ha raggiunto il limite di {{count}} passaggio, quindi si sta concludendo. Invia un messaggio per continuare.",
       "spendCalls_other": "Questa attività ha raggiunto il limite di {{count}} passaggi, quindi si sta concludendo. Invia un messaggio per continuare.",
-      "spendTime_one": "Questa attività ha lavorato per {{count}} minuto, il suo limite, quindi si sta concludendo. Invia un messaggio per continuare.",
+      "spendTime_one": "Questa attività è in esecuzione da {{count}} minuto, il suo limite, quindi si sta concludendo. Invia un messaggio per continuare.",
       "spendTime_other": "Questa attività ha lavorato per {{count}} minuti, il suo limite, quindi si sta concludendo. Invia un messaggio per continuare.",
       "compacted": "Messaggi più vecchi riassunti per mantenere questa chat veloce ed economica.",
       "showInFolder": "Mostra nella cartella"
