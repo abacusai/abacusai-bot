@@ -34,6 +34,8 @@ export interface VoiceTalkInput {
   status: string;
   /** The reply's last call: it may only talk (it says what its actions did). */
   final?: boolean;
+  /** The language the talker replies in (English until voice mode is multilingual). */
+  language?: string;
 }
 
 /** The talker's reply as it streams: words, then each action whole, then its end. */
@@ -107,6 +109,7 @@ export const voice = {
         ),
         status: talkText,
         final: v.optional(v.boolean()),
+        language: v.optional(v.pipe(v.string(), v.maxLength(40))),
       })
     )
     .output(eventIterator(type<VoiceTalk>())),

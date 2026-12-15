@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: { getVersion: () => "1.0.0" } }));
 
-const { VOICE_TALK_MODEL, voiceTalk } = await import("./voice-talk");
+const { VOICE_TALK_FALLBACK_MODEL, VOICE_TALK_MODEL, voiceTalk } =
+  await import("./voice-talk");
 
 const sse = (chunks: object[]): Response =>
   new Response(
@@ -254,6 +255,40 @@ describe("voiceTalk", () => {
         )
       )
     ).toEqual([{ type: "failed", error: "an action came in broken" }]);
+  });
+
+  it("no first token in time: tried once more on the fallback model, and the turn is answered", async () => {
+    vi.useFakeTimers();
+    try {
+      const models: string[] = [];
+      const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+        const { model } = JSON.parse(init.body as string) as { model: string };
+        models.push(model);
+        if (model === VOICE_TALK_FALLBACK_MODEL)
+          return sse([{ choices: [{ delta: { content: "Hi there." } }] }]);
+        // The first model never answers until the call is given up on.
+        return await new Promise<Response>((_resolve, reject) =>
+          init.signal?.addEventListener("abort", () =>
+            reject(new Error("aborted"))
+          )
+        );
+      });
+      const events = collect(
+        voiceTalk(
+          { messages: [{ role: "user", content: "Hi" }], status: "" },
+          "key",
+          fetchImpl as unknown as typeof fetch
+        )
+      );
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await events).toEqual([
+        { type: "text", text: "Hi there." },
+        { type: "end", credits: null },
+      ]);
+      expect(models).toEqual([VOICE_TALK_MODEL, VOICE_TALK_FALLBACK_MODEL]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("the last call says what was done: no actions offered", async () => {

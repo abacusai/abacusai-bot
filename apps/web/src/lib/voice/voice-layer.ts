@@ -31,6 +31,21 @@ const MAX_CALLS = 4;
 /** Entries the talker is sent: the session's latest. */
 const KEPT = 60;
 
+/**
+ * Said when the talker calls an action with no words of its own (it does,
+ * about one time in four, despite its prompt): the user hears at once that
+ * it is on it, before the action's round trip.
+ */
+const ACTION_LINES: Record<string, string> = {
+  start_task: "On it.",
+  steer_task: "Got it.",
+  stop_task: "Stopping it.",
+  task_status: "Let me check.",
+  show_preview: "Opening it.",
+  get_account: "Checking your account.",
+  answer_card: "Okay.",
+};
+
 export const CUT_MARK =
   "[cut off here by the user: they did not hear the rest]";
 
@@ -84,6 +99,8 @@ export class VoiceLayer {
       await before;
       if (signal.aborted) return;
       this.messages.push(entry);
+      /** Something of this reply has been said: a silent action needs no line. */
+      let spoke = false;
       // Up to MAX_CALLS calls may act; one more, past them, only talks (it
       // says what the last actions did).
       for (let call = 0; call <= MAX_CALLS && !signal.aborted; call++) {
@@ -111,6 +128,7 @@ export class VoiceLayer {
           first ??= performance.now();
           if (event.type === "text") {
             said.content += event.text;
+            spoke ||= event.text.trim() !== "";
             yield event.text;
           } else if (event.type === "action") {
             if (!final)
@@ -126,6 +144,8 @@ export class VoiceLayer {
             );
         }
         if (signal.aborted) return;
+        // The call's last sentence is whole: said now, not joined to the next call's.
+        if (said.content !== "" && !/\s$/.test(said.content)) yield " ";
         if (failed != null) {
           // What it said before failing stays (it was heard); no action of it runs.
           said.actions = [];
@@ -133,6 +153,12 @@ export class VoiceLayer {
           throw new Error(`the voice could not answer: ${failed}`);
         }
         if (said.actions.length === 0) return;
+        if (!spoke) {
+          spoke = true;
+          const line = ACTION_LINES[said.actions[0]!.name] ?? "Okay.";
+          said.content = line;
+          yield `${line} `;
+        }
         for (const action of said.actions) {
           // Cut in during the actions: those already done are recorded;
           // the rest are dropped from what it did.

@@ -52,7 +52,7 @@ describe("the voice layer", () => {
           new AbortController().signal
         )
       )
-    ).toBe("You have 120 credits left.");
+    ).toBe("Checking your account. You have 120 credits left. ");
     expect(run).toHaveBeenCalledWith("get_account", {});
     expect(calls[1]!.messages.at(-1)).toEqual({
       role: "tool",
@@ -168,7 +168,7 @@ describe("the voice layer", () => {
           new AbortController().signal
         )
       )
-    ).toBe("It is writing the styles.");
+    ).toBe("Let me check. It is writing the styles. ");
     expect(calls).toHaveLength(5);
     expect(calls.at(-1)!.final).toBe(true);
     expect(calls.at(-1)!.messages.at(-1)).toMatchObject({ role: "tool" });

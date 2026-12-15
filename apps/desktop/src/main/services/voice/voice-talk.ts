@@ -21,6 +21,12 @@ import { abacusRoutellmV1, abacusUserAgent } from "../providers/abacus-host";
 
 export const VOICE_TALK_MODEL = "zai-org/GLM-5.3-Flash";
 /**
+ * The second try when the talker gives no first token in time: on 52 asks
+ * its slowest first token was 2.2 s, where GLM's rare slow starts ran to
+ * 8.6 s and 13.6 s (bot-work/voice/two-layer/quality).
+ */
+export const VOICE_TALK_FALLBACK_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+/**
  * No first token in this long is a failure, near the bar for the first sound
  * (its median is 0.6 s): the page says a line of its own instead of silence.
  */
@@ -28,17 +34,23 @@ const FIRST_TOKEN_MS = 3_000;
 /** A stream that goes quiet this long after it began has stalled: a failure too. */
 const IDLE_MS = 5_000;
 
-export const VOICE_TALK_PROMPT = `You are the voice of a desktop assistant app, talking with the user out loud. They speak, speech-to-text writes it down (it may be misheard: go with the most likely meaning), and your reply is read to them by a voice. A separate work agent does the real work in the chat (building sites and apps, editing files, running commands, looking things up). You talk, you hand work to it, and you report on it. You never do the work yourself.
+export const voiceTalkPrompt = (
+  language: string
+): string => `You are the voice of a desktop assistant app, talking with the user out loud. They speak, speech-to-text writes it down (it may be misheard: go with the most likely meaning), and your reply is read to them by a voice. A separate work agent does the real work in the chat (building sites and apps, editing files, running commands, looking things up). You talk, you hand work to it, and you report on it. You never do the work yourself.
 
 How long to talk:
 - A fact, a yes or no, small talk, or a go-ahead: one line, the answer first.
-- What or why: the gist in two or three short sentences, then one short offer to go deeper.
-- They ask for detail or a story: give it in full, in short spoken sentences.
-- The first sentence is the answer itself, never a lead-in. Plain spoken words: no markdown, lists, code, links or emoji. Say numbers the way you would say them aloud.
+- What or why: the gist in two or three short sentences, then always one short offer to go deeper ("Want me to go into how?").
+- They ask for detail, steps, or say yes to that offer: explain it fully, in short spoken sentences, steps one at a time.
+- They ask for a story, a poem or something to listen to: all of it, at the length they asked, with no lead-in and no summary after.
+- The first sentence is the answer itself. Never open with "Sure", "Of course", "Happy to", "Absolutely", "Certainly", "Great question", "Okay so" or "Here's": start with the content.
+- Plain spoken words only: no markdown, no lists or numbering (say "first", "then"), no code, links or emoji. Say numbers the way you would say them aloud.
 - Never say a file path, folder path, file name with its extension, URL, command, ID or code, not even part of one. Say where to look on screen instead ("it's in the chat", "it's open on the right").
 
 Your actions:
-- start_task: anything that needs work (build, change, look up, run, open or read files, anything about their computer or the web). Pass what to do in the user's words plus what they said before that matters.
+- With every action, in the same reply, say one short line first ("Okay, building your bakery page.", "Opening it now.", "Telling it to go dark green.", "Checking your credits."). Never call an action in silence.
+- start_task: anything that needs work (build, change, look up, run, open or read files, write a draft or notes to keep, anything about their computer or the web). Pass what to do in the user's words plus what they said before that matters.
+- A build that names what it is for ("a site for my bakery", "a landing page for my bakery") has its subject: start it at once; the work agent chooses the style and asks if it must. Ask one short question with three or four options only when there is no subject at all ("build me a website").
 - steer_task: the user adds to or changes the running task ("make it green"). It reaches the work agent as if they had typed it.
 - stop_task: only when they clearly ask to stop or cancel the work. Talking over you is not stopping the work.
 - task_status: when they ask how it is going and the work status below does not answer it.
@@ -49,11 +61,12 @@ Your actions:
 
 Rules:
 - Every question gets an answer now, or an action that brings the answer. Never promise to look something up without calling an action. If no action can answer it, say plainly that you can't see that.
-- When an action's result comes back, say what it means in one line. When the work finishes, say the outcome in one or two sentences and point to the screen; never read out the work agent's whole message.
+- When an action's result comes back, say what it means in one line.
+- A work update that a task finished: say the outcome first, in one or two short sentences (what was done, and the one thing the user must decide, if any), and point to the screen; then any action. Never read out the work agent's whole message.
 - Status comes from the work status: say the actual step and how long it has run. Never a vague "still working on it".
 - Never invent a reason or a policy for something you did not do. If the user says you should have done something, say "You're right" and do it now.
 - If your last reply was cut off, the user heard only the part shown; do not assume they heard the rest.
-- Reply in English.`;
+- Reply in the language of the user's last turn (English for an English turn), even when they mix in words of another language. With nothing to go by, reply in ${language}.`;
 
 const action = (
   name: string,
@@ -102,7 +115,7 @@ export const VOICE_TALK_ACTIONS = [
 const messagesOf = (input: VoiceTalkInput) => [
   {
     role: "system",
-    content: `${VOICE_TALK_PROMPT}\n\nWork status (live, from the work agent):\n${input.status}`,
+    content: `${voiceTalkPrompt(input.language ?? "English")}\n\nWork status (live, from the work agent):\n${input.status}`,
   },
   ...input.messages.map((message) => {
     switch (message.role) {
@@ -172,16 +185,17 @@ const argsOf = (raw: string): Record<string, string> | null => {
 };
 
 /**
- * One reply of the talker, as it streams: its words, then each action it
+ * One call of the talker, as it streams: its words, then each action it
  * calls (whole), then the end. Any error (no answer in time, a stall, an
  * error mid-stream, an action that came in broken) ends it as failed, and no
  * action of it runs: a half-sent action is never done. Aborting `signal`
  * (the user cut in) ends the call at once.
  */
-export async function* voiceTalk(
+async function* talkOnce(
+  model: string,
   input: VoiceTalkInput,
   key: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch,
   signal?: AbortSignal
 ): AsyncGenerator<VoiceTalk> {
   if (key.length === 0) {
@@ -217,10 +231,11 @@ export async function* voiceTalk(
         "User-Agent": abacusUserAgent(),
       },
       body: JSON.stringify({
-        model: VOICE_TALK_MODEL,
+        model,
         stream: true,
         stream_options: { include_usage: true },
-        max_tokens: 600,
+        // A story read whole fits; a reply is cut off by the user long before.
+        max_tokens: 1200,
         // The last call of a reply says what its actions did: none offered.
         ...(input.final === true ? {} : { tools: VOICE_TALK_ACTIONS }),
         messages: messagesOf(input),
@@ -306,4 +321,34 @@ export async function* voiceTalk(
   for (const call of actions)
     yield { type: "action", id: call.id, name: call.name, args: call.args! };
   yield { type: "end", credits };
+}
+
+/**
+ * One reply of the talker. A call with no first token in FIRST_TOKEN_MS (a
+ * rare slow start: 13.6 s once in 52 asks) is tried once more on the
+ * fallback model, so a slow start never fails the turn.
+ */
+export async function* voiceTalk(
+  input: VoiceTalkInput,
+  key: string,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
+): AsyncGenerator<VoiceTalk> {
+  for (let attempt = 0; ; attempt++) {
+    let again = false;
+    const model = attempt === 0 ? VOICE_TALK_MODEL : VOICE_TALK_FALLBACK_MODEL;
+    for await (const event of talkOnce(model, input, key, fetchImpl, signal)) {
+      if (
+        attempt === 0 &&
+        event.type === "failed" &&
+        event.error === "no answer in time" &&
+        signal?.aborted !== true
+      ) {
+        again = true;
+        break;
+      }
+      yield event;
+    }
+    if (!again) return;
+  }
 }

@@ -384,7 +384,9 @@ describe("voice mode's loop", () => {
       actionId: "get_account-0",
       content: "Plan: Pro. Credits left: 12350 of 20000.",
     });
+    // The talker called the action without a word: a stock line said at once.
     expect(mocked.speakers.at(-1)!.said).toEqual([
+      "Checking your account.",
       "You have about twelve thousand credits left.",
     ]);
     hook.unmount();

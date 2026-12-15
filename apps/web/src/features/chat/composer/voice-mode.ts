@@ -51,6 +51,7 @@ import {
   type Speaker,
   type Synth,
 } from "#renderer/lib/voice/speak";
+import { spokenForm } from "#renderer/lib/voice/spoken-form";
 import {
   soundsFinished,
   TurnTaking,
@@ -178,6 +179,9 @@ export const onlyStop = (text: string): boolean =>
 const SAID_WORDS = 80;
 
 /** Said when a turn could not be sent (the voice speaks English only). */
+/** The language voice mode listens and talks in (English only, for now). */
+const VOICE_LANGUAGE = "English";
+
 const NO_TALKER_LINE = "Sorry, I couldn't reach the voice just now.";
 
 /** The cloud voice failing this many sentences in a row: the rest of voice mode uses the voice on this computer. */
@@ -305,7 +309,10 @@ class VoiceLoop {
     void this.#output.resume();
     this.#layer = new VoiceLayer(
       (input, signal) =>
-        this.transport.client.voice.converse(input, { signal }),
+        this.transport.client.voice.converse(
+          { ...input, language: VOICE_LANGUAGE },
+          { signal }
+        ),
       (name, args) => this.#act(name, args),
       () => this.#status(),
       (line) => this.#log(line)
@@ -935,9 +942,13 @@ class VoiceLoop {
     this.#turn = turn;
     this.#set("thinking");
     const splitter = new SentenceSplitter();
+    let first = true;
     const say = (sentences: string[]) => {
       if (this.#turn !== turn) return;
-      for (const sentence of sentences) {
+      for (const written of sentences) {
+        const sentence = spokenForm(written, first);
+        if (sentence === "") continue;
+        first = false;
         turn.firstClause ??= performance.now();
         this.#say(turn.speaker, sentence);
         if (!this.#mute) this.#set("speaking");
