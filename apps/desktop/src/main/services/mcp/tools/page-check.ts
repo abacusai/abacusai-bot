@@ -75,16 +75,58 @@ export const heldBack = <P extends { kind: string }>(
   return problems.filter((p) => !explained.has(p.kind));
 };
 /**
+ * In the page: of its own files that failed (URLs), those it needed. A script
+ * counts where a <script> asks for it and nothing handles its failure (an
+ * optional load with onerror, or an import() it catches, does not); a sheet
+ * where a <link> that applies to the screen asks for it (not print, not an
+ * alternate, not disabled). Also its <base href>, which moves every path.
+ */
+export function neededFiles(urls: string[]): {
+  needed: string[];
+  base: string | null;
+} {
+  const bare = (u: string) => u.split("#")[0];
+  const needed = urls.filter((url) => {
+    for (const el of Array.from(
+      document.querySelectorAll<HTMLScriptElement>("script[src]")
+    ))
+      if (bare(el.src) === bare(url))
+        return el.onerror == null && !el.hasAttribute("onerror");
+    for (const el of Array.from(
+      document.querySelectorAll<HTMLLinkElement>("link[rel~=stylesheet][href]")
+    ))
+      if (bare(el.href) === bare(url))
+        return (
+          !el.disabled &&
+          !/\balternate\b/i.test(el.rel) &&
+          matchMedia(el.media || "all").matches
+        );
+    return false;
+  });
+  const b = document.querySelector("base[href]");
+  return { needed, base: b == null ? null : b.getAttribute("href") };
+}
+
+/**
  * The page's own scripts and stylesheets that did not load, in plain words.
  * A path from the top ("/app.js") works only on the server the page was made
  * for: opened as a file it means the top of the computer.
  */
 export const missingProblem = (
   missing: ReadonlyMap<string, string>,
-  file: string
+  file: string,
+  base: string | null = null,
+  pageUrl: string | null = null
 ): PageProblem | null => {
   if (missing.size === 0) return null;
   const pageDir = path.dirname(path.resolve(file));
+  let served: string | null = null;
+  try {
+    if (pageUrl != null && /^https?:/.test(pageUrl))
+      served = new URL(".", pageUrl).href;
+  } catch {
+    // A file page.
+  }
   const shown: string[] = [];
   let fromTop = false;
   for (const url of missing.keys()) {
@@ -92,6 +134,8 @@ export const missingProblem = (
     try {
       const u = new URL(url);
       at = decodeURIComponent(u.pathname);
+      if (served != null && url.startsWith(served))
+        at = decodeURIComponent(url.slice(served.length).split(/[?#]/)[0]!);
       if (u.protocol === "file:") {
         const local = path.resolve(at);
         if (local.startsWith(pageDir + path.sep))
@@ -106,9 +150,12 @@ export const missingProblem = (
   const list = shown.slice(0, 4).join(", ");
   return {
     kind: "missing",
-    text: fromTop
-      ? `Its own files do not load: ${list}. Opened as a file, a path that starts with / means the top of the computer. Write each path relative to the page (styles.css, not /styles.css), or hand over the address of the server that serves the page instead of the file.`
-      : `Its own files do not load: ${list}. Check each path (relative to the page) and that the file is there.`,
+    text:
+      fromTop && base != null
+        ? `Its own files do not load: ${list}. Its <base href="${base}"> sends every relative path there, and opened as a file that is the top of the computer. Remove the <base> element, or hand over the address of the server that serves the page instead of the file.`
+        : fromTop
+          ? `Its own files do not load: ${list}. Opened as a file, a path that starts with / means the top of the computer. Write each path relative to the page (styles.css, not /styles.css), or hand over the address of the server that serves the page instead of the file.`
+          : `Its own files do not load: ${list}. Check each path (relative to the page) and that the file is there.`,
   };
 };
 
@@ -277,6 +324,7 @@ export const checkPageLook = async (
   missingPictures.set(ses, pictures);
   const ownMissing = new Map<string, string>();
   missingFiles.set(ses, ownMissing);
+  let base: string | null = null;
   const win = checkWindow(ses);
   const contents = win.webContents;
   contents.setAudioMuted(true);
@@ -442,6 +490,19 @@ export const checkPageLook = async (
         kind: "dead",
         text: `Pressing ${dead.map((d) => `"${d}"`).join(", ")} may do nothing: nothing listens to it, and the page did not change, scroll or open anything. Wire it up, or remove it if it is not needed.`,
       });
+    // Of its own files that failed, only those it needed (E, 15 Dec).
+    if (ownMissing.size > 0) {
+      const need = (await contents
+        .executeJavaScript(
+          `(${neededFiles.toString()})(${JSON.stringify([...ownMissing.keys()])})`
+        )
+        .catch(() => null)) as { needed: string[]; base: string | null } | null;
+      if (need != null) {
+        for (const u of ownMissing.keys())
+          if (!need.needed.includes(u)) ownMissing.delete(u);
+        base = need.base;
+      }
+    }
     finished = true;
   };
   try {
@@ -479,7 +540,7 @@ export const checkPageLook = async (
     ownMissing,
     true
   );
-  const missing = missingProblem(ownMissing, file);
+  const missing = missingProblem(ownMissing, file, base, url);
   if (missing != null) kept.unshift(missing);
   console.info(
     `[page-check] ${ms}ms: ${kept.map((p) => p.kind).join(",") || "nothing"} found${
