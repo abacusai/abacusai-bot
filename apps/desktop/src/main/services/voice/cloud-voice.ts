@@ -3,13 +3,16 @@
  * on the user's own RouteLLM path and key (the owner's pick, 15 Dec). Only the
  * reply's text goes up; the user's speech never leaves the computer.
  *
- * The router streams the audio as base64 pcm16 at 24 kHz, then (a fault of
- * its own) sends the whole generation again and ends with an error, or never
- * ends. So the sound is read up to the end of the first generation: a chunk
- * equal to its first, a finish, an error or the end of the stream, and a
- * stream silent for IDLE_MS after its sound began is taken as done. No sound
- * within FIRST_AUDIO_MS is a failure: the page says that sentence in another
- * voice.
+ * Streamed, the first sound comes about 1 s after the call, against 2.4–3 s
+ * for the same sentence unstreamed. But RouteLLM's stream of an audio-only
+ * reply never says it is done: no finish reason, no [DONE], no close, and
+ * after a ~2.5 s pause it sends the same sound again (re-chunked), then
+ * keep-alives or an error. Unstreamed calls end cleanly, so this is how it
+ * streams audio, not our request (tried with and without usage, and with an
+ * Accept header). So the sound is read until a pause of IDLE_MS after it
+ * began (or a finish, an error, a chunk equal to its first, the end). No
+ * sound within FIRST_AUDIO_MS is a failure: the page says that sentence in
+ * another voice.
  */
 import type { CloudSpeech } from "@abacus-ai/contract/contract/voice";
 
@@ -19,7 +22,14 @@ export const CLOUD_VOICE_MODEL = "gemini-2.5-flash-preview-tts";
 export const CLOUD_VOICE = "Kore";
 export const CLOUD_VOICE_RATE = 24_000;
 const FIRST_AUDIO_MS = 6_000;
-const IDLE_MS = 1_500;
+/**
+ * A pause this long after the sound began ends it: inside a generation the
+ * chunks come at most ~0.4 s apart; the router's second copy follows a
+ * ~2.5 s pause (measured 15 Dec).
+ */
+const IDLE_MS = 1_000;
+/** Gemini TTS takes its style as words before the text; they are not said. */
+const STYLE = "Say warmly and conversationally: ";
 
 interface Chunk {
   choices?: {
@@ -60,9 +70,7 @@ export const cloudSpeech = async (
         modalities: ["text", "audio"],
         audio: { voice: CLOUD_VOICE, format: "pcm16" },
         // One user message: the model takes no system prompt or history.
-        messages: [
-          { role: "user", content: `Say in a warm, friendly voice: ${text}` },
-        ],
+        messages: [{ role: "user", content: `${STYLE}${text}` }],
         stream: true,
         stream_options: { include_usage: true },
       }),
