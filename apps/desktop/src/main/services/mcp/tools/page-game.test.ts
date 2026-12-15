@@ -207,10 +207,6 @@ describe("checkGame finds", () => {
     ).toEqual(["game-still"]);
   });
 
-  it("a game made of page elements, looping, that keys do not change", async () => {
-    expect(await kinds({ keys: true, loop: "runs" })).toEqual(["game-still"]);
-  });
-
   it("a game whose engine reads keys through its own map, drawing nothing", async () => {
     expect(
       await kinds({
@@ -243,6 +239,9 @@ describe("checkGame finds", () => {
       LOADED
     );
     expect(problems.map((p) => p.kind)).toEqual(["game-error"]);
+    expect(problems[0]!.text).toContain(
+      "Pressing Enter made the page's script fail"
+    );
     expect(problems[0]!.text).toContain("Cannot read properties");
   });
 
@@ -335,6 +334,10 @@ describe("checkGame says nothing", () => {
     expect(
       await kinds({ canvas: true, words: true, animates: true, loop: "runs" })
     ).toEqual([]);
+  });
+
+  it("on a page made of elements with a running loop and game keys (a video's Space, a carousel)", async () => {
+    expect(await kinds({ keys: true, loop: "runs" })).toEqual([]);
   });
 
   it("on a page with keys and game words but no canvas and no running loop", async () => {

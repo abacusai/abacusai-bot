@@ -455,7 +455,8 @@ export const checkPageLook = async (
         contents,
         started,
         signal,
-        started + PAGE_LOOK_BUDGET_MS - 1500
+        started + PAGE_LOOK_BUDGET_MS - 1500,
+        [...errors]
       ))
     );
     finished = true;
