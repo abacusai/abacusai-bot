@@ -92,6 +92,21 @@ const PAGES: Record<string, string> = {
     `<h1>Campus network</h1><p>Find classmates who share your interests.</p><button id="go">Sign in</button>`,
     `<link rel="stylesheet" href="/page-check-missing-9f3.css"><script src="/page-check-missing-9f3.js"></script>`
   ),
+  // Optional loads the page handles (E's lazy-optional): not missing, and
+  // they do not excuse its dead button.
+  handledOptional: page(
+    `<h1>Notes</h1><p>Write down what you need to remember today.</p><button>Save</button><script>const s=document.createElement("script");s.src="config.local.js";s.onerror=()=>{};document.head.append(s);import("./plugins/extra.js").catch(()=>{})</script>`
+  ),
+  // A missing sheet for print only says nothing of the screen.
+  printSheet: page(
+    `<h1>Opening hours</h1><p>We are open every day from nine until six.</p>`,
+    `<link rel="stylesheet" href="print.css" media="print">`
+  ),
+  // Relative paths sent to the top by a <base href="/">.
+  baseTop: page(
+    `<h1>Campus network</h1><p>Find classmates who share your interests.</p><button id="go">Sign in</button>`,
+    `<base href="/"><link rel="stylesheet" href="page-check-missing-9f3.css"><script src="page-check-missing-9f3.js"></script>`
+  ),
   // An Export button that saves a file, as a log or a sheet does.
   exports: page(
     `<h1>Site logs</h1><p>Export your logs to a spreadsheet file.</p><button id="x">Export to Excel</button><script>document.getElementById("x").onclick=()=>{const b=new Blob(["a,b\\n1,2\\n"],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="site-work-logs.csv";document.body.append(a);a.click();a.remove()}</script>`
@@ -262,6 +277,13 @@ describe.skipIf(!availability.usable)(
         "/page-check-missing-9f3.js"
       );
       expect(said("fromTop", "missing")).toContain("relative to the page");
+    });
+
+    it("counts only own files the page needed, and names a <base> that moved them", () => {
+      expect(kinds("handledOptional")).toEqual(["dead"]);
+      expect(kinds("printSheet")).toEqual([]);
+      expect(kinds("baseTop")).toEqual(["missing"]);
+      expect(said("baseTop", "missing")).toContain('<base href="/">');
     });
 
     it("presses an Export button without saving anything to the user's Downloads", () => {
