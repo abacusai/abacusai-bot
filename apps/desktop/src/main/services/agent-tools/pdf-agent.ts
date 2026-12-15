@@ -26,6 +26,8 @@ import {
 import { localiseImages, rewriteImageSources } from "./document-images";
 import { labelsFor, languageOf } from "./document-labels";
 import { exportDocumentPdf } from "./document-pdf";
+import { isPaper, paperMeta } from "./paper";
+import { paperHere } from "./paper-here";
 
 /** More than this is a book, not a brief. */
 const MAX_SECTIONS = 15;
@@ -146,6 +148,8 @@ export type RenderDocumentRequest = {
   form?: DocumentForm;
   /** The document's language ("tr", "de-DE"): its labels, dates and money. */
   language?: string;
+  /** The sheet the user named; the region's when not given (paper.ts). */
+  paper?: string;
 };
 
 export type RenderDocumentResult = {
@@ -346,6 +350,9 @@ export const renderDocument = async (
   request: RenderDocumentRequest
 ): Promise<RenderDocumentResult> => {
   const startedAt = Date.now();
+  // The sheet the user named, else the region's; written into the page so a
+  // reprint keeps it.
+  const paper = paperHere(isPaper(request.paper) ? request.paper : null);
 
   const title = request.title.trim().slice(0, 160);
   if (title.length === 0) throw new Error("A document needs a title.");
@@ -467,6 +474,7 @@ export const renderDocument = async (
 -->
 <head>
 <meta charset="utf-8" />
+${paperMeta(paper)}
 <title>${escapeHtml(title)}</title>
 <link rel="stylesheet" href="styles.css" />
 </head>
@@ -496,6 +504,7 @@ ${sections.map((section, index) => `  <section>\n    <h2>${escapeHtml(section.he
     exportDocumentPdf({
       htmlPath,
       outputPath: pdfPath,
+      pageSize: paper,
       ...(theme === "dark" ? { fullBleed: true } : {}),
       ...(form != null ? formPage(form.kind) : {}),
     }).catch((error: unknown) => {
@@ -564,6 +573,8 @@ const printedTo = (htmlPath: string): string => {
 export const reprintPdf = async (request: {
   htmlPath: string;
   outputPath?: string;
+  /** A sheet the user named now; else the one it printed on before. */
+  paper?: string;
 }): Promise<PdfReprintResult> => {
   const startedAt = Date.now();
   const htmlPath = path.resolve(request.htmlPath);
@@ -612,6 +623,7 @@ export const reprintPdf = async (request: {
   const exported = await exportDocumentPdf({
     htmlPath,
     outputPath: pdfPath,
+    ...(isPaper(request.paper) ? { pageSize: request.paper } : {}),
     ...(wantsFullBleed(await fs.readFile(htmlPath, "utf8"))
       ? { fullBleed: true }
       : {}),

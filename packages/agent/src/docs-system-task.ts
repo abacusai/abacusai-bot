@@ -358,6 +358,8 @@ export type DocsSystemOptions = {
   /** The bot wrote it from general knowledge: its general numbers stay. */
   howTo?: boolean;
   chat?: string;
+  /** The paper size the user named ("A4", "Letter", …); the region's when not given. */
+  paper?: string;
 };
 
 export async function runDocsSystemTask(
@@ -368,7 +370,7 @@ export async function runDocsSystemTask(
   emit: (event: AgentEvent) => void,
   options: DocsSystemOptions = {}
 ): Promise<DocsSystemResult> {
-  const { signal, slides, word, howTo, chat } = options;
+  const { signal, slides, word, howTo, chat, paper } = options;
   const sourcePath = sourceFor(outputPath);
   const outBase = outputPath.replace(/\.(pdf|pptx|docx)$/i, "");
   // A change starts from the source as it was last printed: after a refused
@@ -411,9 +413,10 @@ export async function runDocsSystemTask(
   let guide = "";
   try {
     guide = String(
-      await context.hostServices.request("docs_guide", {
-        request: requestWords(sources, checkBrief),
-      })
+      await context.hostServices.request(
+        "docs_guide",
+        paper != null ? { paper } : {}
+      )
     );
   } catch (error) {
     return {
@@ -462,6 +465,7 @@ export async function runDocsSystemTask(
         ...(slides != null ? { slides } : {}),
         ...(word === true ? { word: true } : {}),
         howTo: howTo === true,
+        ...(paper != null ? { paper } : {}),
       },
       RENDER_DOCS_TIMEOUT_MS
     )) as MadeFile;
@@ -771,6 +775,7 @@ export async function runDocsSystemTool(
     slides?: number;
     word?: boolean;
     howTo?: boolean;
+    paper?: string;
   },
   ev: {
     emit: (event: AgentEvent) => void;
@@ -818,6 +823,7 @@ export async function runDocsSystemTool(
         ...(o.slides != null ? { slides: o.slides } : {}),
         ...(o.word != null ? { word: o.word } : {}),
         ...(o.howTo != null ? { howTo: o.howTo } : {}),
+        ...(o.paper != null ? { paper: o.paper } : {}),
         ...(chat != null ? { chat } : {}),
       }
     );

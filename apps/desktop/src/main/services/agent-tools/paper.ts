@@ -1,20 +1,185 @@
 /**
- * The paper a document prints on: the size the user named, or their country's
- * (US Letter in the US, Canada, Mexico and the Philippines; A4 elsewhere).
- * Every printer and the Word export take it from here, so a document, its PDF
- * and its .docx agree, and the words the model reads name the same sheet.
+ * The paper a document prints on: the size the user named (the model passes
+ * it, from their words in any language), else their region's: US Letter where
+ * it is the everyday paper, A4 everywhere else. Every printer and the Word
+ * export take it from here, so a document, its PDF and its .docx agree.
  */
-export type Paper = "A4" | "Letter";
+export const PAPERS = ["A4", "Letter", "Legal", "A3", "A5"] as const;
+export type Paper = (typeof PAPERS)[number];
 
-/** Countries that print on US Letter. */
-const LETTER_COUNTRIES = new Set(["US", "CA", "MX", "PH"]);
+export const isPaper = (value: unknown): value is Paper =>
+  typeof value === "string" && (PAPERS as readonly string[]).includes(value);
 
 /**
- * Time zones of those countries, for a computer that names no country (a
- * language set without a region). The country wins when it is known.
+ * Where US Letter is the everyday paper: Unicode CLDR's paperSize data
+ * (supplemental/measurementData.json, cldr-core 46), checked 16 Dec 2026.
  */
-const LETTER_ZONES =
-  /^(America\/(New_York|Detroit|Kentucky\/.+|Indiana\/.+|Chicago|Menominee|North_Dakota\/.+|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Toronto|Montreal|Nipigon|Thunder_Bay|Iqaluit|Winnipeg|Rankin_Inlet|Resolute|Regina|Swift_Current|Edmonton|Calgary|Cambridge_Bay|Yellowknife|Inuvik|Whitehorse|Dawson|Dawson_Creek|Fort_Nelson|Creston|Vancouver|Halifax|Glace_Bay|Moncton|Goose_Bay|St_Johns|Atikokan|Blanc-Sablon|Mexico_City|Monterrey|Merida|Cancun|Matamoros|Chihuahua|Ciudad_Juarez|Ojinaga|Hermosillo|Mazatlan|Bahia_Banderas|Tijuana|Puerto_Rico)|Pacific\/Honolulu|Asia\/Manila|US\/.+|Canada\/.+|Mexico\/.+)$/;
+const LETTER_COUNTRIES = new Set([
+  "BZ",
+  "CA",
+  "CL",
+  "CO",
+  "CR",
+  "GT",
+  "MX",
+  "NI",
+  "PA",
+  "PH",
+  "PR",
+  "SV",
+  "US",
+  "VE",
+]);
+
+/**
+ * Those countries' time zones, with their older names: the tz database's
+ * zone.tab and its links, for the same countries. None is shared with an A4
+ * country.
+ */
+const LETTER_ZONES = new Set([
+  "America/Adak",
+  "America/Anchorage",
+  "America/Atikokan",
+  "America/Atka",
+  "America/Bahia_Banderas",
+  "America/Belize",
+  "America/Blanc-Sablon",
+  "America/Bogota",
+  "America/Boise",
+  "America/Cambridge_Bay",
+  "America/Cancun",
+  "America/Caracas",
+  "America/Chicago",
+  "America/Chihuahua",
+  "America/Ciudad_Juarez",
+  "America/Coral_Harbour",
+  "America/Costa_Rica",
+  "America/Coyhaique",
+  "America/Creston",
+  "America/Dawson",
+  "America/Dawson_Creek",
+  "America/Denver",
+  "America/Detroit",
+  "America/Edmonton",
+  "America/El_Salvador",
+  "America/Ensenada",
+  "America/Fort_Nelson",
+  "America/Fort_Wayne",
+  "America/Glace_Bay",
+  "America/Goose_Bay",
+  "America/Guatemala",
+  "America/Halifax",
+  "America/Hermosillo",
+  "America/Indiana/Indianapolis",
+  "America/Indiana/Knox",
+  "America/Indiana/Marengo",
+  "America/Indiana/Petersburg",
+  "America/Indiana/Tell_City",
+  "America/Indiana/Vevay",
+  "America/Indiana/Vincennes",
+  "America/Indiana/Winamac",
+  "America/Indianapolis",
+  "America/Inuvik",
+  "America/Iqaluit",
+  "America/Juneau",
+  "America/Kentucky/Louisville",
+  "America/Kentucky/Monticello",
+  "America/Knox_IN",
+  "America/Los_Angeles",
+  "America/Louisville",
+  "America/Managua",
+  "America/Matamoros",
+  "America/Mazatlan",
+  "America/Menominee",
+  "America/Merida",
+  "America/Metlakatla",
+  "America/Mexico_City",
+  "America/Moncton",
+  "America/Monterrey",
+  "America/Montreal",
+  "America/New_York",
+  "America/Nipigon",
+  "America/Nome",
+  "America/North_Dakota/Beulah",
+  "America/North_Dakota/Center",
+  "America/North_Dakota/New_Salem",
+  "America/Ojinaga",
+  "America/Panama",
+  "America/Pangnirtung",
+  "America/Phoenix",
+  "America/Puerto_Rico",
+  "America/Punta_Arenas",
+  "America/Rainy_River",
+  "America/Rankin_Inlet",
+  "America/Regina",
+  "America/Resolute",
+  "America/Santa_Isabel",
+  "America/Santiago",
+  "America/Shiprock",
+  "America/Sitka",
+  "America/St_Johns",
+  "America/Swift_Current",
+  "America/Thunder_Bay",
+  "America/Tijuana",
+  "America/Toronto",
+  "America/Vancouver",
+  "America/Whitehorse",
+  "America/Winnipeg",
+  "America/Yakutat",
+  "America/Yellowknife",
+  "Asia/Manila",
+  "Canada/Atlantic",
+  "Canada/Central",
+  "Canada/Eastern",
+  "Canada/Mountain",
+  "Canada/Newfoundland",
+  "Canada/Pacific",
+  "Canada/Saskatchewan",
+  "Canada/Yukon",
+  "Chile/Continental",
+  "Chile/EasterIsland",
+  "Mexico/BajaNorte",
+  "Mexico/BajaSur",
+  "Mexico/General",
+  "Navajo",
+  "Pacific/Easter",
+  "Pacific/Honolulu",
+  "Pacific/Johnston",
+  "US/Alaska",
+  "US/Aleutian",
+  "US/Arizona",
+  "US/Central",
+  "US/East-Indiana",
+  "US/Eastern",
+  "US/Hawaii",
+  "US/Indiana-Starke",
+  "US/Michigan",
+  "US/Mountain",
+  "US/Pacific",
+]);
+
+/** A zone that says where someone is (not UTC, GMT or Etc/*). */
+const placed = (zone: string | null | undefined): zone is string =>
+  typeof zone === "string" &&
+  zone.includes("/") &&
+  !/^(Etc|UTC|GMT|Universal|Zulu)\b/.test(zone);
+
+/**
+ * The region's paper. The country the computer is set to, unless it is a
+ * Letter country and the clock is plainly elsewhere: Windows can name the
+ * country of its format locale, so a Brazilian on English (US) Windows reads
+ * "US" with a São Paulo clock. No country: the time zone's.
+ */
+export const regionPaper = (
+  country: string | null | undefined,
+  timeZone: string | null | undefined
+): Paper => {
+  if (typeof country === "string" && /^[A-Z]{2}$/.test(country)) {
+    if (!LETTER_COUNTRIES.has(country)) return "A4";
+    return placed(timeZone) && !LETTER_ZONES.has(timeZone) ? "A4" : "Letter";
+  }
+  return placed(timeZone) && LETTER_ZONES.has(timeZone) ? "Letter" : "A4";
+};
 
 export const SHEETS: Record<
   Paper,
@@ -44,42 +209,35 @@ export const SHEETS: Record<
     twips: { width: 12240, height: 15840 },
     name: "US Letter",
   },
+  Legal: {
+    css: "legal",
+    inches: { width: 8.5, height: 14 },
+    px: { width: 816, height: 1344 },
+    twips: { width: 12240, height: 20160 },
+    name: "US Legal",
+  },
+  A3: {
+    css: "A3",
+    inches: { width: 11.69, height: 16.54 },
+    px: { width: 1123, height: 1587 },
+    twips: { width: 16838, height: 23811 },
+    name: "A3",
+  },
+  A5: {
+    css: "A5",
+    inches: { width: 5.83, height: 8.27 },
+    px: { width: 559, height: 794 },
+    twips: { width: 8391, height: 11906 },
+    name: "A5",
+  },
 };
 
-/** The country's paper; the time zone's when the country is empty. */
-export const paperOfCountry = (
-  country: string | null | undefined,
-  timeZone: string | null | undefined
-): Paper => {
-  if (typeof country === "string" && /^[A-Z]{2}$/.test(country))
-    return LETTER_COUNTRIES.has(country) ? "Letter" : "A4";
-  return typeof timeZone === "string" && LETTER_ZONES.test(timeZone)
-    ? "Letter"
-    : "A4";
+/** The paper a printed page says it is on (`<meta name="paper">`), or null. */
+export const paperOfPage = (html: string): Paper | null => {
+  const m = /<meta\s+name="paper"\s+content="([A-Za-z0-9]+)"/i.exec(html);
+  return m != null && isPaper(m[1]) ? m[1] : null;
 };
 
-const SAYS_A4 = /(^|[^\p{L}\d])A4(?![\p{L}\d])/iu;
-const SAYS_LETTER =
-  /\b(us[- ]letter|letter[- ](size|paper|format|sized)|letter[- ]sheet|tamanho carta|tamaño carta|papel carta|formato carta|hoja carta|8[.,]5\s*(x|×|by)\s*11)\b/i;
-
-/** The size the words name, or null when they name none (or both). */
-export const namedPaper = (words: string): Paper | null => {
-  // "A4/Letter", "A4 or Letter": either will do.
-  if (
-    /\bA4\s*(\/|or|ou|o|veya|ya da)\s*(us[- ])?letter\b|\bletter\s*(\/|or)\s*A4\b/i.test(
-      words
-    )
-  )
-    return null;
-  const a4 = SAYS_A4.test(words);
-  const letter = SAYS_LETTER.test(words);
-  return a4 === letter ? null : a4 ? "A4" : "Letter";
-};
-
-/** The user's named size, else their country's. */
-export const paperFor = (o: {
-  /** The user's own words (the brief when there are none). */
-  request: string;
-  country: string | null | undefined;
-  timeZone: string | null | undefined;
-}): Paper => namedPaper(o.request) ?? paperOfCountry(o.country, o.timeZone);
+/** The tag a printed page carries, so a reprint or a change keeps its sheet. */
+export const paperMeta = (paper: Paper): string =>
+  `<meta name="paper" content="${paper}">`;

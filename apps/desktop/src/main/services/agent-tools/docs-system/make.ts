@@ -17,6 +17,8 @@ import { resourcePath } from "#main/resources";
 import { exportDeckPdf } from "../deck-pdf";
 import { shootRegion } from "../deck-pptx-export";
 import { exportDocumentPdf } from "../document-pdf";
+import { type Paper, paperMeta, paperOfPage } from "../paper";
+import { paperHere } from "../paper-here";
 import type { Ask } from "./ask";
 import { drawCharts, missingChart } from "./charts";
 import { DOC_TYPES, designsOf, docTypeOf, type DocType } from "./designs";
@@ -55,8 +57,6 @@ import {
   spaceGluedWords,
   tableColumns,
 } from "./layout";
-import { type Paper } from "../paper";
-import { paperHere } from "../paper-here";
 import { pageFor } from "./page";
 import { readBack } from "./readback";
 import { applySums, type SumsReport } from "./sums";
@@ -278,8 +278,16 @@ const prepare = async (
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
-    width: kind === "deck" ? 1280 : pageFor({ bleed: true, landscape: false, paper: o.paper }).window.width,
-    height: kind === "deck" ? 720 : pageFor({ bleed: true, landscape: false, paper: o.paper }).window.height,
+    width:
+      kind === "deck"
+        ? 1280
+        : pageFor({ bleed: true, landscape: false, paper: o.paper }).window
+            .width,
+    height:
+      kind === "deck"
+        ? 720
+        : pageFor({ bleed: true, landscape: false, paper: o.paper }).window
+            .height,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
   const timeout = setTimeout(() => {
@@ -501,7 +509,7 @@ const prepare = async (
     // A document draws its own page numbers, in Inter (not Chromium's footer).
     if (kind === "doc")
       await win.webContents.executeJavaScript(
-        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="sheet">${sheetCss(o.paper)}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${pageNumbersCss(o.paper)}</style>`)})`
+        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(o.paper)}<style id="sheet">${sheetCss(o.paper)}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${pageNumbersCss(o.paper)}</style>`)})`
       );
     const sums = await run<SumsReport>(applySums as never, {
       totalMarks: ask.totalMarks,
@@ -664,10 +672,20 @@ export const makeDocument = async (opts: {
   today: string;
   /** The last attempt: leave out blocks holding numbers nobody gave. */
   dropUnsupported?: boolean;
-  /** The sheet, when the app chose it; else the user's named size or their country's. */
+  /** The sheet the user named (the model passes it). */
   paper?: Paper;
 }): Promise<MakeResult> => {
-  const paper: Paper = opts.paper ?? paperHere(opts.request ?? opts.brief);
+  const dir0 = path.dirname(opts.htmlPath);
+  // Named now, else the sheet this document printed on before (a change keeps
+  // its size), else the region's.
+  const before = await fs
+    .readFile(
+      path.join(dir0, `${path.basename(opts.outBase)}.print.html`),
+      "utf8"
+    )
+    .then((html) => paperOfPage(html) ?? "A4")
+    .catch(() => null);
+  const paper: Paper = opts.paper ?? before ?? paperHere();
   const dir = path.dirname(opts.htmlPath);
   await placeSystem(dir);
   const printPath = path.join(dir, `${path.basename(opts.outBase)}.print.html`);

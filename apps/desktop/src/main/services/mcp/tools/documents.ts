@@ -59,6 +59,12 @@ export const DOCUMENTS_TOOLS: ToolDefinition[] = [
           description:
             "reprint: the document's HTML source, e.g. report-source/document.html.",
         },
+        paper: {
+          type: "string",
+          enum: ["A4", "Letter", "Legal", "A3", "A5"],
+          description:
+            "reprint: only when the user named a paper size, in any language (the newest one they named). Left out, it keeps the size it printed on.",
+        },
         inputs: {
           type: "array",
           items: { type: "string" },
