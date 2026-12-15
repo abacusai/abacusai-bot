@@ -6,12 +6,15 @@ import type { UIMessage } from "@tanstack/ai-client";
 
 import { hiddenUserMessage } from "#renderer/lib/user-message";
 
-/** The assistant's words after the user message at `from`, as one text. */
+/**
+ * The assistant's words after the user message at `from`, in pieces: the
+ * words before a tool call and those after it are two things said.
+ */
 export const replyAfter = (
   messages: readonly UIMessage[],
   from: number
-): string => {
-  let text = "";
+): string[] => {
+  const pieces: string[] = [];
   for (const message of messages.slice(from + 1)) {
     // Up to the next thing the user said: a later turn's reply is not this one's.
     if (message.role === "user" && !hiddenUserMessage(message)) break;
@@ -21,13 +24,10 @@ export const replyAfter = (
         part.type === "text" &&
         (part as { metadata?: { abacus?: { kind?: string } } }).metadata?.abacus
           ?.kind == null
-      ) {
-        const content = (part as { content: string }).content;
-        // Words before a tool call and after it are two things said.
-        text += text !== "" && !/\s$/.test(text) ? `\n${content}` : content;
-      }
+      )
+        pieces.push((part as { content: string }).content);
   }
-  return text;
+  return pieces;
 };
 
 /** A question card, as the voice reads it. */

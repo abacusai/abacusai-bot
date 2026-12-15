@@ -30,18 +30,18 @@ describe("replyAfter", () => {
       user("u2", "Thanks."),
       assistant("a2", text("You're welcome.")),
     ];
-    expect(replyAfter(messages, 0)).toBe("It is noon.");
-    expect(replyAfter(messages, 2)).toBe("You're welcome.");
+    expect(replyAfter(messages, 0)).toEqual(["It is noon."]);
+    expect(replyAfter(messages, 2)).toEqual(["You're welcome."]);
   });
 
-  it("reads past a hidden message, and keeps words around a tool call apart", () => {
+  it("reads past a hidden message, and keeps words around a tool call apart, as two pieces", () => {
     const messages = [
       user("u1", "Check the folder."),
       assistant("a1", text("Looking"), { type: "tool-call", name: "ls" }),
       user("u2", "[routine] tick", true),
       assistant("a2", text("Found two files.")),
     ];
-    expect(replyAfter(messages, 0)).toBe("Looking\nFound two files.");
+    expect(replyAfter(messages, 0)).toEqual(["Looking", "Found two files."]);
   });
 });
 

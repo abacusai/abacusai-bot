@@ -54,7 +54,6 @@ import {
 } from "#renderer/lib/voice/operation";
 import { MicrophoneError } from "#renderer/lib/voice/recorder";
 import { questionLine, replyAfter } from "#renderer/lib/voice/reply";
-import { SentenceSplitter } from "#renderer/lib/voice/sentences";
 import {
   chooseVoice,
   createSpeaker,
@@ -62,6 +61,7 @@ import {
   type Speaker,
   type Synth,
 } from "#renderer/lib/voice/speak";
+import { SpokenReply } from "#renderer/lib/voice/spoken-reply";
 import {
   soundsFinished,
   TurnTaking,
@@ -147,8 +147,8 @@ interface Turn {
   /** The user message and run this send made: its reply follows that message and ends with that run. */
   messageId: string | null;
   runId: string | null;
-  spokenUpTo: number;
-  splitter: SentenceSplitter;
+  /** What of the reply is said: each piece's first sentences. */
+  spoken: SpokenReply;
   speaker: Speaker;
   firstText: number | null;
   /** The first sentence complete and handed to the voice. */
@@ -590,8 +590,7 @@ class VoiceLoop {
       sent: false,
       messageId: null,
       runId: null,
-      spokenUpTo: 0,
-      splitter: new SentenceSplitter(),
+      spoken: new SpokenReply(),
       speaker: createSpeaker(() => this.#synth, this.#output),
       firstText: null,
       firstClause: null,
@@ -654,14 +653,13 @@ class VoiceLoop {
       }
       return;
     }
-    const text = replyAfter(messages, at);
-    if (text.length > turn.spokenUpTo) {
+    const pieces = replyAfter(messages, at);
+    if (pieces.some((piece) => piece !== ""))
       turn.firstText ??= performance.now();
-      for (const sentence of turn.splitter.push(text.slice(turn.spokenUpTo))) {
-        turn.firstClause ??= performance.now();
-        this.#say(turn.speaker, sentence);
-      }
-      turn.spokenUpTo = text.length;
+    const said = turn.spoken.push(pieces);
+    if (said.length > 0) {
+      turn.firstClause ??= performance.now();
+      for (const sentence of said) this.#say(turn.speaker, sentence);
       if (!this.#mute) this.#set("speaking");
     }
     // The run waits on a question card: what the reply said so far, then the question.
@@ -669,7 +667,7 @@ class VoiceLoop {
     if (asking != null && turn.asked !== asking.id) {
       turn.asked = asking.id;
       // A line break ends what was being said (a code fence stays unsaid).
-      for (const sentence of turn.splitter.push("\n"))
+      for (const sentence of turn.spoken.pause())
         this.#say(turn.speaker, sentence);
       this.#say(turn.speaker, questionLine(cardQuestions(asking)));
       if (!this.#mute) this.#set("speaking");
@@ -678,7 +676,7 @@ class VoiceLoop {
       store.state.runs.outcomes.some((outcome) => outcome.runId === turn.runId)
     ) {
       turn.ended = true;
-      for (const sentence of turn.splitter.flush())
+      for (const sentence of turn.spoken.end())
         this.#say(turn.speaker, sentence);
       if (!turn.speaker.busy()) this.#finish(turn);
     }
