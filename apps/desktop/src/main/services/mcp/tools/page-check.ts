@@ -7,6 +7,7 @@ import { BrowserWindow, session, type Session } from "electron";
 import { listServed } from "../../agent-tools/static-server";
 import {
   addEntries,
+  hasDarkSet,
   lookAtPage,
   lookProblems,
   pressControls,
@@ -41,7 +42,7 @@ const MAX_CONTROLS = 12;
  */
 // A template library that did not arrive leaves its {{name}} showing.
 const CODE = ["script", "press-error", "dead", "lost", "placeholder"];
-const STYLE = ["sheet", "unstyled", "contrast", "tiny"];
+const STYLE = ["sheet", "unstyled", "contrast", "contrast-dark", "tiny"];
 const EXPLAINS: Record<string, readonly string[]> = {
   mainFrame: [...CODE, ...STYLE],
   subFrame: [...CODE, ...STYLE],
@@ -265,6 +266,35 @@ export const checkPageLook = async (
           `(${readPage.toString()})(${JSON.stringify([...pictures])}, true)`
         )) as PageReading;
         found.push(...readingProblems(reading, asked));
+        // A page with a dark set is read again as a dark system shows it:
+        // dark text on a dark card reaches everyone in dark mode.
+        const dark = (await contents
+          .executeJavaScript(`(${hasDarkSet.toString()})()`)
+          .catch(() => false)) as boolean;
+        if (dark && !signal?.aborted) {
+          const debug = contents.debugger;
+          try {
+            debug.attach("1.3");
+            await debug.sendCommand("Emulation.setEmulatedMedia", {
+              features: [{ name: "prefers-color-scheme", value: "dark" }],
+            });
+            const inDark = (await contents.executeJavaScript(
+              `(${readPage.toString()})([], false)`
+            )) as PageReading;
+            if (inDark.contrast.length > 0)
+              found.push({
+                kind: "contrast-dark",
+                text: `In dark mode some text is hard to read against what is behind it: ${inDark.contrast.join(", ")}, under 3:1 where reading text needs 4.5:1. Fix the dark colours (the prefers-color-scheme: dark set).`,
+              });
+            await debug.sendCommand("Emulation.setEmulatedMedia", {
+              features: [],
+            });
+          } catch {
+            // No dark rendering here: the light reading stands alone.
+          } finally {
+            if (debug.isAttached()) debug.detach();
+          }
+        }
       }
       for (const problem of found)
         // Stylesheet findings are the same at every width: once.
