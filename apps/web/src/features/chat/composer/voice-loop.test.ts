@@ -460,6 +460,11 @@ describe("voice mode's loop", () => {
     await frames(0.9, 40);
     await settle();
     expect(reply.stopped).toBe(false);
+    // A lone word of it, misheard, is a fragment of it, not the user.
+    mocked.heard.push("Like.", "a lamp lighter");
+    await frames(0.9, 64);
+    await settle();
+    expect(reply.stopped).toBe(false);
     expect(cancelRun).not.toHaveBeenCalled();
     // The user, no louder: stop, and a new question.
     mocked.heard.push("Stop. What is two plus two?");

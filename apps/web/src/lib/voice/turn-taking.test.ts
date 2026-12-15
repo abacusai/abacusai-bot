@@ -133,6 +133,26 @@ describe("TurnTaking", () => {
     }
   });
 
+  it("the reply's echo reaching the microphone a moment late, sentence after sentence, never cuts in", () => {
+    const t = new TurnTaking();
+    const sound = (amplitude: number) =>
+      new Float32Array(FRAME_SAMPLES).map(
+        (_, i) => Math.sin(i / 3) * amplitude
+      );
+    const events: string[] = [];
+    for (let sentence = 0; sentence < 3; sentence++) {
+      // Its sound has started, but its echo is not in the microphone yet.
+      for (let i = 0; i < 20; i++)
+        events.push(...t.frame(0.05, sound(0.0005), true).map((e) => e.type));
+      for (let i = 0; i < 60; i++)
+        events.push(...t.frame(0.99, sound(0.1), true).map((e) => e.type));
+      // The next sentence is still being made: no sound.
+      for (let i = 0; i < 30; i++)
+        events.push(...t.frame(0.05, sound(0.0005)).map((e) => e.type));
+    }
+    expect(events.filter((type) => type !== "overheard")).toEqual([]);
+  });
+
   it("the user's own words never raise the bar they must clear: quiet edges and dips still cut in", () => {
     const loud = (amplitude: number) =>
       new Float32Array(FRAME_SAMPLES).map(
@@ -190,6 +210,9 @@ describe("soundsFinished", () => {
     "Book it for eight!",
     "Really?",
     "Yes!",
+    "Yes.",
+    "What is the capital of France",
+    "Hey there, how is it going",
   ])("finished: %s", (text) => expect(soundsFinished(text)).toBe(true));
   it.each([
     "I want to book a table for",
@@ -198,6 +221,8 @@ describe("soundsFinished", () => {
     "So I was thinking —",
     "Um.",
     "Eh.",
+    "I want to book a table for.",
+    "Tell me about the",
     "",
   ])("unfinished: %s", (text) => expect(soundsFinished(text)).toBe(false));
 });

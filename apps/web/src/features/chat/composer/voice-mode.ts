@@ -126,16 +126,35 @@ const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
 const wordsOf = (text: string): string[] =>
   text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
 
+/** Words that stop voice mode when said over it, even alone. */
+const STOP_WORDS = new Set([
+  "stop",
+  "wait",
+  "no",
+  "pause",
+  "quiet",
+  "enough",
+  "hold",
+]);
+
 /**
- * Words heard while voice mode spoke are its own (its voice in the
- * microphone) when most of them are words it just said; misheard echo
- * still shares most. Anything else ("stop", a new question) is the user.
+ * Words heard while voice mode spoke are the user's when two or more are
+ * not its own, or one is a stop word it did not say. A heard word is its
+ * own when it was just said, or shares its first four letters with a word
+ * that was (its voice in the microphone is often misheard: "lamp" for
+ * "lamplighter"); a lone unknown word is a fragment of it.
  */
-const ownWords = (heard: string, said: string): boolean => {
-  const words = wordsOf(heard);
-  const saidWords = new Set(wordsOf(said));
-  const own = words.filter((word) => saidWords.has(word)).length;
-  return own * 2 >= words.length;
+const userWords = (heard: string, said: string): boolean => {
+  const saidWords = wordsOf(said);
+  const exact = new Set(saidWords);
+  const stems = new Set(
+    saidWords.filter((word) => word.length >= 4).map((w) => w.slice(0, 4))
+  );
+  const theirs = wordsOf(heard).filter(
+    (word) =>
+      !exact.has(word) && !(word.length >= 4 && stems.has(word.slice(0, 4)))
+  );
+  return theirs.length >= 2 || theirs.some((word) => STOP_WORDS.has(word));
 };
 
 /** The microphone's first frames (about 0.5 s) are not listened to. */
@@ -464,7 +483,7 @@ class VoiceLoop {
   #overheard(from: number, audio: Float32Array): void {
     void this.#listenIn(audio)
       .then((heard) => {
-        if (heard === "" || ownWords(heard, this.#said)) return;
+        if (!userWords(heard, this.#said)) return;
         this.#frames = this.#frames.then(() => {
           if (!this.alive || !this.#turns.cutIn(from)) return;
           this.#log(`heard over the reply: "${heard}"`);

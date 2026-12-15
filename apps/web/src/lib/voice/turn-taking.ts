@@ -13,7 +13,9 @@
  *   the VAD hears that as speech at any level (it is speech). So a barge-in
  *   needs speech (`bargeOn`) that is also `bargeMarginDb` louder than the
  *   leak, whose level is learned from the last `echoWindowFrames` frames of
- *   the reply (the 90th percentile). Such frames count up to `bargeFrames`;
+ *   the reply the VAD hears as speech (the 90th percentile; its silences,
+ *   such as the moment before its sound reaches the microphone, are no
+ *   measure of it), kept from one sentence to the next. Such frames count up to `bargeFrames`;
  *   one that falls short counts one down (a word's quiet edge does not
  *   restart it). While the count is up, its frames are kept out of the leak's
  *   level, so the user talking never raises the bar they must clear; if it
@@ -130,7 +132,7 @@ export class TurnTaking {
         this.#barge--;
         this.#held.push(level);
         if (this.#barge === 0) this.#learn(this.#held.splice(0));
-      } else this.#learn([level]);
+      } else if (probability >= o.on) this.#learn([level]);
       if (this.#barge < o.bargeFrames)
         return this.#overhear(n, probability, samples);
       this.#barge = 0;
@@ -144,7 +146,6 @@ export class TurnTaking {
     }
     this.#barge = 0;
     this.#held = [];
-    this.#echo = [];
     this.#heard = [];
     this.#stretch = null;
     if (this.#phase === "waiting") {
@@ -266,6 +267,7 @@ export class TurnTaking {
     this.#reset();
     this.#barge = 0;
     this.#held = [];
+    this.#echo = [];
   }
 
   #end(): TurnEvent {
@@ -287,19 +289,25 @@ export class TurnTaking {
 }
 
 /**
- * Whether a transcript reads as a finished turn, from speech recognition's
- * own punctuation: a question or an exclamation is finished, and so is a
- * sentence ending in a full stop, unless it is a lone word ("Um.", "Eh."),
- * which costs a real one-word answer only the short extension. A trailing
- * comma, dash or ellipsis, or no mark at all, is not finished.
+ * Words a sentence does not end on: a turn that stops on one ("a table
+ * for", "and", "um") is still going.
+ */
+const GOING_ON =
+  /\b(?:a|an|the|and|or|but|so|because|if|then|than|that|to|of|for|with|at|in|on|by|from|about|into|like|my|your|our|their|his|her|its|this|these|those|is|are|was|were|be|i|we|you|they|it's|i'm|um|uh|erm|er|eh|hmm|mm|well)$/iu;
+
+/**
+ * Whether a transcript reads as a finished turn. Speech recognition's own
+ * full stop is no guide (it puts one after "a table for", and none after a
+ * whole question), so the words decide: a turn that stops on a comma, a
+ * dash or an ellipsis, or on a word a sentence does not end on, is still
+ * going; anything else is finished.
  */
 export const soundsFinished = (text: string): boolean => {
   const trimmed = text.trim();
   if (trimmed === "" || /(?:\.\.\.|…|[,;:\-–—])["'”’)\]]*$/u.test(trimmed))
     return false;
-  if (/[?!]["'”’)\]]*$/u.test(trimmed)) return true;
-  if (!/\.["'”’)\]]*$/u.test(trimmed)) return false;
-  return trimmed.split(/\s+/).length > 1;
+  const last = trimmed.replace(/[.?!"'”’)\]]+$/u, "");
+  return !GOING_ON.test(last);
 };
 
 /** A frame's loudness in dB (full scale). */
