@@ -197,8 +197,12 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       createdAt: app.installedAt,
       updatedAt: app.updatedAt,
     }));
+  // An address served here whose page was deleted since has nothing to show.
   const all: ListedRow[] = [
-    ...onePerPage(pageRows, (a) => statuses?.get(rowKey(a))?.page),
+    ...onePerPage(
+      pageRows.filter((a) => !statuses?.get(rowKey(a))?.gone),
+      (a) => statuses?.get(rowKey(a))?.page
+    ),
     ...keptRows,
   ];
   // What each page or document calls itself, read by main in one call.

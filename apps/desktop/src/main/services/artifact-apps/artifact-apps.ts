@@ -1009,6 +1009,8 @@ export interface AppStatus {
   why?: string;
   /** The page file it is (a served address's own page), so one page is one card. */
   page?: string;
+  /** An address this app served whose page is gone: nothing to open or draw. */
+  gone?: boolean;
 }
 
 /** A row asks on every change; the checks walk the page's files. */
@@ -1062,6 +1064,9 @@ export const appStatus = async (
       installed: false,
       kind: "site",
       kindSaid: false,
+      // Served here once, its page since deleted; another server's address
+      // (a dev server) is not ours to judge.
+      ...(previewDirectory(target) != null && { gone: true }),
     };
   const page = join(realDir(source.dir), source.entry);
   // The app this row's chat knows at this page: the live one, or the chat's
