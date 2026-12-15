@@ -6,6 +6,7 @@ import { isLoopbackUrl } from "@abacus-ai/agent/deliverable-url";
 import { BrowserWindow, session, type Session } from "electron";
 
 import { listServed } from "../../agent-tools/static-server";
+import { checkGameIn, GAME_NEEDS_NETWORK } from "./page-game";
 import {
   addEntries,
   hasDarkSet,
@@ -42,7 +43,14 @@ const MAX_CONTROLS = 12;
  * Only those are held back: a missing font sheet says nothing of a button.
  */
 // A template library that did not arrive leaves its {{name}} showing.
-const CODE = ["script", "press-error", "dead", "lost", "placeholder"];
+const CODE = [
+  "script",
+  "press-error",
+  "dead",
+  "lost",
+  "placeholder",
+  ...GAME_NEEDS_NETWORK,
+];
 const STYLE = ["sheet", "unstyled", "contrast", "contrast-dark", "tiny"];
 const EXPLAINS: Record<string, readonly string[]> = {
   mainFrame: [...CODE, ...STYLE],
@@ -530,6 +538,7 @@ export const checkPageLook = async (
         base = need.base;
       }
     }
+    problems.push(...(await checkGameIn(contents, started, signal)));
     finished = true;
   };
   try {
