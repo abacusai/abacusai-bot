@@ -83,9 +83,13 @@ const rms = (samples: Float32Array): number => {
 };
 const silent = (samples: Float32Array): boolean => rms(samples) < SILENCE_RMS;
 
-/** A frame's loudness for the bar's waveform, 0–1 in steps (dictation's scale), so a quiet room renders rarely. */
+/**
+ * A frame's loudness for the bar's waveform, 0–1 in steps so a quiet room
+ * renders rarely: the square root, as loudness is heard, so a normal voice
+ * fills most of it (RMS 0.05 → 0.45, 0.2 → 0.9).
+ */
 const levelOf = (frame: Float32Array): number =>
-  Math.round(Math.min(1, rms(frame) * 3) * 20) / 20;
+  Math.round(Math.min(1, Math.sqrt(rms(frame)) * 2) * 20) / 20;
 
 /** What a spoken turn's send did. */
 export type VoiceSent =
@@ -118,6 +122,24 @@ class ModelsNotReady extends Error {}
 
 /** Speech written down as no words at all (a dash, dots): noise, not the user talking. */
 const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
+
+const wordsOf = (text: string): string[] =>
+  text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+
+/**
+ * Words heard while voice mode spoke are its own (its voice in the
+ * microphone) when most of them are words it just said; misheard echo
+ * still shares most. Anything else ("stop", a new question) is the user.
+ */
+const ownWords = (heard: string, said: string): boolean => {
+  const words = wordsOf(heard);
+  const saidWords = new Set(wordsOf(said));
+  const own = words.filter((word) => saidWords.has(word)).length;
+  return own * 2 >= words.length;
+};
+
+/** How much of what voice mode said lately an overheard stretch is matched against. */
+const SAID_WORDS = 80;
 
 /** Said when a turn could not be sent (the voice speaks English only). */
 const NOT_SENT_LINE = "Sorry, I couldn't send that.";
@@ -182,6 +204,8 @@ class VoiceLoop {
   #unsubscribe: (() => void) | null = null;
   /** A line voice mode says on its own (a turn not sent). */
   #notice: Speaker | null = null;
+  /** What voice mode said lately: words heard under its voice are matched to it. */
+  #said = "";
   readonly #output = new AudioContext();
 
   constructor(
@@ -373,7 +397,30 @@ class VoiceLoop {
 
   /** A sentence to say, unless there is no voice to say it. */
   #say(speaker: Speaker, sentence: string): void {
-    if (!this.#mute) speaker.say(sentence);
+    if (this.#mute) return;
+    this.#said = wordsOf(`${this.#said} ${sentence}`)
+      .slice(-SAID_WORDS)
+      .join(" ");
+    speaker.say(sentence);
+  }
+
+  /**
+   * Speech heard while voice mode spoke, written down: the user's words
+   * (not its own voice) stop the sound and start their turn from there.
+   */
+  #overheard(from: number, audio: Float32Array): void {
+    void this.#listenIn(audio)
+      .then((heard) => {
+        if (heard === "" || ownWords(heard, this.#said)) return;
+        this.#frames = this.#frames.then(() => {
+          if (!this.alive || !this.#turns.cutIn(from)) return;
+          this.#log(`heard over the reply: "${heard}"`);
+          this.#notice?.stop();
+          this.#takeFloor();
+          this.#set("hearing");
+        });
+      })
+      .catch((error: unknown) => this.#failed(error));
   }
 
   /** The Stop button: the reply stops, and its words are not kept. */
@@ -471,7 +518,7 @@ class VoiceLoop {
       if (this.#notice === notice) this.#notice = null;
       this.#frames = this.#frames.then(() => this.#listen());
     });
-    notice.say(NOT_SENT_LINE);
+    this.#say(notice, NOT_SENT_LINE);
   }
 
   /**
@@ -499,6 +546,10 @@ class VoiceLoop {
         this.deps.level(sounding ? 0 : levelOf(frame));
         for (const event of this.#turns.frame(probability, frame, sounding)) {
           if (event.type === "barge-in") continue;
+          if (event.type === "overheard") {
+            this.#overheard(event.from, event.audio);
+            continue;
+          }
           if (event.type === "speech-start") {
             // A turn in flight holds its sound until the pause decides (over
             // its sound only past the echo margin: the barge-in before this).

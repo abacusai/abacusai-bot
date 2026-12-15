@@ -60,13 +60,19 @@ export interface Speaker {
   release(): void;
   /** Sound is playing, or about to (queued). */
   busy(): boolean;
-  /** Sound is coming out now (not a piece still being made). */
+  /**
+   * Sound is coming out now, or ended less than ECHO_TAIL_MS ago (its echo
+   * is still reaching the microphone); not a piece still being made.
+   */
   sounding(): boolean;
   /** When the first sound of this reply started, for latency. */
   firstSoundAt(): number | null;
   /** Called each time the queue runs dry. */
   onIdle(callback: () => void): void;
 }
+
+/** How long a sound's echo still reaches the microphone after it ends (output and capture latency, the room). */
+export const ECHO_TAIL_MS = 400;
 
 interface Piece {
   text: string;
@@ -92,6 +98,11 @@ export const createSpeaker = (
   let idle: () => void = () => undefined;
   let source: AudioBufferSourceNode | null = null;
   let sounding = false;
+  let endedAt = -Infinity;
+  const ended = () => {
+    if (sounding) endedAt = performance.now();
+    sounding = false;
+  };
 
   const playApp = async (piece: Piece, mine: number) => {
     const started = performance.now();
@@ -109,7 +120,7 @@ export const createSpeaker = (
       source.buffer = buffer;
       source.connect(context.destination);
       source.onended = () => {
-        sounding = false;
+        ended();
         resolve();
       };
       firstSound ??= performance.now();
@@ -133,7 +144,7 @@ export const createSpeaker = (
         sounding = true;
       };
       utterance.onend = utterance.onerror = () => {
-        sounding = false;
+        ended();
         resolve();
       };
       speechSynthesis.speak(utterance);
@@ -175,7 +186,7 @@ export const createSpeaker = (
   const silence = () => {
     generation++;
     running = false;
-    sounding = false;
+    ended();
     try {
       source?.stop();
     } catch {
@@ -213,7 +224,7 @@ export const createSpeaker = (
       else idle();
     },
     busy: () => running || queue.length > 0,
-    sounding: () => sounding,
+    sounding: () => sounding || performance.now() - endedAt < ECHO_TAIL_MS,
     firstSoundAt: () => firstSound,
     onIdle(callback) {
       idle = callback;

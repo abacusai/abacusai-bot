@@ -17,12 +17,12 @@ const feedEvents = (t: TurnTaking, p: number, ms: number) => {
     events.push(...t.frame(p, frame()));
   return events;
 };
-/** Feeds `ms` of frames at probability `p`; the events they raised. */
+/** Feeds `ms` of frames at probability `p`; the events they raised (speech overheard under the reply is the caller's to judge, so not listed). */
 const feed = (t: TurnTaking, p: number, ms: number, playing = false) => {
   const events: TurnEvent[] = [];
   for (let i = 0; i < Math.round(ms / FRAME_MS); i++)
     events.push(...t.frame(p, frame(), playing));
-  return events.map((e) => e.type);
+  return events.map((e) => e.type).filter((type) => type !== "overheard");
 };
 
 describe("TurnTaking", () => {
@@ -112,7 +112,7 @@ describe("TurnTaking", () => {
       const events: string[] = [];
       for (let i = 0; i < Math.round(ms / FRAME_MS); i++)
         events.push(...t.frame(p, loud(amplitude), true).map((e) => e.type));
-      return events;
+      return events.filter((type) => type !== "overheard");
     };
     for (const echo of [0.01, 0.05, 0.2]) {
       const t = new TurnTaking();
@@ -150,7 +150,36 @@ describe("TurnTaking", () => {
           .frame(0.99, loud(i % 3 === 2 ? 0.01 : 0.2), true)
           .map((e) => e.type)
       );
-    expect(events).toEqual(["barge-in", "speech-start"]);
+    expect(events.filter((type) => type !== "overheard")).toEqual([
+      "barge-in",
+      "speech-start",
+    ]);
+  });
+
+  it("speech under the reply, no louder than it, is handed out in stretches; one judged the user's becomes their turn from where it started", () => {
+    const t = new TurnTaking();
+    const said = (ms: number, value: number) => {
+      const out: TurnEvent[] = [];
+      for (let i = 0; i < Math.round(ms / FRAME_MS); i++)
+        out.push(...t.frame(0.99, frame().fill(value), true));
+      return out;
+    };
+    // Two seconds of speech at one level: two stretches of about a second.
+    const heard = said(2000, 0.1).filter((e) => e.type === "overheard");
+    expect(heard.length).toBe(2);
+    const second = heard[1] as { from: number; audio: Float32Array };
+    expect(second.audio.length).toBeGreaterThanOrEqual(
+      ((DEFAULT_TURN_TAKING.overheardMs / FRAME_MS) | 0) * FRAME_SAMPLES
+    );
+    // The user's: their turn starts there, with all heard since.
+    said(300, 0.2);
+    expect(t.cutIn(second.from)).toBe(true);
+    expect(t.phase).toBe("speaking");
+    const pause = feedEvents(t, 0.05, DEFAULT_TURN_TAKING.hangoverMs);
+    expect(pause.map((e) => e.type)).toEqual(["pause"]);
+    const audio = (pause[0] as { audio: Float32Array }).audio;
+    expect(audio.some((v) => Math.abs(v - 0.2) < 1e-6)).toBe(true);
+    expect(audio.length).toBeGreaterThan(second.audio.length);
   });
 });
 

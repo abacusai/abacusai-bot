@@ -18,6 +18,13 @@
  *   restart it). While the count is up, its frames are kept out of the leak's
  *   level, so the user talking never raises the bar they must clear; if it
  *   falls back to none, they were the leak after all and are learned.
+ * - Speech under the reply is never lost to that bar: a stretch of it is
+ *   handed out (`overheard`) every `overheardMs` and at its pause, for the
+ *   caller to write down. Words that are not the reply's own are the user:
+ *   `cutIn` makes the turn from that stretch on (the reply's sound stopped),
+ *   and it goes on as any turn. On a system whose echo cancelling cannot
+ *   hear the reply (a voice played outside the page), this is the only way
+ *   in.
  * - A turn waiting out its extension when the reply plays again is over (the
  *   reply goes on only when nothing was heard): from then on the same rule
  *   holds, and only a barge-in starts a turn.
@@ -36,6 +43,7 @@ export interface TurnTakingOptions {
   bargeFrames: number;
   bargeMarginDb: number;
   echoWindowFrames: number;
+  overheardMs: number;
 }
 
 export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
@@ -49,6 +57,7 @@ export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
   bargeFrames: 6,
   bargeMarginDb: 9,
   echoWindowFrames: 47,
+  overheardMs: 1000,
 };
 
 export type TurnEvent =
@@ -58,7 +67,9 @@ export type TurnEvent =
   /** The turn is over: `audio` is all of it. */
   | { type: "end"; audio: Float32Array }
   /** The user cut in while the reply played. */
-  | { type: "barge-in" };
+  | { type: "barge-in" }
+  /** Speech while the reply played, from frame `from`: the reply's own, or the user (then `cutIn(from)`). */
+  | { type: "overheard"; from: number; audio: Float32Array };
 
 type Phase = "waiting" | "speaking" | "paused" | "extended";
 
@@ -75,6 +86,13 @@ export class TurnTaking {
   #echo: number[] = [];
   #preroll: Float32Array[] = [];
   #audio: Float32Array[] = [];
+  /** Frames counted, for `overheard` stretches to name where they start. */
+  #frameNo = 0;
+  /** While the reply plays: its last seconds of frames, and the stretch of speech being heard. */
+  #heard: { n: number; samples: Float32Array }[] = [];
+  #stretch: number | null = null;
+  #stretchOnset = 0;
+  #stretchQuiet = 0;
   constructor(readonly options: TurnTakingOptions = DEFAULT_TURN_TAKING) {}
 
   get phase(): Phase {
@@ -88,6 +106,7 @@ export class TurnTaking {
     playing = false
   ): TurnEvent[] {
     const o = this.options;
+    const n = ++this.#frameNo;
     // A turn waiting out its extension while the reply plays: the reply went
     // on because nothing was heard (a cough), so that turn is over, and the
     // reply's own voice must not continue it.
@@ -112,7 +131,8 @@ export class TurnTaking {
         this.#held.push(level);
         if (this.#barge === 0) this.#learn(this.#held.splice(0));
       } else this.#learn([level]);
-      if (this.#barge < o.bargeFrames) return [];
+      if (this.#barge < o.bargeFrames)
+        return this.#overhear(n, probability, samples);
       this.#barge = 0;
       this.#held = [];
       this.#echo = [];
@@ -125,6 +145,8 @@ export class TurnTaking {
     this.#barge = 0;
     this.#held = [];
     this.#echo = [];
+    this.#heard = [];
+    this.#stretch = null;
     if (this.#phase === "waiting") {
       this.#preroll.push(samples);
       if (this.#preroll.length > o.prerollFrames) this.#preroll.shift();
@@ -152,6 +174,60 @@ export class TurnTaking {
     if (this.#phase === "extended" && quietMs >= o.hangoverMs + o.extendMs)
       return [this.#end()];
     return [];
+  }
+
+  /** Under the reply: speech is followed in stretches, each handed out to be written down. */
+  #overhear(
+    n: number,
+    probability: number,
+    samples: Float32Array
+  ): TurnEvent[] {
+    const o = this.options;
+    this.#heard.push({ n, samples });
+    const keep = Math.ceil((4 * o.overheardMs) / FRAME_MS);
+    if (this.#heard.length > keep) this.#heard.shift();
+    this.#stretchOnset = probability >= o.on ? this.#stretchOnset + 1 : 0;
+    if (this.#stretch == null) {
+      if (this.#stretchOnset < o.onsetFrames) return [];
+      this.#stretch = n - o.onsetFrames - o.prerollFrames + 1;
+      this.#stretchQuiet = 0;
+    }
+    if (probability >= o.on) this.#stretchQuiet = 0;
+    else if (probability < o.off) this.#stretchQuiet++;
+    const from = this.#stretch;
+    const paused = this.#stretchQuiet * FRAME_MS >= o.hangoverMs;
+    if (!paused && (n - from + 1) * FRAME_MS < o.overheardMs) return [];
+    // Handed out: the next stretch starts now if the speech goes on.
+    this.#stretch = paused ? null : n + 1;
+    return [{ type: "overheard", from, audio: this.#since(from) }];
+  }
+
+  #since(from: number): Float32Array {
+    const parts = this.#heard.filter((frame) => frame.n >= from);
+    const out = new Float32Array(parts.length * FRAME_SAMPLES);
+    parts.forEach((frame, i) => out.set(frame.samples, i * FRAME_SAMPLES));
+    return out;
+  }
+
+  /**
+   * What was overheard from frame `from` was the user: their turn starts
+   * there, with everything heard since, and goes on as any turn (the
+   * caller stops the reply's sound). False when that is no longer kept.
+   */
+  cutIn(from: number): boolean {
+    if (this.#phase !== "waiting" || this.#heard.length === 0) return false;
+    const audio = this.#heard.filter((frame) => frame.n >= from);
+    if (audio.length === 0) return false;
+    this.#audio = audio.map((frame) => frame.samples);
+    this.#heard = [];
+    this.#stretch = null;
+    this.#barge = 0;
+    this.#held = [];
+    this.#echo = [];
+    this.#preroll = [];
+    this.#quiet = 0;
+    this.#phase = "speaking";
+    return true;
   }
 
   /** The leak's level learns these frames (the last `echoWindowFrames`). */

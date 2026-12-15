@@ -426,4 +426,53 @@ describe("voice mode's loop", () => {
     expect(mocked.asrCalls).toBe(before + 1);
     hook.unmount();
   });
+  it("talking over the reply at its own loudness: its voice is never a turn, the user's words stop it and are the next turn", async () => {
+    started("m1", "r1");
+    const hook = await mount();
+    await speak("Tell me a story.");
+    await settle();
+    host.setState((s) => ({
+      ...s,
+      messages: [
+        userMessage("m1", "Tell me a story."),
+        {
+          id: "a1",
+          role: "assistant",
+          parts: [
+            {
+              type: "text",
+              content:
+                "Once upon a time there was a lighthouse keeper. He lived alone by the sea.",
+            },
+          ],
+        },
+      ],
+    }));
+    await settle();
+    const reply = mocked.speakers.at(-1)!;
+    expect(reply.said.length).toBeGreaterThan(0);
+    reply.playing = true;
+    // Its own voice in the microphone, as loud as anything the user says
+    // (no echo cancelling): written down, it is its own words, misheard.
+    mocked.heard.push("once upon a time there was a light house keeper");
+    await frames(0.9, 40);
+    await settle();
+    expect(reply.stopped).toBe(false);
+    expect(cancelRun).not.toHaveBeenCalled();
+    // The user, no louder: stop, and a new question.
+    mocked.heard.push("Stop. What is two plus two?");
+    await frames(0.9, 30);
+    await settle();
+    expect(reply.stopped).toBe(true);
+    expect(cancelRun).toHaveBeenCalledWith("r1");
+    expect(hook.result.current.state).toBe("hearing");
+    // Their words, from where they cut in, are the next turn.
+    threadStore.setState((s) => ({ ...s, runs: { ...s.runs, active: null } }));
+    started("m2", "r2");
+    mocked.heard.push("Stop. What is two plus two?");
+    await frames(0.05, 14);
+    await settle();
+    expect(sent).toEqual(["Tell me a story.", "Stop. What is two plus two?"]);
+    hook.unmount();
+  });
 });
