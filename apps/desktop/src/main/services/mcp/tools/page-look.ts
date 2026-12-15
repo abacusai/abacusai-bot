@@ -632,8 +632,15 @@ export async function readPage(
         // An endless one (a spinner): left running.
       }
     }
-    await new Promise((r) => requestAnimationFrame(() => r(null)));
-    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    // A frame, or 50 ms where frames come slowly or not at all (a hidden
+    // window paints a few a second, maybe none on some systems).
+    const frame = () =>
+      new Promise((r) => {
+        requestAnimationFrame(() => r(null));
+        setTimeout(() => r(null), 50);
+      });
+    await frame();
+    await frame();
   };
   const startY = scrollY;
   const height = document.documentElement.scrollHeight;
