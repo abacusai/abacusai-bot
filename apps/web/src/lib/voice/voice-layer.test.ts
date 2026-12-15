@@ -61,6 +61,42 @@ describe("the voice layer", () => {
     });
   });
 
+  it("the talker's own stock line with an action is said once, as the action's own; other words are said as they come", async () => {
+    const { talk } = scripted(
+      [
+        { type: "text", text: "Got" },
+        { type: "text", text: " it." },
+        { type: "action", id: "a", name: "start_task", args: {} },
+        { type: "end", credits: null },
+      ],
+      [{ type: "end", credits: null }],
+      [
+        { type: "text", text: "Okay" },
+        { type: "text", text: ", kar deta hoon." },
+        { type: "action", id: "b", name: "start_task", args: {} },
+        { type: "end", credits: null },
+      ],
+      [{ type: "end", credits: null }],
+      [
+        { type: "text", text: "Okay." },
+        { type: "end", credits: null },
+      ]
+    );
+    const layer = new VoiceLayer(
+      talk,
+      async () => "Started.",
+      () => "No task."
+    );
+    const say = (content: string) =>
+      collect(
+        layer.reply({ role: "user", content }, new AbortController().signal)
+      );
+    expect(await say("Make a page.")).toBe("On it. ");
+    expect(await say("Ek page bana do.")).toBe("Okay, kar deta hoon. ");
+    // No action: the words were the reply.
+    expect(await say("Fine?")).toBe("Okay. ");
+  });
+
   it("an action that throws still answers, so nothing is left on a promise", async () => {
     const { talk, calls } = scripted(
       [

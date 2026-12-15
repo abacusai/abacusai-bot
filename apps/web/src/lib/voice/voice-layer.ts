@@ -33,9 +33,11 @@ const MAX_CALLS = 4;
 const KEPT = 60;
 
 /**
- * Said when the talker calls an action with no words of its own (it does,
- * about one time in four, despite its prompt): the user hears at once that
- * it is on it, before the action's round trip.
+ * Said the moment the talker calls an action with no words of its own (its
+ * prompt asks it to stay quiet with an action in English, and speak its own
+ * line in other languages): the user hears at once that it is on it. Words
+ * of the talker's that only say the same (its own "On it.") are dropped for
+ * it, so it is never said twice nor late.
  */
 export const ACTION_LINES: Record<string, string> = {
   start_task: "On it.",
@@ -45,6 +47,16 @@ export const ACTION_LINES: Record<string, string> = {
   show_preview: "Opening it.",
   get_account: "Checking your account.",
   answer_card: "Okay.",
+};
+
+/** Words, lowercase letters only: "On it." and "on it" are the same line. */
+const bare = (text: string): string =>
+  text.toLowerCase().replace(/[^\p{L}]/gu, "");
+const STOCK = Object.values(ACTION_LINES).map(bare);
+/** Words that may still turn out to be only a stock line: held until they do not. */
+const mayBeStock = (text: string): boolean => {
+  const words = bare(text);
+  return STOCK.some((line) => line.startsWith(words));
 };
 
 export const CUT_MARK =
@@ -127,9 +139,20 @@ export class VoiceLayer {
         // Cut before it opened: cut() has recorded that nothing was heard.
         if (signal.aborted) return;
         this.messages.push(said);
+        /** The reply's opening words while they may be only a stock line. */
+        let held: string | null = spoke ? null : "";
         for await (const event of events) {
           first ??= performance.now();
           if (event.type === "text") {
+            if (held != null) {
+              held += event.text;
+              if (mayBeStock(held)) continue;
+              said.content += held;
+              spoke ||= held.trim() !== "";
+              yield held;
+              held = null;
+              continue;
+            }
             said.content += event.text;
             spoke ||= event.text.trim() !== "";
             yield event.text;
@@ -147,6 +170,17 @@ export class VoiceLayer {
             );
         }
         if (signal.aborted) return;
+        // Only a stock line, with an action: the action's own is said for it.
+        // Without one, they were the reply.
+        if (
+          held != null &&
+          held.trim() !== "" &&
+          (said.actions.length === 0 || failed != null)
+        ) {
+          said.content += held;
+          spoke = true;
+          yield held;
+        }
         // The call's last sentence is whole: said now, not joined to the next call's.
         if (said.content !== "" && !/\s$/.test(said.content)) yield " ";
         if (failed != null) {
