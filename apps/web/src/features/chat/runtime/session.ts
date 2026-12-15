@@ -15,6 +15,10 @@ import {
   discardedMessageId,
   withoutMessage,
 } from "@abacus-ai/contract/transcript/discarded-messages";
+import {
+  applyVoiceSession,
+  type VoiceSessionRecord,
+} from "@abacus-ai/contract/voice-session";
 /**
  * `ThreadSession` (spec 02 §3.1-§3.3): one per thread per document. It owns
  * the generations (each: a hydrate snapshot, a fresh receive-only
@@ -663,6 +667,15 @@ export class ThreadSession {
     }
   }
 
+  /** A voice session's marker or card into the chat (main keeps it; the model never sees it). */
+  async voiceSession(record: VoiceSessionRecord): Promise<void> {
+    const client = this.#live?.client ?? null;
+    client?.setMessagesManually(
+      applyVoiceSession(client.getMessages(), record)
+    );
+    await this.#ai.voiceSession({ threadId: this.threadId, record });
+  }
+
   async enqueue(text: string, userText?: UserTextTags): Promise<void> {
     await this.#ai.queue.enqueue({
       threadId: this.threadId,
@@ -1084,6 +1097,12 @@ export class ThreadSession {
     if (gen.g !== this.#gen || gen.abort.signal.aborted || this.#retired)
       return;
     gen.appliedSeq = seq;
+    if (customName(event) === "voice.session" && gen.client) {
+      const record = (event as unknown as { value: VoiceSessionRecord }).value;
+      gen.client.setMessagesManually(
+        applyVoiceSession(gen.client.getMessages(), record)
+      );
+    }
     if (customName(event) === "message.reactions" && gen.client) {
       const change = (event as unknown as { value: MessageReactionChange })
         .value;

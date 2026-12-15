@@ -14,6 +14,7 @@ import type {
   VoiceTalkInput,
   VoiceTalkMessage,
 } from "@abacus-ai/contract/contract/voice";
+import type { VoiceSessionEntry } from "@abacus-ai/contract/voice-session";
 
 export type Talk = (
   input: VoiceTalkInput,
@@ -51,6 +52,8 @@ export const CUT_MARK =
 
 export class VoiceLayer {
   readonly messages: VoiceTalkMessage[] = [];
+  /** A cut reply's whole text: the transcript shows all of it, the talker only what was heard. */
+  readonly #whole = new Map<VoiceTalkMessage, string>();
 
   constructor(
     readonly talk: Talk,
@@ -198,8 +201,40 @@ export class VoiceLayer {
     const reply = this.messages
       .slice(from + 1)
       .findLast((entry) => entry.role === "assistant");
-    if (reply != null) reply.content = mark;
-    else this.messages.push({ role: "assistant", content: mark, actions: [] });
+    if (reply != null) {
+      if (!this.#whole.has(reply)) this.#whole.set(reply, reply.content);
+      reply.content = mark;
+    } else
+      this.messages.push({ role: "assistant", content: mark, actions: [] });
+  }
+
+  /**
+   * The session as the chat's transcript shows it: what the user said, news
+   * from the work, and each reply whole (a cut one with what was heard of
+   * it) with the work it handed off. The latest 400 entries.
+   */
+  transcript(): VoiceSessionEntry[] {
+    const clip = (text: string) => text.slice(0, 8000);
+    const entries: VoiceSessionEntry[] = [];
+    for (const message of this.messages) {
+      if (message.role === "user" || message.role === "event")
+        entries.push({ role: message.role, text: clip(message.content) });
+      else if (message.role === "assistant") {
+        const whole = this.#whole.get(message);
+        const cut = whole != null || message.content.includes(CUT_MARK);
+        const heard = message.content.replace(CUT_MARK, "").trim();
+        const text = whole ?? (cut ? heard : message.content);
+        const actions = [...new Set(message.actions.map((a) => a.name))];
+        if (text.trim() === "" && actions.length === 0) continue;
+        entries.push({
+          role: "assistant",
+          text: clip(text),
+          ...(cut ? { heard: clip(heard) } : {}),
+          ...(actions.length > 0 ? { actions: actions.slice(0, 8) } : {}),
+        });
+      }
+    }
+    return entries.slice(-400);
   }
 
   /**

@@ -49,6 +49,7 @@ vi.mock("#renderer/data/queries/notices", () => ({
 
 const subscribable = { subscribe: () => ({ unsubscribe: () => {} }) };
 const session = {
+  voiceSession: async () => {},
   hostStore: {
     ...subscribable,
     state: {

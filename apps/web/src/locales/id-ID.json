@@ -3439,7 +3439,24 @@
       "featureLimit": "{{feature}} limit reached",
       "summary": "Summary",
       "thinking": "Thinking",
-      "thoughts": "Thoughts"
+      "thoughts": "Thoughts",
+      "voice": {
+        "started": "Obrolan suara dimulai · {{time}}",
+        "stopped": "Obrolan suara dihentikan · {{time}}",
+        "title": "Transkrip suara",
+        "turns_one": "{{count}} giliran",
+        "turns_other": "{{count}} giliran",
+        "summary": "“{{words}}”",
+        "open": "Buka",
+        "close": "Tutup",
+        "rateGood": "Obrolan suara bagus",
+        "rateBad": "Obrolan suara buruk",
+        "you": "Anda",
+        "voice": "Suara",
+        "update": "Kabar pekerjaan",
+        "notHeard": "tidak terdengar",
+        "handedOff": "Diserahkan ke agen"
+      }
     },
     "permission": {
       "action": {

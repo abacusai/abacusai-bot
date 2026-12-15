@@ -3439,7 +3439,24 @@
       "featureLimit": "Limiet voor {{feature}} bereikt",
       "summary": "Samenvatting",
       "thinking": "Denkt na",
-      "thoughts": "Gedachten"
+      "thoughts": "Gedachten",
+      "voice": {
+        "started": "Spraakchat gestart · {{time}}",
+        "stopped": "Spraakchat gestopt · {{time}}",
+        "title": "Spraaktranscript",
+        "turns_one": "{{count}} beurt",
+        "turns_other": "{{count}} beurten",
+        "summary": "‘{{words}}’",
+        "open": "Openen",
+        "close": "Sluiten",
+        "rateGood": "Goede spraakchat",
+        "rateBad": "Slechte spraakchat",
+        "you": "Jij",
+        "voice": "Stem",
+        "update": "Werkupdate",
+        "notHeard": "niet gehoord",
+        "handedOff": "Doorgegeven aan de agent"
+      }
     },
     "permission": {
       "action": {

@@ -3439,7 +3439,24 @@
       "featureLimit": "{{feature}} limit reached",
       "summary": "Summary",
       "thinking": "Thinking",
-      "thoughts": "Thoughts"
+      "thoughts": "Thoughts",
+      "voice": {
+        "started": "Sprachchat gestartet · {{time}}",
+        "stopped": "Sprachchat beendet · {{time}}",
+        "title": "Sprachprotokoll",
+        "turns_one": "{{count}} Beitrag",
+        "turns_other": "{{count}} Beiträge",
+        "summary": "„{{words}}“",
+        "open": "Öffnen",
+        "close": "Schließen",
+        "rateGood": "Guter Sprachchat",
+        "rateBad": "Schlechter Sprachchat",
+        "you": "Du",
+        "voice": "Stimme",
+        "update": "Arbeitsstand",
+        "notHeard": "nicht gehört",
+        "handedOff": "An den Agenten übergeben"
+      }
     },
     "permission": {
       "action": {

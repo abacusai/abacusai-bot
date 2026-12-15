@@ -129,6 +129,43 @@ describe("the voice layer", () => {
     ).toBe(true);
   });
 
+  it("the transcript for the chat keeps a cut reply whole, with what was heard, and the work it handed off", async () => {
+    const { talk } = scripted(
+      [
+        { type: "text", text: "Once upon a time. A keeper lived by the sea." },
+        { type: "end", credits: null },
+      ],
+      [
+        { type: "action", id: "a", name: "start_task", args: {} },
+        { type: "end", credits: null },
+      ],
+      [
+        { type: "text", text: "Building it." },
+        { type: "end", credits: null },
+      ]
+    );
+    const layer = new VoiceLayer(
+      talk,
+      async () => "Started.",
+      () => ""
+    );
+    const signal = new AbortController().signal;
+    await collect(layer.reply({ role: "user", content: "A story." }, signal));
+    layer.cut("Once upon a time.");
+    await collect(layer.reply({ role: "user", content: "Build it." }, signal));
+    expect(layer.transcript()).toEqual([
+      { role: "user", text: "A story." },
+      {
+        role: "assistant",
+        text: "Once upon a time. A keeper lived by the sea.",
+        heard: "Once upon a time.",
+      },
+      { role: "user", text: "Build it." },
+      { role: "assistant", text: "On it.", actions: ["start_task"] },
+      { role: "assistant", text: "Building it." },
+    ]);
+  });
+
   it("a talker that fails throws, and leaves no empty reply behind", async () => {
     const { talk } = scripted([{ type: "failed", error: "answered 502" }]);
     const layer = new VoiceLayer(

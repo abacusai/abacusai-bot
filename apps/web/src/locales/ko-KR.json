@@ -3439,7 +3439,24 @@
       "featureLimit": "{{feature}} limit reached",
       "summary": "Summary",
       "thinking": "Thinking",
-      "thoughts": "Thoughts"
+      "thoughts": "Thoughts",
+      "voice": {
+        "started": "음성 채팅 시작 · {{time}}",
+        "stopped": "음성 채팅 종료 · {{time}}",
+        "title": "음성 기록",
+        "turns_one": "{{count}}번",
+        "turns_other": "{{count}}번",
+        "summary": "“{{words}}”",
+        "open": "열기",
+        "close": "닫기",
+        "rateGood": "좋은 음성 채팅",
+        "rateBad": "아쉬운 음성 채팅",
+        "you": "나",
+        "voice": "음성",
+        "update": "작업 진행 상황",
+        "notHeard": "듣지 못함",
+        "handedOff": "에이전트에게 넘김"
+      }
     },
     "permission": {
       "action": {

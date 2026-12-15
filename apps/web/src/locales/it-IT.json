@@ -3439,7 +3439,24 @@
       "featureLimit": "{{feature}} limit reached",
       "summary": "Summary",
       "thinking": "Thinking",
-      "thoughts": "Thoughts"
+      "thoughts": "Thoughts",
+      "voice": {
+        "started": "Chat vocale avviata · {{time}}",
+        "stopped": "Chat vocale terminata · {{time}}",
+        "title": "Trascrizione vocale",
+        "turns_one": "{{count}} turno",
+        "turns_other": "{{count}} turni",
+        "summary": "«{{words}}»",
+        "open": "Apri",
+        "close": "Chiudi",
+        "rateGood": "Buona chat vocale",
+        "rateBad": "Chat vocale non riuscita",
+        "you": "Tu",
+        "voice": "Voce",
+        "update": "Aggiornamento sul lavoro",
+        "notHeard": "non sentito",
+        "handedOff": "Passato all’agente"
+      }
     },
     "permission": {
       "action": {

@@ -3439,7 +3439,24 @@
       "featureLimit": "{{feature}} sınırına ulaşıldı",
       "summary": "Özet",
       "thinking": "Düşünüyor",
-      "thoughts": "Düşünceler"
+      "thoughts": "Düşünceler",
+      "voice": {
+        "started": "Sesli sohbet başladı · {{time}}",
+        "stopped": "Sesli sohbet bitti · {{time}}",
+        "title": "Sesli sohbet dökümü",
+        "turns_one": "{{count}} konuşma",
+        "turns_other": "{{count}} konuşma",
+        "summary": "“{{words}}”",
+        "open": "Aç",
+        "close": "Kapat",
+        "rateGood": "İyi sesli sohbet",
+        "rateBad": "Kötü sesli sohbet",
+        "you": "Sen",
+        "voice": "Ses",
+        "update": "İş durumu",
+        "notHeard": "duyulmadı",
+        "handedOff": "Ajana devredildi"
+      }
     },
     "permission": {
       "action": {

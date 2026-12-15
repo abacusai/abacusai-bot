@@ -8,6 +8,7 @@ import type {
   VoiceTalk,
   VoiceTalkInput,
 } from "@abacus-ai/contract/contract/voice";
+import type { VoiceSessionRecord } from "@abacus-ai/contract/voice-session";
 import { Store } from "@tanstack/react-store";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -166,12 +167,16 @@ let host = new Store({
   outbox: [] as { id: string; runId: string; state: string }[],
 });
 const cancelRun = vi.fn(async (_runId: string) => {});
+let voiceRecords: VoiceSessionRecord[] = [];
 const session = () =>
   ({
     get hostStore() {
       return host;
     },
     cancelRun,
+    voiceSession: async (record: VoiceSessionRecord) => {
+      voiceRecords.push(record);
+    },
   }) as unknown as ThreadSession;
 
 /**
@@ -308,6 +313,7 @@ describe("voice mode's loop", () => {
     cancelRun.mockClear();
     account.mockClear();
     sent = [];
+    voiceRecords = [];
     steered = [];
     decided = [];
     talker.replies = [];
@@ -387,6 +393,37 @@ describe("voice mode's loop", () => {
     } finally {
       mocked.finished = null;
     }
+  });
+
+  it("a session that heard the user leaves a started marker and, at its end, the whole transcript in the chat", async () => {
+    talker.replies.push(say("Canberra."));
+    const hook = await mount();
+    expect(voiceRecords).toEqual([]);
+    await speak("What's the capital of Australia?");
+    await settle();
+    expect(voiceRecords.map((record) => record.phase)).toEqual(["started"]);
+    act(() => hook.result.current.stop());
+    await settle();
+    const ended = voiceRecords.at(-1)!;
+    expect(ended).toMatchObject({
+      phase: "ended",
+      sessionId: voiceRecords[0]!.sessionId,
+      startedAt: voiceRecords[0]!.at,
+      summary: "What's the capital of Australia?",
+      entries: [
+        { role: "user", text: "What's the capital of Australia?" },
+        { role: "assistant", text: "Canberra." },
+      ],
+    });
+    hook.unmount();
+  });
+
+  it("a session where nothing was said leaves nothing in the chat", async () => {
+    const hook = await mount();
+    act(() => hook.result.current.stop());
+    await settle();
+    expect(voiceRecords).toEqual([]);
+    hook.unmount();
   });
 
   it("a hand-off starts the work, the talker hears the result, and the task's end is always told", async () => {

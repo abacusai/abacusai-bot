@@ -3439,7 +3439,24 @@
       "featureLimit": "{{feature}} limit reached",
       "summary": "Summary",
       "thinking": "Thinking",
-      "thoughts": "Thoughts"
+      "thoughts": "Thoughts",
+      "voice": {
+        "started": "Chat de voz iniciado · {{time}}",
+        "stopped": "Chat de voz encerrado · {{time}}",
+        "title": "Transcrição de voz",
+        "turns_one": "{{count}} fala",
+        "turns_other": "{{count}} falas",
+        "summary": "“{{words}}”",
+        "open": "Abrir",
+        "close": "Fechar",
+        "rateGood": "Chat de voz bom",
+        "rateBad": "Chat de voz ruim",
+        "you": "Você",
+        "voice": "Voz",
+        "update": "Atualização do trabalho",
+        "notHeard": "não ouvido",
+        "handedOff": "Passado ao agente"
+      }
     },
     "permission": {
       "action": {

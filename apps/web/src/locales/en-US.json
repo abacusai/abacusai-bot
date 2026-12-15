@@ -3439,7 +3439,24 @@
       "featureLimit": "{{feature}} limit reached",
       "summary": "Summary",
       "thinking": "Thinking",
-      "thoughts": "Thoughts"
+      "thoughts": "Thoughts",
+      "voice": {
+        "started": "Started voice chat · {{time}}",
+        "stopped": "Stopped voice chat · {{time}}",
+        "title": "Voice transcript",
+        "turns_one": "{{count}} turn",
+        "turns_other": "{{count}} turns",
+        "summary": "“{{words}}”",
+        "open": "Open",
+        "close": "Close",
+        "rateGood": "Good voice chat",
+        "rateBad": "Bad voice chat",
+        "you": "You",
+        "voice": "Voice",
+        "update": "Work update",
+        "notHeard": "not heard",
+        "handedOff": "Handed to the agent"
+      }
     },
     "permission": {
       "action": {

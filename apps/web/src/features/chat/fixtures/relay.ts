@@ -23,6 +23,10 @@ import {
   discardedMessageId,
   withoutMessage,
 } from "@abacus-ai/contract/transcript/discarded-messages";
+import {
+  applyVoiceSession,
+  type VoiceSessionRecord,
+} from "@abacus-ai/contract/voice-session";
 /**
  * A fake main relay (spec 02 §11.1, §13 "main relay fake"): an `AguiSource`
  * over an in-memory event log, answering exactly the contract the kit binds
@@ -365,6 +369,13 @@ const fold = (
       processor.setMessages(kept.messages);
       if (run != null) run.steps -= kept.toolCalls;
     }
+    if (custom?.name === "voice.session")
+      processor.setMessages(
+        applyVoiceSession(
+          processor.getMessages(),
+          custom.value as unknown as VoiceSessionRecord
+        )
+      );
     if (custom?.name === "message.reactions")
       processor.setMessages(
         applyMessageReaction(
@@ -665,6 +676,14 @@ export class FakeRelay {
 
   /** Main's `AguiSource`, over the log. */
   readonly source: AguiSourceLike = {
+    voiceSession: async (input) => {
+      this.emit({
+        type: "CUSTOM",
+        name: "voice.session",
+        value: input.record,
+        timestamp: Date.now(),
+      } as unknown as StreamChunk);
+    },
     react: async (input) => {
       this.stats.react += 1;
       const fault = this.faults.react?.(this.stats.react);

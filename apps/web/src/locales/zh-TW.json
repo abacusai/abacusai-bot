@@ -3439,7 +3439,24 @@
       "featureLimit": "已達 {{feature}} 上限",
       "summary": "摘要",
       "thinking": "思考中",
-      "thoughts": "思考過程"
+      "thoughts": "思考過程",
+      "voice": {
+        "started": "已開始語音聊天 · {{time}}",
+        "stopped": "已結束語音聊天 · {{time}}",
+        "title": "語音紀錄",
+        "turns_one": "{{count}} 輪",
+        "turns_other": "{{count}} 輪",
+        "summary": "「{{words}}」",
+        "open": "開啟",
+        "close": "關閉",
+        "rateGood": "語音聊天不錯",
+        "rateBad": "語音聊天不好",
+        "you": "你",
+        "voice": "語音",
+        "update": "工作進度",
+        "notHeard": "未聽到",
+        "handedOff": "已交給代理"
+      }
     },
     "permission": {
       "action": {

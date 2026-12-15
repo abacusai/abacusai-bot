@@ -14,6 +14,7 @@ import type {
   StreamChunk,
   UIMessage,
 } from "@abacus-ai/contract/contract";
+import type { VoiceSessionRecord } from "@abacus-ai/contract/voice-session";
 
 import { unavailable } from "../errors";
 
@@ -71,6 +72,10 @@ export interface AguiSource {
     messageId: string;
     emoji: string;
     selected: boolean;
+  }): Promise<void>;
+  voiceSession?(input: {
+    threadId: string;
+    record: VoiceSessionRecord;
   }): Promise<void>;
   send(input: AiSendInput): Promise<AiSendAck>;
   /**

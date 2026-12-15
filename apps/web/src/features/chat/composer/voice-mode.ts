@@ -412,6 +412,7 @@ class VoiceLoop {
   }
 
   async start(): Promise<void> {
+    this.#startedAt = Date.now();
     configureVoice(this.transport);
     this.#set("starting");
     const t0 = performance.now();
@@ -528,10 +529,47 @@ class VoiceLoop {
     };
   }
 
+  /** This press of the voice button: one session, one card in the chat. */
+  readonly #sessionId = crypto.randomUUID().replace(/-/g, "");
+  #startedAt = Date.now();
+  /** Its "Started" marker is in the chat (written at the first thing the user said). */
+  #inChat = false;
+
+  #markStarted(): void {
+    if (this.#inChat) return;
+    this.#inChat = true;
+    void this.session
+      .voiceSession({
+        sessionId: this.#sessionId,
+        phase: "started",
+        at: this.#startedAt,
+      })
+      .catch((error: unknown) =>
+        this.#log(`could not mark the start: ${String(error)}`)
+      );
+  }
+
   /** Voice mode ends with its sound; work it handed off goes on (only "stop" or the Stop button ends that). */
   stop(): void {
     if (!this.alive) return;
     this.alive = false;
+    if (this.#inChat) {
+      const entries = this.#layer.transcript();
+      void this.session
+        .voiceSession({
+          sessionId: this.#sessionId,
+          phase: "ended",
+          at: Date.now(),
+          startedAt: this.#startedAt,
+          summary: (
+            entries.find((entry) => entry.role === "user")?.text ?? ""
+          ).slice(0, 300),
+          entries,
+        })
+        .catch((error: unknown) =>
+          this.#log(`could not keep the transcript: ${String(error)}`)
+        );
+    }
     this.#downloads.abort();
     this.deps.progress(null);
     this.#mic?.stop();
@@ -995,6 +1033,7 @@ class VoiceLoop {
     }
     this.deps.error(null);
     this.#log(`heard: ${text}`);
+    this.#markStarted();
     void this.#talk(
       { role: "user", content: text },
       { speechEnd, called, transcribed }

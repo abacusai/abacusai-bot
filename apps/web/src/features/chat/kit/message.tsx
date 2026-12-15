@@ -6,6 +6,7 @@ import {
   visibleUserText,
   isHiddenUserText,
 } from "@abacus-ai/contract/transcript/user-text";
+import { isVoiceSessionMessage } from "@abacus-ai/contract/voice-session";
 /**
  * Message widgets (spec 02 §5.1, §5.3, §8.6): `BotMessage` (bubbles, bot
  * tint for the user, spoken parts and inline permissions) and
@@ -618,14 +619,19 @@ export const turnEndOf = (
   message: UIMessage,
   runActive: boolean
 ): { text: string; id: string } | null => {
-  if (message.role !== "assistant") return null;
+  if (message.role !== "assistant" || isVoiceSessionMessage(message))
+    return null;
   const index = messageIndexOf(messages, message.id);
   if (index < 0) return null;
   const folded = new Set(coalescedIds(message));
   let next = index + 1;
+  // A voice session's marker or card belongs to no turn: the turn before
+  // it keeps its row.
   while (
     next < messages.length &&
-    (folded.has(messages[next]!.id) || messages[next]!.role === "system")
+    (folded.has(messages[next]!.id) ||
+      messages[next]!.role === "system" ||
+      isVoiceSessionMessage(messages[next]!))
   )
     next++;
   const following = messages[next];

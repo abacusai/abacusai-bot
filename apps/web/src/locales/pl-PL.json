@@ -3495,7 +3495,26 @@
       "featureLimit": "Osiągnięto limit: {{feature}}",
       "summary": "Podsumowanie",
       "thinking": "Myślę",
-      "thoughts": "Przemyślenia"
+      "thoughts": "Przemyślenia",
+      "voice": {
+        "started": "Rozpoczęto czat głosowy · {{time}}",
+        "stopped": "Zakończono czat głosowy · {{time}}",
+        "title": "Transkrypcja głosowa",
+        "turns_one": "{{count}} wypowiedź",
+        "turns_other": "{{count}} wypowiedzi",
+        "turns_few": "{{count}} wypowiedzi",
+        "turns_many": "{{count}} wypowiedzi",
+        "summary": "„{{words}}”",
+        "open": "Otwórz",
+        "close": "Zamknij",
+        "rateGood": "Dobry czat głosowy",
+        "rateBad": "Słaby czat głosowy",
+        "you": "Ty",
+        "voice": "Głos",
+        "update": "Postęp pracy",
+        "notHeard": "nieusłyszane",
+        "handedOff": "Przekazano agentowi"
+      }
     },
     "permission": {
       "action": {

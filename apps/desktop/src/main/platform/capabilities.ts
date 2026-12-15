@@ -119,6 +119,7 @@ export const WEB_HOST_ALLOWED = [
   "ai.subscribe",
   "ai.send",
   "ai.react",
+  "ai.voiceSession",
   "ai.hydrate",
   "ai.joinRun",
   "ai.cancel",

@@ -3439,7 +3439,24 @@
       "featureLimit": "{{feature}} limit reached",
       "summary": "Summary",
       "thinking": "Thinking",
-      "thoughts": "Thoughts"
+      "thoughts": "Thoughts",
+      "voice": {
+        "started": "音声チャット開始 · {{time}}",
+        "stopped": "音声チャット終了 · {{time}}",
+        "title": "音声の文字起こし",
+        "turns_one": "{{count}} 回",
+        "turns_other": "{{count}} 回",
+        "summary": "「{{words}}」",
+        "open": "開く",
+        "close": "閉じる",
+        "rateGood": "良い音声チャット",
+        "rateBad": "良くない音声チャット",
+        "you": "あなた",
+        "voice": "音声",
+        "update": "作業の進捗",
+        "notHeard": "聞こえていない部分",
+        "handedOff": "エージェントに依頼"
+      }
     },
     "permission": {
       "action": {
