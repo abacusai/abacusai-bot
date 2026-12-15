@@ -66,6 +66,12 @@ const PAGES: Record<string, string> = {
   signIn: page(
     `<form id="f"><input name="u" placeholder="User"><input type="password" name="p"><button>Log in</button></form><p id="hi"></p><script>const items=[];document.getElementById("f").onsubmit=(e)=>{e.preventDefault();items.push(e.target.u.value);document.getElementById("hi").textContent=items.join(", ")}</script>`
   ),
+  thanksCounted: page(
+    `<form id="f"><input name="n" placeholder="Name"><button>Send</button></form><p id="ok"></p><script>document.getElementById("f").onsubmit=(e)=>{e.preventDefault();localStorage.setItem("sent",String(Number(localStorage.getItem("sent")||0)+1));document.getElementById("ok").textContent="Thanks, "+e.target.n.value+"!"}</script>`
+  ),
+  syntaxShown: page(
+    `<h1>Mail merge</h1><p>Write your letter with fields like this:</p><pre>Dear {{name}},</pre>`
+  ),
   forgetsSpanish: page(
     `<input id="t" placeholder="Tarea"><button id="a">Agregar</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
   ),
@@ -204,6 +210,11 @@ describe.skipIf(!availability.usable)(
       expect(kinds("generator")).toEqual([]);
       expect(kinds("thanks")).toEqual([]);
       expect(kinds("signIn")).toEqual([]);
+      expect(kinds("thanksCounted")).toEqual([]);
+    });
+
+    it("says nothing of template syntax shown as an example", () => {
+      expect(kinds("syntaxShown")).toEqual([]);
     });
 
     it("says a list loses its entries on reload when it does, and not when it keeps them", () => {

@@ -734,7 +734,8 @@ export async function readPage(
   ];
   const placeholders: string[] = [];
   for (const [el] of owners) {
-    if (!shown(el)) continue;
+    // A page that shows template syntax as an example is not a template.
+    if (!shown(el) || el.closest("code, pre") != null) continue;
     const words = ((el as HTMLElement).innerText ?? "").trim();
     for (const [phrase, pattern] of LEFTOVER) {
       if (placeholders.some((p) => p.startsWith(`"${phrase}"`))) continue;
@@ -790,101 +791,131 @@ export async function addEntries(
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   };
+  // Stored: a value written as they were added holds one of them (a theme,
+  // a counter or a cleared draft is not keeping entries).
   let stored = false;
-  try {
-    const setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key: string, value: string) {
+  const holds = (value: unknown) => {
+    let text = "";
+    try {
+      text = (typeof value === "string" ? value : JSON.stringify(value)) ?? "";
+    } catch {
+      return;
+    }
+    if (tokens.some((t) => text.toLowerCase().includes(t.toLowerCase())))
       stored = true;
+  };
+  const setItem = Storage.prototype.setItem;
+  const idb =
+    typeof IDBObjectStore !== "undefined"
+      ? { put: IDBObjectStore.prototype.put, add: IDBObjectStore.prototype.add }
+      : null;
+  try {
+    Storage.prototype.setItem = function (key: string, value: string) {
+      holds(value);
       return setItem.call(this, key, value);
     };
-    if (typeof IDBObjectStore !== "undefined")
-      for (const method of ["put", "add"] as const) {
-        const real = IDBObjectStore.prototype[method];
+    if (idb != null)
+      for (const method of ["put", "add"] as const)
         IDBObjectStore.prototype[method] = function (
           ...args: Parameters<IDBObjectStore["put"]>
         ) {
-          stored = true;
-          return real.apply(this, args);
+          holds(args[0]);
+          return idb[method].apply(this, args);
         };
-      }
   } catch {
     // Storage that cannot be watched: only a growing list tells.
   }
-  const fields = Array.from(
-    document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-      'input:not([type]), input[type="text"], textarea'
-    )
-  ).filter(usable);
-  for (const field of fields) {
-    const form = field instanceof HTMLInputElement ? field.form : null;
-    let scope: Element | null = form ?? field.parentElement;
-    let control: HTMLElement | undefined;
-    for (let up = 0; scope != null && up < 4; up++) {
-      const controls = Array.from(
-        scope.querySelectorAll<HTMLElement>(CONTROL)
-      ).filter(usable);
-      control =
-        form != null
-          ? (controls.find(
-              (c) => !/^(button|reset)$/i.test(c.getAttribute("type") ?? "")
-            ) ?? controls[0])
-          : controls.find(
-              (c) =>
-                (field.compareDocumentPosition(c) &
-                  Node.DOCUMENT_POSITION_FOLLOWING) !==
-                0
-            );
-      if (control != null || form != null) break;
-      scope = scope.parentElement;
+  try {
+    return await tryFields();
+  } finally {
+    // Whatever runs next on this page sees storage as the page left it.
+    Storage.prototype.setItem = setItem;
+    if (idb != null) {
+      IDBObjectStore.prototype.put = idb.put;
+      IDBObjectStore.prototype.add = idb.add;
     }
-    if (control == null || scope == null) continue;
-    if (scope.querySelector('input[type="password"]') != null) return null;
-    for (const token of tokens) {
-      // The form's other fields as a person would fill them.
-      for (const other of Array.from(
-        scope.querySelectorAll<HTMLInputElement>("input, textarea")
-      )) {
-        if (other === field || !usable(other) || other.value !== "") continue;
-        const type = (other.getAttribute("type") ?? "text").toLowerCase();
-        const value =
-          type === "number" || type === "range"
-            ? "7"
-            : type === "date"
-              ? "2026-01-15"
-              : type === "time"
-                ? "09:30"
-                : type === "email"
-                  ? "check@example.com"
-                  : type === "tel"
-                    ? "5550100"
-                    : type === "url"
-                      ? "https://example.com"
-                      : type === "text" || other.tagName === "TEXTAREA"
-                        ? "Check"
-                        : null;
-        if (value != null) set(other, value);
-      }
-      set(field, token);
-      control.click();
-      await new Promise((r) => setTimeout(r, 400));
-    }
-    const text = document.body.innerText.toLowerCase();
-    const label = (
-      (control as HTMLInputElement).value ||
-      control.textContent ||
-      control.getAttribute("aria-label") ||
-      "+"
-    )
-      .trim()
-      .replace(/\s+/g, " ")
-      .slice(0, 30);
-    return {
-      label,
-      stored,
-      shown: tokens.every((t) => text.includes(t.toLowerCase())),
-    };
   }
-  return null;
+  async function tryFields(): Promise<{
+    label: string;
+    stored: boolean;
+    shown: boolean;
+  } | null> {
+    const fields = Array.from(
+      document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+        'input:not([type]), input[type="text"], textarea'
+      )
+    ).filter(usable);
+    for (const field of fields) {
+      const form = field instanceof HTMLInputElement ? field.form : null;
+      let scope: Element | null = form ?? field.parentElement;
+      let control: HTMLElement | undefined;
+      for (let up = 0; scope != null && up < 4; up++) {
+        const controls = Array.from(
+          scope.querySelectorAll<HTMLElement>(CONTROL)
+        ).filter(usable);
+        control =
+          form != null
+            ? (controls.find(
+                (c) => !/^(button|reset)$/i.test(c.getAttribute("type") ?? "")
+              ) ?? controls[0])
+            : controls.find(
+                (c) =>
+                  (field.compareDocumentPosition(c) &
+                    Node.DOCUMENT_POSITION_FOLLOWING) !==
+                  0
+              );
+        if (control != null || form != null) break;
+        scope = scope.parentElement;
+      }
+      if (control == null || scope == null) continue;
+      if (scope.querySelector('input[type="password"]') != null) return null;
+      for (const token of tokens) {
+        // The form's other fields as a person would fill them.
+        for (const other of Array.from(
+          scope.querySelectorAll<HTMLInputElement>("input, textarea")
+        )) {
+          if (other === field || !usable(other) || other.value !== "") continue;
+          const type = (other.getAttribute("type") ?? "text").toLowerCase();
+          const value =
+            type === "number" || type === "range"
+              ? "7"
+              : type === "date"
+                ? "2026-01-15"
+                : type === "time"
+                  ? "09:30"
+                  : type === "email"
+                    ? "check@example.com"
+                    : type === "tel"
+                      ? "5550100"
+                      : type === "url"
+                        ? "https://example.com"
+                        : type === "text" || other.tagName === "TEXTAREA"
+                          ? "Check"
+                          : null;
+          if (value != null) set(other, value);
+        }
+        set(field, token);
+        control.click();
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      const text = document.body.innerText.toLowerCase();
+      const label = (
+        (control as HTMLInputElement).value ||
+        control.textContent ||
+        control.getAttribute("aria-label") ||
+        "+"
+      )
+        .trim()
+        .replace(/\s+/g, " ")
+        .slice(0, 30);
+      return {
+        label,
+        stored,
+        shown: tokens.every((t) => text.includes(t.toLowerCase())),
+      };
+    }
+    return null;
+  }
 }
 
 export interface PageProblem {
