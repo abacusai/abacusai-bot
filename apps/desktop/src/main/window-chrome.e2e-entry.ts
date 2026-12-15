@@ -1,7 +1,8 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { app, BaseWindow, WebContentsView } from "electron";
+import { app, BaseWindow, screen, WebContentsView } from "electron";
 
 import { RendererHost } from "./renderer-host";
 import { windowChromeOptions } from "./window-chrome-options";
@@ -11,6 +12,84 @@ import {
   useLinuxNativeFrame,
 } from "./window-chrome-settings";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Windows: what the OS itself says is under a point of the window, and
+// whether a real mouse drag there moves it. Run in PowerShell, asynchronously:
+// WM_NCHITTEST is a cross-process SendMessage to this process's UI thread,
+// which must keep pumping while it waits.
+const WIN32 = `
+Add-Type @"
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class W {
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int X; public int Y; }
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  public static string Cls(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+  public static long Hit(IntPtr h, int x, int y) { return SendMessage(h, 0x84, IntPtr.Zero, (IntPtr)((y << 16) | (x & 0xFFFF))).ToInt64(); }
+}
+"@
+`;
+const powershell = (script: string) =>
+  new Promise<string>((resolve, reject) =>
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", WIN32 + script],
+      { timeout: 30_000 },
+      (error, stdout, stderr) =>
+        error
+          ? reject(new Error(`${error.message}\n${stderr}`))
+          : resolve(stdout.trim())
+    )
+  );
+const hwndOf = (window: BaseWindow) => {
+  const buffer = window.getNativeWindowHandle();
+  return buffer.length === 8
+    ? buffer.readBigUInt64LE().toString()
+    : String(buffer.readUInt32LE());
+};
+const toScreen = (window: BaseWindow, x: number, y: number) => {
+  const content = window.getContentBounds();
+  return screen.dipToScreenPoint({ x: content.x + x, y: content.y + y });
+};
+/** WM_NCHITTEST on the top level and on the HWND under the point (2 = HTCAPTION). */
+const winHitTest = async (window: BaseWindow, x: number, y: number) => {
+  const point = toScreen(window, x, y);
+  const out = await powershell(`
+$h = [IntPtr]${hwndOf(window)}
+$p = New-Object W+P; $p.X = ${point.x}; $p.Y = ${point.y}
+$c = [W]::WindowFromPoint($p)
+"{0}|{1}|{2}|{3}" -f [W]::Hit($h, ${point.x}, ${point.y}), [W]::Cls($c), [W]::Hit($c, ${point.x}, ${point.y}), ($c -eq $h)`);
+  const [top, childClass, child, same] = out.split("|");
+  return {
+    top: Number(top),
+    childClass,
+    child: Number(child),
+    same: same === "True",
+  };
+};
+/** A real left-button drag through the OS input queue; how far the window moved. */
+const winDrag = async (window: BaseWindow, x: number, y: number) => {
+  const before = window.getBounds();
+  const start = toScreen(window, x, y);
+  await powershell(`
+[W]::SetForegroundWindow([IntPtr]${hwndOf(window)}) | Out-Null
+Start-Sleep -Milliseconds 200
+[W]::SetCursorPos(${start.x}, ${start.y}) | Out-Null
+Start-Sleep -Milliseconds 100
+[W]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
+for ($i = 1; $i -le 12; $i++) { Start-Sleep -Milliseconds 30; [W]::SetCursorPos(${start.x} + $i * 10, ${start.y} + $i * 5) | Out-Null }
+Start-Sleep -Milliseconds 100
+[W]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)`);
+  await sleep(300);
+  const after = window.getBounds();
+  window.setBounds(before);
+  await sleep(200);
+  return { dx: after.x - before.x, dy: after.y - before.y };
+};
 app.setPath("userData", process.env.CHROME_E2E_HOME!);
 app.whenReady().then(async () => {
   const window = new BaseWindow({
@@ -43,6 +122,19 @@ app.whenReady().then(async () => {
     await host.webContents.loadURL(page);
     await sleep(250);
     const initial = await geometry();
+    const winDrags: Record<string, unknown> = {};
+    const probeDrag = async (stage: string) => {
+      if (process.platform !== "win32") return;
+      try {
+        winDrags[stage] = {
+          hit: await winHitTest(window, 200, 20),
+          drag: await winDrag(window, 200, 20),
+        };
+      } catch (error) {
+        winDrags[stage] = { error: String(error) };
+      }
+    };
+    await probeDrag("initial");
     window.setSize(1040, 660);
     await sleep(250);
     const resized = await geometry();
@@ -69,6 +161,7 @@ app.whenReady().then(async () => {
       await sleep(50);
       afterSwap = await geometry();
     }
+    await probeDrag("afterSwap");
     const click = async (x: number, y: number) => {
       host.webContents.sendInputEvent({
         type: "mouseDown",
@@ -139,6 +232,7 @@ app.whenReady().then(async () => {
       );
       await browser.webContents.executeJavaScript("window.clicked=false");
     }
+    await probeDrag("withBrowserView");
     browser.webContents.close();
     let native: unknown = null;
     if (process.platform === "linux") {
@@ -185,6 +279,7 @@ app.whenReady().then(async () => {
         popupClicks,
         browserClicks,
         native,
+        winDrags,
         hasGeometry: hasOverlayGeometry(initial),
       })
     );
