@@ -327,6 +327,20 @@ describe("voice mode's loop", () => {
     hook.unmount();
   });
 
+  it("the words heard stay in the bar, as sent, until the reply speaks", async () => {
+    const open = mocked.deferred<VoiceTalk[]>();
+    talker.replies.push(open.promise);
+    const hook = await mount();
+    await speak("What's the capital of Australia?");
+    await settle();
+    expect(hook.result.current.state).toBe("thinking");
+    expect(hook.result.current.words).toBe("What's the capital of Australia?");
+    open.resolve([{ type: "text", text: "Canberra. " }]);
+    await settle();
+    expect(hook.result.current.words).toBeNull();
+    hook.unmount();
+  });
+
   it("a hand-off starts the work, the talker hears the result, and the task's end is always told", async () => {
     started("m1", "r1");
     talker.replies.push(

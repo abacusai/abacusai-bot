@@ -163,8 +163,12 @@ export const MIC_SETTLE_FRAMES = 32;
 const MIN_CUT_SPEECH_MS = 400;
 const STOP_WORD_MS = 200;
 
-/** How often the words of a turn being spoken are written down for the bar (frames: about 0.6 s). */
-const LIVE_WORDS_FRAMES = 20;
+/**
+ * How often the words of a turn being spoken are written down for the bar
+ * (frames: about 0.3 s); one at a time, so a slow computer shows them less
+ * often, never late.
+ */
+const LIVE_WORDS_FRAMES = 10;
 
 /**
  * A turn that only says to stop ("Stop.", "Wait a second", "OK, stop
@@ -301,7 +305,7 @@ class VoiceLoop {
       progress: (percent: number | null) => void;
       /** The microphone's loudness while nothing of voice mode's own sounds, 0–1. */
       level: (level: number) => void;
-      /** What the user is saying, written down as they speak; null when they are not. */
+      /** What the user is saying, written down as they speak, then what was sent until the reply speaks; null otherwise. */
       words: (words: string | null) => void;
     }
   ) {
@@ -967,6 +971,8 @@ class VoiceLoop {
     // In flight from here: speech or Stop takes the floor.
     this.#turn = turn;
     this.#set("thinking");
+    // The words heard settle into what was sent, shown until the reply speaks.
+    if (entry.role === "user") this.deps.words(entry.content);
     const splitter = new SentenceSplitter();
     let first = true;
     const say = (sentences: string[]) => {

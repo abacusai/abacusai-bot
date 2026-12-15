@@ -814,7 +814,8 @@ const VoiceModeBar = () => {
             voiceMode.state === "hearing" && "text-foreground"
           )}
         >
-          {voiceMode.state === "hearing" && voiceMode.words != null
+          {(voiceMode.state === "hearing" || voiceMode.state === "thinking") &&
+          voiceMode.words != null
             ? voiceMode.words
             : voiceMode.state === "starting" && voiceMode.progress != null
               ? t("chat.composer.voiceMode.downloading", {
