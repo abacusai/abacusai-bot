@@ -1777,9 +1777,6 @@ export const ThreadComposer = () => {
             </>
           )}
         </motion.div>
-        <DictationDownload />
-        <DictationError />
-        <VoiceModeBar />
         {view.slots.composerContext != null ? (
           // The context bar (repo · branch · worktree) hangs under the box
           // as its own 48 px strip: inset 12 px, bottom corners 14 px, tucked
@@ -1793,6 +1790,10 @@ export const ThreadComposer = () => {
             {view.slots.composerContext}
           </fieldset>
         ) : null}
+        {/* Under the context strip, which tucks under the box and would cover them. */}
+        <DictationDownload />
+        <DictationError />
+        <VoiceModeBar />
       </div>
     </ComposerContext>
   );
