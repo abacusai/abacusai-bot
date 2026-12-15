@@ -25,12 +25,17 @@ export interface PageLook {
 /** In the page: what this width shows wrongly. Self-contained (Function.prototype.toString). */
 export function lookAtPage(): PageLook {
   const width = document.documentElement.clientWidth || innerWidth;
+  // Named by its own words too (their start, when long): a class two
+  // elements share ("p.keys") says which one only with them.
   const name = (el: Element): string => {
     const text = (el.textContent ?? "").trim().replace(/\s+/g, " ");
     const tag =
       el.tagName.toLowerCase() +
       (el.classList.length > 0 ? `.${[...el.classList].join(".")}` : "");
-    return text.length > 0 && text.length <= 30 ? `${tag} "${text}"` : tag;
+    if (text.length === 0) return tag;
+    const words =
+      text.length <= 40 ? text : `${text.slice(0, 40).replace(/\s+\S*$/, "")}…`;
+    return `${tag} "${words}"`;
   };
   const visible = (el: Element): boolean => {
     const r = el.getBoundingClientRect();

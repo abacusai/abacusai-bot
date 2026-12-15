@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { pressControls, withoutListeners } from "./page-look";
+import { lookAtPage, pressControls, withoutListeners } from "./page-look";
 
 const box = Element.prototype.getBoundingClientRect;
 
@@ -105,5 +105,35 @@ describe("withoutListeners", () => {
         { id: 1, label: "Export" },
       ])
     ).toEqual(["Export"]);
+  });
+});
+
+describe("lookAtPage", () => {
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = box;
+    document.body.innerHTML = "";
+  });
+
+  it("names a cut-off element by its own words, so two of one class are told apart", () => {
+    Element.prototype.getBoundingClientRect = () =>
+      ({
+        width: 300,
+        height: 20,
+        top: 0,
+        left: 0,
+        right: 300,
+        bottom: 20,
+      }) as DOMRect;
+    document.body.innerHTML = `
+      <p class="keys" style="opacity: 1">A D move</p>
+      <p class="keys" id="cut" style="overflow-x: hidden; opacity: 1">J light, J light, L kick for a starter string</p>`;
+    // jsdom lays out no text: nothing is cut by a box above it.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    const cut = document.getElementById("cut")!;
+    Object.defineProperty(cut, "scrollWidth", { value: 420 });
+    Object.defineProperty(cut, "clientWidth", { value: 300 });
+    expect(lookAtPage().clipped).toEqual([
+      'p.keys "J light, J light, L kick for a starter…"',
+    ]);
   });
 });
