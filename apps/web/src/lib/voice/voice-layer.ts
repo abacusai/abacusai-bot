@@ -157,12 +157,21 @@ export class VoiceLayer {
             spoke ||= event.text.trim() !== "";
             yield event.text;
           } else if (event.type === "action") {
-            if (!final)
-              said.actions.push({
-                id: event.id,
-                name: event.name,
-                args: event.args,
-              });
+            if (final) continue;
+            said.actions.push({
+              id: event.id,
+              name: event.name,
+              args: event.args,
+            });
+            // Nothing said yet (or only a stock line, held): the action's
+            // own line is said now, as it arrives, not when the call ends.
+            if (!spoke) {
+              spoke = true;
+              held = null;
+              const line = ACTION_LINES[event.name] ?? "Okay.";
+              said.content = `${line} `;
+              yield said.content;
+            }
           } else if (event.type === "failed") failed = event.error;
           else
             this.log(
@@ -190,12 +199,6 @@ export class VoiceLayer {
           throw new Error(`the voice could not answer: ${failed}`);
         }
         if (said.actions.length === 0) return;
-        if (!spoke) {
-          spoke = true;
-          const line = ACTION_LINES[said.actions[0]!.name] ?? "Okay.";
-          said.content = line;
-          yield `${line} `;
-        }
         for (const action of said.actions) {
           // Cut in during the actions: those already done are recorded;
           // the rest are dropped from what it did.
@@ -262,7 +265,7 @@ export class VoiceLayer {
         if (text.trim() === "" && actions.length === 0) continue;
         entries.push({
           role: "assistant",
-          text: clip(text),
+          text: clip(text.trim()),
           ...(cut ? { heard: clip(heard) } : {}),
           ...(actions.length > 0 ? { actions: actions.slice(0, 8) } : {}),
         });
