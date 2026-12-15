@@ -45,6 +45,20 @@ export interface GameDriver {
 }
 
 /** The keys a person tries first on a game. */
+/** How a person names each key pressed. */
+const KEY_NAMES: Record<string, string> = {
+  Enter: "Enter",
+  Space: "Space",
+  ArrowLeft: "the left arrow",
+  ArrowUp: "the up arrow",
+  ArrowRight: "the right arrow",
+  ArrowDown: "the down arrow",
+  KeyW: "W",
+  KeyA: "A",
+  KeyS: "S",
+  KeyD: "D",
+};
+
 export const GAME_KEYS = [
   "Enter",
   "Space",
@@ -60,14 +74,12 @@ export const GAME_KEYS = [
 const KEY_HOLD_MS = 110;
 /**
  * requestAnimationFrame calls in a LOOP_WATCH_MS watch that make a running
- * loop. A loop calls it once a frame: about 60 times a second in a shown
- * window, but a hidden Electron window measured here gives a page only 2
- * frames a second (bot-work/audit/page-games-d-fix/fps-probe). An animation
- * that has ended calls it 0 times.
+ * loop. The check window draws offscreen at 60 frames a second, so a loop
+ * calls it about 30 times in the watch; an animation that has ended, 0.
  */
-export const LOOP_CALLS = 2;
-/** How long a loop is watched to be seen running, at the hidden window's rate. */
-const LOOP_WATCH_MS = 1000;
+export const LOOP_CALLS = 3;
+/** How long a loop is watched to be seen running. */
+const LOOP_WATCH_MS = 500;
 /** The game is judged running or stopped this long after load. */
 export const RUNNING_AFTER_MS = 3_000;
 const MAX_DOUBLE_CLICKS = 12;
@@ -387,8 +399,16 @@ export interface GamePlay {
   /** Its animation loop ran, stopped on its own before RUNNING_AFTER_MS, and playing neither started it again nor changed anything. */
   loopStopped: boolean;
   playErrors: string[];
+  /** What was being pressed when they first failed ("Space", "a click on it"). */
+  errorPresses: string[];
   doubleDialogs: string[];
 }
+
+/** "A, B and C". */
+const listOf = (items: string[]): string =>
+  items.length <= 1
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 
 /** Not played (not a game, or cut short): says nothing about a game. */
 const NO_PLAY: GamePlay = {
@@ -401,6 +421,7 @@ const NO_PLAY: GamePlay = {
   pointer: false,
   loopStopped: false,
   playErrors: [],
+  errorPresses: [],
   doubleDialogs: [],
 };
 
@@ -428,7 +449,7 @@ export const gameProblems = (play: GamePlay): PageProblem[] => {
     if (play.playErrors.length > 0)
       out.push({
         kind: "game-error",
-        text: `Playing the game (keys and a click on it) makes its script fail: ${play.playErrors.join(" | ")}`,
+        text: `Pressing ${listOf(play.errorPresses.length > 0 ? play.errorPresses : ["its keys"])} made the page's script fail: ${play.playErrors.join(" | ")}`,
       });
   }
   if (play.doubleDialogs.length > 0)
@@ -465,6 +486,7 @@ export const playGame = async (
     pointer: false,
     loopStopped: false,
     playErrors: [],
+    errorPresses: [],
     doubleDialogs: [],
   };
   const look0 = await driver.eval<{ canvas: Rect | null }>(
@@ -502,13 +524,15 @@ export const playGame = async (
       callsAt >=
       LOOP_CALLS ||
     (first != null && second != null && changed(first, second));
-  // A game has somewhere to play (a canvas, or a loop still running) and a
-  // player: keys a game takes, or any key or pointer on a canvas that keeps
-  // moving (an engine reading keys through its own map). A page's shortcuts,
-  // an animation that ends, or its words are not a game.
+  // A game is played on a canvas, with a player: keys a game takes, or any
+  // key or pointer on a canvas that keeps moving (an engine reading keys
+  // through its own map). A page made of elements is not played: a video's
+  // Space, a carousel's arrows and a progress bar look the same as a game
+  // made of elements would. A page's shortcuts, an animation that ends, or
+  // its words are not a game.
   play.game =
-    ((look0.canvas != null || looping) && heard0.keys) ||
-    (look0.canvas != null && looping && (heard0.pointer || heard0.anyKeys));
+    look0.canvas != null &&
+    (heard0.keys || (looping && (heard0.pointer || heard0.anyKeys)));
   await opts.between?.();
   if (!play.game || signal?.aborted) return play;
   if (opts.mayPlay?.(looping) === false) return { ...play, game: false };
@@ -588,14 +612,31 @@ export const playGame = async (
     const idle = new Set(driver.errors().slice(errorsIdle));
     // Played: a click on the game (focus, "click to start"), then each key.
     const errorsBefore = driver.errors().length;
-    if (probe.canvas != null)
+    // What each new failure followed, in the words of what was pressed.
+    const failedOn = (what: string, from: number) => {
+      if (
+        driver
+          .errors()
+          .slice(from)
+          .some((e) => !idle.has(e)) &&
+        !play.errorPresses.includes(what)
+      )
+        play.errorPresses.push(what);
+    };
+    let mark = driver.errors().length;
+    if (probe.canvas != null) {
       await driver.click(
         probe.canvas.x + probe.canvas.width / 2,
         probe.canvas.y + probe.canvas.height / 2
       );
+      await sleep(50);
+      failedOn("a click on it", mark);
+    }
     for (const code of GAME_KEYS) {
       if (signal?.aborted) break;
+      mark = driver.errors().length;
       await driver.key(code, KEY_HOLD_MS);
+      failedOn(KEY_NAMES[code] ?? code, mark);
       if (!play.animating && !play.answered && differ(b, await look()))
         play.answered = true;
     }
@@ -731,7 +772,9 @@ export const checkGameIn = async (
   signal?: AbortSignal,
   /** When the page check's own budget runs out: play stops by then, with
    * nothing said about the game, so the rest of the check still counts. */
-  deadline = Infinity
+  deadline = Infinity,
+  /** Script failures the page check has already reported: not said again. */
+  reported: readonly string[] = []
 ): Promise<PageProblem[]> => {
   if (deadline - Date.now() < DIALOGS_MIN_MS || signal?.aborted) return [];
   const stop = new AbortController();
@@ -793,8 +836,13 @@ export const checkGameIn = async (
       outcome = "a game, cut short at the deadline";
     console.info(`[page-game] ${Date.now() - started}ms: ${outcome}`);
     // Cut short, half a play proves nothing either way.
+    const played = play == null || stop.signal.aborted ? NO_PLAY : play;
+    // One finding per failure: what the page check said already is not repeated.
+    const fresh = played.playErrors.filter((e) => !reported.includes(e));
     return gameProblems({
-      ...(play == null || stop.signal.aborted ? NO_PLAY : play),
+      ...played,
+      playErrors: fresh,
+      errorPresses: fresh.length > 0 ? played.errorPresses : [],
       doubleDialogs: dialogs,
     });
   } catch {
