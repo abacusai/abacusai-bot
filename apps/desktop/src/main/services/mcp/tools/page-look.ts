@@ -422,6 +422,377 @@ export function pressControls(max: number): Promise<{
   })();
 }
 
+export interface PageReading {
+  /** The page's own pictures that do not show. */
+  pictures: string[];
+  /** Text under 3:1 against what is behind it, worst first, with its ratio. */
+  contrast: string[];
+  /** Reading text under 12 px (only asked at a phone's width). */
+  tiny: string[];
+  /** Template text left in: lorem ipsum, "Your Company", "TODO:". */
+  placeholders: string[];
+}
+
+/**
+ * In the page, once: pictures, how readable its text is, leftover template
+ * text. `failed`: addresses of its own pictures the network layer saw fail.
+ * Self-contained (Function.prototype.toString).
+ */
+export function readPage(failed: string[], phone: boolean): PageReading {
+  const name = (el: Element): string => {
+    const seen = (el as HTMLElement).innerText ?? el.textContent ?? "";
+    const text = seen.trim().replace(/\s+/g, " ");
+    const tag =
+      el.tagName.toLowerCase() +
+      (el.classList.length > 0 ? `.${[...el.classList].join(".")}` : "");
+    if (text.length === 0) return tag;
+    const chars = Array.from(text);
+    const words =
+      chars.length <= 40
+        ? text
+        : `${chars
+            .slice(0, 40)
+            .join("")
+            .replace(/\s+\S*$/, "")}…`;
+    return `${tag} "${words}"`;
+  };
+  const shown = (el: Element): boolean => {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 2 || r.height <= 2) return false;
+    if (typeof el.checkVisibility === "function")
+      return el.checkVisibility({
+        opacityProperty: true,
+        visibilityProperty: true,
+        contentVisibilityAuto: true,
+      });
+    const cs = getComputedStyle(el);
+    return cs.visibility !== "hidden" && cs.display !== "none";
+  };
+
+  // Pictures of its own (a file beside it, or this server's): one the
+  // network refused or that is not a picture at all draws nothing.
+  const own = (u: string): boolean => {
+    try {
+      const at = new URL(u, location.href);
+      return (
+        /^(file|data|blob):$/.test(at.protocol) || at.origin === location.origin
+      );
+    } catch {
+      return false;
+    }
+  };
+  const fileOf = (src: string): string =>
+    src.startsWith("data:")
+      ? ""
+      : decodeURIComponent(src.split(/[?#]/)[0]!.split("/").pop() ?? "");
+  const pictures: string[] = [];
+  for (const img of Array.from(document.images)) {
+    const src = img.currentSrc || img.src;
+    if (!src || !own(src)) continue;
+    if (typeof img.checkVisibility === "function" && !img.checkVisibility())
+      continue;
+    if (failed.includes(src) || (img.complete && img.naturalWidth === 0)) {
+      const alt = (img.getAttribute("alt") ?? "").trim().slice(0, 40);
+      const file = fileOf(src).slice(0, 60);
+      pictures.push(`img${alt ? ` "${alt}"` : ""}${file ? ` (${file})` : ""}`);
+    }
+  }
+  if (failed.length > 0)
+    for (const el of Array.from(document.querySelectorAll("body *")).slice(
+      0,
+      3000
+    )) {
+      const bg = getComputedStyle(el).backgroundImage;
+      const gone = bg.includes("url(") && failed.find((f) => bg.includes(f));
+      if (gone) pictures.push(`${name(el)} (its background ${fileOf(gone)})`);
+    }
+
+  // Colours: computed ones are rgb()/rgba(); any other form through a canvas.
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const rgba = (c: string): number[] | null => {
+    const m = /^rgba?\(([^)]*)\)$/.exec(c.trim());
+    if (m != null) {
+      const parts = m[1]!.split(/[\s,/]+/).filter(Boolean);
+      const a = parts[3];
+      return [
+        Number(parts[0]),
+        Number(parts[1]),
+        Number(parts[2]),
+        a == null
+          ? 1
+          : a.endsWith("%")
+            ? Number(a.slice(0, -1)) / 100
+            : Number(a),
+      ];
+    }
+    if (ctx == null) return null;
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = "rgba(0, 0, 0, 0)";
+    ctx.fillStyle = c;
+    ctx.fillRect(0, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    return [d[0]!, d[1]!, d[2]!, d[3]! / 255];
+  };
+  const lum = (c: number[]): number => {
+    const f = (v: number) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
+  };
+  const over = (top: number[], below: number[]): number[] => {
+    const a = top[3]!;
+    return [0, 1, 2].map((i) => top[i]! * a + below[i]! * (1 - a)).concat(1);
+  };
+  // What is drawn behind a point of `el`'s text, from it down: unknown (null)
+  // over a picture, a gradient, a video or a blur.
+  const MEDIA = /^(img|video|canvas|svg|picture|iframe|object|embed)$/i;
+  const behind = (el: Element, x: number, y: number): number[] | null => {
+    const stack = document.elementsFromPoint(x, y);
+    const at = stack.indexOf(el);
+    if (at < 0) return null;
+    const layers: number[][] = [];
+    for (const below of stack.slice(at)) {
+      if (below !== el && MEDIA.test(below.tagName)) return null;
+      const cs = getComputedStyle(below);
+      if (cs.backgroundImage !== "none") return null;
+      const blur = cs.getPropertyValue("backdrop-filter");
+      if (blur !== "" && blur !== "none") return null;
+      const c = rgba(cs.backgroundColor);
+      if (c == null) return null;
+      if (c[3]! > 0) {
+        layers.push(c);
+        if (c[3]! >= 1) break;
+      }
+    }
+    // The canvas under everything: the root's background, or the body's
+    // when the root has none (CSS draws it over the whole canvas, also past
+    // a body shorter than the page, where no point hits the body).
+    if ((layers.at(-1)?.[3] ?? 0) < 1) {
+      const root = getComputedStyle(document.documentElement);
+      const canvasStyle =
+        root.backgroundImage === "none" &&
+        (rgba(root.backgroundColor)?.[3] ?? 0) === 0
+          ? getComputedStyle(document.body)
+          : root;
+      if (canvasStyle.backgroundImage !== "none") return null;
+      const c = rgba(canvasStyle.backgroundColor);
+      if (c != null && c[3]! > 0) layers.push(c);
+    }
+    let base = [255, 255, 255, 1];
+    for (const layer of layers.reverse()) base = over(layer, base);
+    return base;
+  };
+  const owners = new Map<Element, Text>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (
+    let node = walker.nextNode();
+    node != null && owners.size < 800;
+    node = walker.nextNode()
+  ) {
+    if ((node.textContent ?? "").trim().length < 2) continue;
+    const el = node.parentElement;
+    if (el == null || owners.has(el)) continue;
+    if (
+      el.closest(
+        "script, style, noscript, template, svg, option, :disabled, [aria-disabled='true'], [aria-hidden='true']"
+      ) != null
+    )
+      continue;
+    owners.set(el, node as Text);
+  }
+  const low: Array<{ el: Element; ratio: number }> = [];
+  const tiny: Element[] = [];
+  const startY = scrollY;
+  for (const [el, node] of owners) {
+    if (!shown(el)) continue;
+    const cs = getComputedStyle(el);
+    const size = parseFloat(cs.fontSize);
+    // Reading text: a run of words, not a small caps label (a table head, an
+    // eyebrow, a badge), which is small on purpose.
+    const own = (node.textContent ?? "").trim();
+    if (
+      phone &&
+      size < 12 &&
+      own.split(/\s+/).length >= 4 &&
+      cs.textTransform !== "uppercase" &&
+      own !== own.toUpperCase()
+    )
+      tiny.push(el);
+    if (cs.backgroundClip === "text") continue;
+    const color = rgba(cs.color);
+    const fill = rgba(cs.getPropertyValue("-webkit-text-fill-color"));
+    if (color == null || (fill != null && fill[3] === 0)) continue;
+    let opacity = 1;
+    for (let p: Element | null = el; p != null; p = p.parentElement)
+      opacity *= Number(getComputedStyle(p).opacity);
+    // Faint on purpose (a watermark numeral): decoration, not words to read.
+    if (color[3]! * opacity < 0.35) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    let rect = range.getClientRects()[0];
+    if (rect == null) continue;
+    if (rect.top < 0 || rect.bottom > innerHeight) {
+      scrollTo(scrollX, scrollY + rect.top - innerHeight / 3);
+      rect = range.getClientRects()[0];
+      if (rect == null || rect.top < 0 || rect.bottom > innerHeight) continue;
+    }
+    const x = rect.left + Math.min(rect.width / 2, 8);
+    const y = rect.top + rect.height / 2;
+    if (x < 0 || x > innerWidth) continue;
+    const back = behind(el, x, y);
+    if (back == null) continue;
+    const text = over(
+      [color[0]!, color[1]!, color[2]!, color[3]! * opacity],
+      back
+    );
+    const [a, b] = [lum(text), lum(back)];
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    // Under 3:1 fails even large text: hard to read for anyone. Between 3
+    // and 4.5 (soft grey labels, white on a brand colour) is a design call.
+    if (ratio < 3) low.push({ el, ratio });
+  }
+  scrollTo(scrollX, startY);
+
+  // Template text left in, by what a person reads. A form's own label
+  // ("Company name" beside its field) is a field, not a leftover.
+  const LEFTOVER: Array<[string, RegExp]> = [
+    ["lorem ipsum", /\blorem ipsum\b|\bdolor sit amet\b/i],
+    ["Your Company", /\byour company\b/i],
+    ["Company Name", /\bcompany name\b/i],
+    ["example@email.com", /\bexample@(e-?mail|example)\.com\b/i],
+    ["TODO", /\b(TODO|FIXME)\s*[:-]/],
+    ["Image here", /\b(image|photo|picture|logo) (goes )?here\b/i],
+  ];
+  const placeholders: string[] = [];
+  for (const [el] of owners) {
+    if (!shown(el)) continue;
+    if (el.closest("label, th, dt, legend") != null) continue;
+    const field =
+      el.nextElementSibling ??
+      el.parentElement?.querySelector("input, select, textarea");
+    const words = ((el as HTMLElement).innerText ?? "").trim();
+    for (const [phrase, pattern] of LEFTOVER) {
+      if (placeholders.some((p) => p.startsWith(`"${phrase}"`))) continue;
+      if (!pattern.test(words)) continue;
+      if (
+        /^(Your Company|Company Name)$/.test(phrase) &&
+        field != null &&
+        /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName)
+      )
+        continue;
+      placeholders.push(`"${phrase}" in ${name(el)}`);
+    }
+  }
+
+  const named = (els: Element[]) => [...new Set(els.map(name))].slice(0, 3);
+  return {
+    pictures: [...new Set(pictures)].slice(0, 4),
+    contrast: [
+      ...new Set(
+        low
+          .sort((x, y) => x.ratio - y.ratio)
+          .map((l) => `${name(l.el)} (${l.ratio.toFixed(1)}:1)`)
+      ),
+    ].slice(0, 3),
+    tiny: named(tiny),
+    placeholders: placeholders.slice(0, 4),
+  };
+}
+
+/**
+ * In the page: one entry added the way a person would (text in a field, its
+ * Add or Save pressed), so a reload can show whether it was kept. Null when
+ * the page has no field with such a control beside it.
+ * Self-contained (Function.prototype.toString).
+ */
+export function addEntry(token: string): { label: string } | null {
+  const SAVE = /\b(add|save|log|record|create|submit)\b|^\s*\+\s*$/i;
+  const usable = (el: Element): boolean => {
+    const r = el.getBoundingClientRect();
+    return (
+      r.width > 2 &&
+      r.height > 2 &&
+      !(el as HTMLInputElement).disabled &&
+      !(el as HTMLInputElement).readOnly &&
+      getComputedStyle(el).visibility !== "hidden"
+    );
+  };
+  const words = (el: Element): string =>
+    (
+      (el as HTMLInputElement).value ||
+      el.textContent ||
+      el.getAttribute("aria-label") ||
+      el.getAttribute("title") ||
+      ""
+    ).trim();
+  const set = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    const proto =
+      el instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const fields = Array.from(
+    document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      'input:not([type]), input[type="text"], textarea'
+    )
+  ).filter(usable);
+  for (const field of fields) {
+    let box: Element | null =
+      (field instanceof HTMLInputElement ? field.form : null) ??
+      field.parentElement;
+    let control: HTMLElement | undefined;
+    let scope: Element | null = null;
+    for (let up = 0; box != null && up < 4; up++, box = box.parentElement) {
+      control = Array.from(
+        box.querySelectorAll<HTMLElement>(
+          'button, input[type="submit"], input[type="button"], [role="button"]'
+        )
+      ).find((b) => usable(b) && SAVE.test(words(b)));
+      if (control != null) {
+        scope = box;
+        break;
+      }
+    }
+    if (control == null || scope == null) continue;
+    // The form's other fields as a person would fill them.
+    for (const other of Array.from(
+      scope.querySelectorAll<HTMLInputElement>("input, textarea")
+    )) {
+      if (other === field || !usable(other) || other.value !== "") continue;
+      const type = (other.getAttribute("type") ?? "text").toLowerCase();
+      const value =
+        type === "number" || type === "range"
+          ? "7"
+          : type === "date"
+            ? "2026-01-15"
+            : type === "time"
+              ? "09:30"
+              : type === "email"
+                ? "check@example.com"
+                : type === "tel"
+                  ? "5550100"
+                  : type === "url"
+                    ? "https://example.com"
+                    : type === "text" || other.tagName === "TEXTAREA"
+                      ? "Check"
+                      : null;
+      if (value != null) set(other, value);
+    }
+    set(field, token);
+    const label = (words(control) || "+").replace(/\s+/g, " ").slice(0, 30);
+    control.click();
+    return { label };
+  }
+  return null;
+}
+
 export interface PageProblem {
   kind: string;
   text: string;
@@ -527,4 +898,37 @@ export const withoutListeners = async (
     }).catch(() => undefined);
   }
   return dead.slice(0, 4);
+};
+
+/** What one reading means for a person. `asked`: the user's own words, whose phrases are theirs. */
+export const readingProblems = (
+  reading: PageReading,
+  asked: string
+): PageProblem[] => {
+  const out: PageProblem[] = [];
+  if (reading.pictures.length > 0)
+    out.push({
+      kind: "picture",
+      text: `Its own pictures do not show: ${list(reading.pictures)}. Check each path (relative to the page) and that the file is a picture.`,
+    });
+  if (reading.contrast.length > 0)
+    out.push({
+      kind: "contrast",
+      text: `Some text is hard to read against what is behind it: ${list(reading.contrast)}, under 3:1 where reading text needs 4.5:1. Darken the text or change what is behind it.`,
+    });
+  if (reading.tiny.length > 0)
+    out.push({
+      kind: "tiny",
+      text: `On a phone some text is smaller than 12 px: ${list(reading.tiny)}. Make reading text at least 14 px.`,
+    });
+  const said = asked.toLowerCase();
+  const leftover = reading.placeholders.filter(
+    (p) => !said.includes(/^"([^"]+)"/.exec(p)![1]!.toLowerCase())
+  );
+  if (leftover.length > 0)
+    out.push({
+      kind: "placeholder",
+      text: `It still shows template text: ${list(leftover)}. Put in real content from the ask; a detail only the user knows stays a clear blank you mention in your reply.`,
+    });
+  return out;
 };

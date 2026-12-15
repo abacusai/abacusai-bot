@@ -509,7 +509,8 @@ export interface McpAgentToolsServerOptions {
   checkPageLook?: (
     file: string,
     url: string | null,
-    signal: AbortSignal
+    signal: AbortSignal,
+    sessionId: string
   ) => Promise<PageCheck | null>;
   /** When the chat began (ms): only a page made since is the bot's to fix. */
   chatStartedAt?: (sessionId: string) => number | null;
@@ -2703,9 +2704,12 @@ export class McpAgentToolsServer extends McpHttpServer {
           rounds: 0,
         };
         if (state.hash === hash) return [];
-        const check = await look(page.file, page.url, stop.signal).catch(
-          () => null
-        );
+        const check = await look(
+          page.file,
+          page.url,
+          stop.signal,
+          callerSession
+        ).catch(() => null);
         // Stopped: looked at again next time. Out of time: the same content
         // is not tried again, so a page that hangs costs the wait once.
         if (check == null && stop.signal.aborted) return [];

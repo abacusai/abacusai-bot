@@ -2242,9 +2242,15 @@ export class ServiceHost {
         : ((await this.browserRuntime?.checkServedPage(url, signal)) ?? null),
     // Every page the chat made is looked at as a person meets it before it
     // is called done (this app's own hidden window; not on a hosted computer).
-    checkPageLook: async (file, url, signal) =>
+    checkPageLook: async (file, url, signal, sessionId) =>
       this.platform === "electron"
-        ? await checkPageLook(file, url, signal)
+        ? await checkPageLook(
+            file,
+            url,
+            signal,
+            // The user's own words: a phrase they wrote on the page is theirs.
+            (this.userWords.get(sessionId) ?? []).map((w) => w.text).join("\n")
+          )
         : null,
     chatStartedAt: (sessionId) => {
       const at = Date.parse(
