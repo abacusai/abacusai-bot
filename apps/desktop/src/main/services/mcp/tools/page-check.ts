@@ -450,7 +450,14 @@ export const checkPageLook = async (
         kind: "dead",
         text: `Pressing ${dead.map((d) => `"${d}"`).join(", ")} may do nothing: nothing listens to it, and the page did not change, scroll or open anything. Wire it up, or remove it if it is not needed.`,
       });
-    problems.push(...(await checkGameIn(contents, started, signal)));
+    problems.push(
+      ...(await checkGameIn(
+        contents,
+        started,
+        signal,
+        started + PAGE_LOOK_BUDGET_MS - 1500
+      ))
+    );
     finished = true;
   };
   try {
