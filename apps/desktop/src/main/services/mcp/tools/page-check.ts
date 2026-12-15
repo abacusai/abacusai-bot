@@ -74,6 +74,44 @@ export const heldBack = <P extends { kind: string }>(
   );
   return problems.filter((p) => !explained.has(p.kind));
 };
+/**
+ * The page's own scripts and stylesheets that did not load, in plain words.
+ * A path from the top ("/app.js") works only on the server the page was made
+ * for: opened as a file it means the top of the computer.
+ */
+export const missingProblem = (
+  missing: ReadonlyMap<string, string>,
+  file: string
+): PageProblem | null => {
+  if (missing.size === 0) return null;
+  const pageDir = path.dirname(path.resolve(file));
+  const shown: string[] = [];
+  let fromTop = false;
+  for (const url of missing.keys()) {
+    let at = url;
+    try {
+      const u = new URL(url);
+      at = decodeURIComponent(u.pathname);
+      if (u.protocol === "file:") {
+        const local = path.resolve(at);
+        if (local.startsWith(pageDir + path.sep))
+          at = path.relative(pageDir, local).split(path.sep).join("/");
+        else fromTop = true;
+      }
+    } catch {
+      // Shown as it is.
+    }
+    shown.push(at);
+  }
+  const list = shown.slice(0, 4).join(", ");
+  return {
+    kind: "missing",
+    text: fromTop
+      ? `Its own files do not load: ${list}. Opened as a file, a path that starts with / means the top of the computer. Write each path relative to the page (styles.css, not /styles.css), or hand over the address of the server that serves the page instead of the file.`
+      : `Its own files do not load: ${list}. Check each path (relative to the page) and that the file is there.`,
+  };
+};
+
 /** A script error that is a request failing, not the page's own code. */
 const NETWORK_ERROR =
   /Failed to fetch|NetworkError|Load failed|blocked by CORS|Fetch API cannot load|URL scheme "?file"? is not supported|net::ERR_(?!FILE_NOT_FOUND)/i;
@@ -124,6 +162,8 @@ const NOT_UNANSWERED = /^net::ERR_(ABORTED|CACHE_MISS)$/;
 const unanswered = new WeakMap<Session, Map<string, string>>();
 /** Per session: the page's own pictures (a file, our server) that failed. */
 const missingPictures = new WeakMap<Session, Set<string>>();
+/** Per session: the page's own scripts and stylesheets that failed (URL → type). */
+const missingFiles = new WeakMap<Session, Map<string, string>>();
 let sessionsMade = 0;
 const sealedSession = (): Session => {
   const ses = session.fromPartition(`page-look-${++sessionsMade}`);
@@ -144,8 +184,13 @@ const sealedSession = (): Session => {
   // Offline, a name that does not resolve, a refused connection: no answer
   // either. The page's own missing file is its own fault and still counts.
   const ownPicture = (url: string, type: string) => {
-    if (type !== "image" || !(url.startsWith("file:") || servedByUs(url)))
+    if (!(url.startsWith("file:") || servedByUs(url))) return;
+    if (type === "script" || type === "stylesheet") {
+      const files = missingFiles.get(ses);
+      if (files != null && files.size < 20) files.set(url, type);
       return;
+    }
+    if (type !== "image") return;
     const set = missingPictures.get(ses);
     if (set != null && set.size < 20) set.add(url);
   };
@@ -230,6 +275,8 @@ export const checkPageLook = async (
   unanswered.set(ses, failed);
   const pictures = new Set<string>();
   missingPictures.set(ses, pictures);
+  const ownMissing = new Map<string, string>();
+  missingFiles.set(ses, ownMissing);
   const win = checkWindow(ses);
   const contents = win.webContents;
   contents.setAudioMuted(true);
@@ -413,6 +460,7 @@ export const checkPageLook = async (
     if (!win.isDestroyed()) win.destroy();
     unanswered.delete(ses);
     missingPictures.delete(ses);
+    missingFiles.delete(ses);
     void ses
       .clearStorageData()
       .catch(() => undefined)
@@ -423,8 +471,16 @@ export const checkPageLook = async (
     console.info(`[page-check] ${ms}ms: not finished`);
     return null;
   }
-  // No finding without evidence the page itself is at fault.
-  const kept = heldBack(problems, failed, errors.length > 0 || modules);
+  // No finding without evidence the page itself is at fault. The page's own
+  // missing script or sheet is that evidence, and explains what it left
+  // undone, so it is said instead.
+  const kept = heldBack(
+    heldBack(problems, failed, errors.length > 0 || modules),
+    ownMissing,
+    true
+  );
+  const missing = missingProblem(ownMissing, file);
+  if (missing != null) kept.unshift(missing);
   console.info(
     `[page-check] ${ms}ms: ${kept.map((p) => p.kind).join(",") || "nothing"} found${
       kept.length < problems.length
