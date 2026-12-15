@@ -64,8 +64,11 @@ export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
   on: 0.5,
   off: 0.35,
   onsetFrames: 3,
-  hangoverMs: 400,
-  earlyMs: 200,
+  // Smart Turn decides the end (15 Dec rig: a 300 ms gap mid-sentence is
+  // talked past before its verdict, 3 of 3); a longer pause that it reads
+  // finished is sent, and joined to what follows if before the reply sounds.
+  hangoverMs: 250,
+  earlyMs: 150,
   extendMs: 900,
   prerollFrames: 10,
   bargeOn: 0.8,

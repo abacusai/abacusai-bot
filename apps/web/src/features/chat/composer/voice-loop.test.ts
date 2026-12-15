@@ -447,7 +447,7 @@ describe("voice mode's loop", () => {
     mocked.heard.push("Build a page.");
     await frames(0.9, 4);
     // Quiet past earlyMs, short of the pause: the reply starts, held.
-    await frames(0.05, 8);
+    await frames(0.05, 6);
     await settle();
     expect(talker.calls).toHaveLength(1);
     expect(sent).toEqual([]);
