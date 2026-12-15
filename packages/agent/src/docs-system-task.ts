@@ -62,6 +62,8 @@ export interface DocsSystemContext {
 
 /** What the desktop's make step reports (docs-system/make.ts). */
 export interface MadeFile {
+  /** The sheet it printed on, as a person names it ("US Letter", "A4"). */
+  paper?: string;
   pdfPath: string | null;
   pptxPath: string | null;
   docxPath: string | null;
@@ -219,7 +221,7 @@ export const pageAsk = (
   if (/\b(menu|price ?list)\b/i.test(brief))
     return 'a menu or price list on one poster page (<body class="doc bleed">, a .menu inside .poster)';
   if (/\bcertificate\b/i.test(brief))
-    return 'a certificate on one A4 sheet turned sideways (<body class="doc bleed landscape">, a .certificate)';
+    return 'a certificate on one sheet turned sideways (<body class="doc bleed landscape">, a .certificate)';
   if (/\b(flyer|poster|notice)\b/i.test(brief))
     return 'a one-page poster (<body class="doc bleed">)';
   if (/\b(cv|resume|résumé)\b/i.test(brief))
@@ -408,7 +410,11 @@ export async function runDocsSystemTask(
 
   let guide = "";
   try {
-    guide = String(await context.hostServices.request("docs_guide", {}));
+    guide = String(
+      await context.hostServices.request("docs_guide", {
+        request: requestWords(sources, checkBrief),
+      })
+    );
   } catch (error) {
     return {
       text: `The design guide could not be read: ${error instanceof Error ? error.message : String(error)}`,
@@ -489,6 +495,9 @@ export async function runDocsSystemTask(
     return made;
   };
 
+  // The sheet named in the model's words, so its reply names the one printed.
+  const sheet = (m: MadeFile): string =>
+    kind === "doc" && m.paper != null ? `, ${m.paper} paper` : "";
   const files = (m: MadeFile): string =>
     [m.pptxPath, m.pdfPath, m.docxPath]
       .filter((f): f is string => f != null)
@@ -565,7 +574,7 @@ export async function runDocsSystemTask(
           content: [
             {
               type: "text" as const,
-              text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}). This print has only ${words} words; if this is a test page, print the full document now. If the request is for a page this short (a certificate, a sign, a title card), it is done: stop and say in one line what you made.`,
+              text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}${sheet(made)}). This print has only ${words} words; if this is a test page, print the full document now. If the request is for a page this short (a certificate, a sign, a title card), it is done: stop and say in one line what you made.`,
             },
           ],
           details: {},
@@ -599,7 +608,7 @@ export async function runDocsSystemTask(
         content: [
           {
             type: "text" as const,
-            text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}).${made.sendBack.length > 0 ? ` Still open: ${made.sendBack.join(" ")}` : ""} Stop here and say in one line what you made.`,
+            text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}${sheet(made)}).${made.sendBack.length > 0 ? ` Still open: ${made.sendBack.join(" ")}` : ""} Stop here and say in one line what you made.`,
           },
         ],
         details: {},
