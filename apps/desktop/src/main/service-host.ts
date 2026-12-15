@@ -4576,7 +4576,20 @@ export class ServiceHost {
         const { SHEETS } = await import("./services/agent-tools/paper");
         const { isPaper } = await import("./services/agent-tools/paper");
         const named = (payload as { paper?: unknown } | null)?.paper;
-        const sheet = SHEETS[paperHere(isPaper(named) ? named : null)].name;
+        const { documentPaper } =
+          await import("./services/agent-tools/paper-here");
+        const at = (payload ?? {}) as { htmlPath?: string; outBase?: string };
+        // The sheet the print will use: named, else the one it printed on before, else the region's.
+        const sheet =
+          SHEETS[
+            at.htmlPath != null && at.outBase != null
+              ? await documentPaper(
+                  at.htmlPath,
+                  at.outBase,
+                  isPaper(named) ? named : null
+                )
+              : paperHere(isPaper(named) ? named : null)
+          ].name;
         return (
           (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +
           designsGuide() +

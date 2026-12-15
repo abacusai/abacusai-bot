@@ -413,10 +413,11 @@ export async function runDocsSystemTask(
   let guide = "";
   try {
     guide = String(
-      await context.hostServices.request(
-        "docs_guide",
-        paper != null ? { paper } : {}
-      )
+      await context.hostServices.request("docs_guide", {
+        htmlPath: sourcePath,
+        outBase,
+        ...(paper != null ? { paper } : {}),
+      })
     );
   } catch (error) {
     return {

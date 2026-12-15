@@ -17,8 +17,8 @@ import { resourcePath } from "#main/resources";
 import { exportDeckPdf } from "../deck-pdf";
 import { shootRegion } from "../deck-pptx-export";
 import { exportDocumentPdf } from "../document-pdf";
-import { type Paper, paperMeta, paperOfPage } from "../paper";
-import { paperHere } from "../paper-here";
+import { type Paper, paperMeta } from "../paper";
+import { documentPaper } from "../paper-here";
 import type { Ask } from "./ask";
 import { drawCharts, missingChart } from "./charts";
 import { DOC_TYPES, designsOf, docTypeOf, type DocType } from "./designs";
@@ -675,17 +675,7 @@ export const makeDocument = async (opts: {
   /** The sheet the user named (the model passes it). */
   paper?: Paper;
 }): Promise<MakeResult> => {
-  const dir0 = path.dirname(opts.htmlPath);
-  // Named now, else the sheet this document printed on before (a change keeps
-  // its size), else the region's.
-  const before = await fs
-    .readFile(
-      path.join(dir0, `${path.basename(opts.outBase)}.print.html`),
-      "utf8"
-    )
-    .then((html) => paperOfPage(html) ?? "A4")
-    .catch(() => null);
-  const paper: Paper = opts.paper ?? before ?? paperHere();
+  const paper = await documentPaper(opts.htmlPath, opts.outBase, opts.paper);
   const dir = path.dirname(opts.htmlPath);
   await placeSystem(dir);
   const printPath = path.join(dir, `${path.basename(opts.outBase)}.print.html`);
