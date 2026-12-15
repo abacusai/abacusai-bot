@@ -230,6 +230,11 @@ export class TurnTaking {
     return true;
   }
 
+  /** What the turn being spoken holds so far, for live words; null when no one is speaking. */
+  soFar(): Float32Array | null {
+    return this.#phase === "speaking" ? this.#joined() : null;
+  }
+
   /** The leak's level learns these frames (the last `echoWindowFrames`). */
   #learn(levels: readonly number[]): void {
     this.#echo.push(...levels);

@@ -138,6 +138,9 @@ const ownWords = (heard: string, said: string): boolean => {
   return own * 2 >= words.length;
 };
 
+/** How often the words of a turn being spoken are written down for the bar (frames: about 0.6 s). */
+const LIVE_WORDS_FRAMES = 20;
+
 /** How much of what voice mode said lately an overheard stretch is matched against. */
 const SAID_WORDS = 80;
 
@@ -206,6 +209,9 @@ class VoiceLoop {
   #notice: Speaker | null = null;
   /** What voice mode said lately: words heard under its voice are matched to it. */
   #said = "";
+  /** Live words: frames since they were last written down, and whether that is under way. */
+  #sinceWords = 0;
+  #writingWords = false;
   readonly #output = new AudioContext();
 
   constructor(
@@ -219,6 +225,8 @@ class VoiceLoop {
       progress: (percent: number | null) => void;
       /** The microphone's loudness while nothing of voice mode's own sounds, 0–1. */
       level: (level: number) => void;
+      /** What the user is saying, written down as they speak; null when they are not. */
+      words: (words: string | null) => void;
     }
   ) {
     // On the click: the reply's sound plays without another gesture.
@@ -230,7 +238,35 @@ class VoiceLoop {
   }
 
   #set(state: VoiceModeState): void {
-    if (this.alive) this.deps.state(state);
+    if (!this.alive) return;
+    this.deps.state(state);
+    if (state !== "hearing") this.deps.words(null);
+  }
+
+  /**
+   * While the user speaks, what they said so far is written down every
+   * LIVE_WORDS_FRAMES, one at a time, and shown with what they said before
+   * it in this turn. Started only on a frame of speech: the pause comes at
+   * least its hangover later, so its own writing waits for little or none.
+   */
+  #liveWords(probability: number): void {
+    if (this.#turns.phase !== "speaking") {
+      this.#sinceWords = 0;
+      return;
+    }
+    if (this.#writingWords || ++this.#sinceWords < LIVE_WORDS_FRAMES) return;
+    if (probability < this.#turns.options.on) return;
+    const audio = this.#turns.soFar();
+    if (audio == null) return;
+    this.#sinceWords = 0;
+    this.#writingWords = true;
+    void this.#listenIn(audio)
+      .then((heard) => {
+        if (this.#turns.phase !== "waiting" && heard !== "")
+          this.deps.words([this.#carry, heard].filter(Boolean).join(" "));
+      })
+      .catch(() => undefined)
+      .finally(() => (this.#writingWords = false));
   }
 
   /** Voice mode's model downloads, followed until it is ready. */
@@ -544,6 +580,7 @@ class VoiceLoop {
           turn?.speaker.sounding() === true ||
           this.#notice?.sounding() === true;
         this.deps.level(sounding ? 0 : levelOf(frame));
+        this.#liveWords(probability);
         for (const event of this.#turns.frame(probability, frame, sounding)) {
           if (event.type === "barge-in") continue;
           if (event.type === "overheard") {
@@ -761,6 +798,7 @@ export const useVoiceMode = ({
   const [error, setError] = useState<VoiceModeError | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [level, setLevel] = useState(0);
+  const [words, setWords] = useState<string | null>(null);
   const loop = useRef<VoiceLoop | null>(null);
   // The composer's latest send: it reads its current state.
   const sendRef = useRef(send);
@@ -788,6 +826,7 @@ export const useVoiceMode = ({
       error: setError,
       progress: setProgress,
       level: setLevel,
+      words: setWords,
     });
     loop.current = next;
     void next.start();
@@ -802,6 +841,8 @@ export const useVoiceMode = ({
     progress,
     /** The microphone's loudness while listening, 0–1, for the bar's waveform. */
     level,
+    /** What the user is saying, as they say it; null when they are not. */
+    words,
     start,
     /** End: voice mode ends, and the turn's run with it. */
     stop: () => end(true),
