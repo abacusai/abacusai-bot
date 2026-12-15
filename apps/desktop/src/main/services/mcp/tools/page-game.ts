@@ -512,39 +512,42 @@ export const playGame = async (
   await opts.between?.();
   if (!play.game || signal?.aborted) return play;
   if (opts.mayPlay?.() === false) return { ...play, game: false };
-  // Played from its start: reloaded with its animation frames counted from
-  // load (a loop that died in its first second is seen), and its time since
-  // load known.
+  // A game whose loop is still running is played as it is. One that is not
+  // is played from its start: reloaded with its animation frames counted
+  // from load, so a loop that died in its first second is seen.
   let probe = look0;
   let heard = heard0;
-  try {
-    await driver.send("Page.enable", {});
-    await driver.eval("window.__pageCheckOld = true");
-    await driver.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: counter,
-    });
-    await driver.send("Page.reload", {});
-    for (let i = 0; i < 60; i++) {
-      await sleep(100);
-      if (
-        (await driver
-          .eval<string>('window.__pageCheckOld ? "old" : document.readyState')
-          .catch(() => "loading")) === "complete"
-      )
-        break;
+  if (!looping)
+    try {
+      await driver.send("Page.enable", {});
+      await driver.eval("window.__pageCheckOld = true");
+      await driver.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: counter,
+      });
+      await driver.send("Page.reload", {});
+      for (let i = 0; i < 60; i++) {
+        await sleep(100);
+        if (
+          (await driver
+            .eval<string>('window.__pageCheckOld ? "old" : document.readyState')
+            .catch(() => "loading")) === "complete"
+        )
+          break;
+      }
+      await sleep(300);
+    } catch {
+      // No reload: count from now.
     }
-    await sleep(300);
-  } catch {
-    // No reload: count from now.
+  if (!looping) {
+    await driver.eval(counter).catch(() => undefined);
+    probe = await driver.eval<{ canvas: Rect | null }>(
+      `(${gameProbe.toString()})()`
+    );
+    heard = await gameListeners(driver.send).catch(() => heard0);
   }
-  await driver.eval(counter).catch(() => undefined);
-  probe = await driver.eval<{ canvas: Rect | null }>(
-    `(${gameProbe.toString()})()`
-  );
-  heard = await gameListeners(driver.send).catch(() => heard0);
   play.keys = heard.keys;
   play.pointer = heard.pointer;
-  await sleep(500);
+  if (!looping) await sleep(500);
   const early = await driver.eval<number>(`(${rafCalls.toString()})()`);
   if (play.game && !signal?.aborted) {
     // Keys a game does not take scroll the page (arrows, space): each look
@@ -767,15 +770,24 @@ export const checkGameIn = async (
     // Dialogs before the play, kept if it is cut short; a play that cannot
     // finish in time is not started.
     let dialogs: string[] = [];
+    const started = Date.now();
+    let outcome = "not a game";
     const play = await Promise.race([
       playGame(driver, loadedAt, stop.signal, {
         between: async () => {
           if (!stop.signal.aborted) dialogs = await doubleDialogs(driver);
         },
-        mayPlay: () => deadline - Date.now() >= GAME_MIN_MS,
+        mayPlay: () => {
+          const may = deadline - Date.now() >= GAME_MIN_MS;
+          outcome = may ? "played" : "a game, not played: too little time left";
+          return may;
+        },
       }).catch(() => null),
       cut,
     ]);
+    if (stop.signal.aborted && outcome === "played")
+      outcome = "a game, cut short at the deadline";
+    console.info(`[page-game] ${Date.now() - started}ms: ${outcome}`);
     // Cut short, half a play proves nothing either way.
     return gameProblems({
       ...(play == null || stop.signal.aborted ? NO_PLAY : play),
