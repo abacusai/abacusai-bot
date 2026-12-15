@@ -29,6 +29,16 @@ const PNG = Buffer.from(
 const page = (body: string, head = "") =>
   `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>t</title><style>body{font:16px/1.5 sans-serif;margin:0;padding:16px;color:#1a1a1a;background:#fff}</style>${head}</head><body>${body}</body></html>`;
 
+/** Files beside a page's index.html, by page name. */
+const BESIDE: Record<string, Record<string, string>> = {
+  // An own sheet that @imports a missing one: on a file page its rules must
+  // be readable for the import to count (E: that differs by platform).
+  sheetImport: {
+    "main.css":
+      '@import "page-check-missing-theme2.css";\nbody{font:16px sans-serif}\n',
+  },
+};
+
 const PAGES: Record<string, string> = {
   clean: page(
     `<h1>Rosa Bakery</h1><p>Fresh bread every morning from seven.</p><img src="ok.png" alt="Loaf" width="40" height="40"><button id="b">Order</button><script>document.getElementById("b").onclick=()=>{document.body.append("Ordered")}</script>`
@@ -116,6 +126,10 @@ const PAGES: Record<string, string> = {
     `<h1>Opening hours</h1><p>We are open every day from nine until six.</p>`,
     `<style>@import "page-check-missing-theme.css";</style>`
   ),
+  sheetImport: page(
+    `<h1>Opening hours</h1><p>We are open every day from nine until six.</p>`,
+    `<link rel="stylesheet" href="main.css">`
+  ),
   phoneSheet: page(
     `<h1>Opening hours</h1><p>We are open every day from nine until six.</p>`,
     `<link rel="stylesheet" href="page-check-missing-phone.css" media="(max-width: 600px)">`
@@ -161,6 +175,8 @@ beforeAll(async () => {
     fs.mkdirSync(site);
     fs.writeFileSync(path.join(site, "ok.png"), PNG);
     fs.writeFileSync(path.join(site, "index.html"), html);
+    for (const [file, text] of Object.entries(BESIDE[name] ?? {}))
+      fs.writeFileSync(path.join(site, file), text);
     files[name] = path.join(site, "index.html");
   }
   const input = path.join(dir, "input.json");
@@ -306,6 +322,10 @@ describe.skipIf(!availability.usable)(
       );
       expect(kinds("cssImport")).toEqual(["missing"]);
       expect(kinds("phoneSheet")).toEqual(["missing"]);
+      expect(kinds("sheetImport")).toEqual(["missing"]);
+      expect(said("sheetImport", "missing")).toContain(
+        "page-check-missing-theme2.css"
+      );
     });
 
     it("presses an Export button without saving anything to the user's Downloads", () => {
