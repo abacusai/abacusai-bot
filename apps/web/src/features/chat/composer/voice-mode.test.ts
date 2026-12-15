@@ -46,7 +46,19 @@ vi.mock("#renderer/data/queries/notices", () => ({
 
 const subscribable = { subscribe: () => ({ unsubscribe: () => {} }) };
 const session = {
-  hostStore: { ...subscribable, state: { store: subscribable } },
+  hostStore: {
+    ...subscribable,
+    state: {
+      messages: [],
+      store: {
+        ...subscribable,
+        state: {
+          runs: { active: null, outcomes: [] },
+          permissions: { items: [] },
+        },
+      },
+    },
+  },
 } as unknown as ThreadSession;
 const transport = {} as Transport;
 
@@ -66,7 +78,14 @@ describe("voice mode starting", () => {
 
   it("opens the microphone only once the models are ready, as it says Listening", async () => {
     const { result } = renderHook(() =>
-      useVoiceMode({ session, threadId: "t1", transport, send: vi.fn() })
+      useVoiceMode({
+        session,
+        threadId: "t1",
+        transport,
+        send: vi.fn(),
+        steer: vi.fn(),
+        decide: vi.fn(),
+      })
     );
     await act(async () => result.current.start());
     // A first download: the models still load, so no microphone is on yet.

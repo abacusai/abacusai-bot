@@ -16,6 +16,35 @@ export type CloudSpeech =
   | { type: "end"; credits: number | null; replayed: boolean }
   | { type: "failed"; error: string };
 
+/** One entry of a voice session, as the talker reads it. */
+export type VoiceTalkMessage =
+  | { role: "user"; content: string }
+  /** News from the work agent (a task ended, a card waits), not the user's words. */
+  | { role: "event"; content: string }
+  | {
+      role: "assistant";
+      content: string;
+      actions: { id: string; name: string; args: Record<string, string> }[];
+    }
+  | { role: "tool"; actionId: string; content: string };
+
+export interface VoiceTalkInput {
+  messages: VoiceTalkMessage[];
+  /** The work agent's status, read off the chat now. */
+  status: string;
+  /** The reply's last call: it may only talk (it says what its actions did). */
+  final?: boolean;
+}
+
+/** The talker's reply as it streams: words, then each action whole, then its end. */
+export type VoiceTalk =
+  | { type: "text"; text: string }
+  | { type: "action"; id: string; name: string; args: Record<string, string> }
+  | { type: "end"; credits: number | null }
+  | { type: "failed"; error: string };
+
+const talkText = v.pipe(v.string(), v.maxLength(8000));
+
 /** `WhisperFileResult` with its bytes as a `Uint8Array`, which the wire carries. */
 export type WhisperFile = Omit<WhisperFileResult, "data"> & {
   data?: Uint8Array;
@@ -44,6 +73,43 @@ export const voice = {
       v.object({ text: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)) })
     )
     .output(eventIterator(type<CloudSpeech>())),
+  /**
+   * One reply of voice mode's talker (the voice layer) to its session so
+   * far: its words as they stream, and the actions it calls on the chat.
+   */
+  converse: subscription
+    .input(
+      v.object({
+        messages: v.pipe(
+          v.array(
+            v.variant("role", [
+              v.object({ role: v.literal("user"), content: talkText }),
+              v.object({ role: v.literal("event"), content: talkText }),
+              v.object({
+                role: v.literal("assistant"),
+                content: talkText,
+                actions: v.array(
+                  v.object({
+                    id: v.string(),
+                    name: v.string(),
+                    args: v.record(v.string(), v.string()),
+                  })
+                ),
+              }),
+              v.object({
+                role: v.literal("tool"),
+                actionId: v.string(),
+                content: talkText,
+              }),
+            ])
+          ),
+          v.maxLength(200)
+        ),
+        status: talkText,
+        final: v.optional(v.boolean()),
+      })
+    )
+    .output(eventIterator(type<VoiceTalk>())),
   /** The user's language, which breaks a tie in the spoken language. */
   language: query.input(NoInput).output(type<DictationLanguage>()),
   /** macOS asks once; elsewhere this is always true. */

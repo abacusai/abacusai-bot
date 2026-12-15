@@ -70,7 +70,11 @@ import type {
   PrefsPatch,
   PrefsRow,
 } from "@abacus-ai/contract/contract/rows";
-import type { CloudSpeech } from "@abacus-ai/contract/contract/voice";
+import type {
+  CloudSpeech,
+  VoiceTalk,
+  VoiceTalkInput,
+} from "@abacus-ai/contract/contract/voice";
 import type {
   MemoryProjectView,
   TranscriptSegment,
@@ -735,6 +739,7 @@ import { VaultClient } from "./services/vault/vault-client";
 import { Vault } from "./services/vault/vault-tools";
 import { cloudSpeech } from "./services/voice/cloud-voice";
 import { VoiceModelService } from "./services/voice/voice-model-service";
+import { voiceTalk } from "./services/voice/voice-talk";
 import { CheckoutService } from "./services/workspace/checkout-service";
 import {
   FileSearchService,
@@ -10796,6 +10801,14 @@ export class ServiceHost {
   /** One sentence of voice mode's reply in the cloud voice, on the user's key. */
   cloudSpeech(text: string, signal?: AbortSignal): AsyncGenerator<CloudSpeech> {
     return cloudSpeech(text, credentialFor("ABACUS_API_KEY"), fetch, signal);
+  }
+
+  /** One reply of voice mode's talker, on the user's key. */
+  voiceTalk(
+    input: VoiceTalkInput,
+    signal?: AbortSignal
+  ): AsyncGenerator<VoiceTalk> {
+    return voiceTalk(input, credentialFor("ABACUS_API_KEY"), fetch, signal);
   }
 
   /** The user's language for dictation: the reply-language resolver's answer and the app's tag. */

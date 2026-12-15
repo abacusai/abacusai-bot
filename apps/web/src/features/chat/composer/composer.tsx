@@ -1188,15 +1188,12 @@ export const ThreadComposer = () => {
   const stop = (): void => void session.cancel().catch(() => {});
 
   /**
-   * A voice-mode turn, read from the chat as it is now (not the last render):
-   * an open question card takes the words as its answer; otherwise they are
-   * sent as typing would be, tagged `voice`. Anything else is said back as
-   * not sent.
+   * Voice mode's talker hands work to the chat, read as it is now (not the
+   * last render): an open question card takes the words as its answer;
+   * otherwise they are sent as typing would be. Anything else is not sent,
+   * and the talker is told so.
    */
-  const sendVoice = async (
-    text: string,
-    cutOff?: string
-  ): Promise<VoiceSent> => {
+  const sendVoice = async (text: string): Promise<VoiceSent> => {
     const host = session.hostStore.state;
     const store = host.store.state;
     const asking = pendingQuestion(store);
@@ -1220,10 +1217,9 @@ export const ThreadComposer = () => {
       hydrated: host.ready,
     });
     if (route.kind !== "send") return { kind: "not-sent" };
-    const sent = session.submitTracked(route.text, route.forwardedProps, {
-      voice: true,
-      ...(cutOff != null ? { cutOff } : {}),
-    });
+    // The talker's hand-off: the work agent works as for a typed message
+    // (nobody hears its reply; the talker says the outcome).
+    const sent = session.submitTracked(route.text, route.forwardedProps);
     const result = await sent.result.catch(() => null);
     // Started, or not confirmed yet (it is retried under the same ids): the
     // turn follows it. Anything else never went.
@@ -1238,6 +1234,20 @@ export const ThreadComposer = () => {
     threadId,
     transport: config.onSubmitEnvelope == null ? transport : null,
     send: sendVoice,
+    // The talker's steer during a run: queued as typing during it would be.
+    steer: (text) =>
+      runtime.queue
+        .enqueue(threadId, text, undefined)
+        .then(() => true)
+        .catch(() => false),
+    decide: async (allow) => {
+      const card = session.hostStore.state.store.state.permissions.items[0];
+      if (card == null || config.readOnly != null) return false;
+      return runtime
+        .respondPermission(threadId, card, allow ? "accept" : "reject")
+        .then(() => true)
+        .catch(() => false);
+    },
   });
 
   const setText = (text: string, caret: number | null) => {

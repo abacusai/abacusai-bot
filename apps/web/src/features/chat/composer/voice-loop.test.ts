@@ -1,8 +1,13 @@
 /**
- * Voice mode's loop against a scripted microphone, VAD and speech-to-text:
- * what it sends, cancels, says and shows. The voice is a fake that records
- * what it was asked to say.
+ * Voice mode's loop against a scripted microphone, VAD, speech-to-text and
+ * talker (the voice layer's model): what it says, which actions it runs on
+ * the chat, what it never cancels, and what it shows. The voice is a fake
+ * that records what it was asked to say.
  */
+import type {
+  VoiceTalk,
+  VoiceTalkInput,
+} from "@abacus-ai/contract/contract/voice";
 import { Store } from "@tanstack/react-store";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -93,8 +98,17 @@ vi.mock("#renderer/lib/voice/speak", async (original) => ({
       idle: () => {},
     };
     mocked.speakers.push(speaker);
+    let onIdle = () => {};
+    // Its words play until the test says they ended (idle).
+    speaker.idle = () => {
+      speaker.playing = false;
+      onIdle();
+    };
     return {
-      say: (text: string) => speaker.said.push(text),
+      say: (text: string) => {
+        speaker.said.push(text);
+        speaker.playing = true;
+      },
       stop: () => {
         speaker.stopped = true;
         speaker.playing = false;
@@ -105,7 +119,7 @@ vi.mock("#renderer/lib/voice/speak", async (original) => ({
       sounding: () => speaker.playing,
       firstSoundAt: () => speaker.first,
       heard: () => speaker.said.join(" "),
-      onIdle: (callback: () => void) => (speaker.idle = callback),
+      onIdle: (callback: () => void) => (onIdle = callback),
     };
   },
 }));
@@ -120,8 +134,8 @@ vi.mock("#renderer/data/queries/notices", () => ({
 const thread = () =>
   new Store({
     runs: {
-      active: null as { runId: string } | null,
-      outcomes: [] as { runId: string }[],
+      active: null as { runId: string; startedAt: number } | null,
+      outcomes: [] as { runId: string; kind: string; endedAt: number }[],
     },
     permissions: { items: [] as unknown[] },
   });
@@ -139,7 +153,58 @@ const session = () =>
     },
     cancelRun,
   }) as unknown as ThreadSession;
-const transport = {} as Transport;
+
+/**
+ * The talker: each call takes the next scripted reply. A reply given as a
+ * promise stays open until it resolves (or the call is aborted).
+ */
+const talker = {
+  replies: [] as (VoiceTalk[] | Promise<VoiceTalk[]>)[],
+  calls: [] as VoiceTalkInput[],
+  aborted: 0,
+};
+const say = (text: string): VoiceTalk[] => [
+  { type: "text", text },
+  { type: "end", credits: 0.04 },
+];
+const act_ = (name: string, args: Record<string, string> = {}): VoiceTalk[] => [
+  { type: "action", id: `${name}-${talker.calls.length}`, name, args },
+  { type: "end", credits: 0.04 },
+];
+const account = vi.fn(async () => ({
+  plan: "Pro",
+  credits_granted: 20000,
+  credits_used: 7650.4,
+}));
+const transport = {
+  client: {
+    voice: {
+      converse: async (
+        input: VoiceTalkInput,
+        { signal }: { signal: AbortSignal }
+      ) => {
+        talker.calls.push(structuredClone(input));
+        const next = talker.replies.shift() ?? say("Okay.");
+        return (async function* () {
+          const events = await Promise.race([
+            next,
+            new Promise<VoiceTalk[]>((resolve) =>
+              signal.addEventListener("abort", () => {
+                talker.aborted++;
+                resolve([]);
+              })
+            ),
+          ]);
+          for (const event of events) {
+            if (signal.aborted) return;
+            yield event;
+          }
+        })();
+      },
+    },
+    account: { abacus: account },
+  },
+} as unknown as Transport;
 
 const frames = async (p: number, count: number) => {
   for (let i = 0; i < count; i++) {
@@ -159,12 +224,12 @@ const speak = async (text: string | Promise<string>) => {
 };
 const settle = () =>
   act(async () => {
-    for (let tick = 0; tick < 20; tick++) await Promise.resolve();
+    for (let tick = 0; tick < 40; tick++) await Promise.resolve();
   });
 
 let sent: string[] = [];
-/** What each send said the user heard of the reply they cut off. */
-let cutOffs: (string | undefined)[] = [];
+let steered: string[] = [];
+let decided: boolean[] = [];
 let nextSend: (text: string) => Promise<VoiceSent>;
 const mount = async () => {
   const hook = renderHook(
@@ -173,10 +238,17 @@ const mount = async () => {
         session: session(),
         threadId,
         transport,
-        send: (text, cutOff) => {
+        send: (text) => {
           sent.push(text);
-          cutOffs.push(cutOff);
           return nextSend(text);
+        },
+        steer: async (text) => {
+          steered.push(text);
+          return true;
+        },
+        decide: async (allow) => {
+          decided.push(allow);
+          return true;
         },
       }),
     { initialProps: { threadId: "t1" } }
@@ -193,24 +265,34 @@ const started = (messageId: string, runId: string) => {
   nextSend = async () => {
     threadStore.setState((s) => ({
       ...s,
-      runs: { ...s.runs, active: { runId } },
+      runs: { ...s.runs, active: { runId, startedAt: Date.now() } },
     }));
     return { kind: "started", messageId, runId };
   };
 };
-const userMessage = (id: string, text: string) => ({
-  id,
-  role: "user",
-  parts: [{ type: "text", content: text }],
-});
+const ends = (runId: string, kind = "success") =>
+  threadStore.setState((s) => ({
+    ...s,
+    runs: {
+      active: null,
+      outcomes: [...s.runs.outcomes, { runId, kind, endedAt: Date.now() }],
+    },
+  }));
+/** What the talker's last call was told, as one text. */
+const lastCall = () => JSON.stringify(talker.calls.at(-1));
 
 describe("voice mode's loop", () => {
   beforeEach(() => {
     threadStore = thread();
     host = new Store({ store: threadStore, messages: [], outbox: [] });
     cancelRun.mockClear();
+    account.mockClear();
     sent = [];
-    cutOffs = [];
+    steered = [];
+    decided = [];
+    talker.replies = [];
+    talker.calls = [];
+    talker.aborted = 0;
     mocked.heard = [];
     mocked.asrCalls = 0;
     mocked.speakers = [];
@@ -228,39 +310,180 @@ describe("voice mode's loop", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("another chat, or the composer gone, ends voice mode but not the run it started; End cancels it", async () => {
-    started("m1", "r1");
+  it("a plain question is answered by the talker and said; nothing goes to the chat", async () => {
+    talker.replies.push(say("Canberra. It was built as a compromise."));
     const hook = await mount();
-    await speak("Check the build.");
+    await speak("What's the capital of Australia?");
     await settle();
-    expect(sent).toEqual(["Check the build."]);
-    hook.rerender({ threadId: "t2" });
-    await settle();
-    expect(hook.result.current.state).toBe("off");
-    expect(cancelRun).not.toHaveBeenCalled();
+    expect(talker.calls[0]!.messages).toEqual([
+      { role: "user", content: "What's the capital of Australia?" },
+    ]);
+    expect(mocked.speakers.at(-1)!.said).toEqual([
+      "Canberra.",
+      "It was built as a compromise.",
+    ]);
+    expect(sent).toEqual([]);
     hook.unmount();
-    expect(cancelRun).not.toHaveBeenCalled();
-
-    // The first run ended; a new voice session's own turn.
-    threadStore.setState((s) => ({ ...s, runs: { ...s.runs, active: null } }));
-    started("m2", "r2");
-    const ended = await mount();
-    await speak("Check the build.");
-    await settle();
-    act(() => ended.result.current.stop());
-    expect(cancelRun).toHaveBeenCalledWith("r2");
-    ended.unmount();
   });
 
-  it("a question card the reply asks is read out, though only the thread's store changed", async () => {
+  it("a hand-off starts the work, the talker hears the result, and the task's end is always told", async () => {
     started("m1", "r1");
+    talker.replies.push(
+      act_("start_task", {
+        instructions: "Build a landing page for my bakery.",
+      }),
+      say("Okay, building your bakery page."),
+      say("Your bakery page is done. It's open on the right.")
+    );
     const hook = await mount();
-    await speak("Paint the button.");
+    await speak("Build me a landing page for my bakery.");
     await settle();
+    expect(sent).toEqual(["Build a landing page for my bakery."]);
+    expect(lastCall()).toContain("Started.");
+    act(() => mocked.speakers.at(-1)!.idle());
+    await settle();
+    // The work ends: the talker is told, unasked, and says the outcome.
     host.setState((s) => ({
       ...s,
-      messages: [userMessage("m1", "Paint the button.")],
+      messages: [
+        {
+          id: "a1",
+          role: "assistant",
+          parts: [
+            { type: "text", content: "Built the page with a menu and hours." },
+          ],
+        },
+      ],
     }));
+    ends("r1");
+    await settle();
+    expect(talker.calls.at(-1)!.messages.at(-1)).toMatchObject({
+      role: "event",
+    });
+    expect(talker.calls.at(-1)!.status).toContain(
+      "Built the page with a menu and hours."
+    );
+    expect(mocked.speakers.at(-1)!.said).toEqual([
+      "Your bakery page is done.",
+      "It's open on the right.",
+    ]);
+    hook.unmount();
+  });
+
+  it("how many credits: the account is read and the number goes back to the talker", async () => {
+    talker.replies.push(
+      act_("get_account"),
+      say("You have about twelve thousand credits left.")
+    );
+    const hook = await mount();
+    await speak("How many credits do I have left?");
+    await settle();
+    expect(account).toHaveBeenCalled();
+    expect(talker.calls[1]!.messages.at(-1)).toEqual({
+      role: "tool",
+      actionId: "get_account-0",
+      content: "Plan: Pro. Credits left: 12350 of 20000.",
+    });
+    expect(mocked.speakers.at(-1)!.said).toEqual([
+      "You have about twelve thousand credits left.",
+    ]);
+    hook.unmount();
+  });
+
+  it("cutting in during a handed-off build stops the speech and the talker's call, never the work", async () => {
+    started("m1", "r1");
+    const open = mocked.deferred<VoiceTalk[]>();
+    talker.replies.push(
+      act_("start_task", { instructions: "Build the bakery page." }),
+      open.promise
+    );
+    const hook = await mount();
+    await speak("Build the bakery page.");
+    await settle();
+    // The talker starts talking about it, then the user talks over it.
+    open.resolve([
+      { type: "text", text: "Okay, building it now. It has a menu. " },
+    ]);
+    await settle();
+    const reply = mocked.speakers.at(-1)!;
+    reply.playing = true;
+    reply.first = performance.now();
+    mocked.heard.push("Make it dark green.");
+    await frames(0.9, 30);
+    await settle();
+    expect(reply.stopped).toBe(true);
+    expect(cancelRun).not.toHaveBeenCalled();
+    expect(threadStore.state.runs.active?.runId).toBe("r1");
+    // The cut reply keeps what was heard; the user's words are the next turn and steer.
+    talker.replies.push(
+      act_("steer_task", { message: "Make it dark green." }),
+      say("Got it.")
+    );
+    mocked.heard.push("Make it dark green.");
+    await frames(0.05, 14);
+    await settle();
+    expect(lastCall()).toContain("cut off here by the user");
+    expect(steered).toEqual(["Make it dark green."]);
+    expect(cancelRun).not.toHaveBeenCalled();
+    hook.unmount();
+  });
+
+  it('"stop the build" is the only way talk stops the work', async () => {
+    threadStore.setState((s) => ({
+      ...s,
+      runs: { ...s.runs, active: { runId: "r1", startedAt: Date.now() } },
+    }));
+    talker.replies.push(act_("stop_task"), say("Stopped."));
+    const hook = await mount();
+    await speak("Stop the build.");
+    await settle();
+    expect(cancelRun).toHaveBeenCalledWith("r1");
+    hook.unmount();
+  });
+
+  it("a card the work waits on is told once, and answered by voice", async () => {
+    talker.replies.push(
+      say("It wants to run a command. Allow it?"),
+      act_("answer_card", { choice: "Allow" }),
+      say("Allowed.")
+    );
+    const hook = await mount();
+    threadStore.setState((s) => ({
+      ...s,
+      permissions: {
+        items: [
+          {
+            id: "p1",
+            metadata: { abacus: { request: { type: "run_terminal" } } },
+          },
+        ],
+      },
+    }));
+    await settle();
+    expect(talker.calls[0]!.messages.at(-1)!).toMatchObject({ role: "event" });
+    expect(JSON.stringify(talker.calls[0])).toContain(
+      "permission to run a command"
+    );
+    act(() => mocked.speakers.at(-1)!.idle());
+    await settle();
+    await speak("Yes, allow it.");
+    await settle();
+    expect(decided).toEqual([true]);
+    // Told once, though the store changes again.
+    threadStore.setState((s) => ({ ...s }));
+    await settle();
+    expect(
+      talker.calls.filter((c) => c.messages.at(-1)?.role === "event")
+    ).toHaveLength(1);
+    hook.unmount();
+  });
+
+  it("a question card is answered with the option said", async () => {
+    nextSend = async () => ({ kind: "answered" });
+    talker.replies.push(
+      act_("answer_card", { choice: "Blue" }),
+      say("Blue it is.")
+    );
     threadStore.setState((s) => ({
       ...s,
       permissions: {
@@ -289,31 +512,25 @@ describe("voice mode's loop", () => {
         ],
       },
     }));
+    const hook = await mount();
+    // The card was waiting before voice mode: it is told first.
+    act(() => mocked.speakers.at(-1)?.idle());
     await settle();
-    expect(mocked.speakers.at(-1)!.said.join(" ")).toContain("Which color?");
+    await speak("Blue.");
+    await settle();
+    expect(sent).toEqual(["Blue"]);
+    expect(JSON.stringify(talker.calls)).toContain("Answered: Blue.");
     hook.unmount();
   });
 
-  it("a send not confirmed at first that fails later: not left thinking, it says so", async () => {
-    nextSend = async () => {
-      host.setState((s) => ({
-        ...s,
-        outbox: [{ id: "m1", runId: "r1", state: "unconfirmed" }],
-      }));
-      return { kind: "started", messageId: "m1", runId: "r1" };
-    };
+  it("a talker that can't be reached: said, the bar says so, and back to listening", async () => {
+    talker.replies.push([{ type: "failed", error: "answered 502" }]);
     const hook = await mount();
-    await speak("Check the build.");
-    await settle();
-    expect(hook.result.current.state).toBe("thinking");
-    host.setState((s) => ({
-      ...s,
-      outbox: [{ id: "m1", runId: "r1", state: "failed" }],
-    }));
+    await speak("Hello?");
     await settle();
     expect(hook.result.current.error).toBe("not-sent");
     expect(mocked.speakers.at(-1)!.said).toEqual([
-      "Sorry, I couldn't send that.",
+      "Sorry, I couldn't reach the voice just now.",
     ]);
     act(() => mocked.speakers.at(-1)!.idle());
     await settle();
@@ -321,74 +538,82 @@ describe("voice mode's loop", () => {
     hook.unmount();
   });
 
-  it("the in-app voice's worker breaking: said once, and no reply claims to be spoken", async () => {
-    mocked.voice = "app";
+  it("going on before the talker made a sound: one turn, its first words not said twice", async () => {
+    const open = mocked.deferred<VoiceTalk[]>();
+    talker.replies.push(open.promise, say("A table for two, okay."));
+    const hook = await mount();
+    await speak("Book a table.");
+    await settle();
+    await speak("For two people.");
+    await settle();
+    expect(talker.aborted).toBe(1);
+    expect(talker.calls.at(-1)!.messages).toEqual([
+      { role: "user", content: "Book a table. For two people." },
+    ]);
+    hook.unmount();
+  });
+
+  it('only "stop" over the talker: it stops, nothing is asked, and it listens', async () => {
+    talker.replies.push(say("Once upon a time there was a keeper. "));
+    const hook = await mount();
+    await speak("Tell me a story.");
+    await settle();
+    const reply = mocked.speakers.at(-1)!;
+    reply.playing = true;
+    reply.first = performance.now();
+    mocked.heard.push("Stop.");
+    await frames(0.9, 32);
+    await settle();
+    expect(reply.stopped).toBe(true);
+    mocked.heard.push("Stop.");
+    await frames(0.05, 14);
+    await settle();
+    expect(talker.calls).toHaveLength(1);
+    expect(hook.result.current.state).toBe("listening");
+    hook.unmount();
+  });
+
+  it("another chat, End, or the composer gone ends voice mode, never the work", async () => {
     started("m1", "r1");
+    talker.replies.push(
+      act_("start_task", { instructions: "Check the build." })
+    );
+    const hook = await mount();
+    await speak("Check the build.");
+    await settle();
+    hook.rerender({ threadId: "t2" });
+    await settle();
+    expect(hook.result.current.state).toBe("off");
+    hook.unmount();
+    const again = await mount();
+    act(() => again.result.current.stop());
+    expect(cancelRun).not.toHaveBeenCalled();
+    again.unmount();
+  });
+
+  it("the in-app voice's worker breaking: said once, and nothing claims to be spoken", async () => {
+    mocked.voice = "app";
+    talker.replies.push(say("It passed. All green."));
     const hook = await mount();
     mocked.speakFailed.resolve(new Error("the speak worker failed"));
     await settle();
     expect(hook.result.current.error).toBe("voice-lost");
-    await speak("Check the build.");
-    await settle();
-    host.setState((s) => ({
-      ...s,
-      messages: [
-        userMessage("m1", "Check the build."),
-        {
-          id: "a1",
-          role: "assistant",
-          parts: [{ type: "text", content: "It passed. All green." }],
-        },
-      ],
-    }));
+    await speak("Did the build pass?");
     await settle();
     expect(hook.result.current.state).not.toBe("speaking");
     expect(mocked.speakers.at(-1)!.said).toEqual([]);
     hook.unmount();
   });
 
-  it("going on before the reply's first sound: the first words are not sent again", async () => {
-    started("m1", "r1");
-    const hook = await mount();
-    await speak("Book a table.");
-    await settle();
-    started("m2", "r2");
-    threadStore.setState((s) => ({ ...s, runs: { ...s.runs, active: null } }));
-    await speak("For two people.");
-    await settle();
-    expect(cancelRun).toHaveBeenCalledWith("r1");
-    expect(sent).toEqual(["Book a table.", "For two people."]);
-    hook.unmount();
-  });
-
-  it("a run the user typed is not cancelled by voice: the turn waits for it", async () => {
-    threadStore.setState((s) => ({
-      ...s,
-      runs: { ...s.runs, active: { runId: "typed" } },
-    }));
-    started("m1", "r1");
-    const hook = await mount();
-    await speak("Check the build.");
-    await settle();
-    expect(cancelRun).not.toHaveBeenCalled();
-    expect(sent).toEqual([]);
-    threadStore.setState((s) => ({ ...s, runs: { ...s.runs, active: null } }));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    });
-    await settle();
-    expect(sent).toEqual(["Check the build."]);
-    hook.unmount();
-  });
-
-  it("noise written down as no words does not take the floor from the reply", async () => {
-    started("m1", "r1");
+  it("noise written down as no words does not take the floor from the talker", async () => {
+    const open = mocked.deferred<VoiceTalk[]>();
+    talker.replies.push(open.promise);
     const hook = await mount();
     await speak("Check the build.");
     await settle();
     await speak("—");
     await settle();
-    expect(cancelRun).not.toHaveBeenCalled();
+    expect(talker.aborted).toBe(0);
     hook.unmount();
   });
 
@@ -401,6 +626,8 @@ describe("voice mode's loop", () => {
         threadId: "t1",
         transport,
         send: async () => ({ kind: "not-sent" }),
+        steer: async () => false,
+        decide: async () => false,
       })
     );
     await act(async () => hook.result.current.start());
@@ -410,7 +637,8 @@ describe("voice mode's loop", () => {
   });
 
   it("a cough with a turn in flight, written down after the user spoke again: their new words are still heard", async () => {
-    started("m1", "r1");
+    const open = mocked.deferred<VoiceTalk[]>();
+    talker.replies.push(open.promise);
     const hook = await mount();
     await speak("Check the build.");
     await settle();
@@ -433,32 +661,20 @@ describe("voice mode's loop", () => {
     expect(mocked.asrCalls).toBe(before + 1);
     hook.unmount();
   });
-  it("talking over the reply at its own loudness: its voice is never a turn, the user's words stop it and are the next turn", async () => {
-    started("m1", "r1");
+
+  it("talking over the talker at its own loudness: its voice is never a turn; the user's words stop it", async () => {
+    talker.replies.push(
+      say(
+        "Once upon a time there was a lighthouse keeper. He lived alone by the sea."
+      )
+    );
     const hook = await mount();
     await speak("Tell me a story.");
-    await settle();
-    host.setState((s) => ({
-      ...s,
-      messages: [
-        userMessage("m1", "Tell me a story."),
-        {
-          id: "a1",
-          role: "assistant",
-          parts: [
-            {
-              type: "text",
-              content:
-                "Once upon a time there was a lighthouse keeper. He lived alone by the sea.",
-            },
-          ],
-        },
-      ],
-    }));
     await settle();
     const reply = mocked.speakers.at(-1)!;
     expect(reply.said.length).toBeGreaterThan(0);
     reply.playing = true;
+    reply.first = performance.now();
     // Its own voice in the microphone, as loud as anything the user says
     // (no echo cancelling): written down, it is its own words, misheard.
     mocked.heard.push("once upon a time there was a light house keeper");
@@ -470,59 +686,89 @@ describe("voice mode's loop", () => {
     await frames(0.9, 64);
     await settle();
     expect(reply.stopped).toBe(false);
-    expect(cancelRun).not.toHaveBeenCalled();
     // The user, no louder: stop, and a new question.
     mocked.heard.push("Stop. What is two plus two?");
     await frames(0.9, 30);
     await settle();
     expect(reply.stopped).toBe(true);
-    expect(cancelRun).toHaveBeenCalledWith("r1");
     expect(hook.result.current.state).toBe("hearing");
     // Their words, from where they cut in, are the next turn.
-    threadStore.setState((s) => ({ ...s, runs: { ...s.runs, active: null } }));
-    started("m2", "r2");
+    talker.replies.push(say("Four."));
     mocked.heard.push("Stop. What is two plus two?");
     await frames(0.05, 14);
     await settle();
-    expect(sent).toEqual(["Tell me a story.", "Stop. What is two plus two?"]);
-    // The model is told what was heard of the reply it cut off.
-    expect(cutOffs).toEqual([
-      undefined,
-      "Once upon a time there was a lighthouse keeper.",
-    ]);
+    const messages = talker.calls.at(-1)!.messages;
+    expect(messages.at(-1)).toEqual({
+      role: "user",
+      content: "Stop. What is two plus two?",
+    });
+    // What was heard of the story is what the talker is told it said.
+    expect(messages.at(-2)).toMatchObject({ role: "assistant" });
+    expect((messages.at(-2) as { content: string }).content).toContain(
+      "cut off here by the user"
+    );
     hook.unmount();
   });
-  it('only "stop" over the reply: it stops, its run is cancelled, nothing is sent, and it listens', async () => {
+
+  it("the talker failing while it tells a task's end: the outcome is still said, plainly", async () => {
     started("m1", "r1");
+    talker.replies.push(
+      act_("start_task", { instructions: "Build it." }),
+      say("Okay, on it."),
+      [{ type: "failed", error: "it stopped answering" }]
+    );
     const hook = await mount();
-    await speak("Tell me a story.");
+    await speak("Build it.");
     await settle();
-    host.setState((s) => ({
-      ...s,
-      messages: [
-        userMessage("m1", "Tell me a story."),
-        {
-          id: "a1",
-          role: "assistant",
-          parts: [
-            { type: "text", content: "Once upon a time there was a keeper. " },
-          ],
-        },
-      ],
-    }));
+    act(() => mocked.speakers.at(-1)!.idle());
     await settle();
-    const reply = mocked.speakers.at(-1)!;
-    reply.playing = true;
-    mocked.heard.push("Stop.");
-    await frames(0.9, 32);
+    ends("r1");
     await settle();
-    expect(reply.stopped).toBe(true);
-    expect(cancelRun).toHaveBeenCalledWith("r1");
-    mocked.heard.push("Stop.");
-    await frames(0.05, 14);
+    expect(mocked.speakers.at(-1)!.said).toEqual([
+      "That's done. Have a look at the screen.",
+    ]);
+    // Not an error on the bar: the news got through.
+    expect(hook.result.current.error).toBeNull();
+    hook.unmount();
+  });
+
+  it("a task ending while the user talks waits for their turn, then is told", async () => {
+    started("m1", "r1");
+    const open = mocked.deferred<VoiceTalk[]>();
+    talker.replies.push(
+      act_("start_task", { instructions: "Build it." }),
+      say("On it."),
+      open.promise,
+      say("It's done, have a look.")
+    );
+    const hook = await mount();
+    await speak("Build it.");
     await settle();
-    expect(sent).toEqual(["Tell me a story."]);
-    expect(hook.result.current.state).toBe("listening");
+    act(() => mocked.speakers.at(-1)!.idle());
+    await settle();
+    await speak("What's the capital of Peru?");
+    await settle();
+    // The work ends mid-turn: nothing is told over it.
+    ends("r1");
+    await settle();
+    expect(
+      talker.calls.filter((c) => c.messages.at(-1)?.role === "event")
+    ).toHaveLength(0);
+    open.resolve(say("Lima.").slice());
+    await settle();
+    act(() => mocked.speakers.at(-1)!.idle());
+    await settle();
+    const told = talker.calls.at(-1)!.messages;
+    expect(told.at(-1)).toMatchObject({ role: "event" });
+    expect(told.map((m) => m.role)).toEqual([
+      "user",
+      "assistant",
+      "tool",
+      "assistant",
+      "user",
+      "assistant",
+      "event",
+    ]);
     hook.unmount();
   });
 });

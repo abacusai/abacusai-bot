@@ -10,11 +10,6 @@ export interface UserTextTags {
   systemReminder?: true;
   /** Said aloud in voice mode: the reply is spoken back. */
   voice?: true;
-  /**
-   * Said over voice mode's last reply, cutting it off: what the user heard
-   * of it ("" for none). The model is told they did not hear the rest.
-   */
-  cutOff?: string;
   attachments?: Array<{ path: string; name: string; mimeType?: string }>;
   operator?: {
     kind:

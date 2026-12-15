@@ -273,7 +273,6 @@ import {
   WordsLanguage,
 } from "./user-language.js";
 import { isAppTurnForPerson, ownWords } from "./user-text.js";
-import { cutOffNote } from "./voice-cut-off.js";
 import {
   VOICE_ENDED_NOTE,
   VOICE_PROMPT,
@@ -1713,13 +1712,9 @@ export class AbacusBotSession {
               ? VOICE_ENDED_NOTE
               : null;
           this.lastSpoken = spoken;
-          const cutOff = spoken ? turn?.userText?.cutOff : undefined;
-          const notes = [note, cutOff != null ? cutOffNote(cutOff) : null]
-            .filter((line) => line != null)
-            .join("\n\n");
-          if (notes !== "")
+          if (note != null)
             await session.sendCustomMessage(
-              { customType: VOICE_TURN_TYPE, content: notes, display: false },
+              { customType: VOICE_TURN_TYPE, content: note, display: false },
               { deliverAs: "nextTurn" }
             );
         }
