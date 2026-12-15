@@ -48,6 +48,8 @@ export interface TurnTakingOptions {
   off: number;
   onsetFrames: number;
   hangoverMs: number;
+  /** Quiet this long, before the pause: what was said is handed out early, for a reply to start on. */
+  earlyMs: number;
   extendMs: number;
   prerollFrames: number;
   bargeOn: number;
@@ -63,6 +65,7 @@ export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
   off: 0.35,
   onsetFrames: 3,
   hangoverMs: 400,
+  earlyMs: 200,
   extendMs: 900,
   prerollFrames: 10,
   bargeOn: 0.8,
@@ -81,6 +84,10 @@ export type TurnEvent =
   | { type: "speech-start" }
   /** Quiet for `hangoverMs`: what was said so far, to transcribe; `id` settles it. */
   | { type: "pause"; id: number; audio: Float32Array }
+  /** Quiet for `earlyMs`: what was said so far, for a reply to start on before the pause. */
+  | { type: "early"; audio: Float32Array }
+  /** Speech again after `early` (before or after the pause): a reply started on it is not wanted. */
+  | { type: "resumed" }
   /** The turn is over: `audio` is all of it. */
   | { type: "end"; audio: Float32Array }
   /** The user cut in while the reply played. */
@@ -97,6 +104,8 @@ export class TurnTaking {
   /** Echo cancelling is on: speech starting under the reply ducks it. */
   duckOnSpeech = false;
   #phase: Phase = "waiting";
+  /** `early` was handed out in this quiet: speech again is `resumed`. */
+  #early = false;
   #onset = 0;
   #quiet = 0;
   #barge = 0;
@@ -211,10 +220,21 @@ export class TurnTaking {
       // Speech again: a pause or an extension continues the same turn.
       this.#quiet = 0;
       if (this.#phase !== "speaking") this.#phase = "speaking";
-      return [];
+      if (!this.#early) return [];
+      this.#early = false;
+      return [{ type: "resumed" }];
     }
     if (probability < o.off) this.#quiet++;
     const quietMs = this.#quiet * FRAME_MS;
+    if (
+      this.#phase === "speaking" &&
+      !this.#early &&
+      quietMs >= o.earlyMs &&
+      o.earlyMs < o.hangoverMs
+    ) {
+      this.#early = true;
+      return [{ type: "early", audio: this.#joined() }];
+    }
     if (this.#phase === "speaking" && quietMs >= o.hangoverMs) {
       this.#phase = "paused";
       return [{ type: "pause", id: ++this.#pauseId, audio: this.#joined() }];
@@ -327,6 +347,7 @@ export class TurnTaking {
   /** Back to waiting, nothing kept (a reply starts, voice mode stops). */
   #reset(): void {
     this.#phase = "waiting";
+    this.#early = false;
     this.#onset = 0;
     this.#quiet = 0;
     this.#preroll = [];

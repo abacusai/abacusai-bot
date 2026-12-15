@@ -11,11 +11,12 @@ import {
 
 const frame = () => new Float32Array(FRAME_SAMPLES);
 /** Feeds `ms` of silent frames at probability `p`; the events they raised. */
+/** Feeds `ms` of frames; the events they raised, but `early` and `resumed` (their own test follows them). */
 const feedEvents = (t: TurnTaking, p: number, ms: number) => {
   const events: TurnEvent[] = [];
   for (let i = 0; i < Math.round(ms / FRAME_MS); i++)
     events.push(...t.frame(p, frame()));
-  return events;
+  return events.filter((e) => e.type !== "early" && e.type !== "resumed");
 };
 /** Feeds `ms` of frames at probability `p`; the events they raised (speech overheard under the reply is the caller's to judge, so not listed). */
 const feed = (t: TurnTaking, p: number, ms: number, playing = false) => {
@@ -24,10 +25,36 @@ const feed = (t: TurnTaking, p: number, ms: number, playing = false) => {
     events.push(...t.frame(p, frame(), playing));
   return events
     .map((e) => e.type)
-    .filter((type) => type !== "overheard" && !type.includes("duck"));
+    .filter(
+      (type) =>
+        type !== "overheard" &&
+        !type.includes("duck") &&
+        type !== "early" &&
+        type !== "resumed"
+    );
 };
 
 describe("TurnTaking", () => {
+  it("hands out what was said early, before the pause, and says so when the speech goes on", () => {
+    const t = new TurnTaking();
+    t.frame(0.9, frame());
+    const all = (p: number, ms: number) => {
+      const events: TurnEvent[] = [];
+      for (let i = 0; i < Math.round(ms / FRAME_MS); i++)
+        events.push(...t.frame(p, frame()));
+      return events.map((e) => e.type);
+    };
+    all(0.9, 300);
+    expect(all(0.05, DEFAULT_TURN_TAKING.earlyMs + FRAME_MS)).toEqual([
+      "early",
+    ]);
+    expect(all(0.9, 100)).toEqual(["resumed"]);
+    expect(all(0.05, DEFAULT_TURN_TAKING.hangoverMs + FRAME_MS)).toEqual([
+      "early",
+      "pause",
+    ]);
+  });
+
   it("starts on speech, pauses after the hangover, ends when the words read finished", () => {
     const t = new TurnTaking();
     expect(feed(t, 0.9, 400)).toEqual(["speech-start"]);

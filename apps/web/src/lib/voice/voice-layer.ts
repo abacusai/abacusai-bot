@@ -211,8 +211,12 @@ export class VoiceLayer {
             return;
           }
           const result = await this.runAction(action.name, action.args).catch(
-            (error: unknown) => `That did not work: ${String(error)}`
+            (error: unknown) =>
+              // Called off before it ran (a reply started early, not
+              // wanted): nothing was done, nothing is recorded.
+              signal.aborted ? null : `That did not work: ${String(error)}`
           );
+          if (result == null) return;
           this.log(`action ${action.name}: ${result}`);
           this.messages.push({
             role: "tool",

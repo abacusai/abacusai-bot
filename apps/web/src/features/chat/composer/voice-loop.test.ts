@@ -23,6 +23,8 @@ interface FakeSpeaker {
   said: string[];
   stopped: boolean;
   playing: boolean;
+  /** Held: what it is given waits for release. */
+  held: boolean;
   first: number | null;
   voice: unknown;
   idle: () => void;
@@ -114,6 +116,7 @@ vi.mock("#renderer/lib/voice/speak", async (original) => ({
       said: [],
       stopped: false,
       playing: false,
+      held: false,
       first: null,
       voice,
       idle: () => {},
@@ -128,14 +131,20 @@ vi.mock("#renderer/lib/voice/speak", async (original) => ({
     return {
       say: (text: string) => {
         speaker.said.push(text);
-        speaker.playing = true;
+        speaker.playing = !speaker.held;
       },
       stop: () => {
         speaker.stopped = true;
         speaker.playing = false;
       },
-      hold: () => (speaker.playing = false),
-      release: () => {},
+      hold: () => {
+        speaker.held = true;
+        speaker.playing = false;
+      },
+      release: () => {
+        speaker.held = false;
+        speaker.playing = speaker.said.length > 0;
+      },
       duck: () => {},
       busy: () => speaker.playing,
       sounding: () => speaker.playing,
@@ -424,6 +433,37 @@ describe("voice mode's loop", () => {
     act(() => hook.result.current.stop());
     await settle();
     expect(voiceRecords).toEqual([]);
+    hook.unmount();
+  });
+
+  it("a reply starts at a short quiet, held: its work waits for the pause, and speech before then drops it unheard", async () => {
+    started("m1", "r1");
+    talker.replies.push(
+      act_("start_task", { instructions: "Build a page." }),
+      act_("start_task", { instructions: "Build a page about cats." }),
+      say("Okay.")
+    );
+    const hook = await mount();
+    mocked.heard.push("Build a page.");
+    await frames(0.9, 4);
+    // Quiet past earlyMs, short of the pause: the reply starts, held.
+    await frames(0.05, 8);
+    await settle();
+    expect(talker.calls).toHaveLength(1);
+    expect(sent).toEqual([]);
+    expect(mocked.speakers.at(-1)!.held).toBe(true);
+    // They go on: dropped, nothing done, and one turn of all of it.
+    // Written down twice: the live words, then what was said early.
+    mocked.heard.push("Build a page about cats.", "Build a page about cats.");
+    await frames(0.9, 4);
+    await frames(0.05, 14);
+    await settle();
+    expect(talker.aborted).toBe(1);
+    expect(sent).toEqual(["Build a page about cats."]);
+    expect(talker.calls.at(-1)!.messages[0]).toEqual({
+      role: "user",
+      content: "Build a page about cats.",
+    });
     hook.unmount();
   });
 

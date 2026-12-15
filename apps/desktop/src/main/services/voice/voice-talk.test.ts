@@ -257,7 +257,7 @@ describe("voiceTalk", () => {
     ).toEqual([{ type: "failed", error: "an action came in broken" }]);
   });
 
-  it("no first token in time: tried once more on the fallback model, and the turn is answered", async () => {
+  it("no first token in time: the fallback model is asked too, and the first to answer is the reply", async () => {
     vi.useFakeTimers();
     try {
       const models: string[] = [];
@@ -286,6 +286,37 @@ describe("voiceTalk", () => {
         { type: "end", credits: null },
       ]);
       expect(models).toEqual([VOICE_TALK_MODEL, VOICE_TALK_FALLBACK_MODEL]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a fallback that answers nothing does not end the turn: the talker, late, still answers it", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+        const { model } = JSON.parse(init.body as string) as { model: string };
+        if (model === VOICE_TALK_FALLBACK_MODEL) return sse([]);
+        // The talker answers, late: past the hedge, before its own limit.
+        await new Promise((resolve) => setTimeout(resolve, 2_500));
+        return sse([{ choices: [{ delta: { content: "Vienna." } }] }]);
+      });
+      const events = collect(
+        voiceTalk(
+          {
+            messages: [{ role: "user", content: "Capital of Austria?" }],
+            status: "",
+          },
+          "key",
+          fetchImpl as unknown as typeof fetch
+        )
+      );
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await events).toEqual([
+        { type: "text", text: "Vienna." },
+        { type: "end", credits: null },
+      ]);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }

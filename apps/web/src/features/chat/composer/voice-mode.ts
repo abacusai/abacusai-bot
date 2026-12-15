@@ -245,6 +245,24 @@ interface Turn {
   /** The first sentence complete and handed to the voice. */
   firstClause: number | null;
   ended: boolean;
+  /** Started early, before the pause: not heard, and no action of it runs, until `open`. */
+  held: boolean;
+  /** Settles when its actions may run: at once, or once a held turn is kept. */
+  gate: Promise<void>;
+  open: () => void;
+  /** A held turn dropped: its actions never run. */
+  shut: () => void;
+}
+
+/** A stretch handed out early: its verdict, and the reply started on it, if any. */
+interface Early {
+  verdict: Promise<{ heard: string; finished: boolean; how: string }>;
+  speechEnd: number;
+  /** Its pause came: the pause decides now. */
+  paused: boolean;
+  /** Speech again: it is not the end of the turn. */
+  dropped: boolean;
+  turn: Turn | null;
 }
 
 /** News from the work for the talker to tell, and the plain line said if it cannot. */
@@ -291,6 +309,8 @@ class VoiceLoop {
   #judge: ModelWorker | null = null;
   #frames = Promise.resolve();
   #turn: Turn | null = null;
+  /** What was said, handed out early, until its pause or more speech. */
+  #early: Early | null = null;
   /** Words of a turn the user went on with before its reply made a sound. */
   #carry = "";
   /** Speech to text, in a worker. */
@@ -351,7 +371,12 @@ class VoiceLoop {
           { ...input, language: VOICE_LANGUAGE },
           { signal }
         ),
-      (name, args) => this.#act(name, args),
+      // A reply started early acts only once it is kept.
+      (name, args) => {
+        const turn = this.#turn;
+        if (turn == null) return Promise.reject(new Error("no turn"));
+        return turn.gate.then(() => this.#act(name, args));
+      },
       () => this.#status(),
       (line) => this.#log(line)
     );
@@ -803,6 +828,102 @@ class VoiceLoop {
     return turn;
   }
 
+  /** What a stretch said, and whether it sounds finished (Smart Turn; the words without it). */
+  async #verdict(
+    audio: Float32Array
+  ): Promise<{ heard: string; finished: boolean; how: string }> {
+    const judged = performance.now();
+    const ended = this.#turnEnd?.(audio).then(
+      (probability) => ({
+        probability,
+        ms: Math.round(performance.now() - judged),
+      }),
+      () => null
+    );
+    const heard = await this.#listenIn(audio);
+    const intonation = (await ended) ?? null;
+    return {
+      heard,
+      finished:
+        intonation == null
+          ? soundsFinished(heard)
+          : intonation.probability >= SMART_TURN_FINISHED,
+      how:
+        intonation == null
+          ? "words"
+          : `intonation ${intonation.probability.toFixed(2)} in ${intonation.ms} ms`,
+    };
+  }
+
+  /**
+   * Quiet for `earlyMs`: what was said is written down and judged at once.
+   * Finished, with nothing else in flight, a reply starts on it, held: the
+   * pause lets it be heard; speech before then drops it.
+   */
+  #earlyStart(audio: Float32Array): void {
+    const early: Early = {
+      verdict: this.#verdict(audio),
+      speechEnd: performance.now() - this.#turns.options.earlyMs - FRAME_MS,
+      paused: false,
+      dropped: false,
+      turn: null,
+    };
+    early.verdict.catch(() => undefined);
+    this.#early = early;
+    void early.verdict.then(
+      ({ heard, finished, how }) => {
+        if (early.paused || early.dropped || this.#early !== early) return;
+        if (!finished || heard === "" || onlyStop(heard) || this.#turn != null)
+          return;
+        if (!this.alive) return;
+        this.#log(`early: "${heard}" finished (${how}): a reply starts, held`);
+        const now = performance.now();
+        void this.#talk(
+          {
+            role: "user",
+            content: [this.#carry, heard].filter(Boolean).join(" "),
+          },
+          { speechEnd: early.speechEnd, called: now, transcribed: now },
+          undefined,
+          true
+        );
+        early.turn = this.#turn;
+      },
+      () => undefined
+    );
+  }
+
+  /** The pause came with no more speech: the reply started early is the user's turn's. */
+  #keepEarly(turn: Turn): void {
+    turn.held = false;
+    turn.open();
+    this.#carry = "";
+    this.deps.error(null);
+    this.#log(`heard: ${turn.text} (started early)`);
+    this.#markStarted();
+    turn.speaker.release();
+    if (turn.ended && !turn.speaker.busy()) {
+      this.#finish(turn);
+      return;
+    }
+    if (turn.speaker.busy() && !this.#mute) this.#set("speaking");
+    else {
+      this.#set("thinking");
+      this.deps.words(turn.text);
+    }
+  }
+
+  /** The user went on: the reply started early stops unheard, and nothing of it is kept. */
+  #dropEarly(turn: Turn): void {
+    if (this.#turn !== turn) return;
+    this.#turn = null;
+    turn.shut();
+    turn.abort.abort();
+    turn.speaker.stop();
+    this.#layer.retract();
+    this.#log("early: they went on, the reply started early is dropped");
+  }
+
   /** A stretch of speech written down; noise written down as no words is nothing. */
   async #listenIn(audio: Float32Array): Promise<string> {
     if (silent(audio) || this.#listener == null) return "";
@@ -975,30 +1096,39 @@ class VoiceLoop {
             turn?.speaker.hold();
             this.#notice?.stop();
             this.#set("hearing");
+          } else if (event.type === "early") {
+            this.#earlyStart(event.audio);
+          } else if (event.type === "resumed") {
+            const early = this.#early;
+            this.#early = null;
+            if (early != null) {
+              early.dropped = true;
+              if (early.turn != null) this.#dropEarly(early.turn);
+            }
           } else if (event.type === "pause") {
+            // What was handed out early is what this pause holds (speech
+            // since would have been `resumed`): its verdict is this one's.
+            const early = this.#early;
+            this.#early = null;
+            if (early != null) early.paused = true;
             const speechEnd =
+              early?.speechEnd ??
               performance.now() - this.#turns.options.hangoverMs - FRAME_MS;
             // Off the frame chain: frames keep coming while it is written
             // down, so speech that resumes continues the same turn. How it
             // was said is judged meanwhile.
-            const judged = performance.now();
-            const ended = this.#turnEnd?.(event.audio).then(
-              (probability) => ({
-                probability,
-                ms: Math.round(performance.now() - judged),
-              }),
-              () => null
-            );
-            void this.#listenIn(event.audio)
-              .then(async (heard) => {
+            void (early?.verdict ?? this.#verdict(event.audio))
+              .then((verdict) => {
+                const { heard, finished } = verdict;
+                if (early?.turn != null) {
+                  // A reply already started on it: the pause lets it be heard.
+                  this.#turns.settle(event.id, true);
+                  if (this.#turn === early.turn) this.#keepEarly(early.turn);
+                  return;
+                }
                 this.#decide(heard);
-                const intonation = (await ended) ?? null;
-                const finished =
-                  intonation == null
-                    ? soundsFinished(heard)
-                    : intonation.probability >= SMART_TURN_FINISHED;
                 this.#log(
-                  `pause (${(event.audio.length / 16000).toFixed(1)} s): "${heard}" ${finished ? "finished" : "unfinished, waiting"} (${intonation == null ? "words" : `intonation ${intonation.probability.toFixed(2)} in ${intonation.ms} ms`})`
+                  `pause (${(event.audio.length / 16000).toFixed(1)} s): "${heard}" ${finished ? "finished" : "unfinished, waiting"} (${verdict.how})`
                 );
                 const called = performance.now();
                 for (const next of this.#turns.settle(event.id, finished))
@@ -1073,9 +1203,23 @@ class VoiceLoop {
     entry: { role: "user" | "event"; content: string },
     times: { speechEnd: number; called: number; transcribed: number },
     /** For news: said if the talker cannot tell it, so it is never lost. */
-    fallback?: string
+    fallback?: string,
+    /** Started before the pause: held until #keepEarly. */
+    held = false
   ): Promise<void> {
+    let open!: () => void;
+    let shut!: () => void;
+    const gate = new Promise<void>((resolve, reject) => {
+      open = resolve;
+      shut = () => reject(new Error("dropped"));
+    });
+    gate.catch(() => undefined);
+    if (!held) open();
     const turn: Turn = {
+      held,
+      gate,
+      open,
+      shut,
       text: entry.role === "user" ? entry.content : "",
       ...times,
       speaker: createSpeaker(() => this.#voiceFor(), this.#output),
@@ -1085,13 +1229,16 @@ class VoiceLoop {
       ended: false,
     };
     turn.speaker.onIdle(() => {
-      if (this.#turn === turn && turn.ended) this.#finish(turn);
+      if (this.#turn === turn && turn.ended && !turn.held) this.#finish(turn);
     });
     // In flight from here: speech or Stop takes the floor.
     this.#turn = turn;
-    this.#set("thinking");
-    // The words heard settle into what was sent, shown until the reply speaks.
-    if (entry.role === "user") this.deps.words(entry.content);
+    if (held) turn.speaker.hold();
+    else {
+      this.#set("thinking");
+      // The words heard settle into what was sent, shown until the reply speaks.
+      if (entry.role === "user") this.deps.words(entry.content);
+    }
     const splitter = new SentenceSplitter();
     let first = true;
     const say = (sentences: string[]) => {
@@ -1102,7 +1249,7 @@ class VoiceLoop {
         first = false;
         turn.firstClause ??= performance.now();
         this.#say(turn.speaker, sentence);
-        if (!this.#mute) this.#set("speaking");
+        if (!this.#mute && !turn.held) this.#set("speaking");
       }
     };
     try {
@@ -1120,7 +1267,8 @@ class VoiceLoop {
     }
     if (this.#turn !== turn) return;
     turn.ended = true;
-    if (!turn.speaker.busy()) this.#finish(turn);
+    // Held, it is over only once kept and said.
+    if (!turn.speaker.busy() && !turn.held) this.#finish(turn);
   }
 
   /**

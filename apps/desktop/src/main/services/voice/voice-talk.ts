@@ -27,10 +27,16 @@ export const VOICE_TALK_MODEL = "zai-org/GLM-5.3-Flash";
  */
 export const VOICE_TALK_FALLBACK_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 /**
- * No first token in this long is a failure, near the bar for the first sound
- * (its median is 0.6 s): the page says a line of its own instead of silence.
+ * No first token from the talker in this long: the fallback model is asked
+ * too, and the first of the two to answer is the reply (the talker's first
+ * token has a p90 of about 0.9 s; a stall runs 4–14 s).
  */
-const FIRST_TOKEN_MS = 3_000;
+export const HEDGE_MS = 1_500;
+/**
+ * Each call's own limit: no first token in this long is its failure. Both
+ * failing, the page says a line of its own instead of silence.
+ */
+const FIRST_TOKEN_MS = 4_500;
 /** A stream that goes quiet this long after it began has stalled: a failure too. */
 const IDLE_MS = 5_000;
 
@@ -325,9 +331,11 @@ async function* talkOnce(
 }
 
 /**
- * One reply of the talker. A call with no first token in FIRST_TOKEN_MS (a
- * rare slow start: 13.6 s once in 52 asks) is tried once more on the
- * fallback model, so a slow start never fails the turn.
+ * One reply of the talker. A call with no first token in HEDGE_MS (a stall:
+ * 13.6 s once in 52 asks; 3.9–4.8 s a whole rig run on 15 Dec) has the
+ * fallback model asked too, without cutting it: whichever answers first is
+ * the reply and the other is cut, so a stall costs 1.5 s and a fallback that
+ * answers nothing (the router does that at times) costs nothing.
  */
 export async function* voiceTalk(
   input: VoiceTalkInput,
@@ -335,21 +343,66 @@ export async function* voiceTalk(
   fetchImpl: typeof fetch = fetch,
   signal?: AbortSignal
 ): AsyncGenerator<VoiceTalk> {
-  for (let attempt = 0; ; attempt++) {
-    let again = false;
-    const model = attempt === 0 ? VOICE_TALK_MODEL : VOICE_TALK_FALLBACK_MODEL;
-    for await (const event of talkOnce(model, input, key, fetchImpl, signal)) {
-      if (
-        attempt === 0 &&
-        event.type === "failed" &&
-        event.error === "no answer in time" &&
-        signal?.aborted !== true
-      ) {
-        again = true;
+  const start = (model: string) => {
+    const abort = new AbortController();
+    const cut = () => abort.abort();
+    signal?.addEventListener("abort", cut, { once: true });
+    const events = talkOnce(model, input, key, fetchImpl, abort.signal)[
+      Symbol.asyncIterator
+    ]();
+    return { model, abort, events, first: events.next() };
+  };
+  const calls = [start(VOICE_TALK_MODEL)];
+  let hedge: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">(
+    (resolve) => (hedge = setTimeout(() => resolve("late"), HEDGE_MS))
+  );
+  type Call = (typeof calls)[number];
+  type Heard = { call: Call; result: IteratorResult<VoiceTalk> };
+  const heard = (call: Call) =>
+    call.first.then((result): Heard => ({ call, result }));
+  try {
+    let waiting: Call[] = [calls[0]!];
+    let lastFailure: VoiceTalk | null = null;
+    while (waiting.length > 0) {
+      const next = await Promise.race<Heard | "late">([
+        ...waiting.map(heard),
+        ...(calls.length === 1 ? [late] : []),
+      ]);
+      if (next === "late") {
+        if (signal?.aborted) return;
+        console.info(
+          `[voice] talker: no first token in ${HEDGE_MS} ms, asked ${VOICE_TALK_FALLBACK_MODEL} too`
+        );
+        const fallback = start(VOICE_TALK_FALLBACK_MODEL);
+        calls.push(fallback);
+        waiting.push(fallback);
+        continue;
+      }
+      const { call, result } = next;
+      waiting = waiting.filter((other) => other !== call);
+      const failed = result.done === true || result.value.type === "failed";
+      // A failure while the other may still answer: that one is waited for.
+      if (failed) {
+        if (result.done !== true) lastFailure = result.value;
+        if (waiting.length > 0) continue;
         break;
       }
-      yield event;
+      // The reply: the other call is cut, this one is followed to its end.
+      for (const other of calls) if (other !== call) other.abort.abort();
+      clearTimeout(hedge);
+      yield result.value;
+      for (
+        let more = await call.events.next();
+        !more.done;
+        more = await call.events.next()
+      )
+        yield more.value;
+      return;
     }
-    if (!again) return;
+    if (lastFailure != null) yield lastFailure;
+  } finally {
+    clearTimeout(hedge);
+    for (const call of calls) call.abort.abort();
   }
 }
