@@ -42,13 +42,32 @@ const PAGES: Record<string, string> = {
     `<script src="https://cdn.invalid/chart.js"></script>`
   ),
   pictures: page(
-    `<img src="ok.png" alt="Logo" width="40" height="40"><img src="missing.png" alt="Shop front" width="80" height="60"><div class="hero" style="background:url(gone.jpg);width:120px;height:60px">Hero</div>`
+    `<img src="ok.png" alt="Logo" width="40" height="40"><img src="missing.png" alt="Shop front" width="80" height="60"><div class="hero" style="background:url(gone.jpg);width:120px;height:60px">Hero</div><img src="fotos josé/foto niño.png" alt="Equipo" width="40" height="40">`
   ),
   faint: page(
     `<p style="color:#bbbbbb">Opening hours are nine to five</p><p>Plain readable text here</p><div style="background:url(ok.png);padding:20px"><p style="color:#fff">Over a photo</p></div><p style="font-size:10px">Terms apply to all orders</p>`
   ),
   template: page(
-    `<p>Lorem ipsum dolor sit amet, consectetur.</p><p>TODO: add photos of the shop</p><label>Company name <input></label><div><span>Company Name</span><input></div>`
+    `<p>Lorem ipsum dolor sit amet, consectetur.</p><p>TODO: add photos of the shop</p><p>Dear {{name}},</p><label>Company name <input></label>`
+  ),
+  fadeIn: page(
+    `<div style="height:1200px">Top of the page, plain to read</div><p class="reveal">Revealed as it scrolls into view, dark when settled</p><p class="reveal slow">A slower reveal, also dark when settled</p><script>const io=new IntersectionObserver((es)=>{for(const e of es)if(e.isIntersecting)e.target.classList.add("in")});document.querySelectorAll(".reveal").forEach((el)=>io.observe(el))</script>`,
+    `<style>.reveal{opacity:.4;color:#1a1a1a;transition:opacity 1.2s}.reveal.slow{transition-duration:3s}.reveal.in{opacity:1}</style>`
+  ),
+  cjkTiny: page(
+    `<p style="font-size:10px">本店のパンは毎朝七時に焼き上がります</p>`
+  ),
+  generator: page(
+    `<input id="t" placeholder="Your business"><button id="g">Create</button><p id="out"></p><script>document.getElementById("g").onclick=()=>{document.getElementById("out").textContent="Slogan: "+document.getElementById("t").value+", baked with love"}</script>`
+  ),
+  thanks: page(
+    `<form id="f"><input name="n" placeholder="Name"><textarea name="m"></textarea><button>Submit</button></form><p id="ok"></p><script>document.getElementById("f").onsubmit=(e)=>{e.preventDefault();document.getElementById("ok").textContent="Thanks, "+e.target.n.value+"!"}</script>`
+  ),
+  signIn: page(
+    `<form id="f"><input name="u" placeholder="User"><input type="password" name="p"><button>Log in</button></form><p id="hi"></p><script>const items=[];document.getElementById("f").onsubmit=(e)=>{e.preventDefault();items.push(e.target.u.value);document.getElementById("hi").textContent=items.join(", ")}</script>`
+  ),
+  forgetsSpanish: page(
+    `<input id="t" placeholder="Tarea"><button id="a">Agregar</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
   ),
   forgets: page(
     `<input id="t" placeholder="Task"><button id="a">Add</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
@@ -154,6 +173,7 @@ describe.skipIf(!availability.usable)(
       expect(said("pictures", "picture")).toContain('"Shop front"');
       expect(said("pictures", "picture")).toContain("gone.jpg");
       expect(said("pictures", "picture")).not.toContain('"Logo"');
+      expect(said("pictures", "picture")).toContain("foto niño.png");
     });
 
     it("names faint text and tiny text, not text over a photo", () => {
@@ -168,12 +188,28 @@ describe.skipIf(!availability.usable)(
       expect(kinds("template")).toEqual(["placeholder"]);
       expect(said("template", "placeholder")).toContain("lorem ipsum");
       expect(said("template", "placeholder")).toContain("TODO");
+      expect(said("template", "placeholder")).toContain("{{");
       expect(said("template", "placeholder")).not.toContain("Company");
+    });
+
+    it("reads text once its reveal animation has ended, not half faded", () => {
+      expect(kinds("fadeIn")).toEqual([]);
+    });
+
+    it("knows reading text in a script written without spaces", () => {
+      expect(kinds("cjkTiny")).toEqual(["tiny"]);
+    });
+
+    it("says nothing of a page that only echoes what was typed, or a sign-in", () => {
+      expect(kinds("generator")).toEqual([]);
+      expect(kinds("thanks")).toEqual([]);
+      expect(kinds("signIn")).toEqual([]);
     });
 
     it("says a list loses its entries on reload when it does, and not when it keeps them", () => {
       expect(kinds("forgets")).toEqual(["lost"]);
       expect(said("forgets", "lost")).toContain('"Add"');
+      expect(kinds("forgetsSpanish")).toEqual(["lost"]);
       expect(kinds("keeps")).toEqual([]);
     });
   }

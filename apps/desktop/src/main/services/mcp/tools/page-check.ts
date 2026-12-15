@@ -6,7 +6,7 @@ import { BrowserWindow, session, type Session } from "electron";
 
 import { listServed } from "../../agent-tools/static-server";
 import {
-  addEntry,
+  addEntries,
   lookAtPage,
   lookProblems,
   pressControls,
@@ -191,12 +191,9 @@ export const checkPageLook = async (
   // not run, and this window may not reach that server. Not looked at.
   if (url != null && isLoopbackUrl(url) && !servedByUs(url)) return null;
   // A project's page built by a tool (package.json beside it): its source
-  // file is not what runs (a Vite index.html names /src/main.tsx).
-  if (
-    !(url != null && servedByUs(url)) &&
-    fs.existsSync(path.join(path.dirname(file), "package.json"))
-  )
-    return null;
+  // file is not what runs (a Vite index.html names /src/main.tsx), from a
+  // file or served as it is. A built folder (dist) has none.
+  if (fs.existsSync(path.join(path.dirname(file), "package.json"))) return null;
   const started = Date.now();
   const problems: PageProblem[] = [];
   const ses = freeSessions.pop() ?? sealedSession();
@@ -272,16 +269,35 @@ export const checkPageLook = async (
           problems.push(problem);
     }
     const loadErrors = errors.length;
-    // One entry added as a person would, then the page reloaded: a list
-    // that showed it and lost it loses people's entries.
-    const token = `pagecheck${Math.floor(Math.random() * 9000 + 1000)}`;
-    const has = `document.body.innerText.toLowerCase().includes(${JSON.stringify(token)})`;
+    // Two entries added as a person would, then the page reloaded: a page
+    // that keeps entries (it stored them, or listed both) and shows none
+    // after a reload loses people's entries.
+    const n = Math.floor(Math.random() * 9000 + 1000);
+    const tokens = [`pagecheck${n}a`, `pagecheck${n}b`];
+    const has = `${JSON.stringify(tokens)}.some((t) => document.body.innerText.toLowerCase().includes(t))`;
     const entry = (await contents
-      .executeJavaScript(`(${addEntry.toString()})(${JSON.stringify(token)})`)
-      .catch(() => null)) as { label: string } | null;
+      .executeJavaScript(
+        `(${addEntries.toString()})(${JSON.stringify(tokens)})`
+      )
+      .catch(() => null)) as {
+      label: string;
+      stored: boolean;
+      shown: boolean;
+    } | null;
     if (entry != null && !signal?.aborted) {
-      await sleep(600);
-      if ((await contents.executeJavaScript(has).catch(() => false)) === true) {
+      await sleep(300);
+      const keeps =
+        entry.stored ||
+        (entry.shown &&
+          (await contents
+            .executeJavaScript(
+              `${JSON.stringify(tokens)}.every((t) => document.body.innerText.toLowerCase().includes(t))`
+            )
+            .catch(() => false)) === true);
+      if (
+        keeps &&
+        (await contents.executeJavaScript(has).catch(() => false)) === true
+      ) {
         const atReload = errors.length;
         await Promise.race([
           new Promise<void>((resolve) => {
@@ -296,7 +312,7 @@ export const checkPageLook = async (
         if ((await contents.executeJavaScript(has).catch(() => true)) === false)
           problems.push({
             kind: "lost",
-            text: `Entries may be lost when the page is reloaded: one added with "${entry.label}" was gone after a reload. Save entries (localStorage) on every change and read them back on load.`,
+            text: `Entries may be lost when the page is reloaded: two added with "${entry.label}" were gone after a reload. Save entries (localStorage) on every change and read them back on load.`,
           });
       }
     }
