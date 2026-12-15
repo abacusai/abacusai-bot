@@ -172,6 +172,31 @@ const sealedSession = (): Session => {
   return ses;
 };
 
+/** The window a page is checked in: hidden, sealed, and drawn offscreen at a
+ * full frame rate. A plain hidden window gets about 2 animation frames a
+ * second on Linux once a page draws a canvas, so a game loop or a settle that
+ * waits on frames would crawl; offscreen it gets 60, and capturePage still
+ * works. */
+export const checkWindow = (ses: Session) => {
+  const win = new BrowserWindow({
+    show: false,
+    useContentSize: true,
+    width: WIDTHS[0].width,
+    height: WIDTHS[0].height,
+    webPreferences: {
+      session: ses,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      disableDialogs: true,
+      backgroundThrottling: false,
+      offscreen: true,
+    },
+  });
+  win.webContents.setFrameRate(60);
+  return win;
+};
+
 export interface PageCheck {
   problems: PageProblem[];
   ms: number;
@@ -205,20 +230,7 @@ export const checkPageLook = async (
   unanswered.set(ses, failed);
   const pictures = new Set<string>();
   missingPictures.set(ses, pictures);
-  const win = new BrowserWindow({
-    show: false,
-    useContentSize: true,
-    width: WIDTHS[0].width,
-    height: WIDTHS[0].height,
-    webPreferences: {
-      session: ses,
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: true,
-      disableDialogs: true,
-      backgroundThrottling: false,
-    },
-  });
+  const win = checkWindow(ses);
   const contents = win.webContents;
   contents.setAudioMuted(true);
   contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
