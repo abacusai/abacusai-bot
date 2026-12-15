@@ -86,6 +86,12 @@ const PAGES: Record<string, string> = {
     `<canvas width="300" height="200"></canvas><button id="b">Jump</button><p id="o"></p><script>const c=document.querySelector("canvas"),g=c.getContext("2d");const seen=[];let x=0;(function loop(){x=(x+2)%280;g.fillStyle="#123";g.fillRect(0,0,300,200);g.fillStyle="#fc3";g.fillRect(x,90,20,20);g.fillStyle="#fff";g.font="16px sans-serif";g.fillText("Score: 0",10,20);seen.push(performance.now());if(seen.length>120)seen.shift();requestAnimationFrame(loop)})();document.getElementById("b").onclick=()=>{const now=performance.now();if(seen.filter((t)=>now-t<500).length>=15)document.getElementById("o").textContent="Jumped"}</script>`,
     `<style>body{margin:0;background:#000;color:#fff}button{color:#000}</style>`
   ),
+  // A server app's page opened as a file: its own files are named from the
+  // top, so nothing loads and its button does nothing.
+  fromTop: page(
+    `<h1>Campus network</h1><p>Find classmates who share your interests.</p><button id="go">Sign in</button>`,
+    `<link rel="stylesheet" href="/page-check-missing-9f3.css"><script src="/page-check-missing-9f3.js"></script>`
+  ),
   // An Export button that saves a file, as a log or a sheet does.
   exports: page(
     `<h1>Site logs</h1><p>Export your logs to a spreadsheet file.</p><button id="x">Export to Excel</button><script>document.getElementById("x").onclick=()=>{const b=new Blob(["a,b\\n1,2\\n"],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="site-work-logs.csv";document.body.append(a);a.click();a.remove()}</script>`
@@ -248,6 +254,14 @@ describe.skipIf(!availability.usable)(
       // A game drawing a canvas still gets full frames in the check window
       // (a plain hidden window gets about 2 a second).
       expect(frames).toBeGreaterThanOrEqual(30);
+    });
+
+    it("says a page's own script and sheet do not load, not the dead button they leave", () => {
+      expect(kinds("fromTop")).toEqual(["missing"]);
+      expect(said("fromTop", "missing")).toContain(
+        "/page-check-missing-9f3.js"
+      );
+      expect(said("fromTop", "missing")).toContain("relative to the page");
     });
 
     it("presses an Export button without saving anything to the user's Downloads", () => {
