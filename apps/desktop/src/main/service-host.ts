@@ -70,6 +70,7 @@ import type {
   PrefsPatch,
   PrefsRow,
 } from "@abacus-ai/contract/contract/rows";
+import type { CloudSpeech } from "@abacus-ai/contract/contract/voice";
 import type {
   MemoryProjectView,
   TranscriptSegment,
@@ -732,6 +733,7 @@ import { TurnStoppedError } from "./services/session/turn-stopped";
 import { StatusBoard } from "./services/status/status-board";
 import { VaultClient } from "./services/vault/vault-client";
 import { Vault } from "./services/vault/vault-tools";
+import { cloudSpeech } from "./services/voice/cloud-voice";
 import { VoiceModelService } from "./services/voice/voice-model-service";
 import { CheckoutService } from "./services/workspace/checkout-service";
 import {
@@ -10789,6 +10791,11 @@ export class ServiceHost {
         ? { ABACUSAI_BOT_APP_FOLDERS: appFolders().join(path.delimiter) }
         : {}),
     };
+  }
+
+  /** One sentence of voice mode's reply in the cloud voice, on the user's key. */
+  cloudSpeech(text: string, signal?: AbortSignal): AsyncGenerator<CloudSpeech> {
+    return cloudSpeech(text, credentialFor("ABACUS_API_KEY"), fetch, signal);
   }
 
   /** The user's language for dictation: the reply-language resolver's answer and the app's tag. */
