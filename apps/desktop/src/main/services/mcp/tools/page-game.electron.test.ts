@@ -14,7 +14,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { harnessAvailability } from "../../browser/browser-snapshot-harness";
-import { DIALOGS_MIN_MS, GAME_MIN_MS } from "./page-game";
+import { DIALOGS_MIN_MS, GAME_MIN_MS, GAME_RUNNING_MIN_MS } from "./page-game";
 
 type Found = Record<
   string,
@@ -166,6 +166,7 @@ app.whenReady().then(async () => {
   };
   step("cuts");
   out.cut_plenty = await cut("still", 60000);
+  out.cut_running = await cut("clean_anim", 60000);
   out.cut_short = await cut("doubledialog", 5000);
   out.cut_none = await cut("still", 1000);
   out.cut_stop = await cut("still", 60000, 2000);
@@ -222,6 +223,10 @@ describe.skipIf(!availability.usable)(
       console.info(`[page-game] whole play: ${found.cut_plenty!.took} ms`);
       expect(kinds("cut_plenty")).toEqual(["game-still"]);
       expect(found.cut_plenty!.took).toBeLessThan(GAME_MIN_MS);
+    });
+    it("plays a game already running in less than GAME_RUNNING_MIN_MS", () => {
+      expect(kinds("cut_running")).toEqual([]);
+      expect(found.cut_running!.took).toBeLessThan(GAME_RUNNING_MIN_MS);
     });
     it("with too little time for a play, still says which button opens two dialogs", () => {
       expect(kinds("cut_short")).toEqual(["double-dialog"]);
