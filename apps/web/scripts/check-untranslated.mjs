@@ -38,11 +38,12 @@ const flatten = (tree, prefix = "", out = new Map()) => {
 };
 
 // Placeholders, tags and $t() references are not words; a value with no word
-// of three Latin letters left ("{{count}}", "—", "OK") has nothing to translate.
+// of three Latin letters outside them ("{{count}}", "—", "OK") has nothing to
+// translate. One scan: each token is consumed whole, so its letters never count.
+const TOKEN_OR_WORD =
+  /\{\{[^}]*\}\}|<\/?\w+\s*\/?>|\$t\([^)]*\)|([A-Za-z]{3})/g;
 const hasWords = (value) =>
-  /[A-Za-z]{3}/.test(
-    value.replace(/\{\{[^}]*\}\}|<\/?[\w]+\s*\/?>|\$t\([^)]*\)/g, "")
-  );
+  [...value.matchAll(TOKEN_OR_WORD)].some((match) => match[1] !== undefined);
 
 export function untranslated(base, locale) {
   const keys = [];
