@@ -22,7 +22,7 @@ import {
 
 import { scrubKeys } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
-import { bundlePage } from "./share-bundle";
+import { bundlePage, withSandboxShim } from "./share-bundle";
 
 /**
  * Public links to files the bot made. The platform renders and hosts them;
@@ -193,10 +193,12 @@ const bundledPage = async (
   if (read.ok === false) return read;
   let content: string;
   try {
-    content = await bundlePage(
-      Buffer.from(read.file.contentBase64, "base64").toString("utf8"),
-      path.dirname(await fs.realpath(filePath)),
-      scrubForShare
+    content = withSandboxShim(
+      await bundlePage(
+        Buffer.from(read.file.contentBase64, "base64").toString("utf8"),
+        path.dirname(await fs.realpath(filePath)),
+        scrubForShare
+      )
     );
   } catch {
     return { ok: false, code: "FAILED" };

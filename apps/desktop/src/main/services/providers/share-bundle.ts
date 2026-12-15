@@ -266,6 +266,56 @@ class PageBundler {
   }
 }
 
+/**
+ * Run first on a shared page: the link shows it in a sandboxed frame with
+ * scripts but without same-origin or forms, where storage throws and a form
+ * never submits. Storage that throws is replaced by one in memory, kept for
+ * the visit. A submit the frame blocked (no submit event followed the click,
+ * Enter or requestSubmit) is dispatched by hand, so the page's own handler
+ * runs; where forms work the browser's submit event comes first, and nothing
+ * is added. `form.submit()` is left alone: it fires no event by design, and
+ * the navigation it wants cannot happen in the frame.
+ */
+const SANDBOX_SHIM = `<script>(function(){
+["localStorage","sessionStorage"].forEach(function(name){
+try{window[name].getItem("");return}catch(e){}
+var data=new Map();
+var store={getItem:function(k){k=String(k);return data.has(k)?data.get(k):null},setItem:function(k,v){data.set(String(k),String(v))},removeItem:function(k){data.delete(String(k))},clear:function(){data.clear()},key:function(i){return Array.from(data.keys())[i]||null}};
+Object.defineProperty(store,"length",{get:function(){return data.size}});
+try{Object.defineProperty(window,name,{value:store,configurable:true})}catch(e){}
+});
+var submitted=new WeakSet(),waiting=new WeakSet();
+addEventListener("submit",function(e){submitted.add(e.target)},true);
+function check(form,submitter){
+if(!form||waiting.has(form))return;
+submitted.delete(form);waiting.add(form);
+setTimeout(function(){
+waiting.delete(form);
+if(submitted.has(form))return;
+if(!form.noValidate&&!(submitter&&submitter.formNoValidate)&&!form.reportValidity())return;
+var e;try{e=new SubmitEvent("submit",{bubbles:true,cancelable:true,submitter:submitter||null})}catch(x){e=new Event("submit",{bubbles:true,cancelable:true})}
+form.dispatchEvent(e);
+},0);
+}
+addEventListener("click",function(e){
+var b=e.target&&e.target.closest&&e.target.closest("button,input[type=submit],input[type=image]");
+if(!e.defaultPrevented&&b&&b.form&&b.type!=="button"&&b.type!=="reset")check(b.form,b);
+});
+addEventListener("keydown",function(e){
+var t=e.target;
+if(e.key==="Enter"&&!e.defaultPrevented&&t&&t.form&&t.tagName==="INPUT")check(t.form,null);
+});
+var request=HTMLFormElement.prototype.requestSubmit;
+if(request)HTMLFormElement.prototype.requestSubmit=function(s){request.call(this,s);check(this,s||null)};
+})();</script>`;
+
+/** The page with the shim in front of its first script (after any doctype, so the mode stays). */
+export const withSandboxShim = (html: string): string => {
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+  const at = doctype == null ? 0 : doctype[0].length;
+  return html.slice(0, at) + SANDBOX_SHIM + html.slice(at);
+};
+
 /** The page with the files beside it folded in; `root` is the page's folder. */
 export const bundlePage = (
   html: string,
