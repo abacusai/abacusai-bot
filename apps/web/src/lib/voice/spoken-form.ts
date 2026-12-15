@@ -6,7 +6,7 @@
  * sentence is the reply's first. Its words stay in the transcript as written.
  */
 const OPENER =
-  /^(?:sure|of course|happy to(?: help)?|absolutely|certainly|great question|good question|okay so|ok so|alright so)\b\s*(?:[,!.:;—–-]+|$)\s*/i;
+  /^(?:sure|of course|happy to(?: help)?|absolutely|certainly|great question|good question|okay so|ok so|(?:alright|all right)(?: so)?)\b\s*(?:[,!.:;—–-]+|$)\s*/i;
 
 export const spokenForm = (sentence: string, first: boolean): string => {
   let text = sentence
