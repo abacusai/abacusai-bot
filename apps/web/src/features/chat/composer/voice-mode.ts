@@ -157,8 +157,15 @@ const userWords = (heard: string, said: string): boolean => {
   return theirs.length >= 2 || theirs.some((word) => STOP_WORDS.has(word));
 };
 
-/** The microphone's first frames (about 0.5 s) are not listened to. */
-export const MIC_SETTLE_FRAMES = 16;
+/** The microphone's first frames (about 1 s) are not listened to: its gain and echo cancelling settle. */
+export const MIC_SETTLE_FRAMES = 32;
+
+/**
+ * Speech heard over the reply cuts it only when there is this much of it (a
+ * cough, a click, an "mm" is less), or a stop word in at least STOP_WORD_MS.
+ */
+const MIN_CUT_SPEECH_MS = 400;
+const STOP_WORD_MS = 200;
 
 /** How often the words of a turn being spoken are written down for the bar (frames: about 0.6 s). */
 const LIVE_WORDS_FRAMES = 20;
@@ -227,6 +234,8 @@ class VoiceLoop {
   #turn: Turn | null = null;
   /** Words of a turn the user went on with before its reply made a sound. */
   #carry = "";
+  /** What the user heard of the reply they cut off, for their next turn to carry; null when none was cut. */
+  #cutOff: string | null = null;
   /** Speech to text, in a worker. */
   #listener: ModelWorker | null = null;
   /** The in-app voice (MMS), in a worker: the cloud voice's stand-in where the system has no English voice. */
@@ -256,7 +265,7 @@ class VoiceLoop {
     readonly session: ThreadSession,
     readonly transport: Transport,
     readonly deps: {
-      send: () => (text: string) => Promise<VoiceSent>;
+      send: () => (text: string, cutOff?: string) => Promise<VoiceSent>;
       state: (state: VoiceModeState) => void;
       error: (error: VoiceModeError | null) => void;
       /** How far its first-time model downloads are, or null. */
@@ -562,11 +571,15 @@ class VoiceLoop {
    * Speech heard while voice mode spoke, written down: the user's words
    * (not its own voice) stop the sound and start their turn from there.
    */
-  #overheard(from: number, audio: Float32Array): void {
+  #overheard(from: number, audio: Float32Array, speechMs: number): void {
+    if (speechMs < STOP_WORD_MS) return;
     void this.#listenIn(audio)
       .then((heard) => {
         if (heard === "") return;
-        const theirs = userWords(heard, this.#said);
+        const theirs =
+          userWords(heard, this.#said) &&
+          (speechMs >= MIN_CUT_SPEECH_MS ||
+            wordsOf(heard).some((word) => STOP_WORDS.has(word)));
         this.#log(
           `over the reply: "${heard}" (${theirs ? "the user" : "its own voice"})`
         );
@@ -616,6 +629,8 @@ class VoiceLoop {
     const turn = this.#turn;
     if (turn == null) return null;
     this.#turn = null;
+    // Its reply was cut off: the next turn tells the model what was heard.
+    if (turn.sent) this.#cutOff = turn.speaker.heard();
     turn.speaker.stop();
     if (turn.runId != null) this.#cancel(turn.runId);
     if (!turn.sent) {
@@ -709,7 +724,7 @@ class VoiceLoop {
         for (const event of this.#turns.frame(probability, frame, sounding)) {
           if (event.type === "barge-in") continue;
           if (event.type === "overheard") {
-            this.#overheard(event.from, event.audio);
+            this.#overheard(event.from, event.audio, event.speechMs);
             continue;
           }
           if (event.type === "speech-start") {
@@ -833,9 +848,11 @@ class VoiceLoop {
     if (!this.alive || this.#turn !== turn) return;
     this.#log(`heard: ${text}`);
     turn.sent = free;
+    const cutOff = this.#cutOff ?? undefined;
+    this.#cutOff = null;
     const sent = free
       ? await this.deps
-          .send()(text)
+          .send()(text, cutOff)
           .catch((): VoiceSent => ({ kind: "not-sent" }))
       : ({ kind: "not-sent" } as const);
     turn.sentAt = performance.now();
@@ -927,7 +944,7 @@ export const useVoiceMode = ({
   threadId: string;
   transport: Transport | null;
   /** Sends the user's words as a voice turn, or answers the open question with them. */
-  send(text: string): Promise<VoiceSent>;
+  send(text: string, cutOff?: string): Promise<VoiceSent>;
 }) => {
   const [state, setState] = useState<VoiceModeState>("off");
   const [error, setError] = useState<VoiceModeError | null>(null);

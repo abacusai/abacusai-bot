@@ -133,7 +133,7 @@ describe("TurnTaking", () => {
     }
   });
 
-  it("where echo cancelling took the reply out, the user talking over it cuts in at once", () => {
+  it("where echo cancelling took the reply out, the user talking over it cuts in after about 0.3 s of speech", () => {
     const t = new TurnTaking();
     const sound = (amplitude: number) =>
       new Float32Array(FRAME_SAMPLES).map(
@@ -143,7 +143,8 @@ describe("TurnTaking", () => {
     // What is left of the reply: the room, never speech to the VAD.
     for (let i = 0; i < 60; i++)
       events.push(...t.frame(0.02, sound(0.001), true).map((e) => e.type));
-    for (let i = 0; i < 8; i++)
+    // About 0.3 s of their speech: no cough is that long.
+    for (let i = 0; i < 12; i++)
       events.push(...t.frame(0.95, sound(0.05), true).map((e) => e.type));
     expect(events.filter((type) => type !== "overheard")).toEqual([
       "barge-in",

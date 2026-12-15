@@ -100,6 +100,11 @@ export interface Speaker {
   sounding(): boolean;
   /** When the first sound of this reply started, for latency. */
   firstSoundAt(): number | null;
+  /**
+   * What the user heard of it: each sentence that played to its end, and
+   * the words of the one playing up to now (by its time).
+   */
+  heard(): string;
   /** Called each time the queue runs dry. */
   onIdle(callback: () => void): void;
 }
@@ -130,6 +135,11 @@ export const createSpeaker = (
   let firstSound: number | null = null;
   let idle: () => void = () => undefined;
   const sources = new Set<AudioBufferSourceNode>();
+  /** Each sentence that made a sound: when, until when it is planned to, and whether it played to its end. */
+  const played_ = new Map<
+    Piece,
+    { start: number; end: number; whole: boolean }
+  >();
   let sounding = false;
   let endedAt = -Infinity;
   const ended = () => {
@@ -161,6 +171,11 @@ export const createSpeaker = (
         at += buffer.duration;
         sources.add(source);
         last = source;
+        played_.set(piece, {
+          start: played_.get(piece)?.start ?? performance.now(),
+          end: performance.now() + (at - context.currentTime) * 1000,
+          whole: false,
+        });
         if (played === 0) {
           firstSound ??= performance.now();
           sounding = true;
@@ -182,24 +197,35 @@ export const createSpeaker = (
           resolve();
         };
     });
-    if (mine === generation) ended();
+    if (mine === generation) {
+      ended();
+      played_.get(piece)!.whole = true;
+    }
   };
 
-  const playSystem = (text: string, mine: number) =>
+  const playSystem = (piece: Piece, mine: number) =>
     new Promise<void>((resolve) => {
       if (mine !== generation || typeof speechSynthesis === "undefined") {
         resolve();
         return;
       }
-      const utterance = new SpeechSynthesisUtterance(text);
+      const utterance = new SpeechSynthesisUtterance(piece.text);
       const voice = systemEnglishVoice();
       if (voice != null) utterance.voice = voice;
       utterance.lang = voice?.lang ?? "en";
       utterance.onstart = () => {
         firstSound ??= performance.now();
         sounding = true;
+        // The system's voice gives no length: half of it counts as heard.
+        played_.set(piece, {
+          start: performance.now(),
+          end: performance.now(),
+          whole: false,
+        });
       };
       utterance.onend = utterance.onerror = () => {
+        if (mine === generation && played_.has(piece))
+          played_.get(piece)!.whole = true;
         ended();
         resolve();
       };
@@ -219,14 +245,14 @@ export const createSpeaker = (
       try {
         await (current.sound != null
           ? playApp(current, mine)
-          : playSystem(current.text, mine));
+          : playSystem(current, mine));
       } catch (error) {
         // Not made in the page (the cloud voice failed, no stand-in): the
         // system's voice says it; with none, one sentence is not said, and
         // the reply is still written in the chat.
         console.warn("[voice] could not say a sentence", error);
         if (current.sound != null && systemEnglishVoice() != null)
-          await playSystem(current.text, mine);
+          await playSystem(current, mine);
       }
       if (mine === generation) current = null;
     }
@@ -292,6 +318,20 @@ export const createSpeaker = (
     busy: () => running || queue.length > 0,
     sounding: () => sounding || performance.now() - endedAt < ECHO_TAIL_MS,
     firstSoundAt: () => firstSound,
+    heard() {
+      const now = performance.now();
+      return [...played_]
+        .map(([piece, { start, end, whole }]) => {
+          if (whole) return piece.text;
+          const words = piece.text.split(/\s+/);
+          const part =
+            end > start ? Math.min(1, (now - start) / (end - start)) : 0.5;
+          const kept = words.slice(0, Math.floor(words.length * part));
+          return kept.length > 0 ? `${kept.join(" ")}…` : "";
+        })
+        .filter(Boolean)
+        .join(" ");
+    },
     onIdle(callback) {
       idle = callback;
     },

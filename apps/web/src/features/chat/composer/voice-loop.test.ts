@@ -104,6 +104,7 @@ vi.mock("#renderer/lib/voice/speak", async (original) => ({
       busy: () => speaker.playing,
       sounding: () => speaker.playing,
       firstSoundAt: () => speaker.first,
+      heard: () => speaker.said.join(" "),
       onIdle: (callback: () => void) => (speaker.idle = callback),
     };
   },
@@ -162,6 +163,8 @@ const settle = () =>
   });
 
 let sent: string[] = [];
+/** What each send said the user heard of the reply they cut off. */
+let cutOffs: (string | undefined)[] = [];
 let nextSend: (text: string) => Promise<VoiceSent>;
 const mount = async () => {
   const hook = renderHook(
@@ -170,8 +173,9 @@ const mount = async () => {
         session: session(),
         threadId,
         transport,
-        send: (text) => {
+        send: (text, cutOff) => {
           sent.push(text);
+          cutOffs.push(cutOff);
           return nextSend(text);
         },
       }),
@@ -206,6 +210,7 @@ describe("voice mode's loop", () => {
     host = new Store({ store: threadStore, messages: [], outbox: [] });
     cancelRun.mockClear();
     sent = [];
+    cutOffs = [];
     mocked.heard = [];
     mocked.asrCalls = 0;
     mocked.speakers = [];
@@ -480,6 +485,11 @@ describe("voice mode's loop", () => {
     await frames(0.05, 14);
     await settle();
     expect(sent).toEqual(["Tell me a story.", "Stop. What is two plus two?"]);
+    // The model is told what was heard of the reply it cut off.
+    expect(cutOffs).toEqual([
+      undefined,
+      "Once upon a time there was a lighthouse keeper.",
+    ]);
     hook.unmount();
   });
   it('only "stop" over the reply: it stops, its run is cancelled, nothing is sent, and it listens', async () => {

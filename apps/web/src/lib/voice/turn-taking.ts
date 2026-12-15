@@ -58,7 +58,8 @@ export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
   extendMs: 900,
   prerollFrames: 10,
   bargeOn: 0.8,
-  bargeFrames: 6,
+  // About 0.3 s of speech before the reply is cut: a cough or a click is shorter.
+  bargeFrames: 10,
   bargeMarginDb: 9,
   echoWindowFrames: 47,
   overheardMs: 1000,
@@ -73,7 +74,7 @@ export type TurnEvent =
   /** The user cut in while the reply played. */
   | { type: "barge-in" }
   /** Speech while the reply played, from frame `from`: the reply's own, or the user (then `cutIn(from)`). */
-  | { type: "overheard"; from: number; audio: Float32Array };
+  | { type: "overheard"; from: number; audio: Float32Array; speechMs: number };
 
 type Phase = "waiting" | "speaking" | "paused" | "extended";
 
@@ -97,6 +98,8 @@ export class TurnTaking {
   #stretch: number | null = null;
   #stretchOnset = 0;
   #stretchQuiet = 0;
+  /** Frames of the stretch the VAD heard as speech. */
+  #stretchSpeech = 0;
   constructor(readonly options: TurnTakingOptions = DEFAULT_TURN_TAKING) {}
 
   get phase(): Phase {
@@ -194,7 +197,9 @@ export class TurnTaking {
       if (this.#stretchOnset < o.onsetFrames) return [];
       this.#stretch = n - o.onsetFrames - o.prerollFrames + 1;
       this.#stretchQuiet = 0;
+      this.#stretchSpeech = o.onsetFrames - 1;
     }
+    if (probability >= o.on) this.#stretchSpeech++;
     if (probability >= o.on) this.#stretchQuiet = 0;
     else if (probability < o.off) this.#stretchQuiet++;
     const from = this.#stretch;
@@ -202,7 +207,9 @@ export class TurnTaking {
     if (!paused && (n - from + 1) * FRAME_MS < o.overheardMs) return [];
     // Handed out: the next stretch starts now if the speech goes on.
     this.#stretch = paused ? null : n + 1;
-    return [{ type: "overheard", from, audio: this.#since(from) }];
+    const speechMs = this.#stretchSpeech * FRAME_MS;
+    this.#stretchSpeech = 0;
+    return [{ type: "overheard", from, audio: this.#since(from), speechMs }];
   }
 
   #since(from: number): Float32Array {

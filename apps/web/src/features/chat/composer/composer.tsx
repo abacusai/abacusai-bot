@@ -1193,7 +1193,10 @@ export const ThreadComposer = () => {
    * sent as typing would be, tagged `voice`. Anything else is said back as
    * not sent.
    */
-  const sendVoice = async (text: string): Promise<VoiceSent> => {
+  const sendVoice = async (
+    text: string,
+    cutOff?: string
+  ): Promise<VoiceSent> => {
     const host = session.hostStore.state;
     const store = host.store.state;
     const asking = pendingQuestion(store);
@@ -1219,6 +1222,7 @@ export const ThreadComposer = () => {
     if (route.kind !== "send") return { kind: "not-sent" };
     const sent = session.submitTracked(route.text, route.forwardedProps, {
       voice: true,
+      ...(cutOff != null ? { cutOff } : {}),
     });
     const result = await sent.result.catch(() => null);
     // Started, or not confirmed yet (it is retried under the same ids): the
