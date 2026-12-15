@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { cloudSpeech } from "./cloud-voice";
+import { cloudSpeech as speech } from "./cloud-voice";
+
+/** The stream collected: its sound, and how it ended. */
+const cloudSpeech = async (...args: Parameters<typeof speech>) => {
+  const sound: number[] = [];
+  let last: { type: string; replayed?: boolean } = { type: "none" };
+  for await (const event of speech(...args)) {
+    if (event.type === "audio") sound.push(...event.data);
+    else last = event;
+  }
+  return { ...last, sound };
+};
 
 const b64 = (bytes: number[]) => Buffer.from(bytes).toString("base64");
 const chunk = (data: string) =>
@@ -35,10 +46,8 @@ describe("cloudSpeech", () => {
         `data: ${JSON.stringify({ error: { message: "RetryRequest: Empty response" } })}\n\n`,
       ])
     );
-    expect(said).toMatchObject({ status: "ok", replayed: true, rate: 24_000 });
-    expect([...(said.status === "ok" ? said.data : [])]).toEqual([
-      1, 0, 2, 0, 3, 0,
-    ]);
+    expect(said).toMatchObject({ type: "end", replayed: true });
+    expect(said.sound).toEqual([1, 0, 2, 0, 3, 0]);
   });
 
   it("a stream that never closes ends once its sound stops coming", async () => {
@@ -47,7 +56,7 @@ describe("cloudSpeech", () => {
       "key",
       streamed([chunk(b64([5, 0]))], true)
     );
-    expect(said).toMatchObject({ status: "ok" });
+    expect(said).toMatchObject({ type: "end", sound: [5, 0] });
   });
 
   it("an error before any sound, or no key, is a failure the page says in another voice", async () => {
@@ -56,7 +65,7 @@ describe("cloudSpeech", () => {
       "key",
       streamed([`data: ${JSON.stringify({ error: { message: "quota" } })}\n\n`])
     );
-    expect(failed.status).toBe("failed");
-    expect((await cloudSpeech("Hi.", "", streamed([]))).status).toBe("failed");
+    expect(failed.type).toBe("failed");
+    expect((await cloudSpeech("Hi.", "", streamed([]))).type).toBe("failed");
   });
 });

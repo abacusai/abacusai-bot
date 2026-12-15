@@ -358,7 +358,9 @@ class VoiceLoop {
           SPEECH_VOICE_MODEL_ID
         );
         this.#speaker = speaker;
-        this.#fallback = (text) => speaker.tts(text);
+        this.#fallback = async function* (text) {
+          yield await speaker.tts(text);
+        };
         void speaker.failed.then((error) => this.#voiceLost(error));
       }
       this.#vad = await createVad();
@@ -491,7 +493,7 @@ class VoiceLoop {
   /** The voice played in the page (the echo canceller hears it): the cloud one, or MMS; null: the system's. */
   #voiceFor(): Synth | null {
     return this.#cloudOn() || this.#fallback != null
-      ? (text) => this.#inPage(text)
+      ? (text, signal) => this.#inPage(text, signal)
       : null;
   }
 
@@ -500,32 +502,50 @@ class VoiceLoop {
    * sentence in the next voice (the speaker falls back to the system's), so
    * the reply is never silent.
    */
-  async #inPage(text: string): Promise<{ audio: Float32Array; rate: number }> {
+  async *#inPage(
+    text: string,
+    signal: AbortSignal
+  ): AsyncGenerator<{ audio: Float32Array; rate: number }> {
     if (this.#cloudOn()) {
-      const started = performance.now();
-      const said = await this.transport.client.voice
-        .speak({ text })
-        .catch((error: unknown) => ({
-          status: "failed" as const,
-          error: String(error),
-        }));
-      if (said.status === "ok") {
-        this.#cloudFailures = 0;
-        this.#log(
-          `cloud voice: ${text.length} chars, ${Math.round(performance.now() - started)} ms, ${(said.data.byteLength / 2 / said.rate).toFixed(1)} s of sound, credits ${said.credits ?? "not given"}${said.replayed ? ", the router replayed it (cut off)" : ""}`
+      const asked = performance.now();
+      let sound = 0;
+      let failed: string | null = null;
+      try {
+        const events = await this.transport.client.voice.speak(
+          { text },
+          { signal }
         );
-        const pcm = new Int16Array(said.data.slice().buffer);
-        return {
-          audio: Float32Array.from(pcm, (sample) => sample / 32768),
-          rate: said.rate,
-        };
+        for await (const event of events) {
+          if (event.type === "audio") {
+            const pcm = new Int16Array(event.data.slice().buffer);
+            sound += pcm.length / event.rate;
+            yield {
+              audio: Float32Array.from(pcm, (sample) => sample / 32768),
+              rate: event.rate,
+            };
+          } else if (event.type === "end")
+            this.#log(
+              `cloud voice: ${text.length} chars, ${sound.toFixed(1)} s of sound in ${Math.round(performance.now() - asked)} ms, credits ${event.credits ?? "not given"}${event.replayed ? ", the router's second copy cut off" : ""}`
+            );
+          else failed = event.error;
+        }
+      } catch (error) {
+        if (signal.aborted) return;
+        failed = String(error);
+      }
+      if (sound > 0 || signal.aborted) {
+        this.#cloudFailures = 0;
+        return;
       }
       this.#cloudFailures++;
       this.#log(
-        `cloud voice failed (${said.error})${this.#cloudOn() ? "" : ": the rest is said on this computer"}`
+        `cloud voice failed (${failed ?? "no sound"})${this.#cloudOn() ? "" : ": the rest is said on this computer"}`
       );
     }
-    if (this.#fallback != null) return this.#fallback(text);
+    if (this.#fallback != null) {
+      yield* this.#fallback(text, signal);
+      return;
+    }
     throw new Error("no in-page voice");
   }
 

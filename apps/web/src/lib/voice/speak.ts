@@ -14,10 +14,43 @@
 
 export type VoiceKind = "system" | "app";
 
-/** The in-app voice: a sentence's sound. */
+/** A voice played in the page: a sentence's sound, in pieces as they are made; `signal` ends it. */
 export type Synth = (
-  text: string
-) => Promise<{ audio: Float32Array; rate: number }>;
+  text: string,
+  signal: AbortSignal
+) => AsyncIterable<{ audio: Float32Array; rate: number }>;
+
+/**
+ * A sentence's sound being made: what has come so far (kept, so a held
+ * sentence plays again from its start), and whether it is all there.
+ */
+class Sound {
+  readonly chunks: { audio: Float32Array; rate: number }[] = [];
+  done = false;
+  error: unknown = null;
+  readonly abort = new AbortController();
+  #wake: () => void = () => undefined;
+
+  constructor(made: AsyncIterable<{ audio: Float32Array; rate: number }>) {
+    void (async () => {
+      try {
+        for await (const chunk of made) {
+          this.chunks.push(chunk);
+          this.#wake();
+        }
+      } catch (error) {
+        this.error = error;
+      }
+      this.done = true;
+      this.#wake();
+    })();
+  }
+
+  /** Until more has come, or it is all there. */
+  more(): Promise<void> {
+    return new Promise((resolve) => (this.#wake = resolve));
+  }
+}
 
 export const systemEnglishVoice = (): SpeechSynthesisVoice | undefined =>
   typeof speechSynthesis === "undefined"
@@ -77,7 +110,7 @@ export const ECHO_TAIL_MS = 400;
 interface Piece {
   text: string;
   /** The in-app voice's sound, asked for when the piece is next or playing. */
-  sound: Promise<{ audio: Float32Array; rate: number }> | null;
+  sound: Sound | null;
 }
 
 export const createSpeaker = (
@@ -96,7 +129,7 @@ export const createSpeaker = (
   let generation = 0;
   let firstSound: number | null = null;
   let idle: () => void = () => undefined;
-  let source: AudioBufferSourceNode | null = null;
+  const sources = new Set<AudioBufferSourceNode>();
   let sounding = false;
   let endedAt = -Infinity;
   const ended = () => {
@@ -104,29 +137,52 @@ export const createSpeaker = (
     sounding = false;
   };
 
+  /** The sentence's sound, each piece as it comes, back to back. */
   const playApp = async (piece: Piece, mine: number) => {
-    const started = performance.now();
-    const { audio, rate } = await piece.sound!;
-    console.info(
-      `[voice] said ${piece.text.length} chars, ready ${Math.round(performance.now() - started)} ms after its turn (${(audio.length / rate).toFixed(1)} s of sound)`
-    );
-    if (mine !== generation) return;
+    const sound = piece.sound!;
+    const asked = performance.now();
     if (context.state === "suspended") await context.resume();
-    if (mine !== generation) return;
-    const buffer = context.createBuffer(1, audio.length, rate);
-    buffer.getChannelData(0).set(audio);
+    let at = 0;
+    let played = 0;
+    let last: AudioBufferSourceNode | null = null;
+    for (;;) {
+      if (mine !== generation) return;
+      for (; played < sound.chunks.length; played++) {
+        const { audio, rate } = sound.chunks[played]!;
+        const buffer = context.createBuffer(1, audio.length, rate);
+        buffer.getChannelData(0).set(audio);
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(context.destination);
+        source.onended = () => sources.delete(source);
+        // Back to back; after a gap in what came, from now.
+        at = Math.max(at, context.currentTime + 0.02);
+        source.start(at);
+        at += buffer.duration;
+        sources.add(source);
+        last = source;
+        if (played === 0) {
+          firstSound ??= performance.now();
+          sounding = true;
+          console.info(
+            `[voice] said ${piece.text.length} chars, first sound ${Math.round(performance.now() - asked)} ms after its turn`
+          );
+        }
+      }
+      if (sound.done) break;
+      await sound.more();
+    }
+    if (last == null) throw sound.error ?? new Error("no sound");
+    const end = last;
     await new Promise<void>((resolve) => {
-      source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-      source.onended = () => {
-        ended();
-        resolve();
-      };
-      firstSound ??= performance.now();
-      sounding = true;
-      source.start();
+      if (!sources.has(end)) resolve();
+      else
+        end.onended = () => {
+          sources.delete(end);
+          resolve();
+        };
     });
+    if (mine === generation) ended();
   };
 
   const playSystem = (text: string, mine: number) =>
@@ -182,8 +238,9 @@ export const createSpeaker = (
   const prepare = (piece: Piece) => {
     const synth = voice();
     if (synth == null || piece.sound != null) return;
-    piece.sound = synth(piece.text);
-    piece.sound.catch(() => undefined);
+    const abort = new AbortController();
+    piece.sound = new Sound(synth(piece.text, abort.signal));
+    piece.sound.abort.signal.addEventListener("abort", () => abort.abort());
   };
 
   /** Whatever is sounding stops; the loop that played it ends. */
@@ -191,11 +248,13 @@ export const createSpeaker = (
     generation++;
     running = false;
     ended();
-    try {
-      source?.stop();
-    } catch {
-      /* already stopped */
-    }
+    for (const source of sources)
+      try {
+        source.stop();
+      } catch {
+        /* already stopped */
+      }
+    sources.clear();
     if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   };
 
@@ -211,6 +270,9 @@ export const createSpeaker = (
     stop() {
       silence();
       held = false;
+      // Every sound still being made ends: its calls are not paid for.
+      current?.sound?.abort.abort();
+      for (const piece of queue) piece.sound?.abort.abort();
       current = null;
       queue.length = 0;
     },

@@ -30,8 +30,8 @@ export const voiceRouter = impl.voice.router({
       })
     ),
   },
-  speak: impl.voice.speak.handler(({ input }) =>
-    cloudSpeech(input.text, credentialFor("ABACUS_API_KEY"))
+  speak: impl.voice.speak.handler(({ input, signal }) =>
+    cloudSpeech(input.text, credentialFor("ABACUS_API_KEY"), fetch, signal)
   ),
   language: impl.voice.language.handler(({ context }) =>
     context.deps.serviceHost.dictationLanguage()
