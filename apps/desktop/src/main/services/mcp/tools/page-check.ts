@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { isLoopbackUrl } from "@abacus-ai/agent/deliverable-url";
 import { BrowserWindow, session, type Session } from "electron";
@@ -75,33 +76,58 @@ export const heldBack = <P extends { kind: string }>(
   return problems.filter((p) => !explained.has(p.kind));
 };
 /**
- * In the page: of its own files that failed (URLs), those it needed. A script
- * counts where a <script> asks for it and nothing handles its failure (an
- * optional load with onerror, or an import() it catches, does not); a sheet
- * where a <link> that applies to the screen asks for it (not print, not an
- * alternate, not disabled). Also its <base href>, which moves every path.
+ * In the page: of its own files that failed ([URL, type]), those it needed. A
+ * script counts where a <script> asks for it and nothing handles its failure
+ * (an optional load with onerror does not), or with no element on a page of
+ * modules (a static import; a caught import() is the miss left); a sheet where
+ * a <link> asks for it that is on, not an alternate, and not for print or
+ * speech (a phone-only sheet counts), or where an own sheet @imports it. Also
+ * its <base href>, which moves every path.
  */
-export function neededFiles(urls: string[]): {
+export function neededFiles(
+  files: [string, string][],
+  modules: boolean
+): {
   needed: string[];
   base: string | null;
 } {
   const bare = (u: string) => u.split("#")[0];
-  const needed = urls.filter((url) => {
-    for (const el of Array.from(
-      document.querySelectorAll<HTMLScriptElement>("script[src]")
-    ))
-      if (bare(el.src) === bare(url))
-        return el.onerror == null && !el.hasAttribute("onerror");
-    for (const el of Array.from(
-      document.querySelectorAll<HTMLLinkElement>("link[rel~=stylesheet][href]")
-    ))
-      if (bare(el.href) === bare(url))
-        return (
-          !el.disabled &&
-          !/\balternate\b/i.test(el.rel) &&
-          matchMedia(el.media || "all").matches
-        );
-    return false;
+  const needed = files.flatMap(([url, type]) => {
+    const need = ((): boolean => {
+      for (const el of Array.from(
+        document.querySelectorAll<HTMLScriptElement>("script[src]")
+      ))
+        if (bare(el.src) === bare(url))
+          return el.onerror == null && !el.hasAttribute("onerror");
+      for (const el of Array.from(
+        document.querySelectorAll<HTMLLinkElement>(
+          "link[rel~=stylesheet][href]"
+        )
+      ))
+        if (bare(el.href) === bare(url))
+          return (
+            !el.disabled &&
+            !/\balternate\b/i.test(el.rel) &&
+            !/^\s*(print|speech)\s*$/i.test(el.media)
+          );
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try {
+          rules = sheet.cssRules;
+        } catch {
+          continue;
+        }
+        for (const rule of Array.from(rules))
+          if (
+            rule instanceof CSSImportRule &&
+            bare(new URL(rule.href, sheet.href ?? location.href).href) ===
+              bare(url)
+          )
+            return true;
+      }
+      return type === "script" && modules;
+    })();
+    return need ? [url] : [];
   });
   const b = document.querySelector("base[href]");
   return { needed, base: b == null ? null : b.getAttribute("href") };
@@ -137,7 +163,8 @@ export const missingProblem = (
       if (served != null && url.startsWith(served))
         at = decodeURIComponent(url.slice(served.length).split(/[?#]/)[0]!);
       if (u.protocol === "file:") {
-        const local = path.resolve(at);
+        // fileURLToPath, not the pathname: on Windows that is /C:/...
+        const local = fileURLToPath(u);
         if (local.startsWith(pageDir + path.sep))
           at = path.relative(pageDir, local).split(path.sep).join("/");
         else fromTop = true;
@@ -494,7 +521,7 @@ export const checkPageLook = async (
     if (ownMissing.size > 0) {
       const need = (await contents
         .executeJavaScript(
-          `(${neededFiles.toString()})(${JSON.stringify([...ownMissing.keys()])})`
+          `(${neededFiles.toString()})(${JSON.stringify([...ownMissing])}, ${modules})`
         )
         .catch(() => null)) as { needed: string[]; base: string | null } | null;
       if (need != null) {

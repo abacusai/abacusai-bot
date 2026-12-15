@@ -107,6 +107,19 @@ const PAGES: Record<string, string> = {
     `<h1>Campus network</h1><p>Find classmates who share your interests.</p><button id="go">Sign in</button>`,
     `<base href="/"><link rel="stylesheet" href="page-check-missing-9f3.css"><script src="page-check-missing-9f3.js"></script>`
   ),
+  // Needed with no <script> or <link> of their own (E, round 2): a module's
+  // static import, a sheet's @import, a sheet for phones only.
+  moduleImport: page(
+    `<h1>Notes</h1><p>Write down what you need to remember today.</p><button id="s">Save</button><script type="module">import "./page-check-missing-utils.js"; document.getElementById("s").onclick = () => {};</script>`
+  ),
+  cssImport: page(
+    `<h1>Opening hours</h1><p>We are open every day from nine until six.</p>`,
+    `<style>@import "page-check-missing-theme.css";</style>`
+  ),
+  phoneSheet: page(
+    `<h1>Opening hours</h1><p>We are open every day from nine until six.</p>`,
+    `<link rel="stylesheet" href="page-check-missing-phone.css" media="(max-width: 600px)">`
+  ),
   // An Export button that saves a file, as a log or a sheet does.
   exports: page(
     `<h1>Site logs</h1><p>Export your logs to a spreadsheet file.</p><button id="x">Export to Excel</button><script>document.getElementById("x").onclick=()=>{const b=new Blob(["a,b\\n1,2\\n"],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="site-work-logs.csv";document.body.append(a);a.click();a.remove()}</script>`
@@ -284,6 +297,15 @@ describe.skipIf(!availability.usable)(
       expect(kinds("printSheet")).toEqual([]);
       expect(kinds("baseTop")).toEqual(["missing"]);
       expect(said("baseTop", "missing")).toContain('<base href="/">');
+    });
+
+    it("says a module's import, a sheet's @import and a phone-only sheet are missing", () => {
+      expect(kinds("moduleImport")).toEqual(["missing"]);
+      expect(said("moduleImport", "missing")).toContain(
+        "page-check-missing-utils.js"
+      );
+      expect(kinds("cssImport")).toEqual(["missing"]);
+      expect(kinds("phoneSheet")).toEqual(["missing"]);
     });
 
     it("presses an Export button without saving anything to the user's Downloads", () => {
