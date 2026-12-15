@@ -4572,9 +4572,15 @@ export class ServiceHost {
         const fsp = await import("fs/promises");
         const { designsGuide } =
           await import("./services/agent-tools/docs-system/designs");
+        const { paperHere } =
+          await import("./services/agent-tools/paper-here");
+        const { SHEETS } = await import("./services/agent-tools/paper");
+        const request = (payload as { request?: string } | null)?.request ?? "";
+        const sheet = SHEETS[paperHere(request)].name;
         return (
           (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +
-          designsGuide()
+          designsGuide() +
+          `\n\n## Paper\nThis document prints on ${sheet} (the size the user named, or the one their country uses). Call it ${sheet} in the brief and the reply; never name another size.\n`
         );
       }
       case "render_docs": {
@@ -4613,7 +4619,9 @@ export class ServiceHost {
           today: p.today,
           dropUnsupported: p.last,
         });
+        const { SHEETS } = await import("./services/agent-tools/paper");
         return {
+          paper: SHEETS[made.paper].name,
           pdfPath: made.pdfPath,
           pptxPath: made.pptxPath,
           docxPath: made.docxPath,

@@ -9,14 +9,17 @@ import path from "path";
 import { modelPath } from "@abacus-ai/agent/model-path";
 import { BrowserWindow } from "electron";
 
-import { FILL_PAGE } from "./document-fill";
+import { fillPage } from "./document-fill";
+import { type Paper, SHEETS } from "./paper";
+import { paperHere } from "./paper-here";
 
 export type DocumentPdfOptions = {
   /** Absolute path to the document's HTML file. */
   htmlPath: string;
   /** Where to write the PDF; defaults to the HTML path with a .pdf suffix. */
   outputPath?: string;
-  pageSize?: "A4" | "Letter";
+  /** The sheet; the user's country's when not given (paper.ts). */
+  pageSize?: Paper;
   /**
    * No page margins; the document's own padding sets the inset. The only way
    * to print a background colour edge to edge, since Chromium paints the margin
@@ -116,13 +119,14 @@ export const exportDocumentPdf = async (
     options.outputPath ?? `${htmlPath.replace(/\.[^./\\]+$/, "")}.pdf`
   );
 
+  const paper = options.pageSize ?? paperHere();
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
     // Roughly a page wide, so the on-screen layout the model's HTML produces is
     // close to what gets printed.
-    width: 794,
-    height: 1123,
+    width: SHEETS[paper].px.width,
+    height: SHEETS[paper].px.height,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
 
@@ -135,11 +139,10 @@ export const exportDocumentPdf = async (
     await win.webContents.executeJavaScript(AWAIT_READY);
 
     const bleed = options.fullBleed === true;
-    // A one-page form grows to use its page; measured for A4's margins.
-    if (!bleed && (options.pageSize ?? "A4") === "A4")
-      await win.webContents.executeJavaScript(FILL_PAGE);
+    // A one-page form grows to use its page, measured for its margins.
+    if (!bleed) await win.webContents.executeJavaScript(fillPage(paper));
     const sheet = {
-      pageSize: options.pageSize ?? "A4",
+      pageSize: paper,
       landscape: options.landscape === true,
       printBackground: true,
     };
