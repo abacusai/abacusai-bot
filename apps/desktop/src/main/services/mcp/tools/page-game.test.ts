@@ -39,6 +39,8 @@ interface FakeGame {
   blank?: boolean;
   /** rAF calls: running at first, then stop. */
   loop?: "runs" | "stops" | "none";
+  /** A key starts a stopped loop again (an intro waiting for the player). */
+  keyRestarts?: boolean;
   /** A key press throws in the page. */
   throwsOnKey?: boolean;
   /** Buttons whose double-click opens two dialogs. */
@@ -56,6 +58,7 @@ const fake = (g: FakeGame): GameDriver => {
   let moved = 0;
   let raf = 0;
   let probes = 0;
+  let restarted = false;
   const errors: string[] = [];
   const frameError = () => {
     if (g.failsEachFrame)
@@ -72,7 +75,12 @@ const fake = (g: FakeGame): GameDriver => {
       if (name === "rafCalls") {
         probes++;
         // "stops": counted until the first watch, then never again.
-        if (g.loop === "runs" || (g.loop === "stops" && probes <= 1)) raf += 30;
+        if (
+          g.loop === "runs" ||
+          (g.loop === "stops" && probes <= 1) ||
+          (g.keyRestarts && restarted)
+        )
+          raf += 30;
         return raf as T;
       }
       if (name === "domState") {
@@ -92,9 +100,14 @@ const fake = (g: FakeGame): GameDriver => {
       frameError();
       if (g.noShots) return null;
       if (g.blank) return picture();
-      return picture((g.animates ? tick++ * 37 : 0) + moved * 101, 60);
+      return picture(
+        (g.animates || (g.keyRestarts && restarted) ? tick++ * 37 : 0) +
+          moved * 101,
+        60
+      );
     },
     key: async () => {
+      restarted = true;
       if (g.throwsOnKey && errors.length === 0)
         errors.push(
           "Uncaught TypeError: Cannot read properties of undefined (reading 'x')"
@@ -137,25 +150,28 @@ const kinds = async (g: FakeGame) =>
   (await checkGame(fake(g), LOADED)).map((p) => p.kind);
 
 describe("playKeyHandler", () => {
-  it("counts arrows, space, held-key maps, WASD, and sources it cannot read", () => {
+  it("counts arrows, space, WASD, their key codes, held-key maps, and a source it cannot read", () => {
     for (const src of [
       "(e) => { if (e.key === 'ArrowUp') jump(); }",
       "e => { if (e.code === 'Space') fire(); }",
       "function (e) { keys[e.code] = true; }",
       "e => { if (e.key === 'w') up(); }",
       "e => { if (e.keyCode === 37) left(); }",
-      "e => onKey(e)",
+      "function (e) { switch (e.which) { case 38: up(); } }",
+      "e => { held[e.keyCode] = true; }",
       "function () { [native code] }",
       undefined,
     ])
       expect(playKeyHandler(src)).toBe(true);
   });
-  it("does not count a page's shortcuts", () => {
+  it("does not count other keys, shortcuts, or a handler that names no key", () => {
     for (const src of [
       "(e) => { if (e.key === 'Escape') close(); }",
       "e => { if ((e.ctrlKey || e.metaKey) && e.key === 'k') palette(); }",
       "e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') save(); }",
       "e => { if (e.key === 'Enter') send(); }",
+      "document.onkeydown = function (e) { if (e.keyCode == 27) m.hidden = true; }",
+      "e => onKey(e)",
     ])
       expect(playKeyHandler(src)).toBe(false);
   });
@@ -195,16 +211,23 @@ describe("checkGame finds", () => {
     expect(await kinds({ keys: true, loop: "runs" })).toEqual(["game-still"]);
   });
 
-  it("a loop that stops within 3 seconds with nothing pressed", async () => {
+  it("a game whose engine reads keys through its own map, drawing nothing", async () => {
     expect(
       await kinds({
         canvas: true,
-        words: true,
         keys: true,
-        answers: true,
-        loop: "stops",
+        blank: true,
+        loop: "runs",
+        keySource:
+          "(e) => { const act = keyMap.get(e.key); if (act) held.add(act); }",
       })
-    ).toEqual(["game-loop"]);
+    ).toEqual(["game-blank"]);
+  });
+
+  it("a loop that stops on its own, which playing neither restarts nor changes", async () => {
+    expect(await kinds({ canvas: true, keys: true, loop: "stops" })).toEqual([
+      "game-loop",
+    ]);
   });
 
   it("a script that fails while playing", async () => {
@@ -279,6 +302,23 @@ describe("checkGame says nothing", () => {
 
   it("on a page with no canvas, loop or keys", async () => {
     expect(await kinds({ words: true })).toEqual([]);
+  });
+
+  it("on a turn-based game: its loop drew it in and stopped, and a move redraws it", async () => {
+    expect(
+      await kinds({ canvas: true, keys: true, answers: true, loop: "stops" })
+    ).toEqual([]);
+  });
+
+  it("on an intro that stops its loop until a key starts it again", async () => {
+    expect(
+      await kinds({
+        canvas: true,
+        keys: true,
+        loop: "stops",
+        keyRestarts: true,
+      })
+    ).toEqual([]);
   });
 
   it("on a page whose only key listener is a shortcut (Escape closes help)", async () => {
