@@ -4302,7 +4302,11 @@
       "changelog": "What's new",
       "mode-ACCEPTEDITS": "Edits go through, commands ask",
       "showLinkPreviews": "Show link previews in replies",
-      "linkPreviewsDetail": "Page titles, site icons and hover cards contact linked sites and reveal your IP address on desktop. On the web, the host fetches them."
+      "linkPreviewsDetail": "Page titles, site icons and hover cards contact linked sites and reveal your IP address on desktop. On the web, the host fetches them.",
+      "voiceName": "Voice chat voice",
+      "voiceDetail": "The voice that answers you in voice chat.",
+      "voiceSample": "Play sample",
+      "voiceSampleFailed": "Couldn't play the sample. Check your connection and try again."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

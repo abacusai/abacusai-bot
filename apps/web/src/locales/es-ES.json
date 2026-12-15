@@ -4302,7 +4302,11 @@
       "changelog": "What's new",
       "mode-ACCEPTEDITS": "Edits go through, commands ask",
       "showLinkPreviews": "Mostrar vistas previas de enlaces en las respuestas",
-      "linkPreviewsDetail": "Los títulos, iconos y vistas previas al pasar el cursor contactan con los sitios enlazados y revelan tu IP en el escritorio. En la web los obtiene el servidor."
+      "linkPreviewsDetail": "Los títulos, iconos y vistas previas al pasar el cursor contactan con los sitios enlazados y revelan tu IP en el escritorio. En la web los obtiene el servidor.",
+      "voiceName": "Voz del chat de voz",
+      "voiceDetail": "La voz que te responde en el chat de voz.",
+      "voiceSample": "Escuchar muestra",
+      "voiceSampleFailed": "No se ha podido reproducir la muestra. Revisa tu conexión e inténtalo de nuevo."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

@@ -69,6 +69,7 @@ const DEFAULTS: PrefsValues = {
   siteReady: {},
   browserHomepage: null,
   showLinkPreviews: true,
+  voiceName: "Kore",
   githubIntegration: true,
   projectReminders: true,
   onboardingStep: null,

@@ -4448,7 +4448,11 @@
       "changelog": "Co nowego",
       "mode-ACCEPTEDITS": "Edycje bez pytań, polecenia z pytaniem",
       "showLinkPreviews": "Pokazuj podglądy linków w odpowiedziach",
-      "linkPreviewsDetail": "Tytuły stron, ikony witryn i karty podglądu łączą się z linkowanymi stronami i ujawniają twój adres IP na komputerze. W wersji webowej pobiera je host."
+      "linkPreviewsDetail": "Tytuły stron, ikony witryn i karty podglądu łączą się z linkowanymi stronami i ujawniają twój adres IP na komputerze. W wersji webowej pobiera je host.",
+      "voiceName": "Głos czatu głosowego",
+      "voiceDetail": "Głos, który odpowiada Ci w czacie głosowym.",
+      "voiceSample": "Odtwórz próbkę",
+      "voiceSampleFailed": "Nie udało się odtworzyć próbki. Sprawdź połączenie i spróbuj ponownie."
     },
     "modeDescriptions": {
       "AUTO": "W piaskownicy, bez pytań",

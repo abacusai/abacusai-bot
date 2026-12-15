@@ -4302,7 +4302,11 @@
       "changelog": "What's new",
       "mode-ACCEPTEDITS": "Edits go through, commands ask",
       "showLinkPreviews": "Linkvorschauen in Antworten anzeigen",
-      "linkPreviewsDetail": "Seitentitel, Website-Symbole und Vorschaukarten kontaktieren verlinkte Websites und geben auf dem Desktop deine IP-Adresse preis. Im Web ruft der Host sie ab."
+      "linkPreviewsDetail": "Seitentitel, Website-Symbole und Vorschaukarten kontaktieren verlinkte Websites und geben auf dem Desktop deine IP-Adresse preis. Im Web ruft der Host sie ab.",
+      "voiceName": "Stimme im Sprachchat",
+      "voiceDetail": "Die Stimme, die dir im Sprachchat antwortet.",
+      "voiceSample": "Probe anhören",
+      "voiceSampleFailed": "Die Probe konnte nicht abgespielt werden. Prüfe deine Verbindung und versuche es erneut."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

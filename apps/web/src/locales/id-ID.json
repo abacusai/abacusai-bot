@@ -4302,7 +4302,11 @@
       "changelog": "What's new",
       "mode-ACCEPTEDITS": "Edits go through, commands ask",
       "showLinkPreviews": "Tampilkan pratinjau tautan dalam balasan",
-      "linkPreviewsDetail": "Judul halaman, ikon situs, dan pratinjau saat diarahkan menghubungi situs tertaut dan mengungkap alamat IP Anda di desktop. Di web, host mengambilnya."
+      "linkPreviewsDetail": "Judul halaman, ikon situs, dan pratinjau saat diarahkan menghubungi situs tertaut dan mengungkap alamat IP Anda di desktop. Di web, host mengambilnya.",
+      "voiceName": "Suara obrolan suara",
+      "voiceDetail": "Suara yang menjawab Anda di obrolan suara.",
+      "voiceSample": "Putar contoh",
+      "voiceSampleFailed": "Contoh tidak dapat diputar. Periksa koneksi Anda dan coba lagi."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

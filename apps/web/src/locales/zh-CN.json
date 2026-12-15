@@ -4302,7 +4302,11 @@
       "changelog": "新功能",
       "mode-ACCEPTEDITS": "编辑直接通过，命令需询问",
       "showLinkPreviews": "在回复中显示链接预览",
-      "linkPreviewsDetail": "页面标题、网站图标和悬停卡片会联系所链接的网站，并在桌面端暴露你的 IP 地址。在网页端，则由主机获取这些内容。"
+      "linkPreviewsDetail": "页面标题、网站图标和悬停卡片会联系所链接的网站，并在桌面端暴露你的 IP 地址。在网页端，则由主机获取这些内容。",
+      "voiceName": "语音聊天的声音",
+      "voiceDetail": "在语音聊天中回答你的声音。",
+      "voiceSample": "播放示例",
+      "voiceSampleFailed": "无法播放示例。请检查网络连接后重试。"
     },
     "modeDescriptions": {
       "AUTO": "在沙盒中运行，不询问",

@@ -34,6 +34,7 @@ export const DEFAULT_PREFS: Required<PrefsRow> & {
   siteReady: {},
   browserHomepage: null,
   showLinkPreviews: true,
+  voiceName: "Kore",
   githubIntegration: true,
   projectReminders: true,
   onboardingStep: null,

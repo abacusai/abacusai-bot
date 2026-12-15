@@ -268,6 +268,7 @@ import {
   TOOLSETS_BY_ID,
 } from "@abacus-ai/contract/toolsets";
 import type { DictationLanguage } from "@abacus-ai/contract/voice";
+import type { VoiceName } from "@abacus-ai/contract/voice";
 import { ORPCError } from "@orpc/server";
 import { app, net, safeStorage, session as electronSession } from "electron";
 
@@ -10799,8 +10800,18 @@ export class ServiceHost {
   }
 
   /** One sentence of voice mode's reply in the cloud voice, on the user's key. */
-  cloudSpeech(text: string, signal?: AbortSignal): AsyncGenerator<CloudSpeech> {
-    return cloudSpeech(text, credentialFor("ABACUS_API_KEY"), fetch, signal);
+  cloudSpeech(
+    text: string,
+    signal?: AbortSignal,
+    voice?: VoiceName
+  ): AsyncGenerator<CloudSpeech> {
+    return cloudSpeech(
+      text,
+      credentialFor("ABACUS_API_KEY"),
+      fetch,
+      signal,
+      voice
+    );
   }
 
   /** One reply of voice mode's talker, on the user's key. */

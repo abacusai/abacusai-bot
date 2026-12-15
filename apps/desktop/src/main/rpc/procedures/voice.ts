@@ -29,7 +29,7 @@ export const voiceRouter = impl.voice.router({
     ),
   },
   speak: impl.voice.speak.handler(({ input, context, signal }) =>
-    context.deps.serviceHost.cloudSpeech(input.text, signal)
+    context.deps.serviceHost.cloudSpeech(input.text, signal, input.voice)
   ),
   converse: impl.voice.converse.handler(({ input, context, signal }) =>
     context.deps.serviceHost.voiceTalk(input, signal)

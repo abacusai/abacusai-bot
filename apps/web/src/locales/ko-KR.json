@@ -4302,7 +4302,11 @@
       "changelog": "What's new",
       "mode-ACCEPTEDITS": "Edits go through, commands ask",
       "showLinkPreviews": "답변에 링크 미리보기 표시",
-      "linkPreviewsDetail": "페이지 제목, 사이트 아이콘 및 호버 미리보기를 가져오면 링크된 사이트에 접속하여 데스크톱에서 IP 주소가 공개됩니다. 웹에서는 호스트가 가져옵니다."
+      "linkPreviewsDetail": "페이지 제목, 사이트 아이콘 및 호버 미리보기를 가져오면 링크된 사이트에 접속하여 데스크톱에서 IP 주소가 공개됩니다. 웹에서는 호스트가 가져옵니다.",
+      "voiceName": "음성 채팅 목소리",
+      "voiceDetail": "음성 채팅에서 대답하는 목소리입니다.",
+      "voiceSample": "샘플 듣기",
+      "voiceSampleFailed": "샘플을 재생하지 못했습니다. 연결을 확인하고 다시 시도하세요."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

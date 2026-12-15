@@ -4302,7 +4302,11 @@
       "changelog": "What's new",
       "mode-ACCEPTEDITS": "Edits go through, commands ask",
       "showLinkPreviews": "返信にリンクのプレビューを表示",
-      "linkPreviewsDetail": "ページタイトル、サイトアイコン、ホバー時のプレビューはリンク先にアクセスし、デスクトップではIPアドレスが公開されます。Webではホストが取得します。"
+      "linkPreviewsDetail": "ページタイトル、サイトアイコン、ホバー時のプレビューはリンク先にアクセスし、デスクトップではIPアドレスが公開されます。Webではホストが取得します。",
+      "voiceName": "音声チャットの声",
+      "voiceDetail": "音声チャットで応答する声です。",
+      "voiceSample": "サンプルを再生",
+      "voiceSampleFailed": "サンプルを再生できませんでした。接続を確認して、もう一度お試しください。"
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

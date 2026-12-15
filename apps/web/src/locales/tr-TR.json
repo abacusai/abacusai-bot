@@ -4302,7 +4302,11 @@
       "changelog": "Yenilikler",
       "mode-ACCEPTEDITS": "Düzenlemeler geçer, komutlar sorar",
       "showLinkPreviews": "Yanıtlarda bağlantı önizlemelerini göster",
-      "linkPreviewsDetail": "Sayfa başlıkları, site simgeleri ve önizleme kartları masaüstünde bağlantılı sitelere bağlanır ve IP adresini gösterir. Web'de bunları sunucu getirir."
+      "linkPreviewsDetail": "Sayfa başlıkları, site simgeleri ve önizleme kartları masaüstünde bağlantılı sitelere bağlanır ve IP adresini gösterir. Web'de bunları sunucu getirir.",
+      "voiceName": "Sesli sohbet sesi",
+      "voiceDetail": "Sesli sohbette size yanıt veren ses.",
+      "voiceSample": "Örneği çal",
+      "voiceSampleFailed": "Örnek çalınamadı. Bağlantınızı kontrol edip tekrar deneyin."
     },
     "modeDescriptions": {
       "AUTO": "Korumalı alanda, soru sormaz",

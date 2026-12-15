@@ -15,11 +15,12 @@
  * another voice.
  */
 import type { CloudSpeech } from "@abacus-ai/contract/contract/voice";
+import { DEFAULT_VOICE_NAME, type VoiceName } from "@abacus-ai/contract/voice";
 
 import { abacusRoutellmV1 } from "../providers/abacus-host";
 
 export const CLOUD_VOICE_MODEL = "gemini-2.5-flash-preview-tts";
-export const CLOUD_VOICE = "Kore";
+export const CLOUD_VOICE: VoiceName = DEFAULT_VOICE_NAME;
 export const CLOUD_VOICE_RATE = 24_000;
 const FIRST_AUDIO_MS = 6_000;
 /**
@@ -49,7 +50,8 @@ export async function* cloudSpeech(
   text: string,
   key: string,
   fetchImpl: typeof fetch = fetch,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  voice: VoiceName = CLOUD_VOICE
 ): AsyncGenerator<CloudSpeech> {
   if (key.length === 0) {
     yield { type: "failed", error: "no Abacus key" };
@@ -78,7 +80,7 @@ export async function* cloudSpeech(
       body: JSON.stringify({
         model: CLOUD_VOICE_MODEL,
         modalities: ["text", "audio"],
-        audio: { voice: CLOUD_VOICE, format: "pcm16" },
+        audio: { voice, format: "pcm16" },
         // One user message: the model takes no system prompt or history.
         messages: [{ role: "user", content: `${STYLE}${text}` }],
         stream: true,

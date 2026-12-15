@@ -3,7 +3,11 @@ import {
   MOONSHINE_MODEL_ID,
   SMART_TURN_MODEL_ID,
   SPEECH_VOICE_MODEL_ID,
+  type VoiceName,
+  voiceNameOf,
 } from "@abacus-ai/contract/voice";
+import { useEffect, useRef, useState } from "react";
+
 /**
  * Voice mode: talk with the chat, hands free, in two layers.
  *
@@ -29,8 +33,7 @@ import {
  *
  * Every stage is timed into the log ([voice]) for the plan's latency table.
  */
-import { useEffect, useRef, useState } from "react";
-
+import { usePrefs } from "#renderer/data/db/prefs";
 import { followNotices } from "#renderer/data/queries/notices";
 import type { Transport } from "#renderer/data/transport";
 import { voiceModeDownloadPercent } from "#renderer/lib/voice/download-status";
@@ -61,7 +64,13 @@ import {
   FRAME_MS,
 } from "#renderer/lib/voice/turn-taking";
 import { createVad, type Vad } from "#renderer/lib/voice/vad";
-import { ACTION_LINES, VoiceLayer } from "#renderer/lib/voice/voice-layer";
+import {
+  ACK_LINES,
+  CLIPS,
+  clipKey,
+  warmVoiceLines,
+} from "#renderer/lib/voice/voice-clips";
+import { VoiceLayer } from "#renderer/lib/voice/voice-layer";
 import { cleanTranscript, configureVoice } from "#renderer/lib/voice/whisper";
 import {
   cardLine,
@@ -182,12 +191,6 @@ const STOP_WORD_MS = 200;
  * often, never late.
  */
 const LIVE_WORDS_FRAMES = 10;
-
-/** Lines said often enough to keep made: the actions' own. */
-const ACK_LINES: ReadonlySet<string> = new Set(Object.values(ACTION_LINES));
-/** Their sound in the cloud voice, made once for this window (the voice is one, Kore). */
-const CLIPS = new Map<string, { audio: Float32Array; rate: number }[]>();
-const clipKey = (text: string): string => `cloud:${text}`;
 
 /**
  * After a pause Smart Turn hears as unfinished, this much more silence ends
@@ -336,6 +339,8 @@ class VoiceLoop {
       level: (level: number) => void;
       /** What the user is saying, written down as they speak, then what was sent until the reply speaks; null otherwise. */
       words: (words: string | null) => void;
+      /** The cloud voice the user picked. */
+      voice: () => VoiceName;
     }
   ) {
     // On the click: the reply's sound plays without another gesture.
@@ -461,7 +466,7 @@ class VoiceLoop {
           this.#log(`end of turn not ready, the words decide: ${String(error)}`)
       );
       stage("turn detector ready");
-      this.#warmClips();
+      if (this.#cloudOn()) warmVoiceLines(this.transport, this.deps.voice());
       void this.#listener.ready.then(
         () => stage("speech to text ready"),
         () => undefined
@@ -619,21 +624,6 @@ class VoiceLoop {
     if (this.#turn != null) this.#set("thinking");
   }
 
-  /**
-   * The actions' own lines ("On it.", "Let me check.") in the cloud voice,
-   * made once: one is said the moment the talker hands work off without a
-   * word, as an instant acknowledgement, not a second later.
-   */
-  #warmClips(): void {
-    if (!this.#cloudOn()) return;
-    for (const line of new Set(Object.values(ACTION_LINES))) {
-      if (CLIPS.has(clipKey(line))) continue;
-      void (async () => {
-        for await (const _ of this.#inPage(line, new AbortController().signal));
-      })().catch(() => undefined);
-    }
-  }
-
   #cloudOn(): boolean {
     return (
       this.transport.client?.voice?.speak != null &&
@@ -657,7 +647,8 @@ class VoiceLoop {
     text: string,
     signal: AbortSignal
   ): AsyncGenerator<{ audio: Float32Array; rate: number }> {
-    const clip = CLIPS.get(clipKey(text));
+    const voice = this.deps.voice();
+    const clip = CLIPS.get(clipKey(voice, text));
     if (this.#cloudOn() && clip != null) {
       yield* clip;
       return;
@@ -669,7 +660,7 @@ class VoiceLoop {
       const made: { audio: Float32Array; rate: number }[] = [];
       try {
         const events = await this.transport.client.voice.speak(
-          { text },
+          { text, voice },
           { signal }
         );
         for await (const event of events) {
@@ -684,7 +675,7 @@ class VoiceLoop {
             yield chunk;
           } else if (event.type === "end")
             this.#log(
-              `cloud voice: ${text.length} chars, ${sound.toFixed(1)} s of sound in ${Math.round(performance.now() - asked)} ms, credits ${event.credits ?? "not given"}${event.replayed ? ", the router's second copy cut off" : ""}`
+              `cloud voice (${voice}): ${text.length} chars, ${sound.toFixed(1)} s of sound in ${Math.round(performance.now() - asked)} ms, credits ${event.credits ?? "not given"}${event.replayed ? ", the router's second copy cut off" : ""}`
             );
           else failed = event.error;
         }
@@ -700,7 +691,7 @@ class VoiceLoop {
           failed == null &&
           ACK_LINES.has(text)
         )
-          CLIPS.set(clipKey(text), made);
+          CLIPS.set(clipKey(voice, text), made);
         return;
       }
       this.#cloudFailures++;
@@ -1227,6 +1218,8 @@ export const useVoiceMode = ({
   const [level, setLevel] = useState(0);
   const [words, setWords] = useState<string | null>(null);
   const loop = useRef<VoiceLoop | null>(null);
+  const voice = voiceNameOf(usePrefs().voiceName);
+  const voiceRef = useRef(voice);
   // The composer's latest send: it reads its current state.
   const sendRef = useRef(send);
   const steerRef = useRef(steer);
@@ -1235,6 +1228,7 @@ export const useVoiceMode = ({
     sendRef.current = send;
     steerRef.current = steer;
     decideRef.current = decide;
+    voiceRef.current = voice;
   });
 
   const end = () => {
@@ -1259,6 +1253,7 @@ export const useVoiceMode = ({
       progress: setProgress,
       level: setLevel,
       words: setWords,
+      voice: () => voiceRef.current,
     });
     loop.current = next;
     void next.start();

@@ -4302,7 +4302,11 @@
       "changelog": "What's new",
       "mode-ACCEPTEDITS": "Edits go through, commands ask",
       "showLinkPreviews": "Mostra le anteprime dei link nelle risposte",
-      "linkPreviewsDetail": "Titoli, icone e anteprime al passaggio del cursore contattano i siti collegati e rivelano il tuo IP sul desktop. Sul web li recupera il server."
+      "linkPreviewsDetail": "Titoli, icone e anteprime al passaggio del cursore contattano i siti collegati e rivelano il tuo IP sul desktop. Sul web li recupera il server.",
+      "voiceName": "Voce della chat vocale",
+      "voiceDetail": "La voce che ti risponde nella chat vocale.",
+      "voiceSample": "Ascolta un esempio",
+      "voiceSampleFailed": "Impossibile riprodurre l'esempio. Controlla la connessione e riprova."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

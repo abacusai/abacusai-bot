@@ -20,6 +20,7 @@ const mocked = vi.hoisted(() => {
     })),
   };
 });
+vi.mock("#renderer/data/db/prefs", () => ({ usePrefs: () => ({}) }));
 vi.mock("#renderer/lib/voice/mic-frames", () => ({
   startMicFrames: mocked.startMicFrames,
 }));

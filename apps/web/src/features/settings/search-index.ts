@@ -77,6 +77,7 @@ const groups: Partial<Record<SettingsPageId, string[]>> = {
     "language",
     "launchAtLogin",
     "showLinkPreviews",
+    "voiceName",
     "defaultWorkspace",
     "defaultMode",
     "botMode",

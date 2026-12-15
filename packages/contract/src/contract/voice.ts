@@ -3,6 +3,7 @@ import * as v from "valibot";
 
 import {
   type DictationLanguage,
+  VOICE_NAMES,
   WHISPER_MODEL_IDS,
   type VoiceDownloadProgress,
   type WhisperFileResult,
@@ -72,7 +73,10 @@ export const voice = {
    */
   speak: subscription
     .input(
-      v.object({ text: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)) })
+      v.object({
+        text: v.pipe(v.string(), v.minLength(1), v.maxLength(1000)),
+        voice: v.optional(v.picklist(VOICE_NAMES)),
+      })
     )
     .output(eventIterator(type<CloudSpeech>())),
   /**

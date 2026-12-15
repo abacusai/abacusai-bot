@@ -4302,7 +4302,11 @@
       "changelog": "新功能",
       "mode-ACCEPTEDITS": "編輯直接通過，指令需詢問",
       "showLinkPreviews": "在回覆中顯示連結預覽",
-      "linkPreviewsDetail": "頁面標題、網站圖示和懸停卡片會連線到連結的網站，並在桌面版洩露你的 IP 位址。在網頁版上，則由主機擷取這些內容。"
+      "linkPreviewsDetail": "頁面標題、網站圖示和懸停卡片會連線到連結的網站，並在桌面版洩露你的 IP 位址。在網頁版上，則由主機擷取這些內容。",
+      "voiceName": "語音聊天的聲音",
+      "voiceDetail": "在語音聊天中回答你的聲音。",
+      "voiceSample": "播放範例",
+      "voiceSampleFailed": "無法播放範例。請檢查網路連線後再試一次。"
     },
     "modeDescriptions": {
       "AUTO": "在沙箱中執行，不詢問",

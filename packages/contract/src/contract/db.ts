@@ -19,6 +19,7 @@ import {
   type SuccessPitchMark,
   type SuccessPitchOffer,
 } from "../success-pitch";
+import { VOICE_NAMES } from "../voice";
 import { base, mutation, query, subscription } from "./base";
 import { AvatarAccessorySchema, BotWallpaperSchema } from "./bots";
 import { GITHUB_WATCH_EVENT_KINDS } from "./github";
@@ -477,6 +478,7 @@ export const PREFS_SCALAR_ENTRIES = {
   ),
   browserHomepage: v.nullable(v.string()),
   showLinkPreviews: v.boolean(),
+  voiceName: v.picklist(VOICE_NAMES),
   /** Off: no `gh` call, no PR chip, tab or review anywhere. */
   githubIntegration: v.boolean(),
   /** Off: no "your work is waiting" reminder. */
@@ -524,6 +526,7 @@ export const PrefsPatchSchema = v.strictObject({
   siteReady: v.optional(S.siteReady),
   browserHomepage: v.optional(S.browserHomepage),
   showLinkPreviews: v.optional(S.showLinkPreviews),
+  voiceName: v.optional(S.voiceName),
   githubIntegration: v.optional(S.githubIntegration),
   projectReminders: v.optional(S.projectReminders),
   onboardingStep: v.optional(S.onboardingStep),

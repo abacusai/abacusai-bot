@@ -91,3 +91,22 @@ export interface VoiceDownloadProgress {
 
 /** Sample rate Whisper's feature extractor expects. */
 export const WHISPER_SAMPLE_RATE = 16_000;
+
+/**
+ * The cloud voice's voices the user picks from (voice mode's settings): a
+ * few of Gemini TTS's, with Kore the default.
+ */
+export const VOICE_NAMES = [
+  "Kore",
+  "Aoede",
+  "Sulafat",
+  "Puck",
+  "Charon",
+  "Orus",
+] as const;
+export type VoiceName = (typeof VOICE_NAMES)[number];
+export const DEFAULT_VOICE_NAME: VoiceName = "Kore";
+export const voiceNameOf = (value: unknown): VoiceName =>
+  VOICE_NAMES.includes(value as VoiceName)
+    ? (value as VoiceName)
+    : DEFAULT_VOICE_NAME;

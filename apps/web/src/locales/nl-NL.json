@@ -4302,7 +4302,11 @@
       "changelog": "Wat is er nieuw",
       "mode-ACCEPTEDITS": "Bewerkingen gaan door, opdrachten vragen",
       "showLinkPreviews": "Linkvoorbeelden tonen in antwoorden",
-      "linkPreviewsDetail": "Paginatitels, site-iconen en hoverkaarten maken contact met gelinkte sites en tonen je IP-adres op desktop. Op het web haalt de host ze op."
+      "linkPreviewsDetail": "Paginatitels, site-iconen en hoverkaarten maken contact met gelinkte sites en tonen je IP-adres op desktop. Op het web haalt de host ze op.",
+      "voiceName": "Stem voor spraakchat",
+      "voiceDetail": "De stem die je antwoordt in spraakchat.",
+      "voiceSample": "Voorbeeld afspelen",
+      "voiceSampleFailed": "Het voorbeeld kon niet worden afgespeeld. Controleer je verbinding en probeer het opnieuw."
     },
     "modeDescriptions": {
       "AUTO": "In sandbox, geen vragen",
