@@ -538,7 +538,14 @@ export const checkPageLook = async (
         base = need.base;
       }
     }
-    problems.push(...(await checkGameIn(contents, started, signal)));
+    problems.push(
+      ...(await checkGameIn(
+        contents,
+        started,
+        signal,
+        started + PAGE_LOOK_BUDGET_MS - 1500
+      ))
+    );
     finished = true;
   };
   try {

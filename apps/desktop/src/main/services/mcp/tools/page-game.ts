@@ -613,11 +613,25 @@ export const devtoolsGameDriver = (
  * The game checks on the checker's open window. Never throws: a page that
  * cannot be played says nothing.
  */
+/** Less time than this left: the game is not played at all. */
+export const GAME_MIN_MS = 4000;
+
 export const checkGameIn = async (
   contents: WebContents,
   loadedAt: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** When the page check's own budget runs out: play stops by then, with
+   * nothing said about the game, so the rest of the check still counts. */
+  deadline = Infinity
 ): Promise<PageProblem[]> => {
+  if (deadline - Date.now() < GAME_MIN_MS || signal?.aborted) return [];
+  const stop = new AbortController();
+  const abort = () => stop.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer =
+    deadline === Infinity
+      ? undefined
+      : setTimeout(abort, deadline - Date.now());
   const errors: string[] = [];
   const onConsole = (event: { level: string; message: string }) => {
     if (event.level !== "error") return;
@@ -641,10 +655,22 @@ export const checkGameIn = async (
       },
       () => errors
     );
-    return await checkGame(driver, loadedAt, signal);
+    const play = checkGame(driver, loadedAt, stop.signal).catch(() => []);
+    const found = await Promise.race([
+      play,
+      new Promise<null>((resolve) =>
+        stop.signal.addEventListener("abort", () => resolve(null), {
+          once: true,
+        })
+      ),
+    ]);
+    // Cut short, half a play proves nothing either way.
+    return found == null || stop.signal.aborted ? [] : found;
   } catch {
     return [];
   } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
     contents.off("console-message", onConsole);
     if (debug.isAttached()) debug.detach();
   }

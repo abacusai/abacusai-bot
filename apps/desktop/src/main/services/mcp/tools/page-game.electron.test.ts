@@ -17,7 +17,7 @@ import { harnessAvailability } from "../../browser/browser-snapshot-harness";
 
 type Found = Record<
   string,
-  { problems: Array<{ kind: string; text: string }> } | null
+  { problems: Array<{ kind: string; text: string }>; took?: number } | null
 >;
 
 const availability = harnessAvailability();
@@ -86,15 +86,26 @@ beforeAll(async () => {
     fs.writeFileSync(path.join(site, "index.html"), html);
     files[name] = path.join(site, "index.html");
   }
+  const game = path.join(dir, "page-game.cjs");
+  await build({
+    entryPoints: [path.join(import.meta.dirname, "page-game.ts")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    target: "node22",
+    external: ["electron"],
+    outfile: game,
+    logLevel: "silent",
+  });
   const input = path.join(dir, "input.json");
-  fs.writeFileSync(input, JSON.stringify({ bundle, files }));
+  fs.writeFileSync(input, JSON.stringify({ bundle, game, files }));
   const entry = path.join(dir, "entry.cjs");
   fs.writeFileSync(
     entry,
     `const { app } = require("electron");
 const fs = require("fs");
 const input = process.argv[process.argv.length - 1];
-const { bundle, files } = JSON.parse(fs.readFileSync(input, "utf8"));
+const { bundle, game, files } = JSON.parse(fs.readFileSync(input, "utf8"));
 app.setPath("userData", require("path").join(require("path").dirname(input), "profile"));
 app.on("window-all-closed", () => {});
 app.whenReady().then(async () => {
@@ -102,6 +113,21 @@ app.whenReady().then(async () => {
   const out = {};
   for (const [name, file] of Object.entries(files))
     out[name] = await checkPageLook(file, null, undefined, "");
+  // The game step alone, given the time the page check has left.
+  const { checkGameIn } = require(game);
+  const { BrowserWindow } = require("electron");
+  const cut = async (left) => {
+    const win = new BrowserWindow({ show: false, width: 1280, height: 800, webPreferences: { backgroundThrottling: false } });
+    await win.loadFile(files.nocontrols);
+    const t0 = Date.now();
+    const problems = await checkGameIn(win.webContents, t0, undefined, t0 + left);
+    const took = Date.now() - t0;
+    win.destroy();
+    return { problems, took };
+  };
+  out.cut_plenty = await cut(60000);
+  out.cut_short = await cut(5000);
+  out.cut_none = await cut(1000);
   fs.writeFileSync(input + ".out.json", JSON.stringify(out));
   app.exit(0);
 });
@@ -172,6 +198,17 @@ describe.skipIf(!availability.usable)(
     });
     it("says nothing about clean_form", () => {
       expect(kinds("clean_form")).toEqual([]);
+    });
+    it("plays the whole game when the page check has time", () => {
+      expect(kinds("cut_plenty")).toEqual(["game-keys"]);
+    });
+    it("stops by the page check's deadline and says nothing about the game", () => {
+      expect(kinds("cut_short")).toEqual([]);
+      expect(found.cut_short!.took).toBeLessThan(5500);
+    });
+    it("does not start with too little time left", () => {
+      expect(kinds("cut_none")).toEqual([]);
+      expect(found.cut_none!.took).toBeLessThan(500);
     });
   }
 );
