@@ -42,25 +42,29 @@ const isValue = (value: string): boolean => !NOT_A_VALUE.test(value);
 const isSourceValue = (value: string): boolean =>
   isValue(value) && (/\d/.test(value) || value.length >= 20);
 
-/** A key named and given a literal value; a read of one (`form.get(…)`) never matches. */
-const KEY_ASSIGNMENTS: readonly {
+interface KeyAssignment {
   pattern: RegExp;
   literal: (value: string) => boolean;
-}[] = [
+}
+
+/** Code and JSON: a quoted string after the name. */
+const QUOTED_ASSIGNMENT: KeyAssignment = {
+  pattern: new RegExp(
+    `(?:${KEY_WORDS})["'\`]?\\s*(?:=>|:=|[:=])\\s*(?<quote>["'\`])(?<value>[^"'\`\\s]{8,})\\k<quote>`,
+    "gi"
+  ),
+  literal: isSourceValue,
+};
+
+/** A key named and given a literal value; a read of one (`form.get(…)`) never matches. */
+const KEY_ASSIGNMENTS: readonly KeyAssignment[] = [
   // Env lines: X_SECRET_KEY=…, export, compose and Dockerfile forms.
   {
     pattern:
       /^[ \t]*(?:(?:export|ENV|ARG|-)[ \t]+)?(?![A-Z0-9_]*PUBLI)[A-Z0-9_]*(?:(?:API|SECRET|ACCESS|PRIVATE|AUTH|SIGNING|ENCRYPTION)_?KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD)=(?<quote>["']?)(?<value>[^\s"'#$(){}[\];,<>]{4,})\k<quote>[ \t]*(?:#.*)?$/gm,
     literal: isValue,
   },
-  // Code and JSON: a quoted string after the name.
-  {
-    pattern: new RegExp(
-      `(?:${KEY_WORDS})["'\`]?\\s*(?:=>|:=|[:=])\\s*(?<quote>["'\`])(?<value>[^"'\`\\s]{8,})\\k<quote>`,
-      "gi"
-    ),
-    literal: isSourceValue,
-  },
+  QUOTED_ASSIGNMENT,
   // YAML: a bare value alone on its line.
   {
     pattern: new RegExp(
@@ -97,13 +101,26 @@ export function scrubKeys(text: string): string {
     "$1<redacted>"
   );
 
-  for (const { pattern, literal } of KEY_ASSIGNMENTS)
-    out = out.replace(pattern, (match: string, ...rest: unknown[]) => {
-      const { value } = rest.at(-1) as { value: string };
-      return literal(value) ? match.replace(value, "<redacted>") : match;
-    });
+  for (const assignment of KEY_ASSIGNMENTS) out = redactValues(out, assignment);
 
   return out;
+}
+
+const redactValues = (text: string, { pattern, literal }: KeyAssignment) =>
+  text.replace(pattern, (match: string, ...rest: unknown[]) => {
+    const { value } = rest.at(-1) as { value: string };
+    return literal(value) ? match.replace(value, "<redacted>") : match;
+  });
+
+/**
+ * Keys in code that leaves the machine (a shared page): key shapes and quoted
+ * literal values only. The logs' broad rule would rewrite code that merely
+ * names a key (`password = form.password.value`) and break the page.
+ */
+export function scrubCode(text: string): string {
+  let out = text;
+  for (const shape of KEY_SHAPES) out = out.replace(shape, "<redacted-key>");
+  return redactValues(out, QUOTED_ASSIGNMENT);
 }
 
 /** Scrub one text: key shapes, named secrets, and the user's own name. */

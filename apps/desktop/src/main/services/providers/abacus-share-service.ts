@@ -20,7 +20,7 @@ import {
   type ShareRefusal,
 } from "@abacus-ai/contract/share";
 
-import { scrubKeys } from "../diagnostics/scrub";
+import { scrubCode } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
 import { bundlePage, withSandboxShim } from "./share-bundle";
 
@@ -55,9 +55,9 @@ const sourceKeyOf = (realPath: string): string =>
 const refusal = (value: unknown): ShareRefusal =>
   SHARE_REFUSALS.find((code) => code === value) ?? "FAILED";
 
-/** Home folders in the text go down to the file's own name. */
+/** Keys out, code intact; home folders in the text go down to the file's own name. */
 export const scrubForShare = (text: string): string =>
-  scrubKeys(text).replace(
+  scrubCode(text).replace(
     /(?:file:\/+)?(?:\/(?:Users|home)\/|[A-Za-z]:[\\/]+Users[\\/]+)[^\s"'<>`)\]]+/g,
     (found) => found.split(/[\\/]/).filter(Boolean).pop() ?? ""
   );
