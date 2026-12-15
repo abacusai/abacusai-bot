@@ -127,7 +127,7 @@ export function buildDocumentTool(
           PAPERS.map((p) => Type.Literal(p)),
           {
             description:
-              'Only when the user named a paper size, in any language ("A4", "tamaño carta", "Letter boyutunda", "A5サイズ"): the newest one they named. Left out, it prints on their region\'s paper, or on the size it printed on before when it is a change.',
+              'Only when the user\'s own words name a paper size, in any language ("A4", "tamaño carta", "Letter boyutunda", "A5サイズ"): the newest one they named. Never infer it from their language or country: the app knows their region and picks its paper. Left out, it prints on that, or on the size it printed on before when it is a change.',
           }
         )
       ),

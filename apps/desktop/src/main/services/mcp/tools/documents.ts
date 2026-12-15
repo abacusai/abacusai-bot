@@ -63,7 +63,7 @@ export const DOCUMENTS_TOOLS: ToolDefinition[] = [
           type: "string",
           enum: ["A4", "Letter", "Legal", "A3", "A5"],
           description:
-            "reprint: only when the user named a paper size, in any language (the newest one they named). Left out, it keeps the size it printed on.",
+            "reprint: only when the user's own words name a paper size, in any language (the newest one they named); never inferred from their language or country. Left out, it keeps the size it printed on.",
         },
         inputs: {
           type: "array",
