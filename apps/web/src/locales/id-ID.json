@@ -350,7 +350,7 @@
       "configureProviders": "Konfigurasi penyedia"
     },
     "checkIn": {
-      "label": "Scheduled check-ins",
+      "label": "Check-in",
       "off": "Nonaktif",
       "hourly": "Per jam",
       "daily": "Harian",
@@ -365,15 +365,15 @@
         "custom": "Kustom",
         "paused": "Dijeda"
       },
-      "time": "Time",
-      "day": "Day",
+      "time": "Pukul",
+      "day": "Pada",
       "minute": "Pada menit",
       "paused": "Dijeda",
       "custom": "Jadwal kustom: {{schedule}}",
       "customLabel": "Kustom",
       "editInRoutines": "Edit di Rutinitas",
       "routineName": "Check-in {{name}}",
-      "error": "The bot was created, but its check-in could not be scheduled. Add one under Routines.",
+      "error": "Tidak dapat mengubah check-in",
       "createFailed": "Bot sudah dibuat, tetapi check-in-nya tidak tersimpan"
     },
     "start": {
@@ -392,7 +392,7 @@
       "emptyBody": "Bot adalah agen tetap dengan instruksi, jadwal, memori, dan chat-nya sendiri. Mulai dari templat, atau beri nama dan jelaskan tugasnya.",
       "setup": "Siapkan {{name}}",
       "namePlaceholder": "Bot baru",
-      "templates": "Or start with a template",
+      "templates": "Templat",
       "more": "Lainnya",
       "uses": "Menggunakan",
       "resume": {
@@ -527,7 +527,7 @@
       "name": "Nama",
       "persona": "Persona",
       "instructions": "Instruksi",
-      "description": "Description (optional)",
+      "description": "Deskripsi",
       "model": "Model",
       "modelDefault": "Bawaan aplikasi",
       "create": "Buat",
@@ -567,8 +567,8 @@
       "backFiles": "Kembali ke file",
       "openInNewTab": "Buka di tab baru",
       "memory": {
-        "empty": "This bot has not saved any core memories yet.",
-        "forget": "Forget this",
+        "empty": "Belum ada yang diingat",
+        "forget": "Lupakan",
         "manage": "Kelola di Pengaturan"
       },
       "delegatesFreely": "Boleh bertanya ke bot lain tanpa konfirmasi",
@@ -607,7 +607,7 @@
       "bfl_flux3_text_to_video": "Mulai pembuatan video dari prompt.",
       "bfl_flux3_video_continuation": "Lanjutkan video yang sudah ada.",
       "browser_execute": "Menjalankan JavaScript pada halaman yang terbuka.",
-      "browser_interact": "Mengeklik, mengetik, menggulir, atau hover di halaman.",
+      "browser_interact": "Mengeklik, mengetik, menggulir, atau mengarahkan kursor di halaman.",
       "browser_navigate": "Membuka URL di peramban bawaan.",
       "browser_snapshot": "Membaca halaman sebagai daftar elemen interaktif.",
       "browser_tabs": "Menampilkan, berpindah, dan menutup tab browser.",
@@ -647,8 +647,8 @@
       "list_whatsapp_chats": "Daftar chat dan kontak WhatsApp.",
       "ls": "Menampilkan isi sebuah direktori.",
       "memory": "Simpan dan ingat catatan yang bertahan lebih lama dari sesi tersebut.",
-      "pdf": "Write, read, merge, split or fill a PDF.",
-      "ppt": "Build a slide deck from a brief and save it as a PDF.",
+      "pdf": "Membaca, menggabungkan, memisahkan, memberi tanda air, mengisi, atau mencetak ulang PDF.",
+      "ppt": "Membuat presentasi dan mencetaknya sebagai PDF.",
       "artifact": "Buat halaman di samping obrolan: laporan, dasbor, diagram, atau alat kecil yang berfungsi.",
       "present_deliverable": "Sajikan file yang sudah jadi, yang terpenting dulu, dan buka yang paling atas.",
       "read": "Membaca berkas dari disk.",
@@ -700,7 +700,7 @@
         "label": "BFL FLUX 3 Video"
       },
       "browser": {
-        "description": "Drive the built-in browser: open pages, read them, click and type.",
+        "description": "Kendalikan browser bawaan: buka halaman, baca, klik, dan ketik. Tugas web berjalan di sub-agennya sendiri.",
         "label": "Otomatisasi Peramban"
       },
       "connectors": {
@@ -881,19 +881,19 @@
     "clientSecret": "Rahasia klien (jika dikeluarkan)",
     "connect": "Hubungkan {{name}}",
     "connectAction": "Hubungkan",
-    "credentialHint": "Stored in this app's MCP configuration on your machine, and sent only to this konektor's server.",
+    "credentialHint": "Disimpan dalam konfigurasi MCP aplikasi ini di mesin Anda, dan hanya dikirim ke server konektor ini.",
     "docs": "Buka dokumentasi",
     "marketplace": "Pasar",
     "mcpSignInFailed": "Gagal masuk: {{error}}",
-    "noMatches": "No konektor match that search.",
-    "noneInstalled": "No konektor added yet.",
+    "noMatches": "Tidak ada konektor yang cocok dengan pencarian tersebut.",
+    "noneInstalled": "Belum ada konektor yang ditambahkan.",
     "notInstalled": "Belum terpasang",
     "oauthClientHint": "Penyedia ini tidak mendaftarkan aplikasi secara otomatis, jadi buatlah aplikasi di konsol pengembangnya dan tempelkan kredensialnya di sini.",
     "redirectUrlLabel": "URL Pengalihan: tambahkan ini ke aplikasi Anda",
     "remove": "Hapus",
     "removeFailed": "Tidak dapat menghapus {{name}}.",
     "removed": "{{name}} dihapus.",
-    "search": "Search konektor",
+    "search": "Cari konektor",
     "signInAction": "Masuk",
     "signInFailed": "{{name}} telah ditambahkan, namun proses masuk tidak selesai: {{error}} Anda dapat mencoba lagi dari panel MCP.",
     "signedIn": "{{name}} sudah masuk dan siap. Ini terhubung ketika sesi Anda berikutnya dimulai.",
@@ -909,7 +909,7 @@
     "paidBody": "Isi ulang akun Anda untuk melanjutkan.",
     "topUpCta": "Isi ulang",
     "cta": "Tingkatkan",
-    "upsellTitle": "Unlock the full potential on desktop and web",
+    "upsellTitle": "Maju lebih jauh dengan Pro",
     "levelUpTitle": "Siap naik level?",
     "progress": "Tersisa {{remaining}} dari {{total}} kredit",
     "routinesHeld": "Rutinitas Anda menunggu kredit.",
@@ -1158,7 +1158,7 @@
     "fields": {
       "discordBotToken": "Token bot"
     },
-    "fromEnvironment": "Diatur oleh {{key}} di environment Anda",
+    "fromEnvironment": "Diatur oleh {{key}} di lingkungan Anda",
     "finishLinkFirst": "Selesaikan penautan Abacus AI bot untuk menyelesaikan penyiapan.",
     "homeBot": "Pesan Anda dikirim ke:",
     "homeBotUnset": "Belum dipilih",
@@ -1232,7 +1232,7 @@
     "sharedLink": {
       "title": "Bot Abacus AI",
       "stepLink": "Kemudian, tautkan Abacus AI bot",
-      "intro": "Reach your agent from Discord through the shared Abacus AI bot. No token to paste: add the bot, send it one command.",
+      "intro": "Hubungi agen Anda dari perangkat apa pun dengan mengirim pesan ke bot Abacus AI bersama. Tidak perlu menempelkan token: cukup satu pindaian atau ketukan, dan Anda sudah tertaut.",
       "requiredIntro": "Ini adalah paruh kedua penyiapan: menghubungkan Abacus AI bot memungkinkan Anda mengirim pesan ke agen Anda dari ponsel Anda. Ikuti langkah-langkah di bawah ini.",
       "link": "Tautkan Abacus AI bot",
       "step1": "Tambahkan Abacus AI ke Discord Anda.",
@@ -1249,8 +1249,8 @@
       "preparing": "Mendapatkan kode tautan Anda…",
       "retry": "Coba lagi",
       "waiting": "Menunggu perintah mendarat di Discord…",
-      "linked": "Linked. DM the Abacus AI bot in Discord to talk to your agent.",
-      "linkedAs": "Linked as {{name}}. DM the Abacus AI bot in Discord to talk to your agent.",
+      "linked": "Tertaut. Kirim pesan ke bot Abacus AI di {{app}} untuk berbicara dengan agen Anda.",
+      "linkedAs": "Tertaut sebagai {{name}}. Kirim pesan ke bot Abacus AI di {{app}} untuk berbicara dengan agen Anda.",
       "unlink": "Putuskan tautan",
       "telegramStep": "Pindai ini dengan aplikasi kamera ponsel Anda (bukan pemindai di dalam Telegram), atau buka tautan di ponsel Anda, lalu ketuk Mulai.",
       "telegramStepHere": "Telegram sudah masuk di komputer ini. Buka bot Abacus AI di sana lalu tekan Mulai.",
@@ -1285,7 +1285,7 @@
     "pages.keyPrivate": "Hanya disimpan di perangkat ini.",
     "pages.retry": "Coba lagi",
     "pages.connect.title": "Menghubungkan akun Anda",
-    "pages.connect.body": "Finish signing in in your browser…",
+    "pages.connect.body": "Selesaikan proses masuk di jendela browser.",
     "pages.connect.waiting": "Menunggu browser…",
     "pages.connectors.body": "Hubungkan email dan kode Anda, atau kirim pesan ke bot dari aplikasi chat Anda. Google Kalender, Drive, Slack, dan lainnya ada di Konektor.",
     "pages.done.title": "Semua siap",
@@ -1300,7 +1300,7 @@
     "connectBody": "Gunakan akun Abacus.AI Anda untuk melanjutkan.",
     "connectTitle": "Hubungkan Abacus.AI",
     "connectorsSkipCta": "Lanjutkan tanpa konektor",
-    "setupAbacusNote": "Changed your mind? A new Abacus.AI account starts with $2 of credit and a few free models to try, DeepSeek among them.",
+    "setupAbacusNote": "Akun Abacus.AI tetap merupakan jalan tersingkat: gratis, dimulai dengan kredit $2 dan beberapa model gratis, dan akun inilah yang menyediakan konektor.",
     "setupConnectorsBody": "Gmail, Drive, Slack, GitHub, Notion dan lainnya. Lampirkan yang Anda gunakan dan agen dapat mengerjakannya, tidak hanya membicarakannya.",
     "setupConnectorsCta": "Telusuri konektor",
     "setupConnectorsTitle": "Konektor",
@@ -1308,8 +1308,8 @@
     "setupSaveCta": "Simpan",
     "setupSignInCta": "Masuk / Buat Akun Gratis",
     "signInCta": "Masuk ke Abacus.AI",
-    "skipCta": "Not now",
-    "welcomeCapabilityModels": "Access",
+    "skipCta": "Lewati untuk sekarang",
+    "welcomeCapabilityModels": "100+ Model AI",
     "welcomeCapabilityMemory": "Memori Persisten",
     "welcomeCapabilityConnectors": "100+ Konektor",
     "setupAbacusGrant": "Akses ke tingkat gratis Abacus: 2000 kredit untuk berbagai model sumber terbuka",
@@ -1339,12 +1339,12 @@
       "messaging-telegram": "Kirim pesan ke bot Anda dari Telegram.",
       "messaging-discord": "Kirim pesan ke bot Anda dari Discord."
     },
-    "connectedPromiseAgentLead": "Best-in-class,",
-    "connectedPromiseAgent": "The best-in-class open-source AI agent",
+    "connectedPromiseAgentLead": "Agen Anda sendiri",
+    "connectedPromiseAgent": "Agen AI open-source terbaik di kelasnya",
     "connectedPromiseModelsLead": "Akses",
-    "connectedPromiseModels": "Access to free models",
+    "connectedPromiseModels": "Akses ke model gratis",
     "connectedPromiseWorkLead": "Selesaikan pekerjaan",
-    "connectedPromiseWork": "Gets your work done, and connects to all your services",
+    "connectedPromiseWork": "Menyelesaikan pekerjaan Anda, dan terhubung ke semua layanan Anda",
     "connectedPromiseLocalLead": "Berjalan secara lokal.",
     "connectedPromiseLocal": "Ngobrol dengannya di mana pun Anda bekerja.",
     "firstRun": {
@@ -1449,7 +1449,7 @@
     "selectAll": "Pilih semua",
     "selectNone": "Pilih tidak ada",
     "messageLabel": "Catatan Anda untuk mereka",
-    "defaultMessage": "I've been using the AbacusAI Bot, a free open-source desktop AI agent that runs on free models. Worth a try.",
+    "defaultMessage": "Saya mengundang Anda untuk mencoba AbacusAI Bot, agen AI desktop gratis dan open-source.\nUnduh di sini (bot.abacus.ai): {{link}}\n\n- 100% gratis: berjalan dengan LLM gratis yang luar biasa, tanpa kartu kredit, tanpa langganan.\n- Mengerjakan pekerjaan nyata di komputer Anda: file, terminal, dan browser Anda, dengan izin Anda.\n- Terhubung ke Gmail, Google Drive, Slack, WhatsApp, Telegram, dan Discord.\n- Menjalankan bot dan rutinitas untuk Anda sepanjang waktu.\n\nIni open source. Jika Anda suka, beri bintang pada repo: https://github.com/abacusai/abacusai-bot",
     "sendInvites": "Kirim undangan {{count}}",
     "sending": "Mengirim…",
     "sentToast": "Mengundang orang {{count}}",
@@ -1671,7 +1671,7 @@
     "webhookCopied": "URL webhook disalin.",
     "webhookHint": "Picu rutinitas ini dengan HTTP POST.",
     "webhookLabel": "kait web",
-    "webhookPublicPending": "Setting up the public link. This local one works meanwhile…",
+    "webhookPublicPending": "Membuat tautan webhook publik Anda…",
     "workspaceAddError": "Folder itu tidak dapat ditambahkan.",
     "workspaceChoose": "Pilih folder…",
     "workspaceHelp": "Dimana pelarian terjadi. Pilih proyek ketika instruksi membaca kode, pengujian, atau dependensinya.",
@@ -2102,7 +2102,7 @@
       "deleted": "Ruang kerja ini telah dihapus. Tambahkan foldernya lagi untuk menggunakannya.",
       "primary": "Pakai checkout utama",
       "choose": "Pilih folder",
-      "deleteWorkspace": "Hapus workspace",
+      "deleteWorkspace": "Hapus ruang kerja",
       "deleteBody": "Hapus ruang kerja ini beserta sesinya dari aplikasi? Folder di disk tidak akan dihapus."
     },
     "agents": {
@@ -2366,7 +2366,7 @@
   "terminalShells": {
     "busybox": {
       "label": "BusyBox sh",
-      "description": "Shell POSIX yang dibundel dengan aplikasi (busybox ash), sama dengan yang dijalankan oleh alat bash agen, dengan grep, sed, awk, dan friends bawaan."
+      "description": "Shell POSIX yang dibundel dengan aplikasi (busybox ash), sama dengan yang dijalankan oleh alat bash agen, dengan grep, sed, awk, dan alat sejenis lainnya bawaan."
     },
     "cmd": {
       "label": "Prompt Perintah",
@@ -2469,7 +2469,7 @@
     "openrouterPaid": "Kredit dibeli",
     "paidTitle": "Model lainnya",
     "poolSubtitle": "Model gratis yang dirutekan RouteLLM - Open, dan seberapa sering masing-masing gagal.",
-    "poolTitle": "Pool RouteLLM - Open",
+    "poolTitle": "Kumpulan RouteLLM - Open",
     "priceUnknown": "Harga tidak diketahui",
     "readFailed": "Tidak dapat membaca log sesi.",
     "refresh": "Segarkan",
@@ -2521,7 +2521,7 @@
     "deletedWorkspaceReadOnly": "Ruang kerja ini telah dihapus, sehingga obrolannya hanya dapat dibaca. Tambahkan kembali foldernya sebagai ruang kerja untuk melanjutkan percakapan ini.",
     "premiumUpgrade": {
       "continueOn": "Lanjutkan di {{model}} (gratis)",
-      "exhaustedTitle": "You've used up your free credits",
+      "exhaustedTitle": "Kredit gratis Abacus.AI Anda sudah habis",
       "poolOutTitle": "Setiap sumber gratis telah habis untuk saat ini",
       "switchNote": "Pilih model lain di pemilih model untuk melanjutkan",
       "connectNote": "Hubungkan salah satunya untuk melanjutkan. Tanpa kartu.",
@@ -2781,7 +2781,7 @@
       "permission": "Dikirim setelah Anda menjawab permintaan izin",
       "remove": "Hapus",
       "step": "Dikirim pada langkah agen berikutnya",
-      "turn": "Sends when this turn ends"
+      "turn": "Dikirim sebagai giliran berikutnya"
     },
     "perm": {
       "addContext": "Tambahkan konteks atau instruksi…",
@@ -2923,11 +2923,11 @@
         },
         "find-flights": {
           "name": "Carikan aku penerbangan",
-          "description": "Opens the browser, checks a couple of sites, and comes back with three real options and links. Books nothing."
+          "description": "Membuka browser, memeriksa beberapa situs, dan kembali dengan tiga opsi nyata, tautan, dan satu pilihan."
         },
         "process-a-spreadsheet": {
           "name": "Bersihkan spreadsheet",
-          "description": "Reads every sheet, fixes the headers, types and duplicates, and saves a summarised copy beside the original."
+          "description": "Membaca spreadsheet di sini, memperbaiki header, tipe, dan duplikat, lalu menyimpan salinan ringkasan di samping setiap file asli."
         },
         "restyle-a-repo": {
           "name": "Ubah gaya Excalidraw",
@@ -3389,7 +3389,7 @@
       "description": {
         "ACCEPTEDITS": "Ubah file, tanya sebelum menjalankan perintah",
         "AUTO": "Dalam sandbox, tanpa permintaan izin",
-        "DEFAULT": "Approve edits and commands one by one",
+        "DEFAULT": "Tanya sebelum mengedit dan menjalankan perintah",
         "PLAN": "Membaca dan mengusulkan, tanpa mengubah apa pun",
         "UNATTENDED": "Berjalan sendiri, dengan daftar izin tetap",
         "YOLO": "Tanpa persetujuan"
@@ -3929,7 +3929,7 @@
       "notNow": "Nanti saja",
       "reviewOnly": "Tinjau permintaan ini di aplikasi.",
       "review": "Tinjau",
-      "noResponse": "No response from the agent. Try again."
+      "noResponse": "Tidak dapat mengirim respons Anda. Coba lagi."
     },
     "reply": {
       "placeholder": "Balas…",
@@ -3943,7 +3943,7 @@
       "end": "Akhiri",
       "title": "Mendengarkan…",
       "transcribing": "Menyalin ucapan…",
-      "error": "Microphone access was denied. Allow it in system settings."
+      "error": "Tidak dapat menggunakan mikrofon. Periksa izin di Pengaturan Sistem → Privasi."
     },
     "failed": {
       "title": "Terjadi kesalahan"
@@ -4152,7 +4152,7 @@
     "signInNeeded": "Perlu masuk",
     "ownKeys": "Gunakan kunci saya sendiri",
     "signOut": "Keluar dari Abacus.AI?",
-    "signOutDetail": "A chat that is already running keeps the key it started with until you start a new one.",
+    "signOutDetail": "Obrolan yang sedang berjalan akan berhenti. Percakapan Anda akan dipulihkan saat Anda masuk lagi ke akun ini.",
     "removeOtherKeys": "Hapus juga kunci API saya yang lain",
     "unknownPlan": "Paket",
     "managePlan": "Kelola paket",
@@ -4338,7 +4338,7 @@
       "command": "Perintah",
       "url": "URL",
       "args": "Argumen (satu per baris)",
-      "env": "Environment (KEY=value per baris)",
+      "env": "Lingkungan (KEY=value per baris)",
       "headers": "Header (KEY=value per baris)",
       "clientId": "Client ID",
       "clientSecret": "Client secret",
@@ -4434,7 +4434,7 @@
     "olderApps": "Lebih lama ({{count}})",
     "appInstalled": "Terpasang",
     "searchArtifacts": "Cari artefak",
-    "searchConnectors": "Search konektor",
+    "searchConnectors": "Cari konektor",
     "searchSkills": "Cari keterampilan",
     "searchTools": "Cari alat",
     "skillsDescription": "Pasang instruksi yang dapat digunakan ulang oleh agen, secara global atau untuk ruang kerja tertentu.",
@@ -4740,7 +4740,7 @@
     "unexpected": "Terjadi kesalahan yang tidak terduga."
   },
   "firstBot": {
-    "title": "We set up your first bot"
+    "title": "Kami telah membuat bot pertama Anda, selamat menikmati!"
   },
   "greeting": {
     "afternoon": {
@@ -5157,10 +5157,10 @@
       "codeLabel": "Kode tautan Anda",
       "copy": "Salin kode",
       "copied": "Tersalin",
-      "step1": "Buka WhatsApp › Settings › Linked devices",
-      "step2": "Ketuk Link a device, lalu Link with phone number instead",
+      "step1": "Buka WhatsApp › Setelan › Perangkat tertaut",
+      "step2": "Ketuk Tautkan perangkat, lalu Tautkan dengan nomor telepon saja",
       "step3": "Masukkan kode",
-      "scamNote": "WhatsApp mungkin memperingatkan bahwa ini bisa jadi penipuan dan menyebut kota di AS. Itu adalah server tempat agen Anda berjalan; ketuk Link device untuk melanjutkan.",
+      "scamNote": "WhatsApp mungkin memperingatkan bahwa ini bisa jadi penipuan dan menyebut kota di AS. Itu adalah server tempat agen Anda berjalan; ketuk Tautkan perangkat untuk melanjutkan.",
       "openWhatsApp": "Buka WhatsApp",
       "waiting": "Menunggu WhatsApp…",
       "doneTitle": "WhatsApp terhubung",
@@ -5925,7 +5925,7 @@
     "makeDeck": "Buat presentasi",
     "makeDocument": "Buat dokumen",
     "decksTitle": "Templat presentasi",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "Desain dokumen",
     "pickHint": "Pilih desain: namanya masuk ke kotak pesan, lalu jelaskan topiknya.",
     "pageHint": "Semua desain yang dapat dicetak bot. Pilih satu untuk memulai chat dengannya.",
     "items": {

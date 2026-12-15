@@ -350,7 +350,7 @@
       "configureProviders": "Providers configureren"
     },
     "checkIn": {
-      "label": "Check-ins",
+      "label": "Check-in",
       "off": "Uit",
       "hourly": "Elk uur",
       "daily": "Dagelijks",
@@ -2117,7 +2117,7 @@
       "refresh": "Apparaten vernieuwen",
       "open": "Apparaat openen",
       "build": "Bouwen en uitvoeren",
-      "home": "Start",
+      "home": "Home",
       "grant": "Instellingen voor schermopname openen",
       "type": "Typen op apparaat",
       "send": "Versturen",
@@ -4900,7 +4900,7 @@
   "skills": {
     "appliesToBoth": "Skills zijn in elke werkruimte beschikbaar voor de agent.",
     "back": "Terug",
-    "browseMarketplace": "Marketplace bekijken",
+    "browseMarketplace": "Marktplaats bekijken",
     "cancel": "Annuleren",
     "done": "Klaar",
     "edit": "Skillbestand bewerken",
@@ -4918,7 +4918,7 @@
     "restartBanner": "Herstart de app om je nieuw toegevoegde skills te gebruiken.",
     "restartNote": "Nieuwe skills worden geladen na een herstart van de app.",
     "restartNow": "Nu herstarten",
-    "searchError": "Kan de marketplace niet bereiken.",
+    "searchError": "Kan de marktplaats niet bereiken.",
     "searchPlaceholder": "Skills zoeken…",
     "searchPrompt": "Zoek naar skills om te installeren.",
     "sources": {
@@ -5925,7 +5925,7 @@
     "makeDeck": "Presentatie maken",
     "makeDocument": "Document maken",
     "decksTitle": "Presentatiesjablonen",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "Documentontwerpen",
     "pickHint": "Kies een ontwerp: de naam komt in het berichtvak te staan, vertel dan waar het over gaat.",
     "pageHint": "Elk ontwerp dat de bot kan maken. Kies er een om er een chat mee te starten.",
     "items": {

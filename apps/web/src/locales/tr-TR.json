@@ -428,7 +428,7 @@
         "placeholderUpAgent": "Agente neyi beğendiğini söyle…",
         "placeholderDownAgent": "Agente neyi değiştirmesi gerektiğini söyle…",
         "readerNamed": "{{name}} bunu okur ve sohbette yanıt verir. Ekibimiz de görür.",
-        "readerAgent": "Agent bunu okur ve sohbette yanıt verir. Ekibimiz de görür.",
+        "readerAgent": "Ajan bunu okur ve sohbette yanıt verir. Ekibimiz de görür.",
         "longAsFile": "Uzun metin, yapıştırılmış metin dosyası olarak eklenir ve tamamı okunur.",
         "tooLong": "Buradan göndermek için çok uzun. Bunun yerine sohbete yapıştırın; uzun metin dosya olarak eklenir.",
         "longNotSaved": "Bu uzun not dosya olarak eklenemedi, bu yüzden hiçbir şey gönderilmedi. Tekrar deneyin veya sohbete yapıştırın.",
@@ -5925,7 +5925,7 @@
     "makeDeck": "Sunum hazırla",
     "makeDocument": "Belge hazırla",
     "decksTitle": "Sunum şablonları",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "Belge tasarımları",
     "pickHint": "Bir tasarım seç: adı mesaj kutusuna eklenir, sonra neyle ilgili olduğunu yaz.",
     "pageHint": "Botun hazırlayabildiği tüm tasarımlar. Biriyle sohbet başlatmak için birini seç.",
     "items": {

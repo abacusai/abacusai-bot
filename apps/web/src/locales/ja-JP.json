@@ -350,7 +350,7 @@
       "configureProviders": "プロバイダーを設定"
     },
     "checkIn": {
-      "label": "Scheduled check-ins",
+      "label": "チェックイン",
       "off": "オフ",
       "hourly": "毎時",
       "daily": "毎日",
@@ -365,15 +365,15 @@
         "custom": "カスタム",
         "paused": "一時停止中"
       },
-      "time": "Time",
-      "day": "Day",
+      "time": "時刻",
+      "day": "曜日",
       "minute": "分",
       "paused": "一時停止中",
       "custom": "カスタムスケジュール: {{schedule}}",
       "customLabel": "カスタム",
       "editInRoutines": "ルーティンで編集",
       "routineName": "{{name}}のチェックイン",
-      "error": "The bot was created, but its check-in could not be scheduled. Add one under Routines.",
+      "error": "チェックインを変更できませんでした",
       "createFailed": "ボットは作成されましたが、チェックインが保存されませんでした"
     },
     "start": {
@@ -392,7 +392,7 @@
       "emptyBody": "ボットは、独自の指示、スケジュール、メモリ、チャットを持つ常駐エージェントです。テンプレートから始めるか、名前を付けて仕事内容を説明してください。",
       "setup": "{{name}}を設定",
       "namePlaceholder": "新しいボット",
-      "templates": "Or start with a template",
+      "templates": "テンプレート",
       "more": "もっと見る",
       "uses": "使用するもの",
       "resume": {
@@ -527,7 +527,7 @@
       "name": "名前",
       "persona": "ペルソナ",
       "instructions": "指示",
-      "description": "Description (optional)",
+      "description": "説明",
       "model": "モデル",
       "modelDefault": "アプリのデフォルト",
       "create": "作成",
@@ -567,8 +567,8 @@
       "backFiles": "ファイルに戻る",
       "openInNewTab": "新しいタブで開く",
       "memory": {
-        "empty": "This bot has not saved any core memories yet.",
-        "forget": "Forget this",
+        "empty": "まだ記憶されているものはありません",
+        "forget": "忘れる",
         "manage": "設定で管理"
       },
       "delegatesFreely": "確認なしで他のボットに頼める",
@@ -647,8 +647,8 @@
       "list_whatsapp_chats": "WhatsApp のチャットと連絡先を一覧表示します。",
       "ls": "ディレクトリの中身を一覧表示します。",
       "memory": "セッション終了後も保存されるメモを保存して呼び出します。",
-      "pdf": "Write, read, merge, split or fill a PDF.",
-      "ppt": "Build a slide deck from a brief and save it as a PDF.",
+      "pdf": "PDF の読み取り、結合、分割、透かしの追加、入力、再出力を行います。",
+      "ppt": "プレゼンテーションを作成し、PDF として出力します。",
       "artifact": "チャットの横にページを作成します。レポート、ダッシュボード、図、小さな実用ツールなどを作れます。",
       "present_deliverable": "完成したファイルを最も重要なものから先に提示し、一番上のファイルを開きます。",
       "read": "ディスク上のファイルを読み取ります。",
@@ -700,7 +700,7 @@
         "label": "BFL FLUX 3 Video"
       },
       "browser": {
-        "description": "Drive the built-in browser: open pages, read them, click and type.",
+        "description": "内蔵ブラウザを操作します。ページを開く、読み取る、クリックする、入力するといった操作が可能です。Web タスクは専用のサブエージェントで実行されます。",
         "label": "ブラウザの自動化"
       },
       "connectors": {
@@ -881,19 +881,19 @@
     "clientSecret": "クライアント シークレット (発行されている場合)",
     "connect": "{{name}}を接続する",
     "connectAction": "接続する",
-    "credentialHint": "Stored in this app's MCP configuration on your machine, and sent only to this コネクタ's server.",
+    "credentialHint": "お使いのマシン上のこのアプリの MCP 構成に保存され、このコネクタのサーバーにのみ送信されます。",
     "docs": "オープンドキュメント",
     "marketplace": "マーケットプレイス",
     "mcpSignInFailed": "サインインに失敗しました: {{error}}",
-    "noMatches": "No コネクタ match that search.",
-    "noneInstalled": "No コネクタ added yet.",
+    "noMatches": "検索に一致するコネクタはありません。",
+    "noneInstalled": "まだコネクタが追加されていません。",
     "notInstalled": "未インストール",
     "oauthClientHint": "このプロバイダーはアプリを自動的に登録しないため、開発者コンソールでアプリを作成し、ここに資格情報を貼り付けます。",
     "redirectUrlLabel": "リダイレクト URL: これをアプリに追加します",
     "remove": "削除",
     "removeFailed": "{{name}} を削除できませんでした。",
     "removed": "{{name}} が削除されました。",
-    "search": "Search コネクタ",
+    "search": "コネクタを検索",
     "signInAction": "サインイン",
     "signInFailed": "{{name}} が追加されましたが、サインインが完了しませんでした: {{error}} MCP パネルから再試行できます。",
     "signedIn": "{{name}} はサインインして準備完了です。次のセッションが開始されると接続されます。",
@@ -909,7 +909,7 @@
     "paidBody": "続けるにはアカウントにチャージしてください。",
     "topUpCta": "チャージ",
     "cta": "アップグレード",
-    "upsellTitle": "Unlock the full potential on desktop and web",
+    "upsellTitle": "Pro でさらに活用",
     "levelUpTitle": "次のレベルへ進みませんか？",
     "progress": "{{total}} クレジット中 残り {{remaining}}",
     "routinesHeld": "ルーティンはクレジットを待っています。",
@@ -1232,7 +1232,7 @@
     "sharedLink": {
       "title": "Abacus AI bot",
       "stepLink": "次に、Abacus AI bot をリンクします。",
-      "intro": "Reach your agent from Discord through the shared Abacus AI bot. No token to paste: add the bot, send it one command.",
+      "intro": "共有の Abacus AI bot にメッセージを送ると、どのデバイスからでもエージェントにアクセスできます。トークンの貼り付けは不要です。1 回スキャンするかタップするだけでリンクされます。",
       "requiredIntro": "これはセットアップの後半です。Abacus AI bot をリンクすると、電話からエージェントにメッセージを送信できるようになります。以下の手順に従ってください。",
       "link": "Abacus AI bot を連携",
       "step1": "Abacus AI を Discord に追加します。",
@@ -1249,8 +1249,8 @@
       "preparing": "リンクコードを取得中…",
       "retry": "もう一度試してください",
       "waiting": "コマンドが Discord に到達するのを待っています…",
-      "linked": "Linked. DM the Abacus AI bot in Discord to talk to your agent.",
-      "linkedAs": "Linked as {{name}}. DM the Abacus AI bot in Discord to talk to your agent.",
+      "linked": "リンク済みです。{{app}} で Abacus AI bot にメッセージを送って、エージェントと話しましょう。",
+      "linkedAs": "{{name}} としてリンク済みです。{{app}} で Abacus AI bot にメッセージを送って、エージェントと話しましょう。",
       "unlink": "リンクを解除する",
       "telegramStep": "これを携帯電話のカメラ アプリ (Telegram 内のスキャナーではありません) でスキャンするか、携帯電話でリンクを開いて [開始] をタップします。",
       "telegramStepHere": "このコンピューターで Telegram にサインインしています。そこで Abacus AI ボットを開き、「開始」を押してください。",
@@ -1285,7 +1285,7 @@
     "pages.keyPrivate": "このマシンにのみ保存されます。",
     "pages.retry": "もう一度試してください",
     "pages.connect.title": "アカウントを接続中",
-    "pages.connect.body": "Finish signing in in your browser…",
+    "pages.connect.body": "ブラウザ ウィンドウでサインインを完了してください。",
     "pages.connect.waiting": "ブラウザーを待っています…",
     "pages.connectors.body": "メールとコードを接続するか、チャットアプリからボットにメッセージを送りましょう。Google カレンダー、ドライブ、Slack などはコネクタにあります。",
     "pages.done.title": "準備完了",
@@ -1300,7 +1300,7 @@
     "connectBody": "Abacus.AIアカウントで続行してください。",
     "connectTitle": "Abacus.AIを接続",
     "connectorsSkipCta": "コネクタなしで続行",
-    "setupAbacusNote": "Changed your mind? A new Abacus.AI account starts with $2 of credit and a few free models to try, DeepSeek among them.",
+    "setupAbacusNote": "Abacus.AI アカウントが今でも最短ルートです。無料で、$2 のクレジットといくつかの無料モデルから始められ、コネクタを利用できるのもこのアカウントです。",
     "setupConnectorsBody": "Gmail、ドライブ、Slack、GitHub、Notion など。あなたが使用しているものを添付すると、エージェントはそれらについて話すだけでなく、それらを使用して作業できるようになります。",
     "setupConnectorsCta": "コネクタを参照する",
     "setupConnectorsTitle": "コネクタ",
@@ -1308,8 +1308,8 @@
     "setupSaveCta": "保存",
     "setupSignInCta": "サインイン/無料アカウントの作成",
     "signInCta": "Abacus.AIにサインイン",
-    "skipCta": "Not now",
-    "welcomeCapabilityModels": "Access",
+    "skipCta": "今はスキップ",
+    "welcomeCapabilityModels": "100 以上の AI モデル",
     "welcomeCapabilityMemory": "永続的なメモリ",
     "welcomeCapabilityConnectors": "100以上のコネクタ",
     "setupAbacusGrant": "Abacus の無料利用枠へのアクセス: オープンソース モデルの混合で 2000 クレジット",
@@ -1339,12 +1339,12 @@
       "messaging-telegram": "Telegram からボットにメッセージ。",
       "messaging-discord": "Discord からボットにメッセージ。"
     },
-    "connectedPromiseAgentLead": "Best-in-class,",
-    "connectedPromiseAgent": "The best-in-class open-source AI agent",
+    "connectedPromiseAgentLead": "あなた専用の",
+    "connectedPromiseAgent": "オープンソースの AI エージェント",
     "connectedPromiseModelsLead": "アクセス",
-    "connectedPromiseModels": "Access to free models",
+    "connectedPromiseModels": "強力な AI モデルを無料で",
     "connectedPromiseWorkLead": "仕事を終わらせる",
-    "connectedPromiseWork": "Gets your work done, and connects to all your services",
+    "connectedPromiseWork": "あなたのツールやサービスをまたいで",
     "connectedPromiseLocalLead": "ローカルで実行されます。",
     "connectedPromiseLocal": "どこで働いていてもチャットできます。",
     "firstRun": {
@@ -1449,7 +1449,7 @@
     "selectAll": "すべて選択",
     "selectNone": "何も選択しない",
     "messageLabel": "彼らへのあなたのメモ",
-    "defaultMessage": "I've been using the AbacusAI Bot, a free open-source desktop AI agent that runs on free models. Worth a try.",
+    "defaultMessage": "AbacusAI Bot を試してみませんか。無料のオープンソースのデスクトップ AI エージェントです。\nダウンロードはこちら (bot.abacus.ai): {{link}}\n\n- 100% 無料: 優れた無料の LLM で動作し、クレジットカードもサブスクリプションも不要です。\n- パソコン上で実際の作業を行います: あなたの許可のもと、ファイル、ターミナル、ブラウザーを扱います。\n- Gmail、Google Drive、Slack、WhatsApp、Telegram、Discord に接続できます。\n- ボットやルーティンを 24 時間いつでも実行します。\n\nオープンソースです。気に入ったら、リポジトリにスターをお願いします: https://github.com/abacusai/abacusai-bot",
     "sendInvites": "{{count}} の招待状を送信する",
     "sending": "送信中…",
     "sentToast": "{{count}} 人を招待しました",
@@ -1671,7 +1671,7 @@
     "webhookCopied": "Webhook URL をコピーしました。",
     "webhookHint": "HTTP POST でこのルーティンを起動します。",
     "webhookLabel": "Webhook",
-    "webhookPublicPending": "Setting up the public link. This local one works meanwhile…",
+    "webhookPublicPending": "公開 Webhook リンクを作成しています…",
     "workspaceAddError": "そのフォルダーを追加できませんでした。",
     "workspaceChoose": "フォルダーを選択してください…",
     "workspaceHelp": "実行に使用するフォルダーです。コード、テスト、依存関係を扱う場合はプロジェクトを選択してください。",
@@ -2366,7 +2366,7 @@
   "terminalShells": {
     "busybox": {
       "label": "BusyBox sh",
-      "description": "アプリ (busybox ash) にバンドルされている POSIX シェル。これは、エージェントの bash ツールが実行されるシェルと同じもので、grep、sed、awk および friends が組み込まれています。"
+      "description": "アプリにバンドルされている POSIX シェル (busybox ash)。エージェントの bash ツールが実行されるシェルと同じもので、grep、sed、awk などが組み込まれています。"
     },
     "cmd": {
       "label": "コマンドプロンプト",
@@ -2521,7 +2521,7 @@
     "deletedWorkspaceReadOnly": "このワークスペースは削除されたため、チャットは読み取り専用です。これらの会話を続行するには、フォルダーをワークスペースとして再度追加します。",
     "premiumUpgrade": {
       "continueOn": "{{model}} に進む (無料)",
-      "exhaustedTitle": "You've used up your free credits",
+      "exhaustedTitle": "Abacus.AI の無料クレジットを使い切りました",
       "poolOutTitle": "すべての無料ソースは今のところ使い果たされています",
       "switchNote": "続行するには、モデル ピッカーで別のモデルを選択してください",
       "connectNote": "続けるには、いずれかを接続してください。カードは不要です。",
@@ -2781,7 +2781,7 @@
       "permission": "許可プロンプトに答えると送信されます",
       "remove": "削除",
       "step": "エージェントの次のステップで送信します",
-      "turn": "Sends when this turn ends"
+      "turn": "次のターンとして送信"
     },
     "perm": {
       "addContext": "コンテキストや指示を追加…",
@@ -2923,11 +2923,11 @@
         },
         "find-flights": {
           "name": "フライトを探す",
-          "description": "Opens the browser, checks a couple of sites, and comes back with three real options and links. Books nothing."
+          "description": "ブラウザーを開いていくつかのサイトを確認し、実際の選択肢を 3 つ、リンクとおすすめ付きで持ち帰ります。"
         },
         "process-a-spreadsheet": {
           "name": "スプレッドシートをクリーンアップする",
-          "description": "Reads every sheet, fixes the headers, types and duplicates, and saves a summarised copy beside the original."
+          "description": "ここにあるスプレッドシートを読み込み、ヘッダー、型、重複を修正して、各元ファイルの横に要約したコピーを保存します。"
         },
         "restyle-a-repo": {
           "name": "リスタイルExcalidraw",
@@ -3389,7 +3389,7 @@
       "description": {
         "ACCEPTEDITS": "ファイルを変更し、コマンドは事前に確認",
         "AUTO": "サンドボックス内で、確認なし",
-        "DEFAULT": "Approve edits and commands one by one",
+        "DEFAULT": "編集とコマンドの前に確認します",
         "PLAN": "読み取りと提案のみで、変更なし",
         "UNATTENDED": "固定の許可リストに沿って自動で実行",
         "YOLO": "承認なし"
@@ -3929,7 +3929,7 @@
       "notNow": "今はしない",
       "reviewOnly": "このリクエストはアプリで確認してください。",
       "review": "確認",
-      "noResponse": "No response from the agent. Try again."
+      "noResponse": "応答を送信できませんでした。もう一度お試しください。"
     },
     "reply": {
       "placeholder": "返信…",
@@ -3943,7 +3943,7 @@
       "end": "終了",
       "title": "聞いています…",
       "transcribing": "文字起こし中…",
-      "error": "Microphone access was denied. Allow it in system settings."
+      "error": "マイクを使用できませんでした。システム設定 → プライバシーで権限を確認してください。"
     },
     "failed": {
       "title": "問題が発生しました"
@@ -4152,7 +4152,7 @@
     "signInNeeded": "サインインが必要です",
     "ownKeys": "自分のキーを使う",
     "signOut": "Abacus.AI からサインアウトしますか？",
-    "signOutDetail": "A chat that is already running keeps the key it started with until you start a new one.",
+    "signOutDetail": "実行中のチャットは停止します。このアカウントに再度サインインすると、会話は復元されます。",
     "removeOtherKeys": "ほかの API キーも削除する",
     "unknownPlan": "プラン",
     "managePlan": "プランを管理",
@@ -4434,7 +4434,7 @@
     "olderApps": "古いもの ({{count}})",
     "appInstalled": "インストール済み",
     "searchArtifacts": "アーティファクトを検索",
-    "searchConnectors": "Search コネクタ",
+    "searchConnectors": "コネクタを検索",
     "searchSkills": "スキルを検索",
     "searchTools": "ツールを検索",
     "skillsDescription": "エージェントが再利用できる指示を、全体またはワークスペースにインストールします。",
@@ -4740,7 +4740,7 @@
     "unexpected": "予期しないエラーが発生しました。"
   },
   "firstBot": {
-    "title": "We set up your first bot"
+    "title": "最初のボットを作成しました。お楽しみください！"
   },
   "greeting": {
     "afternoon": {
@@ -5686,7 +5686,7 @@
       "pick_other": "開始するには、ボットを{{count}}体以上選んでください。",
       "pickFirst": "先にボットを選んでください",
       "placeholder": "最初のメッセージを書く…",
-      "hint": "@mentionするか名前を呼ぶと、そのボットが答えます。そうでない場合は、最後に発言したボット(または最初に追加したボット)が答え、ほかのボットを呼ぶこともできます。",
+      "hint": "@メンションするか名前を呼ぶと、そのボットが答えます。そうでない場合は、最後に発言したボット(または最初に追加したボット)が答え、ほかのボットを呼ぶこともできます。",
       "needBots": "チャンネルにはボットが2体以上必要です。先にもう1体ボットを作ってください。"
     },
     "thread": {
@@ -5701,7 +5701,7 @@
       "queued_other": "{{count}}件のメッセージが順番待ち",
       "reply": "返信",
       "pin": "決定事項としてピン留め",
-      "empty": "{{names}}にあいさつしましょう。@mentionで回答するボットを選べます。@everyoneで全員の意見を聞けます。",
+      "empty": "{{names}}にあいさつしましょう。@メンションで回答するボットを選べます。@everyoneで全員の意見を聞けます。",
       "gone": "このチャンネルはなくなりました。",
       "pinAgreed": "合意したポイントを決定事項としてピン留めする",
       "startAgreed": "合意した作業を開始(各オーナーが自分のチャットで)",
@@ -5792,7 +5792,7 @@
       "missedMany_one": "コンピューターのスリープ中またはアプリが閉じている間に、{{routines}}件のルーティンが{{count}}回の実行を逃しました。{{madeUp}}回を補いました。",
       "missedMany_other": "コンピューターのスリープ中またはアプリが閉じている間に、{{routines}}件のルーティンが{{count}}回の実行を逃しました。{{madeUp}}回を補いました。",
       "routineLaneOff": "{{platform}}がオフのため、実行結果が届きません。受け取るには再接続してください。",
-      "firstMessage": "{{app}} では、あなたが一度メッセージを送るまで Abacus AI からメッセージを送れません。チャットを開いて「hi」と送ると、届いていないメッセージがすぐに届きます。"
+      "firstMessage": "{{app}} では、あなたが一度メッセージを送るまで Abacus AI からメッセージを送れません。チャットを開いて「こんにちは」と送ると、届いていないメッセージがすぐに届きます。"
     },
     "chat": {
       "back": "{{name}}が再び実行されています。"
@@ -5925,7 +5925,7 @@
     "makeDeck": "スライドを作成",
     "makeDocument": "ドキュメントを作成",
     "decksTitle": "スライドテンプレート",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "ドキュメントのデザイン",
     "pickHint": "デザインを選ぶと、その名前がメッセージ欄に入ります。続けて内容を伝えてください。",
     "pageHint": "ボットが作成できるすべてのデザインです。選ぶとそのデザインでチャットを開始します。",
     "items": {

@@ -1252,11 +1252,11 @@
       "linked": "已連結。在 {{app}} 中傳訊息給 Abacus AI 機器人，就能和你的 AI 代理對話。",
       "linkedAs": "已連結為 {{name}}。在 {{app}} 中傳訊息給 Abacus AI 機器人，就能和你的 AI 代理對話。",
       "unlink": "取消連結",
-      "telegramStep": "用手機的相機應用程式掃描（不要用 Telegram 內建的掃描器），或在手機上開啟連結，然後點一下 Start。",
+      "telegramStep": "用手機的相機應用程式掃描（不要用 Telegram 內建的掃描器），或在手機上開啟連結，然後點一下「開始」。",
       "telegramStepHere": "此電腦上已登入 Telegram。請在那裡開啟 Abacus AI 機器人並按下「開始」。",
       "startInTelegram": "在 Telegram 中開始",
       "telegramStepPhone": "或用手機相機應用程式掃描此碼，然後點按「開始」。",
-      "waitingTelegram": "正在等待在 Telegram 中點一下 Start…"
+      "waitingTelegram": "正在等待在 Telegram 中點一下「開始」…"
     }
   },
   "onboarding": {
@@ -5925,7 +5925,7 @@
     "makeDeck": "製作簡報",
     "makeDocument": "製作文件",
     "decksTitle": "簡報範本",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "文件設計",
     "pickHint": "挑選一個設計：它的名稱會放入訊息框，接著說明內容主題即可。",
     "pageHint": "機器人能輸出的所有設計。選一個即可開始聊天。",
     "items": {

@@ -1252,11 +1252,11 @@
       "linked": "已关联。在 {{app}} 中给 Abacus AI 机器人发消息，就能和你的智能体对话。",
       "linkedAs": "已关联为 {{name}}。在 {{app}} 中给 Abacus AI 机器人发消息，就能和你的智能体对话。",
       "unlink": "取消关联",
-      "telegramStep": "用手机的相机应用扫描（不要用 Telegram 内置的扫描器），或在手机上打开链接，然后点按 Start。",
+      "telegramStep": "用手机的相机应用扫描（不要用 Telegram 内置的扫描器），或在手机上打开链接，然后点按“开始”。",
       "telegramStepHere": "此电脑上已登录 Telegram。请在那里打开 Abacus AI 机器人并点击“开始”。",
       "startInTelegram": "在 Telegram 中开始",
       "telegramStepPhone": "或者用手机相机应用扫描此码，然后点按“开始”。",
-      "waitingTelegram": "正在等待在 Telegram 中点按 Start…"
+      "waitingTelegram": "正在等待在 Telegram 中点按“开始”…"
     }
   },
   "onboarding": {
@@ -5925,7 +5925,7 @@
     "makeDeck": "制作演示文稿",
     "makeDocument": "制作文档",
     "decksTitle": "演示文稿模板",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "文档设计",
     "pickHint": "选择一种设计：其名称会填入消息框，然后说明内容主题即可。",
     "pageHint": "机器人可以输出的所有设计。选择一种即可开始聊天。",
     "items": {

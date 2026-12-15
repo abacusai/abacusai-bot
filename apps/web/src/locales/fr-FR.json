@@ -219,7 +219,7 @@
       },
       "research-paper-scout": {
         "description": "Trouve de nouveaux articles qui valent la peine d'être lus et explique la contribution sans vous faire lire chaque résumé.",
-        "name": "Document de recherche Scout"
+        "name": "Éclaireur d'articles de recherche"
       },
       "resume-review-assistant": {
         "description": "Associe chaque CV aux exigences du poste afin qu'un recruteur puisse examiner les preuves de manière cohérente.",
@@ -350,7 +350,7 @@
       "configureProviders": "Configurer les fournisseurs"
     },
     "checkIn": {
-      "label": "Scheduled check-ins",
+      "label": "Point de suivi",
       "off": "Désactivé",
       "hourly": "Toutes les heures",
       "daily": "Tous les jours",
@@ -365,15 +365,15 @@
         "custom": "Personnalisé",
         "paused": "En pause"
       },
-      "time": "Time",
-      "day": "Day",
+      "time": "À",
+      "day": "Le",
       "minute": "À la minute",
       "paused": "En pause",
       "custom": "Planification personnalisée : {{schedule}}",
       "customLabel": "Personnalisé",
       "editInRoutines": "Modifier dans Routines",
       "routineName": "Point de suivi {{name}}",
-      "error": "The bot was created, but its check-in could not be scheduled. Add one under Routines.",
+      "error": "Impossible de modifier le point de suivi",
       "createFailed": "Le bot a été créé, mais son point de suivi n’a pas été enregistré"
     },
     "start": {
@@ -392,7 +392,7 @@
       "emptyBody": "Un bot est un agent permanent avec ses propres instructions, son planning, sa mémoire et ses discussions. Partez d’un modèle, ou donnez-lui un nom et décrivez sa mission.",
       "setup": "Configurer {{name}}",
       "namePlaceholder": "Nouveau bot",
-      "templates": "Or start with a template",
+      "templates": "Modèles",
       "more": "Plus",
       "uses": "Utilise",
       "resume": {
@@ -527,7 +527,7 @@
       "name": "Nom",
       "persona": "Personnalité",
       "instructions": "Instructions",
-      "description": "Description (optional)",
+      "description": "Description",
       "model": "Modèle",
       "modelDefault": "Par défaut de l’app",
       "create": "Créer",
@@ -567,8 +567,8 @@
       "backFiles": "Retour aux fichiers",
       "openInNewTab": "Ouvrir dans un nouvel onglet",
       "memory": {
-        "empty": "This bot has not saved any core memories yet.",
-        "forget": "Forget this",
+        "empty": "Rien en mémoire pour l'instant",
+        "forget": "Oublier",
         "manage": "Gérer dans les réglages"
       },
       "delegatesFreely": "Peut solliciter d'autres bots sans demander",
@@ -647,8 +647,8 @@
       "list_whatsapp_chats": "Lister les discussions et contacts WhatsApp.",
       "ls": "Lister le contenu d’un dossier.",
       "memory": "Enregistrez et rappelez les notes qui survivent à la session.",
-      "pdf": "Write, read, merge, split or fill a PDF.",
-      "ppt": "Build a slide deck from a brief and save it as a PDF.",
+      "pdf": "Lisez, fusionnez, divisez, filigranez, remplissez ou réimprimez un PDF.",
+      "ppt": "Créez une présentation et imprimez-la au format PDF.",
       "artifact": "Créer une page à côté de la discussion : un rapport, un tableau de bord, un schéma ou un petit outil fonctionnel.",
       "present_deliverable": "Présentez les fichiers terminés, le plus important en premier, et ouvrez celui du haut.",
       "read": "Lire un fichier sur le disque.",
@@ -700,7 +700,7 @@
         "label": "BFL FLUX 3 Video"
       },
       "browser": {
-        "description": "Drive the built-in browser: open pages, read them, click and type.",
+        "description": "Pilotez le navigateur intégré : ouvrez des pages, lisez-les, cliquez et saisissez du texte. Les tâches web s'exécutent dans leur propre sous-agent.",
         "label": "Automatisation du navigateur"
       },
       "connectors": {
@@ -881,19 +881,19 @@
     "clientSecret": "Secret client (si émis)",
     "connect": "Connectez {{name}}",
     "connectAction": "Se connecter",
-    "credentialHint": "Stored in this app's MCP configuration on your machine, and sent only to this connecteur's server.",
+    "credentialHint": "Stocké dans la configuration MCP de cette application sur votre machine, et envoyé uniquement au serveur de ce connecteur.",
     "docs": "Ouvrir la documentation",
     "marketplace": "Marché",
     "mcpSignInFailed": "Échec de la connexion : {{error}}",
-    "noMatches": "No connecteurs match that search.",
-    "noneInstalled": "No connecteurs added yet.",
+    "noMatches": "Aucun connecteur ne correspond à cette recherche.",
+    "noneInstalled": "Aucun connecteur ajouté pour le moment.",
     "notInstalled": "Non installés",
     "oauthClientHint": "Ce fournisseur n'enregistre pas automatiquement les applications, alors créez-en une dans sa console de développement et collez ses informations d'identification ici.",
     "redirectUrlLabel": "URL de redirection : ajoutez-la à votre application",
     "remove": "Supprimer",
     "removeFailed": "Impossible de supprimer {{name}}.",
     "removed": "{{name}} supprimé.",
-    "search": "Search connecteurs",
+    "search": "Rechercher des connecteurs",
     "signInAction": "Se connecter",
     "signInFailed": "{{name}} a été ajouté, mais la connexion n'a pas abouti : {{error}} Vous pouvez réessayer à partir du panneau MCP.",
     "signedIn": "{{name}} est connecté et prêt. Il se connecte au démarrage de votre prochaine session.",
@@ -909,7 +909,7 @@
     "paidBody": "Rechargez votre compte pour continuer.",
     "topUpCta": "Recharger",
     "cta": "Passer à un forfait supérieur",
-    "upsellTitle": "Unlock the full potential on desktop and web",
+    "upsellTitle": "Allez plus loin avec Pro",
     "levelUpTitle": "Prêt pour le niveau suivant ?",
     "progress": "{{remaining}} crédits restants sur {{total}}",
     "routinesHeld": "Vos routines attendent des crédits.",
@@ -947,7 +947,7 @@
     "missingBinary": "{{command}} est introuvable sur votre PATH.",
     "missingEnv": "Définissez {{vars}} pour utiliser ce backend.",
     "modal": {
-      "description": "Exécutez des commandes dans un sandbox cloud modal.",
+      "description": "Exécutez des commandes dans un bac à sable cloud Modal.",
       "label": "Modal"
     },
     "singularity": {
@@ -1232,7 +1232,7 @@
     "sharedLink": {
       "title": "Bot Abacus AI",
       "stepLink": "Ensuite, liez le Abacus AI bot",
-      "intro": "Reach your agent from Discord through the shared Abacus AI bot. No token to paste: add the bot, send it one command.",
+      "intro": "Joignez votre agent depuis n'importe quel appareil en écrivant au bot Abacus AI partagé. Aucun jeton à coller : un scan ou un appui, et c'est associé.",
       "requiredIntro": "Il s'agit de la seconde moitié de la configuration : relier le Abacus AI bot est ce qui vous permet d'envoyer un message à votre agent depuis votre téléphone. Suivez les étapes ci-dessous.",
       "link": "Associer Abacus AI bot",
       "step1": "Ajoutez Abacus AI à votre Discord.",
@@ -1249,14 +1249,14 @@
       "preparing": "Obtenir votre code de lien…",
       "retry": "Réessayez",
       "waiting": "En attendant que la commande atterrisse dans Discord…",
-      "linked": "Linked. DM the Abacus AI bot in Discord to talk to your agent.",
-      "linkedAs": "Linked as {{name}}. DM the Abacus AI bot in Discord to talk to your agent.",
+      "linked": "Associé. Écrivez au bot Abacus AI dans {{app}} pour parler à votre agent.",
+      "linkedAs": "Associé en tant que {{name}}. Écrivez au bot Abacus AI dans {{app}} pour parler à votre agent.",
       "unlink": "Dissocier",
       "telegramStep": "Scannez-le avec l'application appareil photo de votre téléphone (pas le scanner intégré au Telegram) ou ouvrez le lien sur votre téléphone, puis appuyez sur Démarrer.",
       "telegramStepHere": "Telegram est connecté sur cet ordinateur. Ouvrez-y le bot Abacus AI et appuyez sur Démarrer.",
       "startInTelegram": "Démarrer dans Telegram",
       "telegramStepPhone": "Ou scannez ceci avec l'appareil photo de votre téléphone, puis appuyez sur Démarrer.",
-      "waitingTelegram": "En attente que Start soit exploité dans Telegram…"
+      "waitingTelegram": "En attente de l'appui sur Démarrer dans Telegram…"
     }
   },
   "onboarding": {
@@ -1285,7 +1285,7 @@
     "pages.keyPrivate": "Stockée uniquement sur cet ordinateur.",
     "pages.retry": "Réessayer",
     "pages.connect.title": "Connexion de votre compte",
-    "pages.connect.body": "Finish signing in in your browser…",
+    "pages.connect.body": "Terminez la connexion dans la fenêtre du navigateur.",
     "pages.connect.waiting": "En attente du navigateur…",
     "pages.connectors.body": "Connectez votre messagerie et votre code, ou écrivez à votre bot depuis vos apps de chat. Google Agenda, Drive, Slack et plus encore sont dans Connecteurs.",
     "pages.done.title": "Vous êtes prêt",
@@ -1300,7 +1300,7 @@
     "connectBody": "Utilisez votre compte Abacus.AI pour continuer.",
     "connectTitle": "Connecter Abacus.AI",
     "connectorsSkipCta": "Continuer sans connecteurs",
-    "setupAbacusNote": "Changed your mind? A new Abacus.AI account starts with $2 of credit and a few free models to try, DeepSeek among them.",
+    "setupAbacusNote": "Un compte Abacus.AI reste la voie la plus courte : il est gratuit, commence avec 2 $ de crédit et quelques modèles gratuits, et c'est lui qui apporte les connecteurs.",
     "setupConnectorsBody": "Gmail, Drive, Slack, GitHub, Notion et le reste. Joignez ceux que vous utilisez et l'agent pourra y travailler, pas seulement en parler.",
     "setupConnectorsCta": "Parcourir les connecteurs",
     "setupConnectorsTitle": "Connecteurs",
@@ -1308,8 +1308,8 @@
     "setupSaveCta": "Enregistrer",
     "setupSignInCta": "Connectez-vous / Créez un compte gratuit",
     "signInCta": "Se connecter à Abacus.AI",
-    "skipCta": "Not now",
-    "welcomeCapabilityModels": "Access",
+    "skipCta": "Passer pour l'instant",
+    "welcomeCapabilityModels": "Plus de 100 modèles d'IA",
     "welcomeCapabilityMemory": "Mémoire persistante",
     "welcomeCapabilityConnectors": "Plus de 100 connecteurs",
     "setupAbacusGrant": "Accès au niveau gratuit Abacus : 2 000 crédits sur un mélange de modèles open source",
@@ -1339,12 +1339,12 @@
       "messaging-telegram": "Écrivez à votre bot depuis Telegram.",
       "messaging-discord": "Écrivez à votre bot depuis Discord."
     },
-    "connectedPromiseAgentLead": "Best-in-class,",
-    "connectedPromiseAgent": "The best-in-class open-source AI agent",
+    "connectedPromiseAgentLead": "Votre propre",
+    "connectedPromiseAgent": "agent IA open source",
     "connectedPromiseModelsLead": "Accès",
-    "connectedPromiseModels": "Access to free models",
+    "connectedPromiseModels": "des modèles d'IA puissants, gratuitement",
     "connectedPromiseWorkLead": "Faire le travail",
-    "connectedPromiseWork": "Gets your work done, and connects to all your services",
+    "connectedPromiseWork": "sur tous vos outils et services",
     "connectedPromiseLocalLead": "Fonctionne localement.",
     "connectedPromiseLocal": "Discutez avec lui partout où vous travaillez.",
     "firstRun": {
@@ -1449,7 +1449,7 @@
     "selectAll": "Tout sélectionner",
     "selectNone": "N'en sélectionner aucun",
     "messageLabel": "Votre note pour eux",
-    "defaultMessage": "I've been using the AbacusAI Bot, a free open-source desktop AI agent that runs on free models. Worth a try.",
+    "defaultMessage": "Je vous invite à essayer AbacusAI Bot, un agent IA de bureau gratuit et open source.\nTéléchargez-le ici (bot.abacus.ai) : {{link}}\n\n- 100 % gratuit : il fonctionne avec d'excellents LLM gratuits, sans carte bancaire ni abonnement.\n- Il fait un vrai travail sur votre ordinateur : vos fichiers, votre terminal et votre navigateur, avec votre permission.\n- Il se connecte à Gmail, Google Drive, Slack, WhatsApp, Telegram et Discord.\n- Il exécute des bots et des routines pour vous 24 h/24.\n\nIl est open source. S'il vous plaît, ajoutez une étoile au dépôt : https://github.com/abacusai/abacusai-bot",
     "sendInvites": "Envoyer des invitations {{count}}",
     "sending": "Envoi…",
     "sentToast": "Personnes {{count}} invitées",
@@ -1513,7 +1513,7 @@
     "autoRepliesLeadSidebar": "Chaque discussion à laquelle un bot répond automatiquement apparaît sous Routines dans la barre latérale. La pause conserve l’autorisation mais suspend les réponses.",
     "autoRepliesTitle": "Réponses automatiques",
     "autoReplyLine": "{{bot}} répond ici sur {{platform}}. Vous pouvez lire les messages ; l’expéditeur mène la conversation.",
-    "autoReplyOn": "Active",
+    "autoReplyOn": "Activée",
     "autoReplyPaused": "En pause",
     "autoReplyRowTitle": "{{bot}} répond automatiquement à {{sender}} sur {{platform}}",
     "cancel": "Annuler",
@@ -1563,7 +1563,7 @@
     "presetOnce": "Une fois",
     "presetWeekdays": "Jours ouvrés",
     "presetWeekly": "Hebdomadaire",
-    "promptLabel": "Instructions",
+    "promptLabel": "Instruction",
     "promptPlaceholder": "Que doit-il se passer ? Écrivez-le de façon autonome.",
     "promptRequired": "Une instruction est requise.",
     "ranNow": "Routine lancée.",
@@ -1671,7 +1671,7 @@
     "webhookCopied": "URL du webhook copiée.",
     "webhookHint": "Déclenchez cette routine par un POST HTTP.",
     "webhookLabel": "Webhook",
-    "webhookPublicPending": "Setting up the public link. This local one works meanwhile…",
+    "webhookPublicPending": "Création de votre lien de webhook public…",
     "workspaceAddError": "Ce dossier n'a pas pu être ajouté.",
     "workspaceChoose": "Choisissez un dossier…",
     "workspaceHelp": "Où se déroule la course. Choisissez un projet lorsque l'instruction lit son code, ses tests ou ses dépendances.",
@@ -2098,12 +2098,12 @@
     },
     "missing": {
       "worktree": "Le dossier du worktree est introuvable.",
-      "folder": "Le dossier du workspace est introuvable.",
+      "folder": "Le dossier de l’espace de travail est introuvable.",
       "deleted": "Cet espace de travail a été supprimé. Ajoutez de nouveau son dossier pour l'utiliser.",
       "primary": "Utiliser la copie principale",
       "choose": "Choisir un dossier",
-      "deleteWorkspace": "Supprimer le workspace",
-      "deleteBody": "Retirer ce workspace et ses sessions de l’app ? Le dossier sur le disque sera conservé."
+      "deleteWorkspace": "Supprimer l’espace de travail",
+      "deleteBody": "Retirer cet espace de travail et ses sessions de l’app ? Le dossier sur le disque sera conservé."
     },
     "agents": {
       "empty": "Aucun sous-agent sélectionné.",
@@ -2194,13 +2194,13 @@
       "noDescription": "Aucune description.",
       "labels": "Libellés",
       "ci": {
-        "success": "Checks réussis",
-        "failure": "Checks en échec",
-        "pending": "Checks en cours"
+        "success": "Vérifications réussies",
+        "failure": "Vérifications en échec",
+        "pending": "Vérifications en cours"
       },
       "checks": {
         "title": "Checks",
-        "passed": "Tous les checks ont réussi",
+        "passed": "Toutes les vérifications ont réussi",
         "failing": "{{failing}} sur {{total}} en échec",
         "running": "{{pending}} sur {{total}} en cours",
         "none": "Aucun check",
@@ -2521,7 +2521,7 @@
     "deletedWorkspaceReadOnly": "Cet espace de travail a été supprimé. Ses discussions sont donc en lecture seule. Ajoutez à nouveau son dossier en tant qu'espace de travail pour poursuivre ces conversations.",
     "premiumUpgrade": {
       "continueOn": "Continuer sur {{model}} (gratuit)",
-      "exhaustedTitle": "You've used up your free credits",
+      "exhaustedTitle": "Vous avez utilisé tous vos crédits Abacus.AI gratuits",
       "poolOutTitle": "Toutes les sources gratuites sont épuisées pour le moment",
       "switchNote": "Choisissez un autre modèle dans le sélecteur de modèles pour continuer",
       "connectNote": "Connectez-en un pour continuer. Aucune carte requise.",
@@ -2562,7 +2562,7 @@
       "emptyTitle": "Aucun aperçu ouvert",
       "forward": "Suivant",
       "hardReload": "Rechargement dur",
-      "htmlShowRendered": "Afficher le deck rendu",
+      "htmlShowRendered": "Afficher la présentation rendue",
       "htmlShowSource": "Afficher la source",
       "imageError": "Impossible d'afficher cette image ici ({{error}}).",
       "imageOutsideWorkspace": "Ce fichier se trouve en dehors de l'espace de travail, il n'est donc pas affiché ici. Ouvrez-le plutôt dans une application externe.",
@@ -2781,7 +2781,7 @@
       "permission": "Envoie après avoir répondu à l'invite d'autorisation",
       "remove": "Supprimer",
       "step": "Envoie à la prochaine étape de l'agent",
-      "turn": "Sends when this turn ends"
+      "turn": "Envoie comme prochain tour"
     },
     "perm": {
       "addContext": "Ajoutez du contexte ou des instructions…",
@@ -2923,11 +2923,11 @@
         },
         "find-flights": {
           "name": "Trouvez-moi des vols",
-          "description": "Opens the browser, checks a couple of sites, and comes back with three real options and links. Books nothing."
+          "description": "Ouvre le navigateur, consulte quelques sites et revient avec trois vraies options, des liens et une recommandation."
         },
         "process-a-spreadsheet": {
           "name": "Nettoyer une feuille de calcul",
-          "description": "Reads every sheet, fixes the headers, types and duplicates, and saves a summarised copy beside the original."
+          "description": "Lit les feuilles de calcul présentes ici, corrige les en-têtes, les types et les doublons, et enregistre une copie résumée à côté de chaque original."
         },
         "restyle-a-repo": {
           "name": "Reconcevoir le style d’Excalidraw",
@@ -3389,7 +3389,7 @@
       "description": {
         "ACCEPTEDITS": "Modifie les fichiers, demande avant les commandes",
         "AUTO": "En bac à sable, sans confirmation",
-        "DEFAULT": "Approve edits and commands one by one",
+        "DEFAULT": "Demander avant les modifications et les commandes",
         "PLAN": "Lit et propose, ne modifie rien",
         "UNATTENDED": "Fonctionne seul, avec une liste d'autorisations fixe",
         "YOLO": "Aucune approbation"
@@ -3929,7 +3929,7 @@
       "notNow": "Pas maintenant",
       "reviewOnly": "Examinez cette demande dans l’application.",
       "review": "Examiner",
-      "noResponse": "No response from the agent. Try again."
+      "noResponse": "Impossible d'envoyer votre réponse. Réessayez."
     },
     "reply": {
       "placeholder": "Répondre…",
@@ -3943,7 +3943,7 @@
       "end": "Terminer",
       "title": "À l’écoute…",
       "transcribing": "Transcription…",
-      "error": "Microphone access was denied. Allow it in system settings."
+      "error": "Impossible d'utiliser le microphone. Vérifiez l'autorisation dans Réglages Système → Confidentialité."
     },
     "failed": {
       "title": "Quelque chose s'est mal passé"
@@ -4152,7 +4152,7 @@
     "signInNeeded": "Connexion requise",
     "ownKeys": "Utiliser mes propres clés",
     "signOut": "Se déconnecter d'Abacus.AI ?",
-    "signOutDetail": "A chat that is already running keeps the key it started with until you start a new one.",
+    "signOutDetail": "Les conversations en cours seront arrêtées. Vos conversations seront restaurées lorsque vous vous reconnecterez à ce compte.",
     "removeOtherKeys": "Supprimer aussi mes autres clés API",
     "unknownPlan": "Forfait",
     "managePlan": "Gérer le forfait",
@@ -4434,7 +4434,7 @@
     "olderApps": "Plus anciennes ({{count}})",
     "appInstalled": "Installée",
     "searchArtifacts": "Rechercher des artefacts",
-    "searchConnectors": "Search connecteurs",
+    "searchConnectors": "Rechercher des connecteurs",
     "searchSkills": "Rechercher des compétences",
     "searchTools": "Rechercher des outils",
     "skillsDescription": "Installez des instructions réutilisables pour votre agent, globalement ou pour un espace de travail.",
@@ -4740,7 +4740,7 @@
     "unexpected": "Une erreur inattendue s'est produite."
   },
   "firstBot": {
-    "title": "We set up your first bot"
+    "title": "Nous avons créé votre premier bot pour vous, profitez-en !"
   },
   "greeting": {
     "afternoon": {
@@ -5686,7 +5686,7 @@
       "pick_other": "Choisissez au moins {{count}} bots pour commencer.",
       "pickFirst": "Choisissez d'abord les bots",
       "placeholder": "Écrivez le premier message…",
-      "hint": "Les bots répondent quand vous les @mention ou les nommez. Sinon, le dernier bot qui a parlé (ou le premier que vous avez ajouté) répond, et il peut faire intervenir les autres.",
+      "hint": "Les bots répondent quand vous les @mentionnez ou les nommez. Sinon, le dernier bot qui a parlé (ou le premier que vous avez ajouté) répond, et il peut faire intervenir les autres.",
       "needBots": "Un canal doit comporter au moins deux bots. Créez d'abord un autre bot."
     },
     "thread": {
@@ -5925,7 +5925,7 @@
     "makeDeck": "Créer une présentation",
     "makeDocument": "Créer un document",
     "decksTitle": "Modèles de présentation",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "Designs de documents",
     "pickHint": "Choisissez un design : son nom est ajouté à la zone de message, puis indiquez le sujet.",
     "pageHint": "Tous les designs que le bot peut produire. Choisissez-en un pour démarrer une conversation.",
     "items": {

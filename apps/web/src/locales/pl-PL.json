@@ -229,7 +229,7 @@
       },
       "social-inbox-manager": {
         "description": "Wyciąga na górę ważne komentarze, wzmianki i wiadomości prywatne, żeby nie umknęły ci wartościowe rozmowy.",
-        "name": "Menedżer wiadomości social"
+        "name": "Menedżer wiadomości z mediów społecznościowych"
       },
       "spending-digest": {
         "description": "Zamienia paragony z Gmail w prosty tygodniowy przegląd wydatków i oznacza nietypowe zakupy.",
@@ -2715,7 +2715,7 @@
       "total": "Łącznie w rozmowie: {{credits}} kr.",
       "used": "Zużyte kredyty: {{credits}}"
     },
-    "currentCheckout": "Bieżący checkout",
+    "currentCheckout": "Bieżąca kopia robocza",
     "deleteChat": "Usuń czat",
     "deleteChatDescription": "Ten czat i jego historia zostaną trwale usunięte.",
     "deleteWorkspace": "Usuń obszar roboczy",
@@ -6119,7 +6119,7 @@
     "makeDeck": "Stwórz prezentację",
     "makeDocument": "Stwórz dokument",
     "decksTitle": "Szablony prezentacji",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "Projekty dokumentów",
     "pickHint": "Wybierz projekt: jego nazwa trafi do pola wiadomości, a potem napisz, o czym ma być.",
     "pageHint": "Każdy projekt, który bot potrafi wydrukować. Wybierz jeden, aby rozpocząć z nim czat.",
     "items": {

@@ -350,7 +350,7 @@
       "configureProviders": "Configurar proveedores"
     },
     "checkIn": {
-      "label": "Scheduled check-ins",
+      "label": "Seguimiento",
       "off": "Desactivado",
       "hourly": "Cada hora",
       "daily": "Diario",
@@ -365,15 +365,15 @@
         "custom": "Personalizado",
         "paused": "En pausa"
       },
-      "time": "Time",
-      "day": "Day",
+      "time": "A las",
+      "day": "El",
       "minute": "En el minuto",
       "paused": "En pausa",
       "custom": "Programación personalizada: {{schedule}}",
       "customLabel": "Personalizado",
       "editInRoutines": "Editar en Rutinas",
       "routineName": "Seguimiento de {{name}}",
-      "error": "The bot was created, but its check-in could not be scheduled. Add one under Routines.",
+      "error": "No se ha podido cambiar el seguimiento",
       "createFailed": "Se ha creado el bot, pero no se ha guardado su seguimiento"
     },
     "start": {
@@ -392,7 +392,7 @@
       "emptyBody": "Un bot es un agente permanente con sus propias instrucciones, horario, memoria y chats. Empieza desde una plantilla o ponle nombre y describe el trabajo.",
       "setup": "Configurar {{name}}",
       "namePlaceholder": "Nuevo bot",
-      "templates": "Or start with a template",
+      "templates": "Plantillas",
       "more": "Más",
       "uses": "Usa",
       "resume": {
@@ -527,7 +527,7 @@
       "name": "Nombre",
       "persona": "Personalidad",
       "instructions": "Instrucciones",
-      "description": "Description (optional)",
+      "description": "Descripción",
       "model": "Modelo",
       "modelDefault": "Predeterminado de la app",
       "create": "Crear",
@@ -567,8 +567,8 @@
       "backFiles": "Volver a los archivos",
       "openInNewTab": "Abrir en una pestaña nueva",
       "memory": {
-        "empty": "This bot has not saved any core memories yet.",
-        "forget": "Forget this",
+        "empty": "Aún no recuerda nada",
+        "forget": "Olvidar",
         "manage": "Gestionar en Ajustes"
       },
       "delegatesFreely": "Puede consultar a otros bots sin preguntarte",
@@ -647,8 +647,8 @@
       "list_whatsapp_chats": "Listar los chats y contactos de WhatsApp.",
       "ls": "Listar el contenido de un directorio.",
       "memory": "Guarda y recupera notas que sobrevivan a la sesión.",
-      "pdf": "Write, read, merge, split or fill a PDF.",
-      "ppt": "Build a slide deck from a brief and save it as a PDF.",
+      "pdf": "Leer, combinar, dividir, añadir marca de agua, rellenar o reimprimir un PDF.",
+      "ppt": "Crear una presentación e imprimirla como PDF.",
       "artifact": "Crear una página junto al chat: un informe, un panel, un diagrama o una pequeña herramienta funcional.",
       "present_deliverable": "Presenta los archivos terminados, los más importantes primero, y abre el de arriba.",
       "read": "Leer un archivo del disco.",
@@ -700,7 +700,7 @@
         "label": "BFL FLUX 3 Video"
       },
       "browser": {
-        "description": "Drive the built-in browser: open pages, read them, click and type.",
+        "description": "Controla el navegador integrado: abre páginas, léelas, haz clic y escribe. Las tareas web se ejecutan en su propio subagente.",
         "label": "Automatización del navegador"
       },
       "connectors": {
@@ -881,19 +881,19 @@
     "clientSecret": "Secreto del cliente (si se emitió)",
     "connect": "Conectar {{name}}",
     "connectAction": "Conectar",
-    "credentialHint": "Stored in this app's MCP configuration on your machine, and sent only to this conector's server.",
+    "credentialHint": "Se guarda en la configuración MCP de esta app en tu equipo y solo se envía al servidor de este conector.",
     "docs": "Abrir documentación",
     "marketplace": "Mercado",
     "mcpSignInFailed": "Error al iniciar sesión: {{error}}",
-    "noMatches": "No conectores match that search.",
-    "noneInstalled": "No conectores added yet.",
+    "noMatches": "Ningún conector coincide con esa búsqueda.",
+    "noneInstalled": "Aún no se han añadido conectores.",
     "notInstalled": "No instalados",
     "oauthClientHint": "Este proveedor no registra aplicaciones automáticamente, así que crea una en su consola de desarrollador y pega sus credenciales aquí.",
     "redirectUrlLabel": "URL de redireccionamiento: agrega esto a tu aplicación",
     "remove": "Eliminar",
     "removeFailed": "No se pudo eliminar {{name}}.",
     "removed": "{{name}} eliminado.",
-    "search": "Search conectores",
+    "search": "Buscar conectores",
     "signInAction": "Iniciar sesión",
     "signInFailed": "Se agregó {{name}}, pero el inicio de sesión no finalizó: {{error}} Puedes volver a intentarlo desde el panel MCP.",
     "signedIn": "{{name}} ha iniciado sesión y está listo. Se conecta cuando comienza tu próxima sesión.",
@@ -909,7 +909,7 @@
     "paidBody": "Recarga tu cuenta para seguir.",
     "topUpCta": "Recargar",
     "cta": "Mejorar plan",
-    "upsellTitle": "Unlock the full potential on desktop and web",
+    "upsellTitle": "Llega más lejos con Pro",
     "levelUpTitle": "¿Listo para tu siguiente nivel?",
     "progress": "Te quedan {{remaining}} de {{total}} créditos",
     "routinesHeld": "Tus rutinas están esperando créditos.",
@@ -1232,7 +1232,7 @@
     "sharedLink": {
       "title": "Bot de Abacus AI",
       "stepLink": "Luego, vincula el Abacus AI bot",
-      "intro": "Reach your agent from Discord through the shared Abacus AI bot. No token to paste: add the bot, send it one command.",
+      "intro": "Comunícate con tu agente desde cualquier dispositivo enviando mensajes al bot compartido de Abacus AI. Sin tokens que pegar: un escaneo o un toque y ya estás vinculado.",
       "requiredIntro": "Esta es la segunda mitad de la configuración: vincular el Abacus AI bot es lo que te permite enviar mensajes a tu agente desde tu teléfono. Sigue los pasos a continuación.",
       "link": "Vincular Abacus AI bot",
       "step1": "Añade Abacus AI a tu Discord.",
@@ -1249,8 +1249,8 @@
       "preparing": "Obteniendo tu código de enlace...",
       "retry": "Inténtalo de nuevo",
       "waiting": "Esperando que el comando llegue a Discord…",
-      "linked": "Linked. DM the Abacus AI bot in Discord to talk to your agent.",
-      "linkedAs": "Linked as {{name}}. DM the Abacus AI bot in Discord to talk to your agent.",
+      "linked": "Vinculado. Envía un mensaje al bot de Abacus AI en {{app}} para hablar con tu agente.",
+      "linkedAs": "Vinculado como {{name}}. Envía un mensaje al bot de Abacus AI en {{app}} para hablar con tu agente.",
       "unlink": "Desvincular",
       "telegramStep": "Escanea esto con la aplicación de la cámara de tu teléfono (no con el escáner dentro de Telegram), o abre el enlace en tu teléfono y luego toca Iniciar.",
       "telegramStepHere": "Telegram tiene la sesión iniciada en este ordenador. Abre ahí el bot de Abacus AI y pulsa Iniciar.",
@@ -1285,7 +1285,7 @@
     "pages.keyPrivate": "Se guarda solo en este ordenador.",
     "pages.retry": "Reintentar",
     "pages.connect.title": "Conectando tu cuenta",
-    "pages.connect.body": "Finish signing in in your browser…",
+    "pages.connect.body": "Termina de iniciar sesión en la ventana del navegador.",
     "pages.connect.waiting": "Esperando al navegador…",
     "pages.connectors.body": "Conecta tu correo y tu código, o escribe a tu bot desde tus apps de chat. Google Calendar, Drive, Slack y más están en Conectores.",
     "pages.done.title": "Todo listo",
@@ -1300,7 +1300,7 @@
     "connectBody": "Usa tu cuenta de Abacus.AI para continuar.",
     "connectTitle": "Conectar Abacus.AI",
     "connectorsSkipCta": "Continuar sin conectores",
-    "setupAbacusNote": "Changed your mind? A new Abacus.AI account starts with $2 of credit and a few free models to try, DeepSeek among them.",
+    "setupAbacusNote": "Una cuenta de Abacus.AI sigue siendo el camino más corto: es gratuita, empieza con 2 $ de crédito y algunos modelos gratuitos, y es la que trae los conectores.",
     "setupConnectorsBody": "Gmail, Drive, Slack, GitHub, Notion y el resto. Adjunta los que utilices y el agente podrá trabajar en ellos, no sólo hablar de ellos.",
     "setupConnectorsCta": "Explorar conectores",
     "setupConnectorsTitle": "Conectores",
@@ -1308,8 +1308,8 @@
     "setupSaveCta": "Guardar",
     "setupSignInCta": "Iniciar sesión / Crear cuenta gratuita",
     "signInCta": "Iniciar sesión en Abacus.AI",
-    "skipCta": "Not now",
-    "welcomeCapabilityModels": "Access",
+    "skipCta": "Omitir por ahora",
+    "welcomeCapabilityModels": "Más de 100 modelos de IA",
     "welcomeCapabilityMemory": "Memoria persistente",
     "welcomeCapabilityConnectors": "Más de 100 conectores",
     "setupAbacusGrant": "Acceso al nivel gratuito de Abacus: 2000 créditos en una combinación de modelos de código abierto",
@@ -1339,12 +1339,12 @@
       "messaging-telegram": "Escribe a tu bot desde Telegram.",
       "messaging-discord": "Escribe a tu bot desde Discord."
     },
-    "connectedPromiseAgentLead": "Best-in-class,",
-    "connectedPromiseAgent": "The best-in-class open-source AI agent",
+    "connectedPromiseAgentLead": "Tu propio",
+    "connectedPromiseAgent": "agente de IA de código abierto",
     "connectedPromiseModelsLead": "Acceso",
-    "connectedPromiseModels": "Access to free models",
+    "connectedPromiseModels": "potentes modelos de IA gratis",
     "connectedPromiseWorkLead": "hacer el trabajo",
-    "connectedPromiseWork": "Gets your work done, and connects to all your services",
+    "connectedPromiseWork": "en todas tus herramientas y servicios",
     "connectedPromiseLocalLead": "Se ejecuta localmente.",
     "connectedPromiseLocal": "Chatea con él dondequiera que trabajes.",
     "firstRun": {
@@ -1449,7 +1449,7 @@
     "selectAll": "Seleccionar todo",
     "selectNone": "No seleccionar ninguno",
     "messageLabel": "Tu nota para ellos",
-    "defaultMessage": "I've been using the AbacusAI Bot, a free open-source desktop AI agent that runs on free models. Worth a try.",
+    "defaultMessage": "Te invito a probar AbacusAI Bot, un agente de IA de escritorio gratuito y de código abierto.\nDescárgalo aquí (bot.abacus.ai): {{link}}\n\n- 100 % gratis: funciona con LLM gratuitos increíbles, sin tarjeta de crédito ni suscripción.\n- Hace trabajo real en tu ordenador: tus archivos, tu terminal y tu navegador, con tu permiso.\n- Se conecta a Gmail, Google Drive, Slack, WhatsApp, Telegram y Discord.\n- Ejecuta bots y rutinas por ti a todas horas.\n\nEs de código abierto. Si te gusta, dale una estrella al repo: https://github.com/abacusai/abacusai-bot",
     "sendInvites": "Enviar invitaciones {{count}}",
     "sending": "Enviando…",
     "sentToast": "Personas invitadas {{count}}",
@@ -1671,7 +1671,7 @@
     "webhookCopied": "URL del webhook copiada.",
     "webhookHint": "Dispara esta rutina con un POST HTTP.",
     "webhookLabel": "gancho web",
-    "webhookPublicPending": "Setting up the public link. This local one works meanwhile…",
+    "webhookPublicPending": "Creando tu enlace público de webhook…",
     "workspaceAddError": "Esa carpeta no se pudo agregar.",
     "workspaceChoose": "Elige una carpeta...",
     "workspaceHelp": "Donde ocurre la carrera. Elige un proyecto cuando la instrucción lea su código, pruebas o dependencias.",
@@ -2521,7 +2521,7 @@
     "deletedWorkspaceReadOnly": "Este espacio de trabajo fue eliminado, por lo que sus chats son de solo lectura. Vuelve a agregar su carpeta como espacio de trabajo para continuar estas conversaciones.",
     "premiumUpgrade": {
       "continueOn": "Continuar en {{model}} (gratis)",
-      "exhaustedTitle": "You've used up your free credits",
+      "exhaustedTitle": "Has agotado tus créditos gratuitos de Abacus.AI",
       "poolOutTitle": "Todas las fuentes gratuitas están agotadas por ahora.",
       "switchNote": "Elige otro modelo en el selector de modelos para continuar",
       "connectNote": "Conecta uno de estos para continuar. No hace falta tarjeta.",
@@ -2781,7 +2781,7 @@
       "permission": "Se envía después de responder la solicitud de permiso",
       "remove": "Eliminar",
       "step": "Envía en el siguiente paso del agente.",
-      "turn": "Sends when this turn ends"
+      "turn": "Se envía como el siguiente turno"
     },
     "perm": {
       "addContext": "Añade contexto o instrucciones…",
@@ -2923,11 +2923,11 @@
         },
         "find-flights": {
           "name": "Búscame vuelos",
-          "description": "Opens the browser, checks a couple of sites, and comes back with three real options and links. Books nothing."
+          "description": "Abre el navegador, consulta un par de sitios y vuelve con tres opciones reales, enlaces y una recomendación."
         },
         "process-a-spreadsheet": {
           "name": "Limpiar una hoja de cálculo",
-          "description": "Reads every sheet, fixes the headers, types and duplicates, and saves a summarised copy beside the original."
+          "description": "Lee las hojas de cálculo de aquí, corrige encabezados, tipos y duplicados, y guarda una copia resumida junto a cada original."
         },
         "restyle-a-repo": {
           "name": "Remodelar Excalidraw",
@@ -3389,7 +3389,7 @@
       "description": {
         "ACCEPTEDITS": "Modifica archivos, pregunta antes de ejecutar comandos",
         "AUTO": "En un entorno aislado, sin avisos",
-        "DEFAULT": "Approve edits and commands one by one",
+        "DEFAULT": "Preguntar antes de editar y ejecutar comandos",
         "PLAN": "Lee y propone, no cambia nada",
         "UNATTENDED": "Se ejecuta solo, con una lista fija de permitidos",
         "YOLO": "Sin aprobaciones"
@@ -3929,7 +3929,7 @@
       "notNow": "Ahora no",
       "reviewOnly": "Revisa esta solicitud en la aplicación.",
       "review": "Revisar",
-      "noResponse": "No response from the agent. Try again."
+      "noResponse": "No se ha podido enviar tu respuesta. Inténtalo de nuevo."
     },
     "reply": {
       "placeholder": "Responder…",
@@ -3943,7 +3943,7 @@
       "end": "Terminar",
       "title": "Escuchando…",
       "transcribing": "Transcribiendo…",
-      "error": "Microphone access was denied. Allow it in system settings."
+      "error": "No se ha podido usar el micrófono. Comprueba el permiso en Ajustes del Sistema → Privacidad."
     },
     "failed": {
       "title": "Algo ha ido mal"
@@ -4152,7 +4152,7 @@
     "signInNeeded": "Requiere iniciar sesión",
     "ownKeys": "Usar mis propias claves",
     "signOut": "¿Cerrar sesión en Abacus.AI?",
-    "signOutDetail": "A chat that is already running keeps the key it started with until you start a new one.",
+    "signOutDetail": "Los chats en curso se detendrán. Tus conversaciones se restaurarán cuando vuelvas a iniciar sesión en esta cuenta.",
     "removeOtherKeys": "Eliminar también mis otras claves de API",
     "unknownPlan": "Plan",
     "managePlan": "Gestionar plan",
@@ -4434,7 +4434,7 @@
     "olderApps": "Más antiguas ({{count}})",
     "appInstalled": "Instalada",
     "searchArtifacts": "Buscar artefactos",
-    "searchConnectors": "Search conectores",
+    "searchConnectors": "Buscar conectores",
     "searchSkills": "Buscar habilidades",
     "searchTools": "Buscar herramientas",
     "skillsDescription": "Instala instrucciones reutilizables para tu agente, globalmente o para un espacio de trabajo.",
@@ -4740,7 +4740,7 @@
     "unexpected": "Se ha producido un error inesperado."
   },
   "firstBot": {
-    "title": "We set up your first bot"
+    "title": "Hemos creado tu primer bot, ¡disfrútalo!"
   },
   "greeting": {
     "afternoon": {
@@ -5686,7 +5686,7 @@
       "pick_other": "Elige al menos {{count}} bots para empezar.",
       "pickFirst": "Elige primero los bots",
       "placeholder": "Escribe el primer mensaje…",
-      "hint": "Los bots responden cuando les haces una @mention o los nombras. Si no, responde el bot que habló en último lugar (o el primero que añadiste) y puede hacer que participen los demás.",
+      "hint": "Los bots responden cuando los mencionas con @ o los nombras. Si no, responde el bot que habló en último lugar (o el primero que añadiste) y puede hacer que participen los demás.",
       "needBots": "Un canal necesita al menos dos bots. Crea primero otro bot."
     },
     "thread": {
@@ -5701,7 +5701,7 @@
       "queued_other": "{{count}} mensajes esperando su turno",
       "reply": "Responder",
       "pin": "Fijar como decisión",
-      "empty": "Saluda a {{names}}. Usa @mention con un bot para elegir quién responde, o @everyone para que respondan todos.",
+      "empty": "Saluda a {{names}}. Menciona a un bot con @ para elegir quién responde, o usa @everyone para que respondan todos.",
       "gone": "Este canal ya no existe.",
       "pinAgreed": "Fijar los puntos acordados como decisiones",
       "startAgreed": "Iniciar el trabajo acordado (cada responsable en su propio chat)",
@@ -5925,7 +5925,7 @@
     "makeDeck": "Crear una presentación",
     "makeDocument": "Crear un documento",
     "decksTitle": "Plantillas de presentaciones",
-    "documentsTitle": "Document looks and forms",
+    "documentsTitle": "Diseños de documentos",
     "pickHint": "Elige un diseño: su nombre se añade al cuadro de mensaje; después cuenta de qué trata.",
     "pageHint": "Todos los diseños que el bot puede imprimir. Elige uno para iniciar un chat con él.",
     "items": {
