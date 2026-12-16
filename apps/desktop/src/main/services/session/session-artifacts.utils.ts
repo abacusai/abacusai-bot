@@ -196,6 +196,9 @@ function componentToolBase(name: string): ComponentToolBase | null {
     : null;
 }
 
+/** The document tool's line naming the file it printed (documentResultText). */
+const DOCUMENT_WROTE = /^Wrote \S+ pages?: (.+)$/m;
+
 // The pdf and ppt components normalize the output path to `.pdf` before
 // writing (createPdf / createDeck); the raw argument may name a file that
 // was never written.
@@ -228,6 +231,7 @@ function componentArtifacts(
   base: ComponentToolBase,
   name: string,
   args: Record<string, unknown>,
+  output: string,
   resolve: (raw: string) => string | null
 ): Found[] {
   const action = typeof args.action === "string" ? args.action : null;
@@ -246,9 +250,14 @@ function componentArtifacts(
     ];
   };
 
-  // `document` has no actions: one file at `output_path`, normalized to `.pdf`.
+  // `document` has no actions: one file, named by its result ("Wrote N pages:
+  // <path>"), which is not `output_path` when a file of that name was there
+  // (it writes `<name>-2.pdf` beside it). A result without that line wrote
+  // nothing; with no result text at all, `output_path` normalized to `.pdf`.
   if (base === "document") {
-    const raw = firstString(args, ["output_path"]);
+    const written = DOCUMENT_WROTE.exec(output)?.[1]?.trim();
+    if (written == null && output.trim() !== "") return [];
+    const raw = written ?? firstString(args, ["output_path"]);
     if (raw == null) return [];
     const absolute = resolve(ensurePdfSuffix(raw));
     if (absolute == null) return [];
@@ -428,7 +437,13 @@ function foundIn(payload: unknown, workspacePath: string | null): Found[] {
   // Component tools (pdf/ppt/app/design) name their output path in arguments.
   const componentBase = componentToolBase(call.name);
   if (componentBase != null) {
-    return componentArtifacts(componentBase, call.name, call.args, resolve);
+    return componentArtifacts(
+      componentBase,
+      call.name,
+      call.args,
+      call.output,
+      resolve
+    );
   }
 
   // Generated media is named by the handler, so the path is in the result text.
