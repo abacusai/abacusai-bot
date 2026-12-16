@@ -725,6 +725,76 @@ export const normalizeScrapedText = (text: string): string =>
     .replace(/[ \t]+/g, " ")
     .trim();
 
+/** The keys `pressPageKey` presses, as Chromium's debugger names them. */
+const PAGE_KEYS = {
+  Enter: {
+    key: "Enter",
+    code: "Enter",
+    windowsVirtualKeyCode: 13,
+    nativeVirtualKeyCode: 13,
+    text: "\r",
+    unmodifiedText: "\r",
+  },
+  Escape: {
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+    nativeVirtualKeyCode: 27,
+  },
+} as const;
+
+/**
+ * Press a key in a hidden page through the debugger's `Input.dispatchKeyEvent`.
+ *
+ * `sendInputEvent` delivers the key to a page that does not have focus, and
+ * an editor that tracks its own focus ignores it: Discord's composer, once
+ * its window has been shown and hidden again, kept the text after every
+ * Enter. The debugger's key first gives the page focus inside Chromium (the
+ * OS focus stays with whatever window has it; the hidden window stays
+ * hidden), so the editor takes the key as a person's.
+ *
+ * Attached per call and detached after; a debugger someone else attached is
+ * reused and left alone. Returns "input" when no debugger could be attached
+ * and the key went through `sendInputEvent` instead.
+ */
+export const pressPageKey = async (
+  win: BrowserWindow,
+  name: keyof typeof PAGE_KEYS
+): Promise<"debugger" | "input"> => {
+  const dbg = win.webContents.debugger;
+  const attachedHere = !dbg.isAttached();
+  if (attachedHere) {
+    try {
+      dbg.attach("1.3");
+    } catch {
+      const keyCode = name === "Enter" ? "Return" : name;
+      win.webContents.sendInputEvent({ type: "keyDown", keyCode });
+      if (name === "Enter")
+        win.webContents.sendInputEvent({ type: "char", keyCode: "\r" });
+      win.webContents.sendInputEvent({ type: "keyUp", keyCode });
+      return "input";
+    }
+  }
+  try {
+    const key = PAGE_KEYS[name];
+    await dbg.sendCommand("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      ...key,
+    });
+    // The text belongs to the press alone.
+    await dbg.sendCommand("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key: key.key,
+      code: key.code,
+      windowsVirtualKeyCode: key.windowsVirtualKeyCode,
+      nativeVirtualKeyCode: key.nativeVirtualKeyCode,
+    });
+  } finally {
+    if (attachedHere) dbg.detach();
+  }
+  return "debugger";
+};
+
 /**
  * Put a real file into a page's `<input type="file">`. A file picker is native
  * UI no click can drive, so this uses the debugger's `DOM.setFileInputFiles`.
