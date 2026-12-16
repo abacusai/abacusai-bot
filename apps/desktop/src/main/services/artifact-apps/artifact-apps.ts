@@ -1803,13 +1803,15 @@ const saveCopy = async (
   const packed = await packPage(join(dir, entry), COPY_MAX_BYTES);
   if (packed.ok === false)
     throw new AppInstallError(
-      nativeT(
-        packed.code === "SENSITIVE"
-          ? "installedAppCopySensitive"
-          : packed.code === "TOO_LARGE"
-            ? "installedAppCopyTooBig"
-            : "installedAppCopyFailed"
-      )
+      packed.code === "SENSITIVE"
+        ? nativeT("installedAppCopySensitive", {
+            where: packed.where ?? basename(entry),
+          })
+        : nativeT(
+            packed.code === "TOO_LARGE"
+              ? "installedAppCopyTooBig"
+              : "installedAppCopyFailed"
+          )
     );
   const { html } = packed;
   if (Buffer.byteLength(html, "utf8") > COPY_MAX_BYTES)

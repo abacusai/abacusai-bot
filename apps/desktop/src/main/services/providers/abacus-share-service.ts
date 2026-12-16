@@ -20,9 +20,10 @@ import {
   type ShareRefusal,
 } from "@abacus-ai/contract/share";
 
-import { keyLeftIn, scrubCode } from "../diagnostics/scrub";
+import { hasKey, scrubKeys } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
 import { bundlePage, forgetsInput, withSandboxShim } from "./share-bundle";
+import { keyIn, scrubPageText } from "./share-keys";
 
 /**
  * Public links to files the bot made. The platform renders and hosts them;
@@ -40,9 +41,9 @@ interface ShareFile {
   sourceKey: string;
 }
 
-type ReadFile =
-  | { ok: true; file: ShareFile }
-  | { ok: false; code: ShareRefusal };
+type Refused = { ok: false; code: ShareRefusal; where?: string };
+
+type ReadFile = { ok: true; file: ShareFile } | Refused;
 
 /** One key per file, from its real path: the same file finds its link again. */
 const sourceKeyOf = (realPath: string): string =>
@@ -55,25 +56,34 @@ const sourceKeyOf = (realPath: string): string =>
 const refusal = (value: unknown): ShareRefusal =>
   SHARE_REFUSALS.find((code) => code === value) ?? "FAILED";
 
-/** How a file's text is read for keys: a script, or a page or other text. */
-const kindOf = (file: string): "markup" | "code" =>
-  [".js", ".mjs", ".cjs"].includes(path.extname(file).toLowerCase())
-    ? "code"
-    : "markup";
-
-/**
- * Keys out (a page's scripts kept working, its text and any other file by
- * the logs' rule); home folders in the text go down to the file's own name.
- */
-export const scrubForShare = (text: string, file: string): string =>
-  scrubCode(text, kindOf(file)).replace(
+/** Home folders in a text, down to the file's own name. */
+const withoutHome = (text: string): string =>
+  text.replace(
     /(?:file:\/+)?(?:\/(?:Users|home)\/|[A-Za-z]:[\\/]+Users[\\/]+)[^\s"'<>`)\]]+/g,
     (found) => found.split(/[\\/]/).filter(Boolean).pop() ?? ""
   );
 
-/** A key the scrub could not take out, read as `scrubForShare` read the file. */
-const keyLeft = (text: string, file: string): boolean =>
-  keyLeftIn(text, kindOf(file));
+/** A key found in a file a page carries: the share stops there, and says where. */
+export class KeyInPage extends Error {
+  constructor(readonly where: string) {
+    super(`a key in ${where}`);
+  }
+}
+
+const isMarkup = (file: string): boolean =>
+  [".html", ".htm", ".svg"].includes(path.extname(file).toLowerCase());
+
+/**
+ * One file a live page carries, as it goes out: a page's words between tags
+ * by the logs' rule, its code (scripts, styles, data) as written, home
+ * folders shortened; then read for keys, before it is folded in or encoded.
+ */
+export const scrubForShare = (text: string, file: string): string => {
+  const out = withoutHome(isMarkup(file) ? scrubPageText(text) : text);
+  const line = keyIn(out, isMarkup(file) ? "markup" : "code");
+  if (line != null) throw new KeyInPage(`${path.basename(file)}, line ${line}`);
+  return out;
+};
 
 const readShareFile = async (
   filePath: string,
@@ -90,12 +100,24 @@ const readShareFile = async (
     if (!stat.isFile()) return { ok: false, code: "UNSUPPORTED" };
     if (stat.size > maxBytes) return { ok: false, code: "TOO_LARGE" };
     const bytes = await fs.readFile(real);
-    const text = SHARE_TEXT_EXTENSIONS.includes(shareExtension(real))
-      ? scrubForShare(bytes.toString("utf8"), real)
+    // A live page is read as code; any other text file as before.
+    const raw = SHARE_TEXT_EXTENSIONS.includes(shareExtension(real))
+      ? bytes.toString("utf8")
       : null;
-    // A key the scrub could not take out keeps the file private.
-    if (text != null && keyLeft(text, real))
-      return { ok: false, code: "SENSITIVE" };
+    let text: string | null = null;
+    if (raw != null && isLivePage(real)) {
+      try {
+        text = scrubForShare(raw, real);
+      } catch (error) {
+        if (error instanceof KeyInPage)
+          return { ok: false, code: "SENSITIVE", where: error.where };
+        throw error;
+      }
+    } else if (raw != null) {
+      text = withoutHome(scrubKeys(raw));
+      // A key the scrub could not take out keeps the file private.
+      if (hasKey(text)) return { ok: false, code: "SENSITIVE" };
+    }
     const content = text == null ? bytes : Buffer.from(text, "utf8");
     return {
       ok: true,
@@ -209,10 +231,7 @@ const pageTitle = (html: string): string =>
 export const packPage = async (
   filePath: string,
   maxBytes = SHARE_MAX_BYTES
-): Promise<
-  | { ok: true; html: string; sourceKey: string }
-  | { ok: false; code: ShareRefusal }
-> => {
+): Promise<{ ok: true; html: string; sourceKey: string } | Refused> => {
   if (!isLivePage(filePath)) return { ok: false, code: "UNSUPPORTED" };
   const read = await readShareFile(filePath, maxBytes);
   if (read.ok === false) return read;
@@ -223,10 +242,19 @@ export const packPage = async (
       path.dirname(await fs.realpath(filePath)),
       scrubForShare
     );
-  } catch {
-    return { ok: false, code: "FAILED" };
+  } catch (error) {
+    return error instanceof KeyInPage
+      ? { ok: false, code: "SENSITIVE", where: error.where }
+      : { ok: false, code: "FAILED" };
   }
-  if (keyLeftIn(html)) return { ok: false, code: "SENSITIVE" };
+  // The whole page as it will leave, its parts folded in.
+  const line = keyIn(html, "markup");
+  if (line != null)
+    return {
+      ok: false,
+      code: "SENSITIVE",
+      where: `${path.basename(filePath)}, line ${line}`,
+    };
   return { ok: true, html, sourceKey: read.file.sourceKey };
 };
 
@@ -234,8 +262,7 @@ export const packPage = async (
 const bundledPage = async (
   filePath: string
 ): Promise<
-  | { ok: true; content: string; forgets: boolean; sourceKey: string }
-  | { ok: false; code: ShareRefusal }
+  { ok: true; content: string; forgets: boolean; sourceKey: string } | Refused
 > => {
   const page = await packPage(filePath);
   if (page.ok === false) return page;

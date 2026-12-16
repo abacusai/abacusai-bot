@@ -1542,6 +1542,7 @@
       "TOO_MANY": "共有リンクが50件あります。新しく作るには1件停止してください。",
       "RATE_LIMITED": "今日のリンク作成上限に達しました。明日もう一度お試しください。",
       "SENSITIVE": "このファイルにはキー、パスワード、またはコンピューター上のファイルパスが含まれているようなので、共有できません。",
+      "sensitiveWhere": "見つかった場所: {{where}}",
       "UNSUPPORTED": "このファイルはリンクとして共有できません。",
       "FAILED": "実行できませんでした。接続を確認して、もう一度お試しください。"
     },
@@ -5706,7 +5707,7 @@
     "installedAppCopyTitle": "コピーを保存（1ファイル、データは含まれません）",
     "installedAppCopyTooBig": "このページは1ファイルにすると25 MBを超えるため、コピーとして保存できません。",
     "installedAppCopyFailed": "このページを1つのファイルにまとめられませんでした。",
-    "installedAppCopySensitive": "このページにはキーまたはパスワードが含まれているため、コピーは作成されませんでした。",
+    "installedAppCopySensitive": "このページにはキーまたはパスワードが含まれているため（{{where}}）、コピーは作成されませんでした。",
     "installedAppDeleteMenu": "アプリを削除…",
     "installedAppDelete": "削除",
     "installedAppDeleteQuestion": "「{{name}}」を削除しますか？",

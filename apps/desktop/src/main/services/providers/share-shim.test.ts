@@ -8,21 +8,11 @@ const SHIM = new JSDOM(withSandboxShim("")).window.document.querySelector(
   "script"
 )!.textContent!;
 
-/** A page with the shim run first; `restricted` is the link's frame (storage throws). */
-const page = (
-  body: string,
-  o: { restricted: boolean; nativeSubmit: boolean; url?: string }
-): {
-  window: Window & typeof globalThis;
-  submits: () => number;
-  by: () => Array<string | null>;
-} => {
-  const dom = new JSDOM(`<body>${body}</body>`, {
-    runScripts: "outside-only",
-    ...(o.url != null ? { url: o.url } : {}),
-  });
+/** A page with the shim run first, in the link's frame (storage throws) or not. */
+const page = (body: string, restricted: boolean) => {
+  const dom = new JSDOM(`<body>${body}</body>`, { runScripts: "outside-only" });
   const window = dom.window as unknown as Window & typeof globalThis;
-  if (o.restricted)
+  if (restricted)
     for (const name of ["localStorage", "sessionStorage"])
       Object.defineProperty(window, name, {
         configurable: true,
@@ -30,97 +20,51 @@ const page = (
           throw new Error("SecurityError");
         },
       });
-  if (!o.nativeSubmit)
-    window.HTMLFormElement.prototype.requestSubmit = function () {};
-  let count = 0;
-  const submitters: Array<string | null> = [];
+  let submits = 0;
   window.document.addEventListener("submit", (e) => {
     e.preventDefault();
-    count += 1;
-    submitters.push((e as SubmitEvent).submitter?.getAttribute("name") ?? null);
+    submits += 1;
   });
   (window as unknown as { eval: (code: string) => void }).eval(SHIM);
-  return { window, submits: () => count, by: () => submitters };
+  return { window, submits: () => submits };
 };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
-const FORM = '<form><input name="a"><button>Send</button></form>';
 
-it("submits a form once: where forms work, in the link's frame, and where both fire", async () => {
-  for (const o of [
-    { restricted: false, nativeSubmit: true },
-    { restricted: true, nativeSubmit: false },
-    { restricted: true, nativeSubmit: true },
-  ]) {
-    const { window, submits } = page(FORM, o);
-    window.document.querySelector("form")!.requestSubmit();
-    await settle();
-    expect(submits(), JSON.stringify(o)).toBe(1);
+// Review: a named property and the methods disagreed (an item set as a
+// property read back null; a clear left it readable).
+it("keeps storage for the visit, the same entries however the page reads them", () => {
+  const { window } = page("", true);
+  for (const store of [window.localStorage, window.sessionStorage]) {
+    (store as unknown as Record<string, string>).todo = "milk";
+    expect(store.getItem("todo")).toBe("milk");
+    expect(store.length).toBe(1);
+    expect(store.key(0)).toBe("todo");
+    expect(Object.keys(store)).toEqual(["todo"]);
+    store.setItem("done", "2");
+    expect((store as unknown as Record<string, string>).done).toBe("2");
+    expect("done" in store).toBe(true);
+    delete (store as unknown as Record<string, string>).done;
+    expect(store.getItem("done")).toBeNull();
+    store.clear();
+    expect((store as unknown as Record<string, string>).todo).toBeUndefined();
+    expect(store.length).toBe(0);
+    expect(store.key(0)).toBeNull();
   }
 });
 
-it("keeps storage for the visit in the link's frame, and adds no Enter submit a browser would not make", async () => {
-  const { window, submits } = page(
-    '<form><input name="a"><input name="b"></form>',
-    { restricted: true, nativeSubmit: false }
-  );
-  window.localStorage.setItem("todo", "milk");
-  expect(window.localStorage.getItem("todo")).toBe("milk");
-  const input = window.document.querySelector("input")!;
-  input.dispatchEvent(
-    new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })
-  );
-  await settle();
-  expect(submits()).toBe(0);
-});
-
-const enter = (window: Window & typeof globalThis, el: Element): void => {
-  el.dispatchEvent(
-    new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })
-  );
-};
-const frame = { restricted: true, nativeSubmit: false };
-
-it("follows the browser's Enter rules: a disabled default button stops it, the default button is the submitter", async () => {
-  const off = page(
-    '<form><input name="a"><button name="go" disabled>Go</button></form>',
-    frame
-  );
-  enter(off.window, off.window.document.querySelector("input")!);
-  await settle();
-  expect(off.submits()).toBe(0);
-
-  const two = page(
-    '<form><input name="a"><button name="save">Save</button><button name="send">Send</button></form>',
-    frame
-  );
-  enter(two.window, two.window.document.querySelector("input")!);
-  await settle();
-  expect(two.by()).toEqual(["save"]);
-});
-
-it("submits with the latest submitter while one is pending, and not after an invalid field", async () => {
-  const two = page(
-    '<form><input name="a"><button name="save">Save</button><button name="send">Send</button></form>',
-    frame
-  );
-  enter(two.window, two.window.document.querySelector("input")!);
-  const form = two.window.document.querySelector("form")!;
-  form.requestSubmit(form.querySelector<HTMLButtonElement>('[name="send"]')!);
-  await settle();
-  expect(two.by()).toEqual(["send"]);
-
-  const invalid = page(
-    '<form><input name="a" required><button name="go">Go</button></form>',
-    frame
-  );
-  invalid.window.document.querySelector("form")!.requestSubmit();
-  await settle();
-  expect(invalid.submits()).toBe(0);
-});
-
-it("adds nothing outside the link's sandboxed frame, even where storage throws", async () => {
-  const site = page(FORM, { ...frame, url: "https://example.com/" });
-  site.window.document.querySelector("form")!.requestSubmit();
-  await settle();
-  expect(site.submits()).toBe(0);
+it("submits nothing on a form's behalf, in the link's frame or out of it", async () => {
+  for (const restricted of [true, false]) {
+    const { window, submits } = page(
+      '<form><input name="a"><button>Send</button></form>',
+      restricted
+    );
+    window.HTMLFormElement.prototype.requestSubmit = function () {};
+    window.document.querySelector("form")!.requestSubmit();
+    window.document
+      .querySelector("input")!
+      .dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+      );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(submits()).toBe(0);
+  }
 });

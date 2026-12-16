@@ -1542,6 +1542,7 @@
       "TOO_MANY": "Tienes 50 enlaces compartidos. Deja de compartir uno para crear otro.",
       "RATE_LIMITED": "Alcanzaste el límite de enlaces de hoy. Vuelve a intentarlo mañana.",
       "SENSITIVE": "Parece que este archivo contiene claves, contraseñas o rutas de archivos de tu computadora, así que no se puede compartir.",
+      "sensitiveWhere": "Se encontró en {{where}}.",
       "UNSUPPORTED": "Este archivo no se puede compartir como enlace.",
       "FAILED": "No se pudo hacer. Revisa tu conexión e inténtalo de nuevo."
     },
@@ -5706,7 +5707,7 @@
     "installedAppCopyTitle": "Guardar una copia (un archivo, sin tus datos)",
     "installedAppCopyTooBig": "Esta página pesa más de 25 MB como un solo archivo, así que no se puede guardar como copia.",
     "installedAppCopyFailed": "No se pudo convertir esta página en un solo archivo.",
-    "installedAppCopySensitive": "Esta página contiene una clave o contraseña, así que no se hizo ninguna copia.",
+    "installedAppCopySensitive": "Esta página contiene una clave o contraseña ({{where}}), así que no se hizo ninguna copia.",
     "installedAppDeleteMenu": "Borrar app…",
     "installedAppDelete": "Borrar",
     "installedAppDeleteQuestion": "¿Borrar \"{{name}}\"?",

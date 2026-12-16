@@ -1542,6 +1542,7 @@
       "TOO_MANY": "Vous avez 50 liens partagés. Arrêtez d’en partager un pour en créer un autre.",
       "RATE_LIMITED": "Vous avez atteint la limite de liens du jour. Réessayez demain.",
       "SENSITIVE": "Ce fichier semble contenir des clés, des mots de passe ou des chemins de fichiers de votre ordinateur : il ne peut pas être partagé.",
+      "sensitiveWhere": "Trouvé dans {{where}}.",
       "UNSUPPORTED": "Ce fichier ne peut pas être partagé par lien.",
       "FAILED": "Impossible de le faire. Vérifiez votre connexion et réessayez."
     },
@@ -5706,7 +5707,7 @@
     "installedAppCopyTitle": "Enregistrer une copie (un fichier, sans tes données)",
     "installedAppCopyTooBig": "Cette page dépasse 25 Mo en un seul fichier, elle ne peut donc pas être enregistrée en copie.",
     "installedAppCopyFailed": "Impossible de réunir cette page en un seul fichier.",
-    "installedAppCopySensitive": "Cette page contient une clé ou un mot de passe, aucune copie n'a donc été faite.",
+    "installedAppCopySensitive": "Cette page contient une clé ou un mot de passe ({{where}}), aucune copie n'a donc été faite.",
     "installedAppDeleteMenu": "Supprimer l'app…",
     "installedAppDelete": "Supprimer",
     "installedAppDeleteQuestion": "Supprimer « {{name}} » ?",

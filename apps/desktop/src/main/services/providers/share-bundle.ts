@@ -269,57 +269,29 @@ class PageBundler {
 
 /**
  * Run first on a shared page: the link shows it in a sandboxed frame with
- * scripts but without same-origin or forms, where storage throws and a form
- * never submits. Storage that throws is replaced by one in memory, kept for
- * the visit. Only in that frame (an opaque origin, storage throwing): a
- * submit the frame blocked (a submit button's click, an Enter the browser
- * would submit by, following its default-button rules, or requestSubmit) is
- * dispatched by hand with its submitter, so the page's own handler runs; the
- * wait is armed before the browser's own submit, so one that happens is not
- * doubled, and invalid fields stop it as the browser would. `form.submit()` is left alone: it fires no event by design, and
- * the navigation it wants cannot happen in the frame.
+ * scripts but without same-origin or forms, where storage throws. Storage
+ * that throws is replaced by one in memory for the visit: one Map behind a
+ * Proxy, so named properties (`localStorage.todo = "milk"`), the methods,
+ * `length`, `key()` and enumeration all read and write the same entries.
+ * Forms are left as the frame has them: they do not submit (the dialog says
+ * so), and nothing submits on their behalf.
  */
 const SANDBOX_SHIM = `<script>(function(){
-var restricted=false;
+var own={getItem:1,setItem:1,removeItem:1,clear:1,key:1,length:1};
 ["localStorage","sessionStorage"].forEach(function(name){
-try{window[name].getItem("");return}catch(e){restricted=true}
+try{window[name].getItem("");return}catch(e){}
 var data=new Map();
-var store={getItem:function(k){k=String(k);return data.has(k)?data.get(k):null},setItem:function(k,v){data.set(String(k),String(v))},removeItem:function(k){data.delete(String(k))},clear:function(){data.clear()},key:function(i){return Array.from(data.keys())[i]||null}};
-Object.defineProperty(store,"length",{get:function(){return data.size}});
+var api={getItem:function(k){k=String(k);return data.has(k)?data.get(k):null},setItem:function(k,v){data.set(String(k),String(v))},removeItem:function(k){data.delete(String(k))},clear:function(){data.clear()},key:function(i){var k=Array.from(data.keys())[i];return k===undefined?null:k}};
+var store=new Proxy({},{
+get:function(t,p){if(p==="length")return data.size;if(typeof p==="string"&&own[p])return api[p];if(typeof p==="symbol")return undefined;return data.has(p)?data.get(p):undefined},
+set:function(t,p,v){if(typeof p==="string"&&!own[p])data.set(p,String(v));return true},
+deleteProperty:function(t,p){data.delete(String(p));return true},
+has:function(t,p){return (typeof p==="string"&&own[p])||data.has(String(p))},
+ownKeys:function(){return Array.from(data.keys())},
+getOwnPropertyDescriptor:function(t,p){return data.has(String(p))?{value:data.get(String(p)),writable:true,enumerable:true,configurable:true}:undefined}
+});
 try{Object.defineProperty(window,name,{value:store,configurable:true})}catch(e){}
 });
-var opaque=false;try{opaque=self.origin==="null"}catch(e){}
-if(!restricted||!opaque)return;
-var submitted=new WeakSet(),pending=new WeakMap();
-addEventListener("submit",function(e){submitted.add(e.target)},true);
-function check(form,submitter){
-if(!form)return;
-if(pending.has(form)){if(submitter)pending.set(form,submitter);return}
-submitted.delete(form);pending.set(form,submitter||null);
-setTimeout(function(){
-var s=pending.get(form);pending.delete(form);
-if(submitted.has(form))return;
-try{if(!form.noValidate&&!(s&&s.formNoValidate)&&!form.reportValidity())return}catch(x){return}
-var e;try{e=new SubmitEvent("submit",{bubbles:true,cancelable:true,submitter:s})}catch(x){e=new Event("submit",{bubbles:true,cancelable:true})}
-form.dispatchEvent(e);
-},0);
-}
-function isSubmit(el){return (el.tagName==="BUTTON"&&el.type==="submit")||(el.tagName==="INPUT"&&(el.type==="submit"||el.type==="image"))}
-addEventListener("click",function(e){
-var b=e.target&&e.target.closest&&e.target.closest("button,input[type=submit],input[type=image]");
-if(!e.defaultPrevented&&b&&b.form&&isSubmit(b)&&!b.disabled)check(b.form,b);
-});
-var TEXTLIKE=/^(text|search|url|tel|email|password|date|month|week|time|datetime-local|number)$/;
-addEventListener("keydown",function(e){
-var t=e.target;
-if(e.key!=="Enter"||e.isComposing||e.defaultPrevented||!t||t.tagName!=="INPUT"||!t.form||!TEXTLIKE.test(t.type))return;
-var form=t.form,fields=Array.prototype.slice.call(form.elements);
-var d=fields.find(isSubmit);
-if(d){if(!d.disabled)check(form,d);return}
-if(fields.filter(function(el){return el.tagName==="INPUT"&&TEXTLIKE.test(el.type)}).length===1)check(form,null);
-});
-var request=HTMLFormElement.prototype.requestSubmit;
-if(request)HTMLFormElement.prototype.requestSubmit=function(s){check(this,s||null);request.call(this,s)};
 })();</script>`;
 
 /**

@@ -1542,6 +1542,7 @@
       "TOO_MANY": "Você tem 50 links compartilhados. Pare de compartilhar um para criar outro.",
       "RATE_LIMITED": "Você atingiu o limite de links de hoje. Tente novamente amanhã.",
       "SENSITIVE": "Este arquivo parece conter chaves, senhas ou caminhos de arquivos do seu computador, então não pode ser compartilhado.",
+      "sensitiveWhere": "Encontrado em {{where}}.",
       "UNSUPPORTED": "Este arquivo não pode ser compartilhado como link.",
       "FAILED": "Não foi possível fazer isso. Verifique sua conexão e tente novamente."
     },
@@ -5706,7 +5707,7 @@
     "installedAppCopyTitle": "Salvar uma cópia (um arquivo, sem os seus dados)",
     "installedAppCopyTooBig": "Esta página passa de 25 MB como um só arquivo, então não pode ser salva como cópia.",
     "installedAppCopyFailed": "Não foi possível juntar esta página em um só arquivo.",
-    "installedAppCopySensitive": "Esta página contém uma chave ou senha, então nenhuma cópia foi feita.",
+    "installedAppCopySensitive": "Esta página contém uma chave ou senha ({{where}}), então nenhuma cópia foi feita.",
     "installedAppDeleteMenu": "Apagar app…",
     "installedAppDelete": "Apagar",
     "installedAppDeleteQuestion": "Apagar \"{{name}}\"?",
