@@ -53,31 +53,76 @@ describe("held back by a request that got no answer", () => {
   });
 });
 
-describe("requests while the check presses, types and plays", () => {
-  it("lets the page read the web while it is looked at, only static CDN files while it acts", async () => {
+describe("what a page check may request", () => {
+  it("from the first load: the page's own folder and server, and static CDN files; reads only", async () => {
     const { pageRequestAllowed } = await import("./page-check");
+    const root = process.platform === "win32" ? "C:\\site" : "/home/u/site";
+    const file = (p: string) =>
+      new URL(`file://${process.platform === "win32" ? "/C:/site" : root}/${p}`)
+        .href;
+    const own = { root, port: 4100 };
     const hook = "https://api.telegram.org/bot1/sendMessage?text=hi";
     const lib =
       "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
-    expect(pageRequestAllowed(hook, "GET", "xhr", false)).toBe(true);
-    expect(pageRequestAllowed(hook, "GET", "xhr", true)).toBe(false);
-    expect(pageRequestAllowed(hook, "GET", "image", true)).toBe(false);
-    expect(pageRequestAllowed(lib, "GET", "script", true)).toBe(true);
-    expect(pageRequestAllowed(lib, "GET", "xhr", true)).toBe(false);
+    // The web: a static file from a listed CDN only, never data, a beacon or another host.
+    expect(pageRequestAllowed(lib, "GET", "script", own)).toBe(true);
     expect(
       pageRequestAllowed(
         "https://fonts.gstatic.com/s/inter.woff2",
         "GET",
         "font",
-        true
+        own
       )
     ).toBe(true);
+    expect(pageRequestAllowed(hook, "GET", "xhr", own)).toBe(false);
+    expect(pageRequestAllowed(hook, "GET", "image", own)).toBe(false);
+    expect(pageRequestAllowed(lib, "GET", "xhr", own)).toBe(false);
     expect(
-      pageRequestAllowed("file:///home/u/page/app.js", "GET", "script", true)
-    ).toBe(true);
-    expect(pageRequestAllowed(hook, "POST", "xhr", false)).toBe(false);
-    expect(
-      pageRequestAllowed("http://example.com/a.js", "GET", "script", false)
+      pageRequestAllowed("http://example.com/a.js", "GET", "script", own)
     ).toBe(false);
+    // Its own files: in its folder, read only.
+    expect(pageRequestAllowed(file("app.js"), "GET", "script", own)).toBe(true);
+    expect(pageRequestAllowed(file("img/a.png"), "GET", "image", own)).toBe(
+      true
+    );
+    expect(pageRequestAllowed(file("../secrets.txt"), "GET", "xhr", own)).toBe(
+      false
+    );
+    // What its markup loads may sit beside the folder (a shared theme), never on a share.
+    expect(
+      pageRequestAllowed(file("../theme.css"), "GET", "stylesheet", own)
+    ).toBe(true);
+    expect(
+      pageRequestAllowed(
+        "file://server/share/theme.css",
+        "GET",
+        "stylesheet",
+        own
+      )
+    ).toBe(false);
+    expect(
+      pageRequestAllowed("file://server/share/a.png", "GET", "image", own)
+    ).toBe(false);
+    expect(pageRequestAllowed(file("app.js"), "POST", "xhr", own)).toBe(false);
+    // Its one server, no other port.
+    expect(
+      pageRequestAllowed("http://127.0.0.1:4100/data.json", "GET", "xhr", own)
+    ).toBe(true);
+    expect(
+      pageRequestAllowed("http://127.0.0.1:4100/save", "POST", "xhr", own)
+    ).toBe(false);
+    expect(
+      pageRequestAllowed("http://127.0.0.1:4101/other.js", "GET", "script", own)
+    ).toBe(false);
+    expect(
+      pageRequestAllowed("http://localhost:4100/a.js", "GET", "script", {
+        root,
+        port: null,
+      })
+    ).toBe(false);
+    // No scope (between checks): nothing of its own.
+    expect(pageRequestAllowed(file("app.js"), "GET", "script", undefined)).toBe(
+      false
+    );
   });
 });

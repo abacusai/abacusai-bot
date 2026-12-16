@@ -2722,8 +2722,25 @@ export class McpAgentToolsServer extends McpHttpServer {
         if (this.pageLooks.size > 200)
           this.pageLooks.delete(this.pageLooks.keys().next().value!);
         if (check == null) return [];
+        // Not looked at (or not to the end): said, so it is never called checked.
+        if (check.unchecked != null)
+          return [
+            "",
+            `${item.label}: not checked before hand-over (${check.unchecked}). Do not tell the user it was checked.`,
+          ];
         startPageLookTurn(state, this.options.turnOf?.(callerSession) ?? null);
-        return pageLookLines(item.label, check.problems, state, check.played);
+        const lines = pageLookLines(
+          item.label,
+          check.problems,
+          state,
+          check.played
+        );
+        if (check.partial)
+          lines.push(
+            ...(lines.length === 0 ? [""] : []),
+            `${item.label}: it reads live data from the web, which the check does not load; what needs that data was not checked.`
+          );
+        return lines;
       });
     }
     const out: string[] = [];

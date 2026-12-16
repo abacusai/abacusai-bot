@@ -228,34 +228,88 @@ const ASSET_HOSTS = new Set([
   "fonts.googleapis.com",
   "fonts.gstatic.com",
 ]);
+/** What one check may reach: its page's folder, and the one server showing it (null for a file page). */
+export interface PageScope {
+  root: string;
+  port: number | null;
+}
+/** Per session: the scope of the check running in it. */
+const scopes = new WeakMap<Session, PageScope>();
+
+/** What a page's markup loads (not its code's fetch): may come from beside its folder. */
+const MARKUP_TYPES = new Set([...STATIC_TYPES, "mainFrame", "subFrame"]);
 /**
- * A request the check lets through. Looking at a page: its own files, and the
- * web read the way the preview reads it (https GET). Pressing its controls,
- * typing entries and playing it (`acting`): its own files and static files
- * from the CDNs above, nothing else, GET included, since a GET can send a
- * message or call a webhook just as well.
+ * A file URL the page may read: on this computer (never a network share),
+ * inside its folder; or, for what its markup loads (a `../theme.css`, a
+ * `/style.css` the check reports missing), beside it. A script's own reads
+ * of files stay in the folder.
+ */
+const ownFile = (url: string, root: string, type: string): boolean => {
+  try {
+    const u = new URL(url);
+    if (u.host !== "") return false;
+    const file = fileURLToPath(u);
+    if (/^(\\\\|\/\/)/.test(file)) return false;
+    if (MARKUP_TYPES.has(type)) return true;
+    const rel = path.relative(root, path.resolve(file));
+    return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  } catch {
+    return false;
+  }
+};
+/** A URL on the one server showing the page (loopback, its port). */
+const onItsServer = (url: string, port: number | null): boolean => {
+  if (port == null) return false;
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "http:" &&
+      /^(127\.0\.0\.1|localhost)$/.test(u.hostname) &&
+      Number(u.port) === port
+    );
+  } catch {
+    return false;
+  }
+};
+/** The page's own: a file it may read (ownFile), or its server. */
+const ownUrl = (
+  url: string,
+  scope: PageScope | undefined,
+  type: string
+): boolean =>
+  scope != null &&
+  (url.startsWith("file:")
+    ? ownFile(url, scope.root, type)
+    : onItsServer(url, scope.port));
+
+/**
+ * A request the check lets through, from the first load to the last key:
+ * reads only (GET, HEAD) of the page's own files (ownFile, its one server)
+ * and of static files (code, styles, fonts, pictures) from the CDNs above.
+ * Nothing else, GET included: a GET on load or on a press can send a message,
+ * call a webhook or count a visit. A page that needs live data from the web
+ * is not judged on it (heldBack, and the hand-over says so).
  */
 export const pageRequestAllowed = (
   url: string,
   method: string,
   type: string,
-  acting: boolean
+  scope: PageScope | undefined
 ): boolean => {
-  if (/^(file|data|blob|devtools):/.test(url) || servedByUs(url)) return true;
-  if (!url.startsWith("https:") || !/^(GET|HEAD)$/.test(method)) return false;
-  if (!acting) return true;
+  if (/^(data|blob|devtools):/.test(url)) return true;
+  if (!/^(GET|HEAD)$/.test(method)) return false;
+  if (ownUrl(url, scope, type)) return true;
+  if (!url.startsWith("https:")) return false;
   try {
     return STATIC_TYPES.has(type) && ASSET_HOSTS.has(new URL(url).hostname);
   } catch {
     return false;
   }
 };
-/** Sessions whose check is pressing, typing or playing (pageRequestAllowed). */
-const acting = new WeakSet<Session>();
 
 /**
- * In-memory sessions, sealed: the requests pageRequestAllowed lets through,
- * no local servers but the chat's own, no permissions, no downloads. Each
+ * In-memory sessions, sealed: only the requests pageRequestAllowed lets
+ * through, no permissions, no downloads. Each
  * records the requests it refused or that failed, for the check running in
  * it. One per check running at once; kept for reuse, since Electron never
  * frees a session.
@@ -297,7 +351,7 @@ const sealedSession = (): Session => {
       details.url,
       details.method,
       details.resourceType,
-      acting.has(ses)
+      scopes.get(ses)
     );
     if (!allowed && WAITED_ON.has(details.resourceType))
       note(details.url, details.resourceType);
@@ -306,7 +360,7 @@ const sealedSession = (): Session => {
   // Offline, a name that does not resolve, a refused connection: no answer
   // either. The page's own missing file is its own fault and still counts.
   const ownPicture = (url: string, type: string) => {
-    if (!(url.startsWith("file:") || servedByUs(url))) return;
+    if (!ownUrl(url, scopes.get(ses), type)) return;
     if (type === "script" || type === "stylesheet") {
       const files = missingFiles.get(ses);
       if (files != null && files.size < 20) files.set(url, type);
@@ -326,8 +380,8 @@ const sealedSession = (): Session => {
     if (
       WAITED_ON.has(details.resourceType) &&
       !NOT_UNANSWERED.test(details.error) &&
-      !/^(file|data|blob|devtools):/.test(details.url) &&
-      !servedByUs(details.url)
+      !/^(data|blob|devtools):/.test(details.url) &&
+      !ownUrl(details.url, scopes.get(ses), details.resourceType)
     )
       note(details.url, details.resourceType);
   });
@@ -364,17 +418,56 @@ export const checkWindow = (ses: Session) => {
   return win;
 };
 
+/** Bundlers and frameworks whose page source is not what runs. */
+const BUILD_TOOLS =
+  /^(vite|webpack|parcel|next|react-scripts|@angular\/cli|astro|nuxt|@sveltejs\/kit|svelte|rollup|esbuild|turbopack|gatsby|vue-cli-service|@vue\/cli-service)$/;
+
+/**
+ * A page a build tool makes (a project's source, not what runs): a
+ * package.json beside it that runs or depends on a bundler, or a page whose
+ * scripts name source files (.ts, .tsx, .jsx, /src/). Read off the main
+ * thread; an unreadable file counts as none.
+ */
+const builtByTool = async (file: string): Promise<boolean> => {
+  const pkg = await fs.promises
+    .readFile(path.join(path.dirname(file), "package.json"), "utf8")
+    .then((text) => JSON.parse(text) as Record<string, unknown>)
+    .catch(() => null);
+  if (pkg == null) return false;
+  const names = ["dependencies", "devDependencies"].flatMap((k) =>
+    Object.keys((pkg[k] as Record<string, unknown> | undefined) ?? {})
+  );
+  const scripts = Object.values(
+    (pkg.scripts as Record<string, unknown> | undefined) ?? {}
+  ).join(" ");
+  if (
+    names.some((n) => BUILD_TOOLS.test(n)) ||
+    /\b(vite|webpack|parcel|next|react-scripts|ng|astro|nuxt|rollup|esbuild|gatsby)\b/.test(
+      scripts
+    )
+  )
+    return true;
+  const html = await fs.promises.readFile(file, "utf8").catch(() => "");
+  return /<script[^>]+src=["'][^"']*(\.(tsx?|jsx)|\/src\/)[^"']*["']/i.test(
+    html
+  );
+};
+
 export interface PageCheck {
   problems: PageProblem[];
   ms: number;
+  /** Why the page was not looked at, or not to the end: the hand-over says so rather than call it checked. */
+  unchecked?: string;
+  /** Live data from the web the page reads, which the check does not load: what it needs it was not judged on. */
+  partial?: boolean;
   /** A game on the page was played: what was pressed and what it did (gamePlayedLine). */
   played?: string;
 }
 
 /**
  * Looks at `file` (loaded from `url` when one of the chat's servers serves
- * it) at each width, then presses its controls. Null: it could not be
- * opened or ran out of time, so it was not looked at.
+ * it) at each width, then presses its controls. `unchecked` says why it was
+ * not looked at, or not to the end; null only when stopped.
  */
 export const checkPageLook = async (
   file: string,
@@ -383,18 +476,31 @@ export const checkPageLook = async (
   /** The user's own words in this chat: a phrase they wrote is theirs. */
   asked = ""
 ): Promise<PageCheck | null> => {
-  // Shown at another program's server (a dev server): its file alone does
-  // not run, and this window may not reach that server. Not looked at.
-  if (url != null && isLoopbackUrl(url) && !servedByUs(url)) return null;
-  // A project's page built by a tool (package.json beside it): its source
-  // file is not what runs (a Vite index.html names /src/main.tsx), from a
-  // file or served as it is. A built folder (dist) has none. Not looked at
-  // also means a plain page in a folder where npm installed a library is
-  // never checked: no findings there is not "checked".
-  if (fs.existsSync(path.join(path.dirname(file), "package.json"))) return null;
   const started = Date.now();
+  const unchecked = (why: string): PageCheck => ({
+    problems: [],
+    ms: Date.now() - started,
+    unchecked: why,
+  });
+  // Shown at another program's server (a dev server): its file alone does
+  // not run, and this window may not reach that server.
+  if (url != null && isLoopbackUrl(url) && !servedByUs(url))
+    return unchecked("it is shown by another program's server");
+  // A project's page built by a tool: its source file is not what runs (a
+  // Vite index.html names /src/main.tsx). A plain page beside a package.json
+  // that only installs a library is still looked at.
+  if (await builtByTool(file))
+    return unchecked("a build tool makes the page that runs");
+  const served =
+    url != null && servedByUs(url)
+      ? listServed().find((s) => s.port === Number(new URL(url).port))
+      : undefined;
   const problems: PageProblem[] = [];
   const ses = freeSessions.pop() ?? sealedSession();
+  scopes.set(ses, {
+    root: path.resolve(served?.directory ?? path.dirname(file)),
+    port: served?.port ?? null,
+  });
   const failed = new Map<string, string>();
   unanswered.set(ses, failed);
   const pictures = new Set<string>();
@@ -427,7 +533,7 @@ export const checkPageLook = async (
   let modules = false;
   const look = async () => {
     await Promise.race([
-      (url != null && servedByUs(url)
+      (served != null && url != null
         ? win.loadURL(url)
         : win.loadFile(file)
       ).catch(() => undefined),
@@ -488,8 +594,6 @@ export const checkPageLook = async (
           problems.push(problem);
     }
     const loadErrors = errors.length;
-    // From here the check acts as a person would: only static files load.
-    acting.add(ses);
     // Two entries added as a person would, then the page reloaded: a page
     // that keeps entries (it stored them, or listed both) and shows none
     // after a reload loses people's entries.
@@ -612,7 +716,7 @@ export const checkPageLook = async (
     // A page that cannot be opened here is still the model's to present.
   } finally {
     if (!win.isDestroyed()) win.destroy();
-    acting.delete(ses);
+    scopes.delete(ses);
     unanswered.delete(ses);
     missingPictures.delete(ses);
     missingFiles.delete(ses);
@@ -624,7 +728,10 @@ export const checkPageLook = async (
   const ms = Date.now() - started;
   if (!finished) {
     console.info(`[page-check] ${ms}ms: not finished`);
-    return null;
+    if (signal?.aborted) return null;
+    return unchecked(
+      "the check ran out of time or the page could not be opened"
+    );
   }
   // No finding without evidence the page itself is at fault. The page's own
   // missing script or sheet is that evidence, and explains what it left
@@ -646,5 +753,14 @@ export const checkPageLook = async (
         : ""
     }`
   );
-  return { problems: kept, ms, ...(played != null && { played }) };
+  // Live data it asked the web for and was refused: not judged on it.
+  const partial = [...failed].some(
+    ([u, type]) => /^https?:/.test(u) && !servedByUs(u) && type !== "stylesheet"
+  );
+  return {
+    problems: kept,
+    ms,
+    ...(played != null && { played }),
+    ...(partial && { partial }),
+  };
 };

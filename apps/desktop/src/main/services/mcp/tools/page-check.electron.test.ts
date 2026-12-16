@@ -17,7 +17,10 @@ import { harnessAvailability } from "../../browser/browser-snapshot-harness";
 
 type Found = Record<
   string,
-  { problems: Array<{ kind: string; text: string }> } | null
+  {
+    problems: Array<{ kind: string; text: string }>;
+    unchecked?: string;
+  } | null
 >;
 
 const availability = harnessAvailability();
@@ -31,6 +34,15 @@ const page = (body: string, head = "") =>
 
 /** Files beside a page's index.html, by page name. */
 const BESIDE: Record<string, Record<string, string>> = {
+  // npm installed a library beside a plain page: still looked at.
+  npmPlain: {
+    "package.json": '{"dependencies":{"lodash":"^4.17.21"}}',
+  },
+  // A Vite project's source page: not what runs, and said to be unchecked.
+  viteProject: {
+    "package.json":
+      '{"scripts":{"dev":"vite"},"devDependencies":{"vite":"^5.4.0"}}',
+  },
   // An own sheet that @imports a missing one: on a file page its rules must
   // be readable for the import to count (E: that differs by platform).
   sheetImport: {
@@ -152,7 +164,13 @@ const PAGES: Record<string, string> = {
   forgetsSpanish: page(
     `<input id="t" placeholder="Tarea"><button id="a">Agregar</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
   ),
+  viteProject: page(
+    '<div id="root"></div><script type="module" src="/src/main.tsx"></script>'
+  ),
   forgets: page(
+    `<input id="t" placeholder="Task"><button id="a">Add</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
+  ),
+  npmPlain: page(
     `<input id="t" placeholder="Task"><button id="a">Add</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
   ),
   keeps: page(
@@ -266,6 +284,13 @@ describe.skipIf(!availability.usable)(
 
     it("says nothing about a clean page", () => {
       expect(kinds("clean")).toEqual([]);
+    });
+
+    it("looks at a plain page beside a package.json, and says a build tool's page was not checked", () => {
+      expect(kinds("npmPlain")).toEqual(["lost"]);
+      expect(found.npmPlain?.unchecked).toBeUndefined();
+      expect(kinds("viteProject")).toEqual([]);
+      expect(found.viteProject?.unchecked).toContain("build tool");
     });
 
     it("still names a dead button beside an analytics script that did not load", () => {
