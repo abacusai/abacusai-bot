@@ -9,7 +9,6 @@ import path from "path";
 
 import { notifyBackgroundActivity } from "./background-processes.js";
 import { modelPath } from "./model-path.js";
-import { PAGE_GAME_GUIDE } from "./page-game-guide.js";
 import { listServed, serveDirectory, stopDirectory } from "./static-server.js";
 
 interface PiToolDefinitionLike {
@@ -62,8 +61,6 @@ export function buildServeTool(
       "entries, not even ones dated today; the empty state says how to add the first. Only a",
       "form's date may start as today.",
       'Never write where data is kept ("saved in this browser only"): the app says that itself.',
-      "",
-      PAGE_GAME_GUIDE,
       "",
       "Actions:",
       '  "start": serve a directory (directory). Serving it again returns the same URL.',
