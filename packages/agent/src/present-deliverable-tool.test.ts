@@ -47,7 +47,7 @@ const write = (relative: string): string => {
   fs.writeFileSync(
     target,
     target.endsWith(".pdf")
-      ? "%PDF-1.7\n1 0 obj << /Type /Page >> endobj\ntrailer\n%%EOF\n"
+      ? "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
       : "x",
     "utf8"
   );
