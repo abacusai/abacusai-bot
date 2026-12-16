@@ -20,6 +20,7 @@ import {
   type PageScript,
   pageScript,
   PollScheduler,
+  pressPageKey,
   runPageScript,
   setFileInput,
 } from "./connector";
@@ -359,7 +360,8 @@ export class DiscordWebConnector implements MessagingConnector {
 
   /**
    * Slate ignores synthetic input, so text goes in via `insertText` and Enter
-   * via `sendInputEvent`; the script only reports the composer's position.
+   * through the debugger (pressPageKey); the script only reports the
+   * composer's position.
    */
   private async sendChunk(chatId: string, text: string): Promise<void> {
     const win = this.ensureWindow();
@@ -433,19 +435,32 @@ export class DiscordWebConnector implements MessagingConnector {
         );
     }
 
-    win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Return" });
-    win.webContents.sendInputEvent({ type: "char", keyCode: "\r" });
-    win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Return" });
-    await delay(400);
-
-    const cleared = await this.run<{ empty: boolean }>(
-      COMPOSER_EMPTY_SCRIPT,
-      {}
-    );
-    if (cleared?.empty !== true) {
+    // Through the debugger: the composer ignores a key while it believes it
+    // is unfocused, which it does once this window was shown and hidden
+    // (signing in, linking the bot). See pressPageKey.
+    const via = await pressPageKey(win, "Enter");
+    let cleared = await this.waitForEmptyComposer();
+    if (!cleared) {
+      // Only while our text is still in the box: an Enter that did go out
+      // emptied it, and a second one must never post the message twice.
+      const still = await this.run<{ has: boolean }>(COMPOSER_HAS_TEXT_SCRIPT, {
+        probe,
+      });
+      if (still?.has === true) {
+        win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Return" });
+        win.webContents.sendInputEvent({ type: "char", keyCode: "\r" });
+        win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Return" });
+        cleared = await this.waitForEmptyComposer();
+        if (cleared)
+          this.callbacks.onLog(
+            `discord-web: a send went out on the second Enter (first via ${via})`
+          );
+      }
+    }
+    if (!cleared) {
       // Enter left the text in the box: the page's own state (a notice, a
       // locked composer, another page) is the only record of why.
-      await this.logSendFailure("kept the text after Enter");
+      await this.logSendFailure(`kept the text after Enter (via ${via})`);
       throw new Error(`The message to ${chatId} was typed but did not send.`);
     }
 
@@ -468,6 +483,20 @@ export class DiscordWebConnector implements MessagingConnector {
     this.callbacks.onLog(
       `discord-web: a send ${what}, page ${JSON.stringify(shape)}`
     );
+  }
+
+  /** Whether the composer empties within a moment of Enter. */
+  private async waitForEmptyComposer(): Promise<boolean> {
+    const end = Date.now() + 1500;
+    for (;;) {
+      await delay(250);
+      const state = await this.run<{ empty: boolean }>(
+        COMPOSER_EMPTY_SCRIPT,
+        {}
+      );
+      if (state?.empty === true) return true;
+      if (Date.now() >= end) return false;
+    }
   }
 
   private async waitForSentText(probe: string): Promise<boolean> {
@@ -547,9 +576,7 @@ export class DiscordWebConnector implements MessagingConnector {
         win.webContents.insertText(caption.slice(0, 1800));
         await delay(150);
       }
-      win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Return" });
-      win.webContents.sendInputEvent({ type: "char", keyCode: "\r" });
-      win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Return" });
+      await pressPageKey(win, "Enter");
       await delay(1000);
 
       const still = await this.run<{ uploading: boolean }>(
@@ -807,9 +834,7 @@ export class DiscordWebConnector implements MessagingConnector {
     await delay(300);
     win.webContents.insertText(text);
     await delay(400);
-    win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Return" });
-    win.webContents.sendInputEvent({ type: "char", keyCode: "\r" });
-    win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Return" });
+    await pressPageKey(win, "Enter");
 
     // Results render async; poll until hits or the pane says zero.
     let result: {
@@ -823,8 +848,7 @@ export class DiscordWebConnector implements MessagingConnector {
     }
 
     // Close the search pane so the next scope starts clean.
-    win.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
-    win.webContents.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
+    await pressPageKey(win, "Escape");
     await delay(200);
 
     const guildId = scopeId.split("/")[0];
