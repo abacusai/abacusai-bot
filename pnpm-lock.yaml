@@ -441,6 +441,9 @@ importers:
       jsdom:
         specifier: ^30.0.1
         version: 30.0.1(@noble/hashes@2.3.0)
+      jszip:
+        specifier: 3.10.1
+        version: 3.10.1
       oxc-parser:
         specifier: 0.150.0
         version: 0.150.0
