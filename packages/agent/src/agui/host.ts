@@ -245,16 +245,18 @@ export class AguiHost {
   private readonly countedIds = new Set<string>();
 
   /**
-   * A message the user sent from the chat, counted once per id (turn_sent). A
-   * resend (a retry of a message a run already had, sent again by the app)
-   * and a regenerate (the newest message answered again) are not new ones.
+   * A message the user sent from the chat, counted once per id (turn_sent),
+   * on the busy and the idle path alike. A resend (a message the agent
+   * already had, sent again by the app), a regenerate (the newest message
+   * answered again) and a Continue (a cut-off reply picked up) are not new.
    */
   private countSend(
     text: string,
     message: { id?: string; userText?: UserTextTags } | undefined,
     intent: unknown
   ): void {
-    if (intent === "resend" || intent === "regenerate") return;
+    if (intent === "resend" || intent === "regenerate" || intent === "continue")
+      return;
     if (message?.id != null) {
       if (this.countedIds.has(message.id)) return;
       this.countedIds.add(message.id);
@@ -751,9 +753,8 @@ export class AguiHost {
 
       this.core.preparing = false;
       prompted = true;
-      // After set_model: the group is the model this message goes to. The
-      // cut-off card's Continue picks a reply back up: not a new message.
-      if (!continueCut) this.countSend(text, newest, forwarded.intent);
+      // After set_model: the group is the model this message goes to.
+      this.countSend(text, newest, forwarded.intent);
       await this.core.runHeld(text, "run", {
         token,
         ...(continueCut && { continueCut }),

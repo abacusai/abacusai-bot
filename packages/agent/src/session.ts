@@ -1239,7 +1239,6 @@ export class AbacusBotSession {
             {
               name: "abacusai-bot-stuck-guard",
               // Its verdict on the opening message rides the turn's outcome.
-              // Its verdict on the opening message rides the turn's outcome.
               factory: createStuckGuard(judgeComplaint, (complained) =>
                 this.ownedTurn?.noteComplaint(complained)
               ) as unknown as (pi: ExtensionAPI) => void,

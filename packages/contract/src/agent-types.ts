@@ -8,8 +8,6 @@ export interface UserTextTags {
   visibleFrom?: number;
   routineFire?: true;
   systemReminder?: true;
-  /** Said aloud in voice mode: the reply is spoken back. */
-  voice?: true;
   attachments?: Array<{ path: string; name: string; mimeType?: string }>;
   operator?: {
     kind:

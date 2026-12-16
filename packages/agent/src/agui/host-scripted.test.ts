@@ -1264,7 +1264,7 @@ describe("turn_sent: each message the user sends counts once", () => {
     },
   });
 
-  it("a message queued while busy, then retried with its id, counts once; a resend or a regenerate not at all", async () => {
+  it("a message queued while busy, then retried with its id, counts once; a resend, a regenerate or a continue not at all", async () => {
     let api: Parameters<Parameters<typeof scripted>[0]>[0] | undefined;
     const s = await scripted(async (turn) => {
       if (turn.index === 1) {
@@ -1276,6 +1276,8 @@ describe("turn_sent: each message the user sends counts once", () => {
     try {
       s.send(runWith("r1", "m1", "first"));
       await s.waitFor(() => api != null, "first turn held");
+      // A cut-off reply picked up while the turn runs: the busy path skips it.
+      s.send(runWith("r1c", "m1c", "first", { intent: "continue" }));
       s.send(runWith("r2", "m2", "queued"));
       await s.waitFor(() => s.session.counted.length === 2, "queued counted");
       s.session.open("release");
@@ -1287,6 +1289,7 @@ describe("turn_sent: each message the user sends counts once", () => {
       // The newest message answered again.
       s.send(runWith("r5", "m5", "first", { intent: "regenerate" }));
       await s.waitFor(() => s.session.sent.length >= 4, "all ran");
+
       expect(s.session.counted).toEqual(["first", "queued"]);
     } finally {
       s.session.open("release");

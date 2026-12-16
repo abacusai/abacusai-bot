@@ -178,18 +178,4 @@ describe("UserSends", () => {
       { type: "credit_question", group: "deepseek" },
     ]);
   });
-
-  it("counts a voice turn as a message and its spend question, never as a complaint", async () => {
-    expect(
-      await counted(
-        sends(),
-        "it ate my credits and it still doesn't work",
-        DEEPSEEK,
-        { voice: true }
-      )
-    ).toEqual([
-      { type: "turn_sent", group: "deepseek", first: true },
-      { type: "credit_question", group: "deepseek" },
-    ]);
-  });
 });

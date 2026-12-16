@@ -87,16 +87,13 @@ export class UserSends {
     const group = modelGroup(model);
     const first = !this.spoke;
     this.spoke = true;
-    // Spoken words ("no", "wait", "stop") are how a voice turn takes the
-    // floor, not a verdict on the result: a voice turn is never a complaint.
-    const spoken = userText?.voice === true;
     const generation = this.generation;
     const later = this.judge(words).then((verdict): UsageCount[] => {
       if (verdict == null || generation !== this.generation) return [];
       const asks = verdict.spend && !this.asked;
       if (asks) this.asked = true;
       return [
-        ...(verdict.complaint && !spoken
+        ...(verdict.complaint
           ? [{ type: "user_complaint" as const, group }]
           : []),
         ...(asks ? [{ type: "credit_question" as const, group }] : []),

@@ -50,9 +50,14 @@ interface RouterOfferMark {
   answered?: boolean;
   /** The reply it showed under cost this many credits: the line says so. */
   costly?: number;
+  /** cost_note_shown was counted. */
+  counted?: boolean;
 }
 
-/** Per chat: the upgrade's resume and the offer's answer. */
+/**
+ * Per chat while the app runs (not kept across a restart): the upgrade's
+ * resume and the offer's answer.
+ */
 const marks = new Store<Record<string, RouterOfferMark>>({});
 
 const mark = (threadId: string, patch: RouterOfferMark): void =>
@@ -160,13 +165,14 @@ export const RouterAfterUpgradeRow = ({
   const currentId = offer?.current.id;
   useEffect(() => {
     if (showing == null) return;
-    const before = marks.state[session.threadId]?.replyId;
+    const counted = marks.state[session.threadId]?.counted === true;
     mark(session.threadId, {
       replyId: showing,
-      ...(costly != null ? { costly } : {}),
+      ...(costly != null ? { costly, counted: true } : {}),
     });
-    // The cost line, counted once per chat with the model's group.
-    if (costly != null && before == null)
+    // The cost line, counted the first time it shows in a chat (an offer
+    // shown before without it counts nothing), with the model's group.
+    if (costly != null && !counted)
       costNote(transport, "cost_note_shown", modelGroup(currentId ?? ""));
   }, [session.threadId, showing, costly, currentId, transport]);
   useTailCardClaim(session.threadId, showing);
