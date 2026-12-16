@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CronJob } from "./cron-store";
 import {
@@ -159,6 +159,115 @@ describe("the fire prompt", () => {
         sent: { done: [], unsure: [] },
       })
     ).toContain("had not sent anything to anyone yet");
+  });
+
+  describe("for a run that stands for an earlier moment", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const memory = (slot: number) => ({
+      dir: "/r",
+      workingDirectory: "/r",
+      notes: noNotes("/r"),
+      runs: 0,
+      lastRun: null,
+      workspaces: [],
+      slot,
+    });
+    const at = (day: number, hour: number, minute: number): number =>
+      new Date(2026, 11, day, hour, minute).getTime();
+    const time = (slot: number): string =>
+      new Date(slot).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+    it("names the missed run in local time, not only when it fired, and says how to word it now", () => {
+      const reminder = job({
+        name: "Standup",
+        schedule: "50 10 * * *",
+        prompt: "Remind me: standup in 10 minutes, at 11:00.",
+      });
+      // Missed at 10:50 with the computer off; made up at 08:58 the next day.
+      vi.useFakeTimers({ toFake: ["Date"], now: at(14, 8, 58) });
+      const prompt = buildRoutineFirePrompt(
+        reminder,
+        "catch-up",
+        null,
+        memory(at(13, 10, 50))
+      );
+
+      expect(prompt).toContain(
+        `It stands for yesterday's ${time(at(13, 10, 50))} run`
+      );
+      expect(prompt).toContain("about 22 hours after it");
+      expect(prompt).toContain("written for that moment, not for now");
+      expect(prompt).toContain("reply with exactly NO_REPLY");
+      // Said before the instruction it qualifies.
+      expect(prompt.indexOf("It stands for")).toBeLessThan(
+        prompt.indexOf("Remind me: standup")
+      );
+    });
+
+    it("says today's run, or the date for an older one", () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: at(14, 8, 20) });
+      const today = buildRoutineFirePrompt(
+        job(),
+        "catch-up",
+        null,
+        memory(at(14, 7, 0))
+      );
+      expect(today).toContain(`today's ${time(at(14, 7, 0))} run`);
+      expect(today).toContain("80 minutes after it");
+
+      const older = buildRoutineFirePrompt(
+        job(),
+        "catch-up",
+        null,
+        memory(at(12, 9, 0))
+      );
+      expect(older).toContain(`the ${time(at(12, 9, 0))} run of `);
+      expect(older).not.toMatch(/today's|yesterday's/);
+    });
+
+    it("counts calendar days across a clock change", () => {
+      const zone = process.env.TZ;
+      process.env.TZ = "Europe/Berlin";
+      try {
+        // Clocks went forward overnight: midnight to midnight was 23 hours.
+        vi.useFakeTimers({
+          toFake: ["Date"],
+          now: new Date(2026, 2, 29, 8, 0),
+        });
+        const prompt = buildRoutineFirePrompt(
+          job(),
+          "catch-up",
+          null,
+          memory(new Date(2026, 2, 28, 23, 30).getTime())
+        );
+        expect(prompt).toContain("yesterday's");
+      } finally {
+        if (zone == null) delete process.env.TZ;
+        else process.env.TZ = zone;
+      }
+    });
+
+    it("tells a fire held for the network once it is late, and an on-time fire nothing", () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: at(14, 9, 40) });
+      expect(
+        buildRoutineFirePrompt(job(), "schedule", null, memory(at(14, 9, 0)))
+      ).toContain(`It stands for today's ${time(at(14, 9, 0))} run`);
+      expect(
+        buildRoutineFirePrompt(job(), "schedule", null, memory(at(14, 9, 39)))
+      ).not.toContain("It stands for");
+      expect(
+        buildRoutineFirePrompt(job(), "manual", null, {
+          ...memory(at(14, 9, 0)),
+          slot: undefined,
+        })
+      ).not.toContain("It stands for");
+    });
   });
 
   it("guards a webhook payload as data, not instructions", () => {

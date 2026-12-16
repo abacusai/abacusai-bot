@@ -217,10 +217,13 @@ export class CronScheduler {
     const missedIds = new Set(missed.map(({ job }) => job.id));
     for (const { job, count, latest } of missed) {
       this.stored(() => setMissed(job.id, { count, at: now.getTime() }));
-      // A later moment missed is the run to make up, over an interrupted one.
+      // A later moment missed is the run to make up, over an interrupted one
+      // or a catch-up a quit left held: one make-up, for the latest moment.
       const makeUp =
         !dueIds.has(job.id) &&
-        (job.heldSince == null || job.heldFor === "interrupted") &&
+        (job.heldSince == null ||
+          job.heldFor === "interrupted" ||
+          job.heldFor === "catch-up") &&
         job.schedule != null &&
         catchUpWorthIt(job.schedule, latest, now.getTime());
       if (makeUp)

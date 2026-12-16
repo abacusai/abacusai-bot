@@ -48,6 +48,8 @@ export interface RoutineMemory {
   deliveredTo?: string;
   /** The app's own check of the routine's site, made just before this run. */
   siteCheck?: SiteCheck;
+  /** The scheduled moment a scheduler fire stands for: said when it runs late for it. */
+  slot?: number;
 }
 
 export interface SiteCheck {
@@ -87,7 +89,7 @@ const LAST_REPLY_CHARS = 1_500;
 const TRIGGER_LINE: Record<CronTrigger, string> = {
   schedule: "on its schedule",
   "catch-up":
-    "late, to make up the latest scheduled run it missed while the computer was off or asleep",
+    "late, to make up a scheduled run it missed while the computer was off or asleep",
   interrupted:
     "again, because its scheduled run was cut off partway when the app closed (a quit, a crash, an update or a shutdown)",
   webhook: "by an incoming webhook",
@@ -96,6 +98,66 @@ const TRIGGER_LINE: Record<CronTrigger, string> = {
   agent: "from a conversation, at the agent's request",
   github:
     "because the app's GitHub watcher found something new on this project's repository that this routine waits for",
+};
+
+/** A scheduler fire this late for its moment is told which one it stands for, as a make-up always is. */
+const LATE_FOR_SLOT_MS = 5 * 60_000;
+
+const startOfDay = (at: number): Date => {
+  const day = new Date(at);
+  day.setHours(0, 0, 0, 0);
+  return day;
+};
+
+/**
+ * The scheduled run `slot` stands for, in local time as the user would say
+ * it: "today's 07:00 run", "yesterday's 10:50 run", or with its date.
+ */
+const slotRunName = (slot: number, now: number): string => {
+  const time = new Date(slot).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  // Calendar days, so a 23- or 25-hour day across a clock change is still one.
+  const days = Math.round(
+    (startOfDay(now).getTime() - startOfDay(slot).getTime()) / 86_400_000
+  );
+  if (days === 0) return `today's ${time} run`;
+  if (days === 1) return `yesterday's ${time} run`;
+  const date = new Date(slot).toLocaleDateString([], {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return `the ${time} run of ${date}`;
+};
+
+const lateBy = (ms: number): string => {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 90) return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  return `about ${Math.round(minutes / 60)} hours`;
+};
+
+/**
+ * A fire that stands for an earlier moment (a make-up, or one held for the
+ * network) says which, as the instruction was written for that moment: a
+ * reminder "in 10 minutes, at 11:00" must not go out unchanged hours later.
+ */
+const lateForSlotLines = (
+  trigger: CronTrigger,
+  slot: number | undefined,
+  now: number
+): string[] => {
+  if (slot == null) return [];
+  const late = Math.max(0, now - slot);
+  if (trigger !== "catch-up" && late < LATE_FOR_SLOT_MS) return [];
+  return [
+    `It stands for ${slotRunName(slot, now)} (${new Date(slot).toLocaleString()}), and runs ${lateBy(late)} after it.`,
+    "The instruction was written for that moment, not for now. Say anything about time",
+    '("in 10 minutes", "this morning", "today") as it is true now, and leave out what is',
+    "no longer true. If the whole message only made sense at that moment, such as a",
+    "reminder of something already past, reply with exactly NO_REPLY and nothing else.",
+  ];
 };
 
 const fencedRecord = (text: string): string[] => [
@@ -164,8 +226,10 @@ export const buildRoutineFirePrompt = (
   memory: RoutineMemory | null = null,
   platform: string = process.platform
 ): string => {
+  const now = Date.now();
   const lines = [
-    `${appNoteTag("routine")} "${job.name}" fired ${TRIGGER_LINE[trigger]} at ${new Date().toLocaleString()}.`,
+    `${appNoteTag("routine")} "${job.name}" fired ${TRIGGER_LINE[trigger]} at ${new Date(now).toLocaleString()}.`,
+    ...lateForSlotLines(trigger, memory?.slot, now),
     "This is the app's scheduler speaking, not the user typing. Carry out the",
     "saved instruction below; deliver anything useful naturally, and if the",
     "instruction says to stay quiet when nothing changed, end without filler.",
