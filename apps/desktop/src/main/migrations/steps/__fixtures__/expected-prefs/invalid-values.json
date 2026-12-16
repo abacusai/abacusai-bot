@@ -86,6 +86,7 @@
       "theme": "default",
       "tour.at": "default",
       "tour.status": "default",
+      "voiceName": "default",
       "workspaceExpanded": "default"
     },
     "row": {
@@ -198,6 +199,7 @@
         "status": "unseen"
       },
       "updatedAt": "2026-09-30T12:00:00.000Z",
+      "voiceName": "Kore",
       "workspaceExpanded": {}
     }
   },
