@@ -6,7 +6,11 @@
 import { Type } from "typebox";
 
 import { briefLanguageProblem } from "./brief-language.js";
-import { runDocsSystemTool, turnOf } from "./docs-system-task.js";
+import {
+  briefNumbersNotGiven,
+  runDocsSystemTool,
+  turnOf,
+} from "./docs-system-task.js";
 import {
   LOOKS,
   namedLook,
@@ -195,6 +199,21 @@ export function buildDocumentTool(
           isError: true,
         };
       }
+
+      const notGiven = docsSystemEnabled()
+        ? await briefNumbersNotGiven(context, {
+            brief,
+            outputPath,
+            kind: "doc",
+            howTo: params.how_to === true,
+          })
+        : null;
+      if (notGiven != null)
+        return {
+          content: [{ type: "text" as const, text: notGiven }],
+          details: {},
+          isError: true,
+        };
 
       const subtaskId = `document-${Date.now()}-${++counter}`;
       emit(

@@ -643,6 +643,17 @@ const prepare = async (
 
 const wordCount = (t: string): number => (t.match(/\p{L}+/gu) ?? []).length;
 
+/**
+ * Whether a number must come from the request. A teaching page keeps its
+ * general numbers, and so does a how-to the bot writes from general knowledge
+ * (a router's address, its bands) unless the user's own words or files give a
+ * figure. What the bot read never counts here: it lists folders before every
+ * change (Mac, 30 Nov).
+ */
+export const checksFacts = (ask: Ask, facts: string): boolean =>
+  ask.genre !== "teaching" &&
+  !(ask.howTo && briefFigures(facts.split(READ_MARK)[0] ?? "").length === 0);
+
 export const makeDocument = async (opts: {
   htmlPath: string;
   outBase: string;
@@ -677,15 +688,7 @@ export const makeDocument = async (opts: {
   let fit = 1;
   let relief = 0;
   let prints = 0;
-  // A how-to the bot writes from general knowledge keeps its general numbers
-  // (a router's address, its bands), unless the user's own words or files
-  // give a figure. What the bot read never counts here: it lists folders
-  // before every change (Mac, 30 Nov).
-  const general =
-    opts.ask.howTo &&
-    briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
-      .length === 0;
-  const checkFacts = opts.ask.genre !== "teaching" && !general;
+  const checkFacts = checksFacts(opts.ask, opts.facts ?? opts.brief);
   // What a data-calc may use: the words the number check reads, not the bot's
   // brief, which carried made-up prices into "computed" ones (café poster).
   const briefNumbers = briefValues(
@@ -936,7 +939,7 @@ export const makeDocument = async (opts: {
       : []),
     ...(unsupported.length > 0
       ? [
-          `These numbers are not in the request and were not computed by the app: ${unsupported.slice(0, 10).join(", ")}. A number you work out (a share, a change, a total, a per-month figure) must be written as <span data-calc="…"> so the app computes it; anything else you made up (reference numbers, dates, figures) must go.`,
+          `These numbers are not in the request and were not computed by the app: ${unsupported.slice(0, 10).join(", ")}. A number you work out (a share, a change, a total, a per-month figure) must be written as <span data-calc="…"> so the app computes it; anything else you made up (reference numbers, dates, figures) must go, with any note about it (that the figures are samples, include tax, may change).`,
         ]
       : []),
     // A sheet that lost its main content is not a finished one (a café

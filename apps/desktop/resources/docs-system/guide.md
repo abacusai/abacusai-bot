@@ -64,7 +64,7 @@ Asked for a résumé with no details of the person, or only the role and years (
 Sign-off lines only for people the user named.
 
 ## Menu or price list (a poster: `<body class="doc bleed">`)
-Inside the poster's `.body`: `<div class="menu"><section><h2>Breakfast</h2><div class="item"><span class="name">Full English</span><span class="price">£9.50</span><p class="desc">…</p></div>…</section>…</div>`. Code draws the dotted line to each price; prices exactly as the user gave them.
+Inside the poster's `.body`: `<div class="menu"><section><h2>Breakfast</h2><div class="item"><span class="name">Full English</span><span class="price">£9.50</span><p class="desc">…</p></div>…</section>…</div>`. Code draws the dotted line to each price; prices exactly as the user gave them. A price the user did not give is a blank (`[price]`) or left out with its `.price` span, and then no note about prices (samples, taxes) either.
 
 ## Numbers you work out: never type them
 Any number that is not written in the brief, but worked out from it (a share, a change, a total, a per-month or per-unit figure), goes in `data-calc` as arithmetic on the brief's own numbers. Code computes and formats it:

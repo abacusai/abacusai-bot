@@ -399,12 +399,7 @@ export async function runDocsSystemTask(
     original: keptFacts ?? original,
   });
   const forwardTools = forwardChildToolEvents("doc", emit);
-  const today = new Date().toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const today = todayLong();
 
   let guide = "";
   try {
@@ -752,6 +747,58 @@ export const passedThisTurn = (turn: string | null, kind: string): boolean =>
 export const markPassed = (turn: string | null, kind: string): void => {
   if (turn != null) passedIn.set(kind, turn);
 };
+
+const todayLong = (): string =>
+  new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+const briefSentBackIn = new Map<string, string>();
+
+/**
+ * A brief that gives numbers the request does not is sent back before
+ * anything is made, once per turn and kind: the page would print without
+ * them, and the reply repeated the bot's own brief (Mac, café poster: a
+ * table of made-up prices beside a page that printed none). The rule is the
+ * page's own (make.ts). Null when the brief may go ahead.
+ */
+export async function briefNumbersNotGiven(
+  context: DocsSystemContext,
+  o: {
+    brief: string;
+    outputPath: string;
+    kind: "doc" | "deck";
+    howTo?: boolean;
+  }
+): Promise<string | null> {
+  const turn = turnOf(context);
+  if (turn == null || briefSentBackIn.get(o.kind) === turn) return null;
+  const sourcePath = sourceFor(o.outputPath);
+  const kept =
+    (await fs.readFile(factsFileFor(sourcePath), "utf8").catch(() => null)) ??
+    (await fs.readFile(briefFileFor(sourcePath), "utf8").catch(() => null));
+  const sources = context.requestSources?.();
+  const facts = factsForChecks({
+    sources,
+    files: await readAttached(attachedPaths(sources?.user ?? [])),
+    brief: o.brief,
+    original: kept,
+  });
+  const numbers = await context.hostServices
+    .request("docs_brief_numbers", {
+      brief: o.brief,
+      facts,
+      today: todayLong(),
+      howTo: o.howTo === true,
+    })
+    .catch(() => null);
+  if (!Array.isArray(numbers) || numbers.length === 0) return null;
+  briefSentBackIn.set(o.kind, turn);
+  return `Nothing was made yet: the brief gives numbers the user did not give: ${numbers.join(", ")}. The app prints no number nobody gave, so they would only come out of the page. Call ${o.kind === "deck" ? "ppt" : "document"} again with the brief written without them, and without any note about them (that they are samples, include tax, may change): a blank the user fills in ("[price]", "[date]") or the line without the number. A number worked out from the user's own figures is described, not written ("the total of the prices"): the page computes it. Do not give these numbers in your reply either.`;
+}
 
 export async function runDocsSystemTool(
   context: DocsSystemContext,

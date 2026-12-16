@@ -442,10 +442,14 @@ body.bleed.landscape .certificate { width: 297mm; height: 210mm; padding: 12mm; 
 
 /* Menu or price list: sections of items with dotted leaders to the price. */
 .menu { columns: 2; column-gap: 12mm; }
-.menu > section { break-inside: avoid; margin: 0 0 7mm; }
-.menu > section > h2 { margin: 0 0 3mm !important; border-bottom: 1.5pt solid var(--accent); padding-bottom: 1.5mm; }
+/* A section may run on into the next column (one section left the right half
+   empty); its heading stays with its first item. */
+.menu > section { margin: 0 0 7mm; }
+.menu > section > h2 { margin: 0 0 3mm !important; border-bottom: 1.5pt solid var(--accent); padding-bottom: 1.5mm; break-after: avoid; }
 .menu .item { display: grid; grid-template-columns: auto 1fr auto; column-gap: 2mm; margin: 0 0 3mm; break-inside: avoid; }
 .menu .item::before { content: ""; grid-column: 2; grid-row: 1; border-bottom: 1.5pt dotted #b9bec6; align-self: end; margin-bottom: 1.4mm; }
+/* No price, no leader: a price the request did not give is left out. */
+.menu .item:not(:has(.price))::before { content: none; }
 .menu .item .name { grid-column: 1; grid-row: 1; font-weight: 700; }
 .menu .item .price { grid-column: 3; grid-row: 1; font-weight: 700; color: var(--accent); white-space: nowrap; }
 .menu .item .desc { grid-column: 1 / -1; color: var(--muted); font-size: 0.88em; margin: 0.5mm 0 0; }

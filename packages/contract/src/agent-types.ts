@@ -850,6 +850,8 @@ export type HostService =
   /** Experiment (docs-quality-e): the design system's guide, and its print. */
   | "docs_guide"
   | "render_docs"
+  /** Numbers a brief gives that the request does not (docs-system-task.ts). */
+  | "docs_brief_numbers"
   /** Re-read the Abacus account; answers with its credit snapshot or null. */
   | "credit_balance"
   /** Set up the app's own Python environment if it is not there yet. */

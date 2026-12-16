@@ -4577,6 +4577,31 @@ export class ServiceHost {
           designsGuide()
         );
       }
+      // Numbers a brief gives that the request does not: the same rule as the
+      // page's check, before anything is made.
+      case "docs_brief_numbers": {
+        const { checksFacts } =
+          await import("./services/agent-tools/docs-system/make");
+        const { readAsk } =
+          await import("./services/agent-tools/docs-system/ask");
+        const { unsupportedNumbers } =
+          await import("./services/agent-tools/docs-system/faithful");
+        const p = payload as {
+          brief: string;
+          facts: string;
+          today: string;
+          howTo?: boolean;
+        };
+        const ask = readAsk(p.brief);
+        ask.howTo = p.howTo === true;
+        return checksFacts(ask, p.facts)
+          ? unsupportedNumbers(p.brief, {
+              brief: p.facts,
+              computed: [],
+              today: p.today,
+            })
+          : [];
+      }
       case "render_docs": {
         const { makeDocument } =
           await import("./services/agent-tools/docs-system/make");

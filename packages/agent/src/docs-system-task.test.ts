@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  briefNumbersNotGiven,
   chatOf,
   htmlOf,
   pathForChat,
@@ -85,5 +86,33 @@ describe("pathForChat", () => {
     await rm(path.join(dir, "guide-source", "guide.chat.txt"));
     expect(await chatOf(pdf)).toBe("");
     expect(await pathForChat(pdf, "A", "")).toBe(path.join(dir, "guide-2.pdf"));
+  });
+});
+
+// Mac, café poster: the brief gave made-up prices, the page printed none, and
+// the reply listed them anyway. The brief goes back once a turn, never in a loop.
+describe("a brief with numbers the request does not give", () => {
+  it("goes back once a turn, then goes ahead", async () => {
+    const asked: unknown[] = [];
+    const context = {
+      cwd: tmpdir(),
+      hostServices: {
+        request: async (_: string, payload: unknown) => (
+          asked.push(payload),
+          ["120"]
+        ),
+      },
+      requestSources: () => ({ user: ["A café poster, six offers"], read: [] }),
+    } as unknown as Parameters<typeof briefNumbersNotGiven>[0];
+    const o = {
+      brief: "Coffee ₹120",
+      outputPath: path.join(tmpdir(), "no-such-poster.pdf"),
+      kind: "doc" as const,
+    };
+    expect(await briefNumbersNotGiven(context, o)).toMatch(
+      /^Nothing was made yet: .* 120\. .*Call document again/
+    );
+    expect(await briefNumbersNotGiven(context, o)).toBe(null);
+    expect(asked).toHaveLength(1);
   });
 });

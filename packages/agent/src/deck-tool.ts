@@ -12,6 +12,7 @@ import {
   type DeckTaskContext,
 } from "./deck-task.js";
 import {
+  briefNumbersNotGiven,
   markPassed,
   passedThisTurn,
   runDocsSystemTool,
@@ -269,6 +270,20 @@ export function buildDeckTool(
             },
           ],
           details: { stoppedBy: "passed" },
+          isError: true,
+        };
+
+      const notGiven = docsSystemEnabled()
+        ? await briefNumbersNotGiven(context, {
+            brief,
+            outputPath,
+            kind: "deck",
+          })
+        : null;
+      if (notGiven != null)
+        return {
+          content: [{ type: "text" as const, text: notGiven }],
+          details: {},
           isError: true,
         };
 
