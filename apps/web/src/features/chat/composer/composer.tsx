@@ -724,7 +724,7 @@ const VoiceModeButton = () => {
   const { t } = useTranslation();
   const { voiceMode, voice } = useComposer();
   const on = voiceMode.state !== "off";
-  // Only in a chat that exists: a new chat's first send opens another page.
+  // A new chat's makes the chat first: its first send opens another page.
   if (!voiceMode.available) return null;
   return (
     <Tooltip>
@@ -1239,6 +1239,7 @@ export const ThreadComposer = () => {
     session,
     threadId,
     transport: config.onSubmitEnvelope == null ? transport : null,
+    begin: config.onStartVoice,
     send: sendVoice,
     // The talker's steer during a run: queued as typing during it would be.
     steer: (text) =>

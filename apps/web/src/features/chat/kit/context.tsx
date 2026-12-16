@@ -83,6 +83,8 @@ export interface ComposerConfig {
   onBlocked?: () => void;
   history?: { list(): Promise<string[]>; add(text: string): Promise<void> };
   onSubmitEnvelope?: (envelope: SubmissionEnvelope) => Promise<void>;
+  /** A new chat's voice button: makes the chat, which opens with voice mode on. */
+  onStartVoice?: () => void;
   /** Host-owned dictation preview; recording is a later slice. */
   dictating?: boolean;
   readOnly?: { reason: ReactNode; action?: ReactNode };

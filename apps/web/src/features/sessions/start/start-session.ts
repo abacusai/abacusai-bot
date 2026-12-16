@@ -246,6 +246,8 @@ export interface StartSessionDeps {
   store?: Store<StartDraft>;
   handoff(id: string, envelope: SubmissionEnvelope): Promise<void> | void;
   navigate(id: string): Promise<unknown> | void;
+  /** Made with no first message (a new chat's voice button): nothing is handed off. */
+  empty?: boolean;
 }
 const sendingDrafts = new Map<string, Store<StartDraft>>();
 export const rejectStartSubmission = (id: string): void => {
@@ -356,7 +358,7 @@ const runStartSession = async (
       submittedAt: store.state.submittedAt ?? Date.now(),
     });
   let draft = store.state;
-  if (!draft.workspaceId || !draft.envelope)
+  if (!draft.workspaceId || (!draft.envelope && deps.empty !== true))
     throw new Error("Missing workspace or submission");
   const workspaceId = draft.workspaceId;
   const sessionId = draft.id;
@@ -430,6 +432,9 @@ const runStartSession = async (
         console.warn("Scope promotion failed", result.reason);
     patch({ stage: "checkout-ready" });
   }
-  await deps.handoff(sessionId, store.state.envelope!);
+  const first = store.state.envelope;
+  // Made empty: the chat opens with nothing sent yet.
+  if (first == null) return;
+  await deps.handoff(sessionId, first);
   patch({ stage: "handed-off" });
 };

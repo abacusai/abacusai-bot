@@ -45,6 +45,7 @@ import { formatChatStamp } from "#renderer/lib/format/chat-stamp";
 import { AppLink } from "#renderer/lib/navigation/app-link";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { PROJECT_ICONS } from "#renderer/lib/project-icons";
+import { voiceOnOpen } from "#renderer/lib/voice/voice-on-open";
 import { Button } from "#renderer/ui/button";
 
 import {
@@ -143,6 +144,8 @@ export interface StartComposerBinding {
   root: string | null;
   context: ReactNode;
   submit(envelope: SubmissionEnvelope): Promise<void>;
+  /** The voice button: the chat is made with nothing sent, and opens with voice mode on. */
+  startVoice(): void;
   blocked: boolean;
   pending: boolean;
   attachmentContext(): Promise<{ workspaceId: string; sessionId: string }>;
@@ -194,11 +197,12 @@ export const SessionStartPage = ({
     if (draft.stage === "draft" && draft.workspaceId === null && workspaceId)
       startDraftStore.setState((s) => ({ ...s, workspaceId }));
   }, [workspaceId, draft.workspaceId, draft.stage]);
-  const send = (envelope?: SubmissionEnvelope) =>
+  const send = (envelope?: SubmissionEnvelope, empty = false) =>
     startSession(
       {
         db,
         client: transport.client,
+        empty,
         handoff,
         navigate: (id) =>
           navigate({
@@ -245,6 +249,15 @@ export const SessionStartPage = ({
     setPending(true);
     setError(null);
     await send(envelope);
+  };
+  const startVoice = () => {
+    if (inFlight.has("submit")) return;
+    inFlight.add("submit");
+    endFirstTaskHint(draft.id);
+    voiceOnOpen.add(draft.id);
+    setPending(true);
+    setError(null);
+    void send(undefined, true).catch(() => voiceOnOpen.delete(draft.id));
   };
   const resumeStart = useEffectEvent(() => {
     if (inFlight.has("submit")) return;
@@ -445,6 +458,7 @@ export const SessionStartPage = ({
               root: workspace?.path ?? null,
               context,
               submit,
+              startVoice,
               pending,
               blocked: !draft.workspaceId || pathStatus.data?.exists === false,
             })}

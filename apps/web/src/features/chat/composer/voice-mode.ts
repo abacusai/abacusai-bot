@@ -6,7 +6,7 @@ import {
   type VoiceName,
   voiceNameOf,
 } from "@abacus-ai/contract/voice";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 /**
  * Voice mode: talk with the chat, hands free, in two layers.
@@ -73,6 +73,7 @@ import {
   warmVoiceLines,
 } from "#renderer/lib/voice/voice-clips";
 import { VoiceLayer } from "#renderer/lib/voice/voice-layer";
+import { voiceOnOpen } from "#renderer/lib/voice/voice-on-open";
 import { cleanTranscript, configureVoice } from "#renderer/lib/voice/whisper";
 import {
   cardLine,
@@ -1490,6 +1491,7 @@ export const useVoiceMode = ({
   session,
   threadId,
   transport,
+  begin,
   send,
   steer,
   decide,
@@ -1497,6 +1499,8 @@ export const useVoiceMode = ({
   session: ThreadSession;
   threadId: string;
   transport: Transport | null;
+  /** Where there is no chat yet: makes it, and voice mode starts as it opens (voiceOnOpen). */
+  begin?: () => void;
   /** Starts a task with the talker's words, or answers the open question with them. */
   send(text: string): Promise<VoiceSent>;
   /** Adds to the run going, as typing during it would. */
@@ -1531,7 +1535,11 @@ export const useVoiceMode = ({
   useEffect(() => () => end(), [threadId]);
 
   const start = () => {
-    if (loop.current != null || transport == null) return;
+    if (transport == null) {
+      begin?.();
+      return;
+    }
+    if (loop.current != null) return;
     setError(null);
     const next = new VoiceLoop(session, transport, {
       send: () => sendRef.current,
@@ -1551,9 +1559,15 @@ export const useVoiceMode = ({
     void next.start();
   };
 
+  // Opened by a new chat's voice button: it starts at once.
+  const startOnOpen = useEffectEvent(() => {
+    if (transport != null && voiceOnOpen.delete(threadId)) start();
+  });
+  useEffect(() => startOnOpen(), [threadId, transport]);
+
   return {
-    /** Voice mode can run here (a chat that exists, on the desktop app). */
-    available: transport != null,
+    /** Voice mode can run here (a chat on the desktop app, or a new one it makes). */
+    available: transport != null || begin != null,
     state,
     error,
     /** First-time model downloads while it starts: how far, or null. */

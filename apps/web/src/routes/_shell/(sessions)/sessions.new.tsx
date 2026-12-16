@@ -225,6 +225,7 @@ const SessionsNewRoute = () => {
                       }
                     : undefined,
                   onSubmitEnvelope: binding.submit,
+                  onStartVoice: binding.startVoice,
                 }}
               />
             </>

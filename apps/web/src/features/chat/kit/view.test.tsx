@@ -175,9 +175,9 @@ describe("ChatView over scenarios", () => {
     expect(composer()).not.toBeNull();
     expect(composer()?.closest("[hidden]")).not.toBeNull();
     const threadId = current.fixture.threadId;
-    act(() => voiceThreads.setState(new Set([threadId])));
+    act(() => voiceThreads.setState(() => new Set([threadId])));
     expect(composer()?.closest("[hidden]")).toBeNull();
-    act(() => voiceThreads.setState(new Set<string>()));
+    act(() => voiceThreads.setState(() => new Set<string>()));
   });
 
   it("R2-T22 bots: the inline card at the tool's position answers", async () => {
