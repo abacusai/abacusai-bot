@@ -13,7 +13,10 @@ import path from "path";
 export type ServedDirectory = { directory: string; url: string; port: number };
 
 /** Servers this process started, so they can be listed, stopped and cleaned up. */
-const running = new Map<string, ServedDirectory & { server: http.Server }>();
+const running = new Map<
+  string,
+  ServedDirectory & { server: http.Server; pin: PinnedRoot }
+>();
 
 /**
  * Starts in flight, claimed before the first await, so two concurrent serves
@@ -82,7 +85,7 @@ const insideRel = (rel: string): boolean =>
  * before it is followed, so a link to a share is never opened: Windows would
  * hand that share the user's sign-in.
  */
-const containedPath = async (
+export const containedPath = async (
   root: string,
   target: string,
   denied?: (file: string) => boolean,
@@ -130,7 +133,7 @@ const isNetworkPath = (value: string): boolean => /^(\\\\|\/\/)/.test(value);
  * only, and only while it is still that folder, so a folder moved away and
  * replaced by a link (to another folder, drive or share) serves nothing.
  */
-interface PinnedRoot {
+export interface PinnedRoot {
   real: string;
   dev: number;
   ino: number;
@@ -173,10 +176,16 @@ const pinRoot = async (
   return null;
 };
 
-const stillPinned = async (root: string, pin: PinnedRoot): Promise<boolean> => {
+export const stillPinned = async (
+  root: string,
+  pin: PinnedRoot
+): Promise<boolean> => {
   const now = await pinRoot(root);
   return now?.real === pin.real && now.dev === pin.dev && now.ino === pin.ino;
 };
+
+export const servedPin = (directory: string): PinnedRoot | undefined =>
+  running.get(path.resolve(directory))?.pin;
 
 const send = (
   response: http.ServerResponse,
@@ -263,8 +272,8 @@ const handle = async (
   if (real == null)
     return send(response, 404, "Not found", "text/plain; charset=utf-8");
 
-  // A directory serves its index, else the one page it has: a folder the agent
-  // wrote holds `love.html` far more often than `index.html`.
+  // A folder the agent wrote holds `love.html` far more often than
+  // `index.html`, and the root URL is what the serve tool hands back.
   const stat = await fs.stat(real).catch(() => null);
   const entry =
     stat?.isDirectory() === true
@@ -300,7 +309,8 @@ const handle = async (
  */
 export const serveDirectory = async (
   directory: string,
-  preferredPort?: number
+  preferredPort?: number,
+  expected?: PinnedRoot
 ): Promise<ServedDirectory> => {
   if (isNetworkPath(directory))
     throw new Error("Cannot serve a network share.");
@@ -314,7 +324,7 @@ export const serveDirectory = async (
 
   if (pending != null) return pending;
 
-  const start = startDirectory(root, preferredPort);
+  const start = startDirectory(root, preferredPort, expected);
 
   starting.set(root, start);
 
@@ -344,10 +354,11 @@ const listenOn = async (server: http.Server, port: number): Promise<boolean> =>
 
 const startDirectory = async (
   root: string,
-  preferredPort?: number
+  preferredPort?: number,
+  expected?: PinnedRoot
 ): Promise<ServedDirectory> => {
-  const pin = await pinRoot(root);
-  if (pin == null)
+  const pin = expected ?? (await pinRoot(root));
+  if (pin == null || (expected != null && !(await stillPinned(root, expected))))
     throw new Error(
       `${root} is not a directory on this computer (a network share, or a link to one, is not served).`
     );
@@ -372,7 +383,7 @@ const startDirectory = async (
   }
 
   const served = { directory: root, url: `http://127.0.0.1:${port}`, port };
-  running.set(root, { ...served, server });
+  running.set(root, { ...served, server, pin });
 
   return served;
 };
@@ -401,8 +412,7 @@ export const listServed = (): ServedDirectory[] =>
  * with nothing able to reach it.
  */
 export const stopAllServed = (): void => {
-  // The spread is the point: the body deletes from the collection being
-  // iterated, so this snapshots the keys first.
+  // The spread snapshots the keys; the body deletes from the collection.
   // oxlint-disable-next-line unicorn/no-useless-spread
   for (const root of [...running.keys()]) stopDirectory(root);
 };

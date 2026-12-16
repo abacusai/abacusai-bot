@@ -12,7 +12,15 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { buildServeTool } from "./serve-tool.js";
-import { listServed, serveDirectory, stopAllServed } from "./static-server.js";
+import {
+  containedPath,
+  listServed,
+  servedPin,
+  serveDirectory,
+  stillPinned,
+  stopAllServed,
+  type PinnedRoot,
+} from "./static-server.js";
 
 let workspace: string;
 
@@ -48,6 +56,23 @@ describe("serving a directory", () => {
 
     expect(text).toContain("http://127.0.0.1:");
     expect(text).toContain("Hand it over: present_deliverable");
+  });
+
+  it("refuses to reopen a replacement folder under a remembered identity", async () => {
+    const dir = path.join(workspace, "site");
+    const served = await serveDirectory(dir);
+    const pin: PinnedRoot = servedPin(dir)!;
+    expect(await stillPinned(dir, pin)).toBe(true);
+    expect(
+      await containedPath(dir, path.join(workspace, "secret.txt"))
+    ).toBeNull();
+    stopAllServed();
+    fs.renameSync(dir, dir + "-original");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "index.html"), "different");
+    expect(await stillPinned(dir, pin)).toBe(false);
+    await expect(serveDirectory(dir, served.port, pin)).rejects.toThrow();
+    expect(listServed()).toEqual([]);
   });
 
   it("binds one server when the same directory is served concurrently", async () => {
