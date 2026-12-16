@@ -371,7 +371,11 @@ body.bleed .poster table.data { font-size: calc(19pt * var(--fit)); margin: 0; }
 body.bleed .poster table.data th { font-size: calc(11pt * var(--fit)); }
 body.bleed .poster table.data td { padding: 3.2mm 2.5mm; }
 body.bleed .poster table.data td:first-child { font-weight: 800; color: var(--accent); white-space: nowrap; width: 1%; padding-right: 8mm; }
-body.bleed .poster .offers { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5mm; }
+/* One row of equal tiles while their words fit; more rows when they do not (six
+   tiles in one grid row ran off the sheet: a column cannot shrink below its
+   longest word). A tile is never narrower than its longest word, nor wider than the row. */
+body.bleed .poster .offers { display: flex; flex-wrap: wrap; gap: 5mm; }
+body.bleed .poster .offers > * { flex: 1 1 0; min-width: min-content; max-width: 100%; }
 body.bleed .poster .offers > * { background: var(--accent-soft); border-radius: 3mm; padding: 6mm; margin: 0; font-size: calc(17pt * var(--fit)); font-weight: 700; line-height: 1.25; }
 body.bleed .poster .foot { padding: 10mm 16mm; font-size: calc(18pt * var(--fit)); font-weight: 700; }
 
