@@ -5287,7 +5287,9 @@
     "whyFree": "{{provider}}의 무료 모델은 예고 없이 응답을 멈추거나 종료될 수 있습니다.",
     "whyKey": "{{model}}은(는) 본인의 {{provider}} 키로 실행되며, 해당 키의 한도와 요금이 적용됩니다.",
     "whyLocal": "{{model}}은(는) 로컬 모델 서버에서 실행되며, 서버가 켜져 있고 연결 가능해야 합니다.",
-    "moved": "{{provider}}의 {{model}}을(를) 사용할 수 없어 이 채팅을 {{target}}(으)로 전환했습니다."
+    "moved": "{{provider}}의 {{model}}을(를) 사용할 수 없어 이 채팅을 {{target}}(으)로 전환했습니다.",
+    "movedLimit": "{{provider}} 키가 한도에 도달해 이 채팅을 {{target}}(으)로 전환했습니다.",
+    "movedUsesCredits": "{{target}}은(는) Abacus 크레딧을 사용합니다."
   },
   "outcome": {
     "wall": {
@@ -5390,6 +5392,8 @@
       "ownKeyWhyKey": "본인의 {{provider}} 키로 실행됩니다.",
       "ownKeyWhyLocal": "로컬 모델 서버에서 실행되며, 서버가 켜져 있고 연결 가능해야 합니다.",
       "ownKeyMoved": "{{provider}}의 {{model}}을(를) 사용할 수 없어 이 채팅을 {{target}}(으)로 전환했습니다.",
+      "ownKeyMovedLimit": "{{provider}} 키가 한도에 도달해 이 채팅을 {{target}}(으)로 전환했습니다.",
+      "ownKeyMovedUsesCredits": "{{target}}은(는) Abacus 크레딧을 사용합니다.",
       "busy": "무료 모델이 지금 혼잡해요.",
       "connection": "연결이 끊겨서 끝내지 못했어요. 잠시 후 다시 시도해 주세요.",
       "diskFull": "제가 실행 중인 컴퓨터의 디스크 공간이 부족해서 작업을 마치지 못했고 이 채팅도 저장하지 못했습니다. 공간을 확보한 뒤 메시지를 다시 보내 주세요.",

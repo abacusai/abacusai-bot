@@ -5287,7 +5287,9 @@
     "whyFree": "{{provider}} の無料モデルは、予告なく応答しなくなったり提供終了になったりすることがあります。",
     "whyKey": "{{model}} はご自身の {{provider}} キーで動いており、そのキーの上限と請求が適用されます。",
     "whyLocal": "{{model}} はローカルのモデルサーバーで動いており、サーバーが起動していて接続できる必要があります。",
-    "moved": "{{provider}} の {{model}} が利用できないため、このチャットを {{target}} に切り替えました。"
+    "moved": "{{provider}} の {{model}} が利用できないため、このチャットを {{target}} に切り替えました。",
+    "movedLimit": "{{provider}} のキーが上限に達したため、このチャットを {{target}} に切り替えました。",
+    "movedUsesCredits": "{{target}} は Abacus のクレジットを使います。"
   },
   "outcome": {
     "wall": {
@@ -5390,6 +5392,8 @@
       "ownKeyWhyKey": "ご自身の {{provider}} キーで動いています。",
       "ownKeyWhyLocal": "ローカルのモデルサーバーで動いており、サーバーが起動していて接続できる必要があります。",
       "ownKeyMoved": "{{provider}} の {{model}} が利用できないため、このチャットを {{target}} に切り替えました。",
+      "ownKeyMovedLimit": "{{provider}} のキーが上限に達したため、このチャットを {{target}} に切り替えました。",
+      "ownKeyMovedUsesCredits": "{{target}} は Abacus のクレジットを使います。",
       "busy": "無料モデルは現在混み合っています。",
       "connection": "接続が切れたため、完了できませんでした。少し待ってからもう一度お試しください。",
       "diskFull": "私が動いているコンピューターのディスク容量が不足しているため、処理を完了できず、このチャットも保存できませんでした。空き容量を確保してから、もう一度メッセージを送ってください。",

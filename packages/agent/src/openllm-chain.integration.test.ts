@@ -531,6 +531,39 @@ describe("a model the user picked off Abacus that fails", () => {
     30_000
   );
 
+  it("its key hit its limit: the chat says so, and that RouteLLM - Open spends credits", async () => {
+    reset();
+    behaviour.set(KIMI, {
+      fail: { status: 429, message: "Rate limit reached." },
+    });
+    const chat = await pinned();
+
+    const turn = await chat.turn("a task");
+    expect(turn.error).toBeUndefined();
+    expect(moves(chat)).toHaveLength(1);
+    expect(moves(chat)[0]).toMatchObject({
+      severity: "warning",
+      message:
+        "Your NVIDIA key hit its limit, so I switched this chat to RouteLLM - Open. RouteLLM - Open uses your Abacus credits.",
+    });
+    expect(moves(chat)[0]?.actions?.[0]).toMatchObject({
+      cause: "own-key-limit",
+      billed: true,
+    });
+  }, 30_000);
+
+  it("a model that is gone is named, not blamed on the key", async () => {
+    reset();
+    behaviour.set(KIMI, { fail: { status: 410, message: "Gone" } });
+    const chat = await pinned();
+
+    await chat.turn("a task");
+    expect(moves(chat)[0]?.message).toMatch(
+      /^moonshotai\/kimi-k2\.6 on NVIDIA isn't available/
+    );
+    expect(moves(chat)[0]?.actions?.[0]).not.toHaveProperty("cause");
+  }, 30_000);
+
   it("moves once per message: RouteLLM - Open failing too ends on its own error", async () => {
     reset();
     behaviour.set(KIMI, { fail: { status: 410, message: "Gone" } });

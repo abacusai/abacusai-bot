@@ -5287,7 +5287,9 @@
     "whyFree": "Model gratis {{provider}} bisa berhenti menjawab atau dihentikan tanpa pemberitahuan.",
     "whyKey": "{{model}} berjalan dengan kunci {{provider}} milik Anda sendiri, dengan batas dan tagihannya.",
     "whyLocal": "{{model}} berjalan di server model lokal Anda, yang harus aktif dan dapat dijangkau.",
-    "moved": "{{model}} di {{provider}} tidak tersedia, jadi saya mengalihkan chat ini ke {{target}}."
+    "moved": "{{model}} di {{provider}} tidak tersedia, jadi saya mengalihkan chat ini ke {{target}}.",
+    "movedLimit": "Kunci {{provider}} Anda telah mencapai batasnya, jadi saya mengalihkan chat ini ke {{target}}.",
+    "movedUsesCredits": "{{target}} menggunakan kredit Abacus Anda."
   },
   "outcome": {
     "wall": {
@@ -5390,6 +5392,8 @@
       "ownKeyWhyKey": "Ini berjalan dengan kunci {{provider}} milik Anda sendiri.",
       "ownKeyWhyLocal": "Ini berjalan di server model lokal Anda, yang harus aktif dan dapat dijangkau.",
       "ownKeyMoved": "{{model}} di {{provider}} tidak tersedia, jadi saya mengalihkan chat ini ke {{target}}.",
+      "ownKeyMovedLimit": "Kunci {{provider}} Anda telah mencapai batasnya, jadi saya mengalihkan chat ini ke {{target}}.",
+      "ownKeyMovedUsesCredits": "{{target}} menggunakan kredit Abacus Anda.",
       "busy": "Model gratis sedang sibuk.",
       "connection": "Koneksinya terputus, jadi aku tidak bisa menyelesaikannya. Coba lagi sebentar lagi.",
       "diskFull": "Komputer tempat saya berjalan kehabisan ruang disk, jadi saya tidak bisa menyelesaikannya atau menyimpan chat ini. Kosongkan sebagian ruang di sana, lalu kirim pesanmu lagi.",

@@ -665,18 +665,32 @@ export const movedToOpenLlmNotice = (
   failure: TurnFailure,
   context: FailureContext,
   /** Where it ran: RouteLLM - Open, or a paying plan's router by name. */
-  target: string
-): { message: string; actions: NotificationAction[] } => ({
-  message: `${context.model?.label ?? "The model"} on ${providerName(failure.provider)} isn't available, so I switched this chat to ${target}.`,
-  actions: [
-    {
-      type: "moved-to-abacus",
-      ...(failure.provider != null && { provider: failure.provider }),
-      ...modelOf(context),
-      target,
-    },
-  ],
-});
+  target: string,
+  /** The model it moved to spends the user's Abacus credits. */
+  billed = false
+): { message: string; actions: NotificationAction[] } => {
+  // Its own key's quota or rate limit: the user's to know, in those words.
+  // A local server has no key to run out.
+  const limit =
+    failure.provider !== "local" &&
+    (failure.cause === "own_key_quota" || failure.cause === "rate_limited");
+  const moved = limit
+    ? `Your ${providerName(failure.provider)} key hit its limit, so I switched this chat to ${target}.`
+    : `${context.model?.label ?? "The model"} on ${providerName(failure.provider)} isn't available, so I switched this chat to ${target}.`;
+  return {
+    message: billed ? `${moved} ${target} uses your Abacus credits.` : moved,
+    actions: [
+      {
+        type: "moved-to-abacus",
+        ...(failure.provider != null && { provider: failure.provider }),
+        ...modelOf(context),
+        target,
+        ...(limit && { cause: "own-key-limit" }),
+        ...(billed && { billed: true }),
+      },
+    ],
+  };
+};
 
 /** RouteLLM - Open by the name the picker gives it. */
 export const OPENLLM_NAME = "RouteLLM - Open";

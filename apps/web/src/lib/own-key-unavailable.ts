@@ -101,14 +101,32 @@ const ownKeyValues = (
 /** The agent moved the message to RouteLLM - Open: its notice's line. */
 export const MOVED_TO_ABACUS_ACTION = "moved-to-abacus";
 
+/** `moved-to-abacus` `cause`: the user's own key hit its quota or rate limit. */
+const OWN_KEY_LIMIT = "own-key-limit";
+
 export const ownKeyMovedLine = (
-  action: { provider?: string; label?: string; target?: string },
+  action: {
+    provider?: string;
+    label?: string;
+    target?: string;
+    cause?: string;
+    billed?: boolean;
+  },
   t: (key: string, values?: Record<string, string>) => string
-): string =>
-  t("ownKey.moved", {
+): string => {
+  const values = {
     ...ownKeyValues(action, t),
     target: action.target ?? OPENLLM_NAME,
-  });
+  };
+  const moved = t(
+    action.cause === OWN_KEY_LIMIT ? "ownKey.movedLimit" : "ownKey.moved",
+    values
+  );
+  // Where it runs now spends the user's credits: the line says so.
+  return action.billed === true
+    ? `${moved} ${t("ownKey.movedUsesCredits", values)}`
+    : moved;
+};
 
 /** RouteLLM - Open by name, for a notice from an agent that named no target. */
 const OPENLLM_NAME = "RouteLLM - Open";

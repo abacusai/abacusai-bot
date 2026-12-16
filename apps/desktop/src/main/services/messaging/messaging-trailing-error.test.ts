@@ -508,6 +508,27 @@ describe("the user's own chat, on the free plan", () => {
     expect(paid.sent()).toEqual([
       "fake-1 on Fake isn't available, so I switched this chat to RouteLLM.",
     ]);
+
+    // The user's own key hit its limit and the router spends credits: both said.
+    const limit = harness({ self: true });
+    await limit.inbound("hi");
+    limit.emitEvent({
+      ...moved,
+      actions: [
+        {
+          type: "moved-to-abacus",
+          provider: "nvidia",
+          label: "Kimi K3",
+          target: "RouteLLM",
+          cause: "own-key-limit",
+          billed: true,
+        },
+      ],
+    });
+    await settle();
+    expect(limit.sent()).toEqual([
+      "Your NVIDIA NIM key hit its limit, so I switched this chat to RouteLLM. RouteLLM uses your Abacus credits.",
+    ]);
   });
 
   it("free pool used up: the free models are busy, and the Basic offer", async () => {
