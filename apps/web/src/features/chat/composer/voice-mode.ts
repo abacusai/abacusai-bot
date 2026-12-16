@@ -68,6 +68,7 @@ import {
   ACK_LINES,
   CLIPS,
   clipKey,
+  soundTooLong,
   warmVoiceLines,
 } from "#renderer/lib/voice/voice-clips";
 import { VoiceLayer } from "#renderer/lib/voice/voice-layer";
@@ -702,11 +703,15 @@ class VoiceLoop {
             };
             made.push(chunk);
             yield chunk;
-          } else if (event.type === "end")
+          } else if (event.type === "end") {
             this.#log(
               `cloud voice (${voice}): ${text.length} chars, ${sound.toFixed(1)} s of sound in ${Math.round(performance.now() - asked)} ms, credits ${event.credits ?? "not given"}${event.replayed ? ", the router's second copy cut off" : ""}`
             );
-          else failed = event.error;
+            if (soundTooLong(text, sound))
+              this.#log(
+                `cloud voice: ${sound.toFixed(1)} s of sound is too long for ${text.length} chars; it said words that are not in the text`
+              );
+          } else failed = event.error;
         }
       } catch (error) {
         if (signal.aborted) return;
@@ -718,7 +723,8 @@ class VoiceLoop {
           sound > 0 &&
           !signal.aborted &&
           failed == null &&
-          ACK_LINES.has(text)
+          ACK_LINES.has(text) &&
+          !soundTooLong(text, sound)
         )
           CLIPS.set(clipKey(voice, text), made);
         return;

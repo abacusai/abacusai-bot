@@ -29,8 +29,6 @@ const FIRST_AUDIO_MS = 6_000;
  * ~2.5 s pause (measured 15 Dec).
  */
 const IDLE_MS = 1_000;
-/** Gemini TTS takes its style as words before the text; they are not said. */
-const STYLE = "Say warmly and conversationally: ";
 
 interface Chunk {
   choices?: {
@@ -81,8 +79,10 @@ export async function* cloudSpeech(
         model: CLOUD_VOICE_MODEL,
         modalities: ["text", "audio"],
         audio: { voice, format: "pcm16" },
-        // One user message: the model takes no system prompt or history.
-        messages: [{ role: "user", content: `${STYLE}${text}` }],
+        // Only the words to say. Through this router the model says every
+        // word it is sent, a style line before the text too (heard on a Mac,
+        // 16 Dec), and a system message is refused; the voice is the style.
+        messages: [{ role: "user", content: text }],
         stream: true,
       }),
       signal: abort.signal,
