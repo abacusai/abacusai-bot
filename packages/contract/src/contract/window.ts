@@ -10,6 +10,7 @@ export type { WindowChromeState };
 export interface WindowState {
   fullScreen: boolean;
   focused: boolean;
+  hidden?: boolean;
   maximized: boolean;
 }
 

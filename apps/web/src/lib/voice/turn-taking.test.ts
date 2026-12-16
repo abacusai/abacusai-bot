@@ -35,6 +35,18 @@ const feed = (t: TurnTaking, p: number, ms: number, playing = false) => {
 };
 
 describe("TurnTaking", () => {
+  it("segments continuous input with overlap and bounds live copies", () => {
+    const turns = new TurnTaking();
+    const segments = feedEvents(turns, 0.95, 125000).filter(
+      (event) => event.type === "segment"
+    );
+    expect(segments).toHaveLength(4);
+    expect(segments.every((s) => s.audio.length * 2 <= 1000000)).toBe(true);
+    expect(turns.soFar()!.length).toBeLessThanOrEqual(64000);
+    expect(turns.phase).toBe("speaking");
+    turns.reset();
+    expect(turns.soFar()).toBeNull();
+  });
   it("hands out what was said early, before the pause, and says so when the speech goes on", () => {
     const t = new TurnTaking();
     t.frame(0.9, frame());

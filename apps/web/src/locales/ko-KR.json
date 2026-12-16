@@ -4357,7 +4357,7 @@
       "voiceSample": "샘플 듣기",
       "voiceSampleFailed": "샘플을 재생하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
       "voiceCloudHearing": "음성 채팅 클라우드 인식",
-      "voiceCloudHearingDetail": "말한 내용을 받아 적기 위해 음성이 Google로 전송됩니다. 잘못 알아듣는 일이 줄지만 답변이 약 1초 늦어집니다. 끄면 음성은 이 컴퓨터에만 남습니다."
+      "voiceCloudHearingDetail": "음성 채팅은 말한 내용을 텍스트로 변환해 최근 대화 및 작업 상태와 함께 클라우드 서비스로 보내고 이 채팅에 대화 기록을 저장합니다. 클라우드 음성 인식을 켠 경우에만 마이크 오디오가 Google로 전송됩니다."
     },
     "modeDescriptions": {
       "AUTO": "샌드박스 실행, 확인 없음",

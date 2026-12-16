@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 
 import { getTransport, type Transport } from "#renderer/data/transport";
 
+import { captureHidden, stopWhenHidden } from "./capture-lifetime";
 import { VoiceOperation, type VoiceError, type VoiceState } from "./operation";
 import { startRecording, decodeForWhisper } from "./recorder";
 import { configureVoice, prepareDictation, transcribe } from "./whisper";
@@ -18,14 +19,18 @@ export const useDictation = (
     callback.current = onTranscript;
   }, [onTranscript]);
   const operation = useRef<VoiceOperation | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!transport) return;
     configureVoice(transport);
     const value = new VoiceOperation({
       permission: () => transport.client.voice.requestMicrophone({}),
       record: (signal) => {
         void prepareDictation();
-        return startRecording(setLevel, signal);
+        return startRecording(setLevel, signal, () => {
+          value.cancel();
+          setError("no-microphone");
+          setState("error");
+        });
       },
       transcribe: async (clip) =>
         transcribe(await decodeForWhisper(clip.audio)),
@@ -37,7 +42,9 @@ export const useDictation = (
       error: setError,
     });
     operation.current = value;
+    const detach = stopWhenHidden(() => value.cancel());
     return () => {
+      detach();
       operation.current = null;
       void value.dispose();
     };
@@ -46,7 +53,10 @@ export const useDictation = (
     state,
     level,
     error,
-    start: () => operation.current?.start() ?? Promise.resolve(),
+    start: () =>
+      captureHidden()
+        ? Promise.resolve()
+        : (operation.current?.start() ?? Promise.resolve()),
     end: () => operation.current?.end() ?? Promise.resolve(),
     cancel: () => operation.current?.cancel(),
   };

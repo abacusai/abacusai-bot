@@ -4503,7 +4503,7 @@
       "voiceSample": "Odtwórz próbkę",
       "voiceSampleFailed": "Nie udało się odtworzyć próbki. Sprawdź połączenie i spróbuj ponownie.",
       "voiceCloudHearing": "Rozpoznawanie w chmurze w czacie głosowym",
-      "voiceCloudHearingDetail": "Twój głos jest wysyłany do Google, aby zapisać, co mówisz. Rzadziej się myli, a każda odpowiedź przychodzi około sekundy później. Po wyłączeniu głos zostaje na tym komputerze."
+      "voiceCloudHearingDetail": "Czat głosowy wysyła zapis wypowiedzi, ostatnie wiadomości i stan zadania do usług w chmurze oraz zapisuje transkrypcję w tym czacie. Dźwięk z mikrofonu trafia do Google tylko po włączeniu rozpoznawania mowy w chmurze."
     },
     "modeDescriptions": {
       "AUTO": "W piaskownicy, bez pytań",

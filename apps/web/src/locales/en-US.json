@@ -4357,7 +4357,7 @@
       "voiceSample": "Play sample",
       "voiceSampleFailed": "Couldn't play the sample. Check your connection and try again.",
       "voiceCloudHearing": "Cloud hearing in voice chat",
-      "voiceCloudHearingDetail": "Voice is sent to Google to write down what you say. It mishears less, and each reply comes about a second later. Off, your voice stays on this computer."
+      "voiceCloudHearingDetail": "Voice chat sends transcribed speech, recent conversation and task status to cloud services and saves a transcript in this chat. Only Cloud hearing sends microphone audio to Google for transcription."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

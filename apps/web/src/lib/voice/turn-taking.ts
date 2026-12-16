@@ -92,6 +92,7 @@ export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
 
 export type TurnEvent =
   | { type: "speech-start" }
+  | { type: "segment"; audio: Float32Array }
   /** Quiet for `hangoverMs`: what was said so far, to transcribe; `id` settles it. */
   | { type: "pause"; id: number; audio: Float32Array }
   /** Quiet for `earlyMs`: what was said so far, for a reply to start on before the pause. */
@@ -191,6 +192,7 @@ export class TurnTaking {
       else if (this.#barge > 0) {
         this.#barge--;
         this.#held.push(level);
+        if (this.#held.length > o.echoWindowFrames) this.#held.shift();
         if (this.#barge === 0) this.#learn(this.#held.splice(0));
       } else this.#learn([level]);
       if (this.#ducked == null && this.#barge >= o.duckFrames) {
@@ -228,6 +230,15 @@ export class TurnTaking {
       return [{ type: "speech-start" }];
     }
     this.#audio.push(samples);
+    // 30 seconds, including preroll. Keep half a second across boundaries.
+    if (this.#audio.length >= Math.floor(30000 / FRAME_MS)) {
+      const audio = this.#joined();
+      this.#audio = this.#audio.slice(-16);
+      this.#phase = "speaking";
+      this.#quiet = 0;
+      this.#early = false;
+      return [{ type: "segment", audio }];
+    }
     if (probability >= o.on) {
       // Speech again: a pause or an extension continues the same turn.
       this.#quiet = 0;
@@ -343,7 +354,9 @@ export class TurnTaking {
 
   /** What the turn being spoken holds so far, for live words; null when no one is speaking. */
   soFar(): Float32Array | null {
-    return this.#phase === "speaking" ? this.#joined() : null;
+    return this.#phase === "speaking"
+      ? this.#joined(this.#audio.slice(-125))
+      : null;
   }
 
   /** The leak's level learns these frames (the last `echoWindowFrames`). */
@@ -388,11 +401,11 @@ export class TurnTaking {
     return { type: "end", audio };
   }
 
-  #joined(): Float32Array {
-    const length = this.#audio.reduce((sum, part) => sum + part.length, 0);
+  #joined(parts = this.#audio): Float32Array {
+    const length = parts.reduce((sum, part) => sum + part.length, 0);
     const out = new Float32Array(length);
     let offset = 0;
-    for (const part of this.#audio) {
+    for (const part of parts) {
       out.set(part, offset);
       offset += part.length;
     }

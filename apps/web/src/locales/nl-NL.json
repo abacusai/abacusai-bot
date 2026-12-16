@@ -4357,7 +4357,7 @@
       "voiceSample": "Voorbeeld afspelen",
       "voiceSampleFailed": "Het voorbeeld kon niet worden afgespeeld. Controleer je verbinding en probeer het opnieuw.",
       "voiceCloudHearing": "Cloudherkenning in spraakchat",
-      "voiceCloudHearingDetail": "Je stem wordt naar Google gestuurd om op te schrijven wat je zegt. Het verstaat je minder vaak verkeerd, en elk antwoord komt ongeveer een seconde later. Uit blijft je stem op deze computer."
+      "voiceCloudHearingDetail": "De voicechat stuurt je uitgeschreven woorden, recente gesprekken en de taakstatus naar clouddiensten en bewaart een transcript in deze chat. Alleen als spraakherkenning in de cloud aanstaat, gaat microfoonaudio naar Google."
     },
     "modeDescriptions": {
       "AUTO": "In sandbox, geen vragen",

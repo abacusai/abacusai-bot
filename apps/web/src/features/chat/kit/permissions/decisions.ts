@@ -88,14 +88,3 @@ export const cardQuestions = (
   >;
   return askableQuestions(request.questions as QuestionItem[]);
 };
-
-/** A spoken answer to a question card: the same words answer each of its questions. */
-export const spokenAnswer = (
-  descriptor: PermissionDescriptor,
-  text: string
-): PermissionDecision => ({
-  type: "question_answers",
-  answers: Object.fromEntries(
-    cardQuestions(descriptor).map((_q, i) => [`question_${i}`, text])
-  ),
-});

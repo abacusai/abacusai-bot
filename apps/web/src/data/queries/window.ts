@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import type { AppQueryUtils, Transport } from "#renderer/data/transport";
 import { IS_ELECTRON } from "#renderer/lib/platform";
+import { setWindowHidden } from "#renderer/lib/voice/capture-lifetime";
 
 import { followNotice } from "./notices";
 
@@ -37,11 +38,13 @@ export const followWindowNotices = (
           windowChromeQuery(transport.orpc).queryKey,
           event.chrome
         );
-      else if (event.type === "state")
+      else if (event.type === "state") {
+        setWindowHidden(event.state.hidden === true);
         queryClient.setQueryData(
           windowStateQuery(transport.orpc).queryKey,
           event.state
         );
+      }
     },
     signal
   );

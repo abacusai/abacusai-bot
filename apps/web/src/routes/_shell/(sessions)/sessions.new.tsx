@@ -40,6 +40,7 @@ import { updateDraft } from "#renderer/lib/continuity/composer-drafts";
 import { UserFacingError } from "#renderer/lib/error-text";
 import { NewSessionSearch } from "#renderer/lib/navigation/search";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
+import { IS_ELECTRON } from "#renderer/lib/platform";
 /** The dock's keys, as an open chat has them (sessions.$sessionId). */
 const DraftDockHotkeys = ({
   next,
@@ -225,7 +226,7 @@ const SessionsNewRoute = () => {
                       }
                     : undefined,
                   onSubmitEnvelope: binding.submit,
-                  onStartVoice: binding.startVoice,
+                  onStartVoice: IS_ELECTRON ? binding.startVoice : undefined,
                 }}
               />
             </>

@@ -4357,7 +4357,7 @@
       "voiceSample": "Ascolta un esempio",
       "voiceSampleFailed": "Impossibile riprodurre l'esempio. Controlla la connessione e riprova.",
       "voiceCloudHearing": "Riconoscimento nel cloud nella chat vocale",
-      "voiceCloudHearingDetail": "La tua voce viene inviata a Google per scrivere ciò che dici. Capisce male meno spesso, e ogni risposta arriva circa un secondo dopo. Disattivato, la tua voce resta su questo computer."
+      "voiceCloudHearingDetail": "La chat vocale invia le parole trascritte, gli scambi recenti e lo stato dell’attività ai servizi cloud e salva una trascrizione in questa chat. Solo con il riconoscimento vocale nel cloud attivo l’audio del microfono viene inviato a Google."
     },
     "modeDescriptions": {
       "AUTO": "In sandbox, senza richieste",

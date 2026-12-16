@@ -77,8 +77,8 @@ export const startModelWorker = (
     if (message.type === "done") entry?.resolve(message);
     else entry?.reject(new Error(message.error));
   };
-  worker.onerror = (event) => {
-    console.warn(`[voice] the ${label} worker failed`, event.message);
+  worker.onerror = () => {
+    console.warn(`[voice] the ${label} worker failed`);
     const error = new Error(`the ${label} worker failed`);
     fail(error);
     crashed(error);
@@ -90,6 +90,10 @@ export const startModelWorker = (
     new Promise<Done>((resolve, reject) => {
       if (broken != null) {
         reject(broken);
+        return;
+      }
+      if (waiting.size >= 4) {
+        reject(new Error("Voice worker overloaded"));
         return;
       }
       const id = ++next;

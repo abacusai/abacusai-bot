@@ -27,6 +27,40 @@ const collect = async (stream: AsyncGenerator<VoiceTalk>) => {
 };
 
 describe("voiceTalk", () => {
+  it("events omit tools and discard unsolicited tool calls", async () => {
+    const fetchImpl = vi.fn(async () =>
+      sse([
+        {
+          choices: [
+            {
+              delta: {
+                content: "Done.",
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: "x",
+                    function: { name: "start_task", arguments: "{}" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ])
+    );
+    const events = await collect(
+      voiceTalk(
+        { messages: [{ role: "event", content: "Finished" }], status: "" },
+        "key",
+        fetchImpl as unknown as typeof fetch
+      )
+    );
+    const init = (
+      fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
+    )[1];
+    expect(JSON.parse(String(init.body)).tools).toBeUndefined();
+    expect(events.map((e) => e.type)).toEqual(["text", "end"]);
+  });
   it("streams the words, then each action whole, and sends the session as the model reads it", async () => {
     const fetchImpl = vi.fn(async () =>
       sse([
@@ -106,8 +140,9 @@ describe("voiceTalk", () => {
         .body as string
     );
     expect(body.model).toBe(VOICE_TALK_MODEL);
-    expect(body.messages[0].content).toContain("Running 40 s.");
-    expect(body.messages.slice(1)).toEqual([
+    expect(body.messages[0].content).not.toContain("Running 40 s.");
+    expect(body.messages[1].content).toContain("Running 40 s.");
+    expect(body.messages.slice(2)).toEqual([
       { role: "user", content: "Build my bakery page." },
       {
         role: "assistant",

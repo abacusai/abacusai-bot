@@ -4357,7 +4357,7 @@
       "voiceSample": "播放範例",
       "voiceSampleFailed": "無法播放範例。請檢查網路連線後再試一次。",
       "voiceCloudHearing": "語音聊天雲端辨識",
-      "voiceCloudHearingDetail": "你的語音會傳送到 Google，用來記下你說的話。聽錯更少，但每次回覆會晚約一秒。關閉時，你的語音只留在這台電腦上。"
+      "voiceCloudHearingDetail": "語音聊天會將語音轉成的文字、最近的對話和任務狀態傳送至雲端服務，並在此聊天中儲存文字記錄。只有開啟雲端語音辨識時，才會將麥克風音訊傳送給 Google 轉成文字。"
     },
     "modeDescriptions": {
       "AUTO": "在沙箱中執行，不詢問",

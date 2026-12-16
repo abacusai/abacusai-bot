@@ -36,18 +36,17 @@ describe("the work status the talker reads", () => {
         ],
         active: { runId: "r", startedAt: 0 },
         outcomes: [],
-        card: null,
+        cardWaiting: false,
       },
       48_000
     );
     expect(status).toContain("A task is running, for 48 s.");
-    expect(status).toContain(
-      'Step now: write_file ({"path":"styles.css"}). Steps so far: 2.'
-    );
+    expect(status).toContain("Step now: write_file. Steps so far: 2.");
+    expect(status).not.toContain("styles.css");
     expect(status).toContain("No card waiting.");
   });
 
-  it("a finished task gives its final words, so the outcome can be said", () => {
+  it("reports completion without chat or card contents", () => {
     const status = workStatus(
       {
         messages: [
@@ -61,14 +60,14 @@ describe("the work status the talker reads", () => {
         ],
         active: null,
         outcomes: [{ runId: "r", kind: "success", endedAt: 10_000 }],
-        card: { id: "c", question: "Which color?", options: ["Red", "Blue"] },
+        cardWaiting: true,
       },
       30_000
     );
     expect(status).toContain("The last one ended 20 s ago: finished");
-    expect(status).toContain('"The page is built: a menu, hours and a map."');
-    expect(status).toContain(
-      'Waiting on the user: The work agent asks: "Which color?" Options: Red, Blue.'
+    expect(status).not.toContain(
+      '"The page is built: a menu, hours and a map."'
     );
+    expect(status).toContain("A card is waiting on screen.");
   });
 });

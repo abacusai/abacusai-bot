@@ -549,13 +549,12 @@ export const ComposerSlot = () => {
       tray,
       focus:
         tray &&
-        active instanceof HTMLTextAreaElement &&
+        active instanceof HTMLElement &&
         active.closest('[data-slot="composer"]') != null,
     });
   }
-  // The composer stays mounted under the tray: voice mode lives in it, and a
-  // card must not end a voice chat (Mac, 16 Dec). With voice on it stays in
-  // view too, so its bar shows under the card; otherwise it is hidden.
+  // Only a visible voice bar may keep capture alive. Unmount ordinary
+  // dictation immediately, outside the tray’s exit animation.
   return (
     <div ref={slot} className="flex flex-col gap-1.5">
       <AnimatePresence mode="popLayout" initial={false}>
@@ -575,11 +574,13 @@ export const ComposerSlot = () => {
         )}
       </AnimatePresence>
       {/* Its parts never animate in on mount, as under the presence above. */}
-      <AnimatePresence initial={false}>
-        <div key="composer" hidden={tray && !voiceOn}>
-          <ThreadComposer />
-        </div>
-      </AnimatePresence>
+      {(!tray || voiceOn) && (
+        <AnimatePresence initial={false}>
+          <div key="composer">
+            <ThreadComposer />
+          </div>
+        </AnimatePresence>
+      )}
     </div>
   );
 };

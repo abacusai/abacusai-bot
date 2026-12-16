@@ -4357,7 +4357,7 @@
       "voiceSample": "Probe anhören",
       "voiceSampleFailed": "Die Probe konnte nicht abgespielt werden. Prüfe deine Verbindung und versuche es erneut.",
       "voiceCloudHearing": "Cloud-Erkennung im Sprachchat",
-      "voiceCloudHearingDetail": "Deine Stimme wird an Google gesendet, um aufzuschreiben, was du sagst. Es verhört sich seltener, und jede Antwort kommt etwa eine Sekunde später. Aus bleibt deine Stimme auf diesem Computer."
+      "voiceCloudHearingDetail": "Der Sprachchat sendet den erkannten Text, den letzten Gesprächsverlauf und den Aufgabenstatus an Cloud-Dienste und speichert ein Transkript in diesem Chat. Nur bei aktivierter Spracherkennung in der Cloud wird Mikrofonton zur Transkription an Google gesendet."
     },
     "modeDescriptions": {
       "AUTO": "Sandbox, keine Rückfragen",

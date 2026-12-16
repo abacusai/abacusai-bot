@@ -32,6 +32,41 @@ const collect = async (stream: AsyncIterable<string>) => {
 };
 
 describe("the voice layer", () => {
+  it.each([
+    {} as Record<string, string>,
+    { choice: "Allow" },
+    { choice: "Blue" },
+  ])("never dispatches model card choices %j", async (args) => {
+    const { talk } = scripted([
+      { type: "action", id: "x", name: "answer_card", args },
+    ]);
+    const run = vi.fn(async () => "");
+    const layer = new VoiceLayer(talk, run, () => "");
+    await collect(
+      layer.reply(
+        { role: "user", content: "Not allowed." },
+        new AbortController().signal
+      )
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
+  it.each(["Card waiting", "Task finished"])(
+    "ignores all actions on %s",
+    async (content) => {
+      const { talk, calls } = scripted(
+        ["start_task", "steer_task", "stop_task", "answer_card"].map(
+          (name) => ({ type: "action", id: name, name, args: {} })
+        )
+      );
+      const run = vi.fn(async () => "");
+      const layer = new VoiceLayer(talk, run, () => "");
+      await collect(
+        layer.reply({ role: "event", content }, new AbortController().signal)
+      );
+      expect(calls[0]?.final).toBe(true);
+      expect(run).not.toHaveBeenCalled();
+    }
+  );
   it("runs each action, gives its result back, and says what the talker makes of it", async () => {
     const { talk, calls } = scripted(
       [
@@ -123,7 +158,7 @@ describe("the voice layer", () => {
     );
     expect(calls[1]!.messages.at(-1)).toMatchObject({
       role: "tool",
-      content: "That did not work: Error: offline",
+      content: "That did not work.",
     });
   });
 

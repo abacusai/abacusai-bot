@@ -15,9 +15,8 @@ export const ACK_LINES: ReadonlySet<string> = new Set(
 );
 export type Clip = { audio: Float32Array; rate: number }[];
 /** Their sound in each cloud voice, made once for this window. */
-export const CLIPS = new Map<string, Clip>();
-export const clipKey = (voice: VoiceName, text: string): string =>
-  `${voice}:${text}`;
+const CLIPS = new Map<string, Clip>();
+const clipKey = (voice: VoiceName, text: string): string => `${voice}:${text}`;
 
 /** Letters that take about as long to say as a short word (CJK, kana, Hangul). */
 const WIDE =
@@ -36,13 +35,17 @@ export const soundTooLong = (text: string, seconds: number): boolean =>
 const cloudClip = async (
   transport: Transport,
   voice: VoiceName,
-  text: string
+  text: string,
+  signal: AbortSignal
 ): Promise<Clip | null> => {
   const made: Clip = [];
-  for await (const event of await transport.client.voice.speak({
-    text,
-    voice,
-  })) {
+  for await (const event of await transport.client.voice.speak(
+    {
+      text,
+      voice,
+    },
+    { signal }
+  )) {
     if (event.type === "audio") {
       const pcm = new Int16Array(event.data.slice().buffer);
       made.push({
@@ -58,24 +61,48 @@ const cloudClip = async (
   return made.length > 0 && !soundTooLong(text, seconds) ? made : null;
 };
 
-/**
- * The actions' own lines ("On it.", "Let me check.") made in `voice`, once
- * for this window: one is said the moment the talker hands work off without
- * a word. Called when voice mode is ready and when the voice is switched.
- */
-export const warmVoiceLines = (
+// Only stock lines and the explicit sample are cached. Never cache free speech.
+const pending = new Map<
+  string,
+  { promise: Promise<Clip | null>; abort: AbortController; users: number }
+>();
+export const stockClip = async (
   transport: Transport,
-  voice: VoiceName
-): void => {
-  if (transport.client?.voice?.speak == null) return;
-  for (const line of ACK_LINES) {
-    const key = clipKey(voice, line);
-    if (CLIPS.has(key)) continue;
-    void cloudClip(transport, voice, line)
+  voice: VoiceName,
+  text: string,
+  signal: AbortSignal
+): Promise<Clip | null> => {
+  signal.throwIfAborted();
+  const key = clipKey(voice, text);
+  const cached = CLIPS.get(key);
+  if (cached) return cached;
+  let job = pending.get(key);
+  if (!job) {
+    const abort = new AbortController();
+    const promise = cloudClip(transport, voice, text, abort.signal)
       .then((clip) => {
-        if (clip != null) CLIPS.set(key, clip);
+        if (clip && !abort.signal.aborted) CLIPS.set(key, clip);
+        return clip;
       })
-      .catch(() => undefined);
+      .finally(() => {
+        if (pending.get(key)?.abort === abort) pending.delete(key);
+      });
+    job = { promise, abort, users: 0 };
+    pending.set(key, job);
+  }
+  job.users++;
+  const release = () => {
+    if (--job.users === 0 && pending.get(key) === job) {
+      pending.delete(key);
+      job.abort.abort();
+    }
+  };
+  signal.addEventListener("abort", release, { once: true });
+  try {
+    return await job.promise;
+  } finally {
+    signal.removeEventListener("abort", release);
+    if (!signal.aborted) release();
   }
 };
 
@@ -88,7 +115,12 @@ export const sayVoiceSample = async (
   voice: VoiceName,
   text: string
 ): Promise<void> => {
-  const clip = await cloudClip(transport, voice, text);
+  const clip = await stockClip(
+    transport,
+    voice,
+    text,
+    new AbortController().signal
+  );
   if (clip == null) throw new Error("no sound");
   const output = new AudioContext();
   let at = output.currentTime + 0.05;

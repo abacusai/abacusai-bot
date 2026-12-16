@@ -59,7 +59,7 @@ export class VoiceOperation {
         this.deps.state("recording");
       } catch (error) {
         // In the log, so a failure the user only sees as "nothing happened" can be found.
-        console.warn("[dictation] could not start recording", error);
+        if (current()) console.warn("[dictation] could not start recording");
         if (current()) {
           this.#busy = false;
           this.deps.error?.(
@@ -85,8 +85,8 @@ export class VoiceOperation {
         if (token !== this.#token) return;
         if (text) this.deps.transcript(text);
         this.deps.state("idle");
-      } catch (error) {
-        console.warn("[dictation] transcription failed", error);
+      } catch {
+        console.warn("[dictation] transcription failed");
         if (token === this.#token) {
           this.deps.error?.("transcription-failed");
           this.deps.state("error");

@@ -4357,7 +4357,7 @@
       "voiceSample": "Écouter un extrait",
       "voiceSampleFailed": "Impossible de lire l'extrait. Vérifiez votre connexion et réessayez.",
       "voiceCloudHearing": "Reconnaissance dans le cloud pour le chat vocal",
-      "voiceCloudHearingDetail": "Votre voix est envoyée à Google pour écrire ce que vous dites. Elle comprend mieux, et chaque réponse arrive environ une seconde plus tard. Désactivée, votre voix reste sur cet ordinateur."
+      "voiceCloudHearingDetail": "Le chat vocal envoie vos paroles transcrites, les échanges récents et l’état de la tâche à des services cloud et enregistre une transcription dans ce chat. Le son du micro est envoyé à Google uniquement si la reconnaissance vocale dans le cloud est activée."
     },
     "modeDescriptions": {
       "AUTO": "Isolé, sans confirmation",

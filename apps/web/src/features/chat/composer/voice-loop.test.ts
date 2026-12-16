@@ -60,6 +60,7 @@ const mocked = vi.hoisted(() => {
     /** Cloud hearing's answer per call, in order; a Promise to hold it. */
     cloud: [] as (string | Promise<string>)[],
     cloudCalls: 0,
+    signals: [] as AbortSignal[],
   };
 });
 
@@ -220,7 +221,9 @@ const account = vi.fn(async () => ({
 const transport = {
   client: {
     voice: {
-      hear: async () => {
+      requestMicrophone: async () => true,
+      hear: async (_input: unknown, { signal }: { signal: AbortSignal }) => {
+        mocked.signals.push(signal);
         mocked.cloudCalls++;
         return { text: await (mocked.cloud.shift() ?? ""), credits: 0.01 };
       },
@@ -291,8 +294,8 @@ const mount = async () => {
           steered.push(text);
           return true;
         },
-        decide: async (allow) => {
-          decided.push(allow);
+        decide: async (_key, text) => {
+          decided.push(!/^deny/i.test(text));
           return true;
         },
       }),
@@ -300,7 +303,9 @@ const mount = async () => {
   );
   await act(async () => hook.result.current.start());
   await settle();
-  expect(hook.result.current.state).toBe("listening");
+  expect(hook.result.current.state).toBe(
+    threadStore.state.permissions.items.length ? "speaking" : "listening"
+  );
   // The microphone's first moments are not listened to.
   await frames(0.05, MIC_SETTLE_FRAMES);
   return hook;
@@ -344,6 +349,7 @@ describe("voice mode's loop", () => {
     mocked.prefs = {};
     mocked.cloud = [];
     mocked.cloudCalls = 0;
+    mocked.signals = [];
     mocked.speakers = [];
     mocked.voice = "system";
     mocked.listenReady = Promise.resolve();
@@ -398,9 +404,8 @@ describe("voice mode's loop", () => {
       await speak("What's the capital of Australia?");
       await settle();
       expect(talker.calls).toHaveLength(0);
-      // About two more seconds of silence: the turn ends anyway (written
-      // down whole once more).
-      mocked.heard.push("What's the capital of Australia?");
+      // Two more seconds of silence end the turn.
+      // The settled local verdict is reused.
       await frames(0.05, 70);
       await settle();
       expect(talker.calls).toHaveLength(1);
@@ -449,35 +454,27 @@ describe("voice mode's loop", () => {
     hook.unmount();
   });
 
-  it("a reply starts at a short quiet, held: its work waits for the pause, and speech before then drops it unheard", async () => {
-    started("m1", "r1");
-    talker.replies.push(
-      act_("start_task", { instructions: "Build a page." }),
-      act_("start_task", { instructions: "Build a page about cats." }),
-      say("Okay.")
-    );
+  it("keeps speculative fragments local and out of logs and history", async () => {
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    mocked.prefs = { voiceCloudHearing: true };
     const hook = await mount();
-    mocked.heard.push("Build a page.");
+    mocked.heard.push("discardedSecret");
     await frames(0.9, 4);
-    // Quiet past earlyMs, short of the pause: the reply starts, held.
     await frames(0.05, 6);
     await settle();
-    expect(talker.calls).toHaveLength(1);
-    expect(sent).toEqual([]);
-    expect(mocked.speakers.at(-1)!.held).toBe(true);
-    // They go on: dropped, nothing done, and one turn of all of it.
-    // Written down twice: the live words, then what was said early.
-    mocked.heard.push("Build a page about cats.", "Build a page about cats.");
+    expect(talker.calls).toHaveLength(0);
+    expect(mocked.cloudCalls).toBe(0);
+    mocked.heard.push("Tell me about cats.", "Tell me about cats.");
     await frames(0.9, 4);
     await frames(0.05, 14);
     await settle();
-    expect(talker.aborted).toBe(1);
-    expect(sent).toEqual(["Build a page about cats."]);
-    expect(talker.calls.at(-1)!.messages[0]).toEqual({
-      role: "user",
-      content: "Build a page about cats.",
-    });
     hook.unmount();
+    expect(mocked.cloudCalls).toBe(1);
+    expect(
+      JSON.stringify([talker.calls, voiceRecords, log.mock.calls])
+    ).not.toContain("discardedSecret");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("Tell me about cats");
+    log.mockRestore();
   });
 
   it("cloud hearing: off, no audio leaves; on, its words win when in time, and Moonshine's are kept when it is late", async () => {
@@ -497,12 +494,33 @@ describe("voice mode's loop", () => {
     hook = await mount();
     await speak("What is the capital of a stray?");
     await settle();
-    expect(mocked.cloudCalls).toBeGreaterThan(0);
+    expect(mocked.cloudCalls).toBe(1);
     expect(talker.calls.at(-1)!.messages.at(-1)).toMatchObject({
       content: "What is the capital of Austria?",
     });
     hook.unmount();
   });
+
+  it.each(["stop", "speech"])(
+    "aborts pending cloud hearing on %s",
+    async (reason) => {
+      mocked.prefs = { voiceCloudHearing: true };
+      const late = mocked.deferred<string>();
+      mocked.cloud.push(late.promise);
+      const hook = await mount();
+      await speak("Start a draft about flowers.");
+      await settle();
+      expect(mocked.signals[0]?.aborted).toBe(false);
+      if (reason === "stop") act(() => hook.result.current.stop());
+      else await frames(0.9, 4);
+      expect(mocked.signals[0]?.aborted).toBe(true);
+      late.resolve("lateSecret");
+      await settle();
+      expect(talker.calls).toEqual([]);
+      hook.unmount();
+      expect(JSON.stringify(voiceRecords)).not.toContain("lateSecret");
+    }
+  );
 
   it("cloud hearing late: after 1.5 s the turn goes on Moonshine's words", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -516,6 +534,7 @@ describe("voice mode's loop", () => {
         vi.advanceTimersByTime(1600);
       });
       await settle();
+      expect(mocked.signals[0]?.aborted).toBe(true);
       expect(talker.calls.at(-1)!.messages.at(-1)).toMatchObject({
         content: "Tell me a joke about cats.",
       });
@@ -530,20 +549,22 @@ describe("voice mode's loop", () => {
     talker.replies.push(
       act_("start_task", { instructions: "Build a small app." }),
       say("A small app, is that right?"),
-      act_("start_task", { instructions: "Build a small app." }),
+      act_("start_task", { instructions: "Delete something else." }),
       say("On it.")
     );
     const hook = await mount();
     await speak("Build small app.");
     await settle();
     expect(sent).toEqual([]);
-    expect(lastCall()).toContain("Not started");
+    expect(mocked.speakers.at(-1)?.said.join(" ")).toContain(
+      "Build a small app."
+    );
     act(() => mocked.speakers.at(-1)!.idle());
     await settle();
     await speak("Yes.");
     await settle();
     expect(sent).toEqual(["Build a small app."]);
-    expect(lastCall()).toContain("Started.");
+    expect(talker.calls).toHaveLength(1);
     hook.unmount();
   });
 
@@ -581,7 +602,7 @@ describe("voice mode's loop", () => {
     expect(talker.calls.at(-1)!.messages.at(-1)).toMatchObject({
       role: "event",
     });
-    expect(talker.calls.at(-1)!.status).toContain(
+    expect(talker.calls.at(-1)!.status).not.toContain(
       "Built the page with a menu and hours."
     );
     expect(mocked.speakers.at(-1)!.said).toEqual([
@@ -664,45 +685,139 @@ describe("voice mode's loop", () => {
     hook.unmount();
   });
 
-  it("a card the work waits on is told once, and answered by voice", async () => {
+  const command = (id: string) => ({
+    id,
+    metadata: {
+      abacus: {
+        allowed: ["accept", "reject"],
+        request: { type: "run_terminal", command: "pwd", cwd: "/work" },
+      },
+    },
+  });
+  const cards = (...items: unknown[]) =>
+    threadStore.setState((s) => ({ ...s, permissions: { items } }));
+  const idle = async () => {
+    act(() => mocked.speakers.at(-1)?.idle());
+    await settle();
+  };
+
+  it.each(["No.", "Archive it.", "Maybe."])(
+    "does not confirm a proposal on %s",
+    async (text) => {
+      talker.replies.push(
+        act_("start_task", { instructions: "Delete it." }),
+        act_("start_task", { instructions: "Archive it." })
+      );
+      const hook = await mount();
+      await speak("Delete it.");
+      await idle();
+      await speak(text);
+      await settle();
+      expect(sent).toEqual([]);
+      hook.unmount();
+    }
+  );
+
+  it("stops safely at the frame backlog limit", async () => {
+    const hook = await mount();
+    act(() => {
+      for (let i = 0; i < 40; i++)
+        mocked.onFrame?.(new Float32Array(FRAME_SAMPLES));
+    });
+    await settle();
+    expect(mocked.onFrame).toBeNull();
+    expect(hook.result.current.state).toBe("off");
+    expect(sent).toEqual([]);
+    hook.unmount();
+  });
+
+  it("does not arm a proposal interrupted before playback ends", async () => {
     talker.replies.push(
-      say("It wants to run a command. Allow it?"),
-      act_("answer_card", { choice: "Allow" }),
-      say("Allowed.")
+      act_("start_task", { instructions: "Delete it." }),
+      act_("start_task", { instructions: "Delete it." })
     );
     const hook = await mount();
-    threadStore.setState((s) => ({
-      ...s,
-      permissions: {
-        items: [
-          {
-            id: "p1",
-            metadata: { abacus: { request: { type: "run_terminal" } } },
-          },
-        ],
-      },
-    }));
+    await speak("Delete it.");
     await settle();
-    expect(talker.calls[0]!.messages.at(-1)!).toMatchObject({ role: "event" });
-    expect(JSON.stringify(talker.calls[0])).toContain(
-      "permission to run a command"
+    act(() => hook.result.current.interrupt());
+    await settle();
+    await speak("Yes.");
+    await settle();
+    expect(sent).toEqual([]);
+    hook.unmount();
+  });
+
+  it("a changed negation holds even a long task", async () => {
+    mocked.prefs = { voiceCloudHearing: true };
+    mocked.cloud.push("Do publish the report.");
+    talker.replies.push(
+      act_("start_task", { instructions: "Publish the report." })
     );
-    act(() => mocked.speakers.at(-1)!.idle());
+    const hook = await mount();
+    await speak("Do not publish the report.");
     await settle();
-    await speak("Yes, allow it.");
+    expect(sent).toEqual([]);
+    hook.unmount();
+  });
+
+  it("announces locally and accepts only a fresh, explicit user approval", async () => {
+    talker.replies.push(act_("answer_card", { choice: "Allow" }));
+    const hook = await mount();
+    cards(command("a"));
+    await settle();
+    expect(mocked.speakers.at(-1)?.said.join(" ")).toContain("pwd in /work");
+    await idle();
+    for (const text of [
+      "Not allowed.",
+      "Blue.",
+      "Yes?",
+      "Decline.",
+      "Allow.",
+    ]) {
+      await speak(text);
+      await settle();
+      expect(decided).toEqual([]);
+      await idle();
+    }
+    await speak("I approve this command.");
     await settle();
     expect(decided).toEqual([true]);
-    // Told once, though the store changes again.
-    threadStore.setState((s) => ({ ...s }));
+    expect(talker.calls).toHaveLength(0);
+    hook.unmount();
+  });
+
+  it("does not approve a replacement or simultaneous cards", async () => {
+    const hook = await mount();
+    cards(command("a"));
+    await idle();
+    const late = mocked.deferred<string>();
+    await speak(late.promise);
+    cards(command("b"));
+    late.resolve("I approve this command.");
     await settle();
-    expect(
-      talker.calls.filter((c) => c.messages.at(-1)?.role === "event")
-    ).toHaveLength(1);
+    expect(decided).toEqual([]);
+    cards(command("a"), command("b"));
+    await idle();
+    await speak("I approve this command.");
+    await settle();
+    expect(decided).toEqual([]);
+    hook.unmount();
+  });
+
+  it("asks again when cloud and local permission words disagree", async () => {
+    mocked.prefs = { voiceCloudHearing: true };
+    mocked.cloud.push("I approve this command.");
+    const hook = await mount();
+    cards(command("a"));
+    await idle();
+    await speak("I disapprove this command.");
+    await settle();
+    expect(decided).toEqual([]);
+    expect(mocked.speakers.at(-1)?.said.join(" ")).toContain("confirm again");
     hook.unmount();
   });
 
   it("a question card is answered with the option said", async () => {
-    nextSend = async () => ({ kind: "answered" });
     talker.replies.push(
       act_("answer_card", { choice: "Blue" }),
       say("Blue it is.")
@@ -715,6 +830,7 @@ describe("voice mode's loop", () => {
             id: "q1",
             metadata: {
               abacus: {
+                allowed: ["question_answers"],
                 request: {
                   type: "ask_user_question",
                   questions: [
@@ -741,8 +857,9 @@ describe("voice mode's loop", () => {
     await settle();
     await speak("Blue.");
     await settle();
-    expect(sent).toEqual(["Blue"]);
-    expect(JSON.stringify(talker.calls)).toContain("Answered: Blue.");
+    expect(sent).toEqual([]);
+    expect(decided).toHaveLength(1);
+    expect(talker.calls).toHaveLength(0);
     hook.unmount();
   });
 

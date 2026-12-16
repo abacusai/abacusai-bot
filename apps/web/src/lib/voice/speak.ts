@@ -242,7 +242,11 @@ export const createSpeaker = (
           whole: false,
         });
       };
-      utterance.onend = utterance.onerror = () => {
+      utterance.onerror = () => {
+        ended();
+        resolve();
+      };
+      utterance.onend = () => {
         if (mine === generation && played_.has(piece))
           played_.get(piece)!.whole = true;
         ended();
@@ -265,11 +269,11 @@ export const createSpeaker = (
         await (current.sound != null
           ? playApp(current, mine)
           : playSystem(current, mine));
-      } catch (error) {
+      } catch {
         // Not made in the page (the cloud voice failed, no stand-in): the
         // system's voice says it; with none, one sentence is not said, and
         // the reply is still written in the chat.
-        console.warn("[voice] could not say a sentence", error);
+        console.warn("[voice] could not say a sentence");
         if (current.sound != null && systemEnglishVoice() != null)
           await playSystem(current, mine);
       }

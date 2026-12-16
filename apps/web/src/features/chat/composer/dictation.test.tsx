@@ -84,6 +84,33 @@ const row = () =>
   document.querySelector<HTMLElement>('[data-slot="composer-dictation"]');
 
 describe("composer dictation", () => {
+  it.each(["starting", "recording"] as const)(
+    "unmounts %s dictation when the tray takes over",
+    async (state) => {
+      const relay = new FakeRelay();
+      relay.emitAll(b.sessionReady());
+      current = await renderRelay(relay, "session");
+      await waitFor(() => expect(composer()).toBeTruthy());
+      act(() => mocks.set({ state }));
+      const card = b.descriptor({
+        type: "run_terminal",
+        command: "pwd",
+        cwd: "/work",
+      } as Parameters<typeof b.descriptor>[0]);
+      act(() => relay.emitAll(b.permissionEvents([card], card)));
+      await waitFor(() => expect(composer()).toBeNull());
+      expect(
+        screen.getByRole("button", { name: /^Allow( once)?$/ })
+      ).toBeTruthy();
+      if (state === "recording")
+        await waitFor(() =>
+          expect(
+            document.activeElement?.closest('[data-slot="permission-tray"]')
+          ).toBeTruthy()
+        );
+    }
+  );
+
   it("formats the elapsed time as m:ss", () => {
     expect(formatElapsed(0)).toBe("0:00");
     expect(formatElapsed(7)).toBe("0:07");

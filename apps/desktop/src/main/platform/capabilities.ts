@@ -123,6 +123,7 @@ export const WEB_HOST_ALLOWED = [
   "ai.subscribe",
   "ai.send",
   "ai.react",
+  // Transcript storage belongs to chat history. This RPC cannot open a mic or call a voice provider.
   "ai.voiceSession",
   "ai.hydrate",
   "ai.joinRun",

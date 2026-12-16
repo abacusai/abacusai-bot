@@ -47,6 +47,21 @@ const composer = () =>
 const field = () => within(composer()).getByRole("textbox");
 
 describe("R2-T25 composer", () => {
+  it("discloses remote processing and saved history before starting voice", async () => {
+    const relay = new FakeRelay();
+    relay.emitAll(b.sessionReady());
+    current = await renderRelay(relay, "session");
+    const button = await screen.findByRole("button", {
+      name: "Voice chat (English)",
+    });
+    fireEvent.click(button);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("transcribed speech");
+    expect(dialog.textContent).toContain("saves a transcript");
+    expect(dialog.textContent).toContain("microphone audio");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+  });
   it("does not materialize the closed model catalog, then searches and selects it on open", async () => {
     const reads = vi.fn(() => "Catalog model");
     const onChange = vi.fn();

@@ -4357,7 +4357,7 @@
       "voiceSample": "播放示例",
       "voiceSampleFailed": "无法播放示例。请检查网络连接后重试。",
       "voiceCloudHearing": "语音聊天云端识别",
-      "voiceCloudHearingDetail": "你的语音会发送到 Google，用于记下你说的话。听错更少，但每次回复会晚约一秒。关闭时，你的语音只留在这台电脑上。"
+      "voiceCloudHearingDetail": "语音聊天会将语音转写的文字、最近的对话和任务状态发送给云服务，并在此聊天中保存文字记录。只有开启云端语音识别时，才会将麦克风音频发送给 Google 进行转写。"
     },
     "modeDescriptions": {
       "AUTO": "在沙盒中运行，不询问",

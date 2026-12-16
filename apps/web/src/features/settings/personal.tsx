@@ -48,11 +48,7 @@ import type { Cue } from "#renderer/lib/sound";
 import { showError, showFailure } from "#renderer/lib/toast";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { useNow } from "#renderer/lib/use-now";
-import {
-  sayVoiceSample,
-  VOICE_SAMPLE,
-  warmVoiceLines,
-} from "#renderer/lib/voice/voice-clips";
+import { sayVoiceSample, VOICE_SAMPLE } from "#renderer/lib/voice/voice-clips";
 import { Button } from "#renderer/ui/button";
 import {
   Collapsible,
@@ -174,7 +170,6 @@ export const GeneralPage = () => {
               onChange={(name) => {
                 const next = voiceNameOf(name);
                 void update({ voiceName: next }).catch(fail);
-                warmVoiceLines(transport, next);
               }}
             />
           </SettingRow>

@@ -51,7 +51,8 @@ export interface RecorderHandle {
 
 export const startRecording = async (
   onLevel?: (level: number) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onLost?: () => void
 ): Promise<RecorderHandle> => {
   if (
     navigator.mediaDevices?.getUserMedia == null ||
@@ -103,11 +104,18 @@ export const startRecording = async (
       };
       tick();
     } catch {
+      void context?.close();
       context = null;
     }
   }
 
+  const events = new AbortController();
+  let closed = false;
   const cleanup = (): void => {
+    if (closed) return;
+    closed = true;
+    events.abort();
+    signal?.removeEventListener("abort", cleanup);
     if (frame != null) cancelAnimationFrame(frame);
     void context?.close();
     stream.getTracks().forEach((track) => track.stop());
@@ -116,7 +124,31 @@ export const startRecording = async (
   recorder.ondataavailable = (event) => {
     if (event.data.size > 0) chunks.push(event.data);
   };
-  recorder.start();
+  signal?.addEventListener("abort", cleanup, { once: true });
+  try {
+    const lost = () => {
+      cleanup();
+      onLost?.();
+    };
+    for (const track of stream.getTracks()) {
+      if (track.muted || track.readyState === "ended")
+        throw new MicrophoneError("no-microphone");
+      track.addEventListener("ended", lost, { signal: events.signal });
+      track.addEventListener("mute", lost, { signal: events.signal });
+    }
+    context?.addEventListener(
+      "statechange",
+      () => {
+        if (context?.state !== "running") lost();
+      },
+      { signal: events.signal }
+    );
+    recorder.start();
+  } catch (error) {
+    cleanup();
+    if (error instanceof MicrophoneError) throw error;
+    throw toMicError(error);
+  }
 
   return {
     stop: () =>
@@ -139,13 +171,20 @@ export const startRecording = async (
                 }
           );
         };
-        recorder.stop();
+        try {
+          recorder.stop();
+        } finally {
+          cleanup();
+        }
       }),
     cancel: () => {
       recorder.ondataavailable = null;
       recorder.onstop = null;
-      if (recorder.state !== "inactive") recorder.stop();
-      cleanup();
+      try {
+        if (recorder.state !== "inactive") recorder.stop();
+      } finally {
+        cleanup();
+      }
     },
   };
 };

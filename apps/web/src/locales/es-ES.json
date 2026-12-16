@@ -4357,7 +4357,7 @@
       "voiceSample": "Escuchar muestra",
       "voiceSampleFailed": "No se ha podido reproducir la muestra. Revisa tu conexión e inténtalo de nuevo.",
       "voiceCloudHearing": "Reconocimiento en la nube en el chat de voz",
-      "voiceCloudHearingDetail": "Tu voz se envía a Google para escribir lo que dices. Se equivoca menos al oírte, y cada respuesta llega como un segundo después. Desactivado, tu voz se queda en este ordenador."
+      "voiceCloudHearingDetail": "El chat de voz envía la transcripción de lo que dices, la conversación reciente y el estado de la tarea a servicios en la nube y guarda una transcripción en este chat. Solo se envía el audio del micrófono a Google si activas el reconocimiento en la nube."
     },
     "modeDescriptions": {
       "AUTO": "En entorno aislado, sin preguntas",

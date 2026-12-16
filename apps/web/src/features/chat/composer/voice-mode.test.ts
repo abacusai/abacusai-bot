@@ -66,7 +66,11 @@ const session = {
     },
   },
 } as unknown as ThreadSession;
-const transport = {} as Transport;
+const speak = vi.fn();
+const permission = vi.fn(async () => true);
+const transport = {
+  client: { voice: { requestMicrophone: permission, speak } },
+} as unknown as Transport;
 
 describe("voice mode starting", () => {
   beforeEach(() => {
@@ -82,6 +86,24 @@ describe("voice mode starting", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("denial spends nothing and never opens the microphone", async () => {
+    permission.mockResolvedValueOnce(false);
+    const hook = renderHook(() =>
+      useVoiceMode({
+        session,
+        threadId: "denied",
+        transport,
+        send: vi.fn(),
+        steer: vi.fn(),
+        decide: vi.fn(),
+      })
+    );
+    await act(async () => hook.result.current.start());
+    expect(hook.result.current.error).toBe("permission-denied");
+    expect(mocked.startMicFrames).not.toHaveBeenCalled();
+    expect(speak).not.toHaveBeenCalled();
+    hook.unmount();
+  });
   it("opens the microphone only once the models are ready, as it says Listening", async () => {
     const { result } = renderHook(() =>
       useVoiceMode({
@@ -101,6 +123,11 @@ describe("voice mode starting", () => {
     await act(async () => mocked.load());
     expect(mocked.startMicFrames).toHaveBeenCalledTimes(1);
     expect(result.current.state).toBe("listening");
-    act(() => result.current.stop());
+    act(() => window.dispatchEvent(new Event("pagehide")));
+    expect(result.current.state).toBe("off");
+    expect(
+      (await mocked.startMicFrames.mock.results[0]!.value).stop
+    ).toHaveBeenCalledOnce();
+    expect(speak).not.toHaveBeenCalled();
   });
 });

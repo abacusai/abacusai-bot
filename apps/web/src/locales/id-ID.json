@@ -4357,7 +4357,7 @@
       "voiceSample": "Putar contoh",
       "voiceSampleFailed": "Contoh tidak dapat diputar. Periksa koneksi Anda dan coba lagi.",
       "voiceCloudHearing": "Pengenalan cloud di obrolan suara",
-      "voiceCloudHearingDetail": "Suara Anda dikirim ke Google untuk menuliskan apa yang Anda katakan. Lebih jarang salah dengar, dan setiap balasan datang sekitar satu detik lebih lambat. Jika mati, suara Anda tetap di komputer ini."
+      "voiceCloudHearingDetail": "Obrolan suara mengirim teks ucapan, percakapan terbaru, dan status tugas ke layanan cloud serta menyimpan transkrip di obrolan ini. Audio mikrofon hanya dikirim ke Google jika pengenalan suara di cloud aktif."
     },
     "modeDescriptions": {
       "AUTO": "Dalam sandbox, tanpa permintaan izin",

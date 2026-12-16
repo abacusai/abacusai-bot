@@ -25,12 +25,12 @@ export type Talk = (
 export type RunAction = (
   name: string,
   args: Record<string, string>
-) => Promise<string>;
+) => Promise<string | { prompt: string }>;
 
 /** Calls in one reply, so a talker that keeps calling actions still ends. */
 const MAX_CALLS = 4;
 /** Entries the talker is sent: the session's latest. */
-const KEPT = 60;
+const KEPT = 12;
 
 /**
  * Said the moment the talker calls an action with no words of its own (its
@@ -46,7 +46,6 @@ export const ACTION_LINES: Record<string, string> = {
   task_status: "Let me check.",
   show_preview: "Opening it.",
   get_account: "Checking your account.",
-  answer_card: "Okay.",
 };
 
 /** Words, lowercase letters only: "On it." and "on it" are the same line. */
@@ -119,7 +118,7 @@ export class VoiceLayer {
       // Up to MAX_CALLS calls may act; one more, past them, only talks (it
       // says what the last actions did).
       for (let call = 0; call <= MAX_CALLS && !signal.aborted; call++) {
-        const final = call === MAX_CALLS;
+        const final = entry.role === "event" || call === MAX_CALLS;
         const said: VoiceTalkMessage & { role: "assistant" } = {
           role: "assistant",
           content: "",
@@ -157,7 +156,7 @@ export class VoiceLayer {
             spoke ||= event.text.trim() !== "";
             yield event.text;
           } else if (event.type === "action") {
-            if (final) continue;
+            if (final || event.name === "answer_card") continue;
             said.actions.push({
               id: event.id,
               name: event.name,
@@ -211,13 +210,21 @@ export class VoiceLayer {
             return;
           }
           const result = await this.runAction(action.name, action.args).catch(
-            (error: unknown) =>
-              // Called off before it ran (a reply started early, not
-              // wanted): nothing was done, nothing is recorded.
-              signal.aborted ? null : `That did not work: ${String(error)}`
+            () => (signal.aborted ? null : "That did not work.")
           );
           if (result == null) return;
-          this.log(`action ${action.name}: ${result}`);
+          if (typeof result !== "string") {
+            // The exact proposal is read by the app. No further model
+            // calls or sibling actions can change it before confirmation.
+            said.actions = said.actions.slice(0, said.actions.indexOf(action));
+            this.messages.push({
+              role: "assistant",
+              content: result.prompt,
+              actions: [],
+            });
+            return;
+          }
+
           this.messages.push({
             role: "tool",
             actionId: action.id,

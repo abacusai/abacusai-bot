@@ -62,6 +62,15 @@ import {
 } from "#renderer/lib/voice/operation";
 import { useConnectedDictation } from "#renderer/lib/voice/use-dictation";
 import { useDictationDownload } from "#renderer/lib/voice/use-dictation-download";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "#renderer/ui/alert-dialog";
 import { AttachmentGroup } from "#renderer/ui/attachment";
 import { Button } from "#renderer/ui/button";
 import {
@@ -76,7 +85,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#renderer/ui/tooltip";
 
 import { useChatView } from "../kit/context";
 import { messageMarkdown } from "../kit/message-actions";
-import { spokenAnswer } from "../kit/permissions/decisions";
 import { composeReply, ReplyQuote } from "../kit/reply";
 import {
   composerChildren,
@@ -87,7 +95,6 @@ import {
 import { routeSubmit } from "../runtime/send";
 import {
   isBusy,
-  pendingQuestion,
   questionPending,
   useBusy,
   useHost,
@@ -115,6 +122,7 @@ import {
   triggerAt,
   type TriggerState,
 } from "./triggers";
+import { spokenCard } from "./voice-card";
 import {
   useVoiceMode,
   VOICE_MODE_ERROR_KEYS,
@@ -720,40 +728,78 @@ const DictationError = () => {
 };
 
 /** Voice mode on and off: talk with the chat and hear it answer. */
+let voiceDisclosureSeen = false;
 const VoiceModeButton = () => {
+  const [disclose, setDisclose] = useState(false);
   const { t } = useTranslation();
   const { voiceMode, voice } = useComposer();
   const on = voiceMode.state !== "off";
   // A new chat's makes the chat first: its first send opens another page.
   if (!voiceMode.available) return null;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant={on ? "secondary" : "ghost"}
-            size="icon-lg"
-            aria-label={t(
-              on
-                ? "chat.composer.voiceMode.stop"
-                : "chat.composer.voiceMode.start"
-            )}
-            aria-pressed={on}
-            data-slot="voice-mode-button"
-            disabled={voice.state === "recording" || voice.state === "starting"}
-            onClick={() => void (on ? voiceMode.stop() : voiceMode.start())}
-            className="size-9 rounded-full"
-          />
-        }
-      >
-        <AudioLines aria-hidden />
-      </TooltipTrigger>
-      <TooltipContent>
-        {t(
-          on ? "chat.composer.voiceMode.stop" : "chat.composer.voiceMode.start"
-        )}
-      </TooltipContent>
-    </Tooltip>
+    <>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant={on ? "secondary" : "ghost"}
+              size="icon-lg"
+              aria-label={t(
+                on
+                  ? "chat.composer.voiceMode.stop"
+                  : "chat.composer.voiceMode.start"
+              )}
+              aria-pressed={on}
+              data-slot="voice-mode-button"
+              disabled={
+                voice.state === "recording" || voice.state === "starting"
+              }
+              onClick={() => {
+                if (on) voiceMode.stop();
+                else if (voiceDisclosureSeen) voiceMode.start();
+                else setDisclose(true);
+              }}
+              className="size-9 rounded-full"
+            />
+          }
+        >
+          <AudioLines aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent>
+          {t(
+            on
+              ? "chat.composer.voiceMode.stop"
+              : "chat.composer.voiceMode.start"
+          )}
+        </TooltipContent>
+      </Tooltip>
+      <AlertDialog open={disclose} onOpenChange={setDisclose}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("chat.composer.voiceMode.start")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("phase5.settings.voiceCloudHearingDetail")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel autoFocus>
+              {t("common.cancel")}
+            </AlertDialogCancel>
+            <Button
+              onClick={() => {
+                voiceDisclosureSeen = true;
+                setDisclose(false);
+                voiceMode.start();
+              }}
+            >
+              {t("chat.composer.voiceMode.start")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 };
 
@@ -1193,23 +1239,11 @@ export const ThreadComposer = () => {
   };
   const stop = (): void => void session.cancel().catch(() => {});
 
-  /**
-   * Voice mode's talker hands work to the chat, read as it is now (not the
-   * last render): an open question card takes the words as its answer;
-   * otherwise they are sent as typing would be. Anything else is not sent,
-   * and the talker is told so.
-   */
+  // A model handoff can only start work. Cards have a separate user-only path.
   const sendVoice = async (text: string): Promise<VoiceSent> => {
     const host = session.hostStore.state;
     const store = host.store.state;
-    const asking = pendingQuestion(store);
-    if (asking != null && config.readOnly == null && !gone) {
-      const answered = await runtime
-        .respondPermission(threadId, asking, spokenAnswer(asking, text))
-        .then(() => true)
-        .catch(() => false);
-      return answered ? { kind: "answered" } : { kind: "not-sent" };
-    }
+    if (store.permissions.items.length) return { kind: "not-sent" };
     if (config.blocked) return { kind: "not-sent" };
     const route = routeOf(text, [], {
       // The live store only: the turn column comes from the last render and
@@ -1219,7 +1253,7 @@ export const ThreadComposer = () => {
         activeRun: store.runs.active != null,
         outbox: host.outbox.length,
       }),
-      question: asking != null,
+      question: false,
       hydrated: host.ready,
     });
     if (route.kind !== "send") return { kind: "not-sent" };
@@ -1247,11 +1281,23 @@ export const ThreadComposer = () => {
         .enqueue(threadId, text, undefined)
         .then(() => true)
         .catch(() => false),
-    decide: async (allow) => {
-      const card = session.hostStore.state.store.state.permissions.items[0];
-      if (card == null || config.readOnly != null) return false;
+    decide: async (key, text) => {
+      const { items, answering } =
+        session.hostStore.state.store.state.permissions;
+      const card = items[0];
+      const current = spokenCard(items);
+      if (
+        !card ||
+        answering[card.id] != null ||
+        current?.key !== key ||
+        config.readOnly != null ||
+        gone
+      )
+        return false;
+      const decision = current.answer(text);
+      if (!decision) return false;
       return runtime
-        .respondPermission(threadId, card, allow ? "accept" : "reject")
+        .respondPermission(threadId, card, decision)
         .then(() => true)
         .catch(() => false);
     },

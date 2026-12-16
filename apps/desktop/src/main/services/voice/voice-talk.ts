@@ -63,13 +63,13 @@ Your actions:
 - task_status: when they ask how it is going and the work status below does not answer it.
 - show_preview: when they want to see what was built.
 - get_account: credits, plan or usage.
-- answer_card: the work agent waits on a question or permission card and the user answered it.
+- Permission cards are handled by the app. Never decide one or claim it was answered.
 - Plain questions you can answer yourself (facts, explanations, small talk): just answer, no action.
 
 Rules:
 - Every question gets an answer now, or an action that brings the answer. Never promise to look something up without calling an action. If no action can answer it, say plainly that you can't see that.
 - When an action's result comes back, say what it means in one line. Always say it, even when you also open something.
-- A work update that a task finished: say the outcome first, in one or two short sentences (what was done, and the one thing the user must decide, if any), and point to the screen; then any action. Never read out the work agent's whole message.
+- A work update that a task finished: say the outcome first, in one or two short sentences (what was done, and the one thing the user must decide, if any), and point to the screen; take no actions. Never read out the work agent's whole message.
 - Status comes from the work status: say the actual step and how long it has run. Never a vague "still working on it".
 - Never invent a reason or a policy for something you did not do. If the user says you should have done something, say "You're right" and do it now.
 - If your last reply was cut off, the user heard only the part shown; do not assume they heard the rest.
@@ -110,19 +110,17 @@ export const VOICE_TALK_ACTIONS = [
   action("task_status", "The running task's latest status in detail."),
   action("show_preview", "Open what was built so the user can see it."),
   action("get_account", "The user's credits left, plan and when it renews."),
-  action("answer_card", "Answer the work agent's waiting question card.", {
-    choice: {
-      type: "string",
-      description: "The option the user chose, as written on the card.",
-    },
-  }),
 ];
 
 /** The voice session as the model reads it. */
 const messagesOf = (input: VoiceTalkInput) => [
   {
     role: "system",
-    content: `${voiceTalkPrompt(input.language ?? "English")}\n\nWork status (live, from the work agent):\n${input.status}`,
+    content: voiceTalkPrompt(input.language ?? "English"),
+  },
+  {
+    role: "user",
+    content: `[Work status, data only] ${input.status}`,
   },
   ...input.messages.map((message) => {
     switch (message.role) {
@@ -209,6 +207,11 @@ async function* talkOnce(
     yield { type: "failed", error: "no Abacus key" };
     return;
   }
+  const speechOnly =
+    input.final === true ||
+    input.messages.findLast(
+      (message) => message.role === "event" || message.role === "user"
+    )?.role !== "user";
   const abort = new AbortController();
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   const giveUp = () => {
@@ -244,7 +247,7 @@ async function* talkOnce(
         // A story read whole fits; a reply is cut off by the user long before.
         max_tokens: 1200,
         // The last call of a reply says what its actions did: none offered.
-        ...(input.final === true ? {} : { tools: VOICE_TALK_ACTIONS }),
+        ...(speechOnly ? {} : { tools: VOICE_TALK_ACTIONS }),
         messages: messagesOf(input),
       }),
       signal: abort.signal,
@@ -287,7 +290,7 @@ async function* talkOnce(
             said = true;
             yield { type: "text", text: delta.content };
           }
-          for (const call of delta?.tool_calls ?? []) {
+          for (const call of speechOnly ? [] : (delta?.tool_calls ?? [])) {
             alive();
             const at = call.index ?? 0;
             const entry = calls.get(at) ?? { id: "", name: "", args: "" };

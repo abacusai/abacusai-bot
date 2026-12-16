@@ -797,6 +797,10 @@ async function createWindow(restored?: RecreatedWindowState) {
   };
   mainWindow.on("enter-full-screen", publishFullScreenState);
   mainWindow.on("leave-full-screen", publishFullScreenState);
+  mainWindow.on("hide", publishWindowState);
+  mainWindow.on("show", publishWindowState);
+  mainWindow.on("minimize", publishWindowState);
+  mainWindow.on("restore", publishWindowState);
   mainWindow.on("focus", publishWindowState);
   mainWindow.on("blur", publishWindowState);
   mainWindow.on("maximize", publishWindowState);
@@ -1862,6 +1866,7 @@ function mainWindowState(): WindowState | null {
   return {
     fullScreen: window.isFullScreen(),
     focused: window.isFocused(),
+    hidden: !window.isVisible() || window.isMinimized(),
     maximized: window.isMaximized(),
   };
 }
