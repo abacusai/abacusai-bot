@@ -253,6 +253,8 @@ export const checkWindow = (ses: Session) => {
 export interface PageCheck {
   problems: PageProblem[];
   ms: number;
+  /** A game on the page was played: what was pressed and what it did (gamePlayedLine). */
+  played?: string;
 }
 
 /**
@@ -305,6 +307,8 @@ export const checkPageLook = async (
       errors.push(line);
   });
   let finished = false;
+  // What a game on the page did when played, for the hand-over.
+  let played: string | undefined;
   let modules = false;
   const look = async () => {
     await Promise.race([
@@ -456,7 +460,10 @@ export const checkPageLook = async (
         started,
         signal,
         started + PAGE_LOOK_BUDGET_MS - 1500,
-        [...errors]
+        [...errors],
+        (line) => {
+          played = line;
+        }
       ))
     );
     finished = true;
@@ -508,5 +515,5 @@ export const checkPageLook = async (
         : ""
     }`
   );
-  return { problems: kept, ms };
+  return { problems: kept, ms, ...(played != null && { played }) };
 };

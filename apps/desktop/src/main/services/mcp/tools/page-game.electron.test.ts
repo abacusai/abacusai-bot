@@ -18,7 +18,11 @@ import { DIALOGS_MIN_MS, GAME_MIN_MS, GAME_RUNNING_MIN_MS } from "./page-game";
 
 type Found = Record<
   string,
-  { problems: Array<{ kind: string; text: string }>; took?: number } | null
+  {
+    problems: Array<{ kind: string; text: string }>;
+    took?: number;
+    played?: string;
+  } | null
 >;
 
 const availability = harnessAvailability();
@@ -232,6 +236,14 @@ describe.skipIf(!availability.usable)(
       it(`${name}: ${(WANT[name] ?? ["nothing"]).join(", ")}`, () => {
         expect(kinds(name)).toEqual(WANT[name] ?? []);
       });
+    it("says in the hand-over that a game was played, with what was pressed and what it did", () => {
+      expect(found.clean_snake!.played).toMatch(
+        /^Played it .*pressed Enter, Space, the arrow keys and W, A, S and D.*it answered the controls\.$/
+      );
+      expect(found.still!.played).toMatch(/nothing on screen changed\.$/);
+      // Not a game: nothing said about a play.
+      expect(found.clean_form!.played).toBeUndefined();
+    });
     it("plays a whole game in less than GAME_MIN_MS", () => {
       console.info(`[page-game] whole play: ${found.cut_plenty!.took} ms`);
       expect(kinds("cut_plenty")).toEqual(["game-still"]);

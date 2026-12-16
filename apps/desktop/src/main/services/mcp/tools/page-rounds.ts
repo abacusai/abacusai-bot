@@ -62,18 +62,28 @@ export const pageHash = async (file: string): Promise<string | null> => {
 export const pageLookLines = (
   label: string,
   problems: readonly PageProblem[],
-  state: PageLookState
+  state: PageLookState,
+  /** A game on it was played (PageCheck.played): said whatever was found. */
+  played?: string
 ): string[] => {
+  const play =
+    played == null
+      ? []
+      : [
+          "",
+          `${label}: ${played} You may tell the user it was played and with which keys.`,
+        ];
   if (problems.length === 0) {
     state.rounds = 0;
     state.sent.clear();
-    return [];
+    return play;
   }
   state.rounds++;
   const tell =
     "Do not keep editing for these. In your reply, tell the user in one line what is left.";
   if (state.rounds > 2)
     return [
+      ...play,
       "",
       `${label} is still not right after two rounds of fixes:`,
       ...problems.map((p) => `- ${p.text}`),
@@ -82,7 +92,7 @@ export const pageLookLines = (
   const fresh = problems.filter((p) => !state.sent.has(p.text));
   const still = problems.filter((p) => state.sent.has(p.text));
   for (const p of fresh) state.sent.add(p.text);
-  const lines: string[] = [];
+  const lines: string[] = [...play];
   if (fresh.length > 0)
     lines.push(
       "",
