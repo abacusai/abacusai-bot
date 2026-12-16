@@ -126,3 +126,15 @@ it("an offer grid outside .menu with blank prices loses them and its price line"
     Array.from(document.querySelectorAll("p")).map((p) => p.textContent)
   ).toEqual(["Freshly made, every day"]);
 });
+
+it("a tax row in a table of its own goes back instead of printing empty", () => {
+  document.documentElement.setAttribute("lang", "en-IN");
+  document.body.innerHTML = `
+    <table data-currency="INR"><tr data-qty="2" data-unit="4500"><td>Chair</td><td data-cell="amount"></td></tr>
+      <tr data-role="subtotal"><td>Subtotal</td><td data-cell="amount"></td></tr></table>
+    <table data-currency="INR"><tr data-role="tax" data-pct="18"><td>GST 18%</td><td data-cell="amount"></td></tr></table>
+    <table data-currency="INR"><tr><td>Summary</td><td data-ref="total"></td></tr></table>`;
+  const sums = applySums(document, { totalMarks: null });
+  expect(sums.problems).toHaveLength(1);
+  expect(sums.problems[0]).toMatch(/same table as the lines/);
+});

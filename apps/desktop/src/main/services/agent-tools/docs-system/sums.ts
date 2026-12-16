@@ -105,8 +105,20 @@ export function applySums(
       (tr) => tr.hasAttribute("data-qty") || tr.hasAttribute("data-amount")
     );
     // A table with no priced lines (a summary repeating the totals) computes
-    // nothing; its cells stay as written (live F: they printed R$ 0,00).
-    if (lines.length === 0) continue;
+    // nothing; its cells stay as written (live F: they printed R$ 0,00). A tax,
+    // discount or total row there would print empty: it belongs in the lines'
+    // table (live: a GST invoice's tax row in a table of its own).
+    if (lines.length === 0) {
+      if (
+        table.querySelector(
+          'tr[data-role="tax"], tr[data-role="discount"], tr[data-role="total"]'
+        ) != null
+      )
+        problems.push(
+          'A tax, discount or total row (data-role) is in a table with no priced lines, so it stays empty: put it in the same table as the lines, below their subtotal; a summary elsewhere repeats a figure with data-ref="subtotal|discount|tax|total".'
+        );
+      continue;
+    }
     for (const tr of lines) {
       let amount: number;
       if (tr.hasAttribute("data-qty")) {
