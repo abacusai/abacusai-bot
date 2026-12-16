@@ -20,6 +20,7 @@ import { Button } from "#renderer/ui/button";
 import { Input } from "#renderer/ui/input";
 
 import { useConnectFlow } from "./connect-flow";
+import { connectorSearchText } from "./connector-description";
 import {
   connectorAdded,
   connectorFix,
@@ -40,7 +41,7 @@ const ConnectorsPanel = () => {
   const { statuses } = useConnectorStatuses(flow);
   const [query, setQuery] = useState("");
   const entries = offeredConnectors(statuses.data, false).filter((e) =>
-    foldSearch(e.name + " " + e.description).includes(foldSearch(query))
+    foldSearch(connectorSearchText(t, e)).includes(foldSearch(query))
   );
   return (
     <>
