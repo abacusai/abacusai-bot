@@ -197,23 +197,24 @@ export const unsupportedNumbers = (
   // Worked-out numbers are many: one within a rounding of the printed
   // number, never "near" it, or forty given numbers would vouch for anything.
   const worked = [...new Set(ctx.worked ?? [])].sort((a, b) => a - b);
-  const workedNear = (v: number): boolean => {
+  // To the rounding it prints at: a cent for money, a tenth for a share.
+  const workedNear = (v: number, tolerance: number): boolean => {
     let lo = 0;
     let hi = worked.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (worked[mid]! < v - 0.051) lo = mid + 1;
+      if (worked[mid]! < v - tolerance) lo = mid + 1;
       else hi = mid;
     }
-    return lo < worked.length && worked[lo]! <= v + 0.051;
+    return lo < worked.length && worked[lo]! <= v + tolerance;
   };
   // A year is given or not, never near: "2025" passed as close to today's
   // 2026 on a deck's cover ("Sürüm 1.0 · Ders içeriği · 2025").
-  const close = (v: number): boolean =>
+  const close = (v: number, money = false): boolean =>
     allowed.has(v) ||
     exact.has(v) ||
     (!(Number.isInteger(v) && v >= 1900 && v <= 2100) &&
-      (workedNear(v) ||
+      (workedNear(v, money ? 0.0051 : 0.051) ||
         [...allowed].some(
           (a) =>
             Math.abs(a - v) <= 0.051 ||
@@ -232,16 +233,19 @@ export const unsupportedNumbers = (
   for (const m of text.matchAll(TOKEN)) {
     const raw = m[0].replace(/[.,]$/, "");
     const measures = MEASURES.test(text.slice(m.index! + m[0].length));
+    // A price is never a counting number ("Coffee $7").
+    const money = isMoney(text, m.index!, m.index! + m[0].length);
     for (const part of raw.split("/")) {
       if (part === "" || digitStrings.has(part.replace(/\D/g, ""))) continue;
       const vs = values(part);
       if (
         !measures &&
+        !money &&
         ctx.figure !== true &&
         vs.some((v) => v <= 20 && Number.isInteger(v))
       )
         continue;
-      if (vs.some(close)) continue;
+      if (vs.some((v) => close(v, money))) continue;
       if (!out.includes(part)) out.push(part);
     }
   }
@@ -329,54 +333,85 @@ export const wrongWeekdays = (text: string, today: string): string[] => {
   return [...new Set(out)];
 };
 
+/** An amount of money: a currency sign or code beside the number. */
+const MONEY_BEFORE =
+  /(?:\p{Sc}|\b(?:Rs|INR|USD|EUR|GBP|AED|SAR|TL|TRY|BRL|MXN|IDR|JPY|CNY|KRW)\.?|R\$)\s*$/u;
+const MONEY_AFTER =
+  /^\s*(?:\p{Sc}|\/-|(?:Rs|INR|USD|EUR|GBP|AED|SAR|TL|TRY|BRL|MXN|IDR|JPY|CNY|KRW|zł|kr|lei)\b)/u;
+const isMoney = (text: string, at: number, end: number): boolean =>
+  MONEY_BEFORE.test(text.slice(Math.max(0, at - 6), at)) ||
+  MONEY_AFTER.test(text.slice(end, end + 6));
+
 /**
- * What a brief may work out from the request's own numbers before any page
- * exists: an invoice's line amounts and total, a budget's remainder, a tax at
- * the rate given. Pairs of the first numbers, the sum of all, the sum of each
- * pair's product (quantity × price) and the remainder beside each number,
- * then a rate of any of those, or its share in percent, and each split
- * evenly (CGST and SGST halves of a GST). The brief check and the page
- * check both read it (unsupportedNumbers' `worked`), so they never disagree:
- * the guide's own CGST 9% row on an 18% GST was dropped from the page.
+ * What the request's own figures work out to, read by the brief check and the
+ * page check alike, so they never disagree (the guide's own CGST 9% row on
+ * an 18% GST was dropped from the page). Amounts work out from amounts:
+ * pairs, the total, a remainder, quantity × price (a count right before an
+ * amount), a rate the request gives, a share in percent, and each split
+ * evenly (CGST and SGST halves). A count is never an operand of a price:
+ * "6 offers, 12 photos" vouches for no 72. A request with no currency at all
+ * (a budget's bare figures) reads every figure as an amount.
  */
 export const workedFrom = (request: string): number[] => {
-  const given = tokens(request)
-    .map((t) => values(t)[0])
-    .filter((v): v is number => v != null && Number.isFinite(v));
-  const g = [...new Set(given)].slice(0, 40);
-  const out = new Set<number>();
-  const sum = g.reduce((a, b) => a + b, 0);
-  const ofPairs = given
-    .slice(0, 80)
-    .reduce((acc, v, i, all) => (i % 2 === 1 ? acc + all[i - 1]! * v : acc), 0);
-  const firsts = [
-    sum,
-    ofPairs,
-    ...g.map((a) => sum - a),
-    ...g.map((a) => 2 * a - sum),
-  ];
-  for (const a of g)
-    for (const b of g) {
-      out.add(a + b);
-      out.add(Math.abs(a - b));
-      out.add(a * b);
-      if (b !== 0) out.add(a / b);
-    }
-  // Split evenly (two halves of a tax, a year by the month): of a number,
-  // a rate, or a rate's amount.
+  const text = request.normalize("NFKC").replace(/[\u00a0\u202f]/g, " ");
+  const items: Array<{ v: number; kind: "money" | "rate" | "count" }> = [];
+  for (const m of text.matchAll(TOKEN)) {
+    const v = values(m[0].replace(/[.,]$/, ""))[0];
+    if (v == null || !Number.isFinite(v)) continue;
+    const end = m.index! + m[0].length;
+    items.push({
+      v,
+      kind: isMoney(text, m.index!, end)
+        ? "money"
+        : /^\s*(%|per ?cent\b|percent\b)/i.test(text.slice(end))
+          ? "rate"
+          : "count",
+    });
+  }
+  const priced = items.some((item) => item.kind === "money");
+  const amounts = items
+    .filter((item) => item.kind === (priced ? "money" : "count"))
+    .map((item) => item.v)
+    .slice(0, 40);
+  const rates = items.filter((item) => item.kind === "rate").map((i) => i.v);
+  const lines = priced
+    ? items.flatMap((item, at) =>
+        item.kind !== "money"
+          ? []
+          : items[at - 1]?.kind === "count"
+            ? [items[at - 1]!.v * item.v]
+            : [item.v]
+      )
+    : [];
+  const out = new Set<number>(rates);
   const split = (v: number): void => {
     for (let n = 2; n <= 12; n++) out.add(v / n);
   };
-  for (const a of [...g, ...firsts]) {
-    out.add(a);
-    split(a);
-    for (const r of g) {
-      out.add((a * r) / 100);
-      split((a * r) / 100);
-      out.add(a + (a * r) / 100);
-      out.add(a - (a * r) / 100);
-      if (r !== 0) out.add((a / r) * 100);
+  const sum = (vs: number[]): number => vs.reduce((a, b) => a + b, 0);
+  const all = [...new Set([...amounts, ...lines])];
+  const totals = [sum(amounts), sum(lines)].filter((v) => v > 0);
+  const base = [
+    ...all,
+    ...totals,
+    ...amounts.map((a) => sum(amounts) - a),
+    ...amounts.map((a) => 2 * a - sum(amounts)),
+  ];
+  for (const a of all)
+    for (const b of all) {
+      out.add(a + b);
+      out.add(Math.abs(a - b));
     }
+  for (const r of rates) split(r);
+  for (const x of base) {
+    out.add(x);
+    split(x);
+    for (const r of rates) {
+      out.add((x * r) / 100);
+      split((x * r) / 100);
+      out.add(x + (x * r) / 100);
+      out.add(x - (x * r) / 100);
+    }
+    for (const y of [...amounts, ...totals]) if (y > 0) out.add((x / y) * 100);
   }
   return [...out].filter((v) => Number.isFinite(v) && v > 0);
 };

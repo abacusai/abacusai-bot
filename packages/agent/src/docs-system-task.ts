@@ -756,11 +756,13 @@ const todayLong = (): string =>
     year: "numeric",
   });
 
-const briefSentBackIn = new Map<string, string>();
+/** Times a turn may send a brief back, per kind: a second made-up set goes back too, never a loop. */
+const BRIEF_SEND_BACKS = 2;
+const briefSentBackIn = new Map<string, { turn: string; times: number }>();
 
 /**
  * A brief that gives numbers the request does not is sent back before
- * anything is made, once per turn and kind: the page would print without
+ * anything is made, at most twice per turn and kind: the page would print without
  * them, and the reply repeated the bot's own brief (Mac, café poster: a
  * table of made-up prices beside a page that printed none). The rule is the
  * page's own (make.ts). Null when the brief may go ahead.
@@ -775,7 +777,9 @@ export async function briefNumbersNotGiven(
   }
 ): Promise<string | null> {
   const turn = turnOf(context);
-  if (turn == null || briefSentBackIn.get(o.kind) === turn) return null;
+  const sent = briefSentBackIn.get(o.kind);
+  const times = sent?.turn === turn ? sent.times : 0;
+  if (turn == null || times >= BRIEF_SEND_BACKS) return null;
   const sourcePath = sourceFor(o.outputPath);
   const kept =
     (await fs.readFile(factsFileFor(sourcePath), "utf8").catch(() => null)) ??
@@ -796,7 +800,7 @@ export async function briefNumbersNotGiven(
     })
     .catch(() => null);
   if (!Array.isArray(numbers) || numbers.length === 0) return null;
-  briefSentBackIn.set(o.kind, turn);
+  briefSentBackIn.set(o.kind, { turn, times: times + 1 });
   return `Nothing was made yet: the brief gives numbers the user did not give: ${numbers.join(", ")}. The app prints no number nobody gave, so they would only come out of the page. Call ${o.kind === "deck" ? "ppt" : "document"} again with the brief written without them, and without any note about them (that they are samples, include tax, may change): a blank the user fills in ("[price]", "[date]") or the line without the number. A number worked out from the user's own figures is described, not written ("the total of the prices"): the page computes it. Do not give these numbers in your reply either.`;
 }
 

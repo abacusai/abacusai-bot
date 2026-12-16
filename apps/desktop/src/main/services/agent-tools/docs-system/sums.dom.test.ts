@@ -47,3 +47,24 @@ it("an Indian invoice prints each half of its GST, the total in words, and passe
     })
   ).toEqual([]);
 });
+
+it("an invented unit price vouches for neither its line nor the total, and a credit's words say minus", () => {
+  document.documentElement.setAttribute("lang", "en-GB");
+  document.body.innerHTML = `
+    <table data-currency="GBP">
+      <tr data-qty="2" data-unit="35"><td>Cake</td><td data-cell="unit"></td><td data-cell="amount"></td></tr>
+      <tr data-role="total"><td>Total</td><td data-cell="amount"></td></tr>
+    </table>`;
+  const sums = applySums(document, { totalMarks: null, briefNumbers: [2] });
+  expect(sums.computed).not.toContain(70);
+  document.body.innerHTML = `
+    <table data-currency="GBP">
+      <tr data-amount="-50.29"><td>Refund</td><td data-cell="amount"></td></tr>
+      <tr data-role="total"><td>Total</td><td data-cell="amount"></td></tr>
+    </table>
+    <p data-words="total"></p>`;
+  applySums(document, { totalMarks: null });
+  expect(document.querySelector("[data-words]")!.textContent).toBe(
+    "Minus Fifty and 29/100"
+  );
+});

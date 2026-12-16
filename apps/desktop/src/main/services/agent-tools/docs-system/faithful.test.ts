@@ -71,5 +71,16 @@ describe("what a brief works out from the request", () => {
         "Coffee ₹120, Tea ₹80, Juice ₹140"
       )
     ).toEqual(["120", "80", "140"]);
+    // A small price is a price, not a counting number.
+    expect(
+      check(
+        "A menu poster: coffee, tea, cake.",
+        "Coffee $7 · Tea €12 · Cake ₹20 · 3 items"
+      )
+    ).toEqual(["7", "12", "20"]);
+    // Counts are no operands of a price.
+    expect(
+      check("A poster with 6 offers and 12 photos.", "Bundle of all six: $72")
+    ).toEqual(["72"]);
   });
 });

@@ -90,9 +90,9 @@ describe("pathForChat", () => {
 });
 
 // Mac, café poster: the brief gave made-up prices, the page printed none, and
-// the reply listed them anyway. The brief goes back once a turn, never in a loop.
+// the reply listed them anyway. The brief goes back twice a turn at most, never in a loop.
 describe("a brief with numbers the request does not give", () => {
-  it("goes back once a turn, then goes ahead", async () => {
+  it("goes back twice a turn at most, then goes ahead", async () => {
     const asked: unknown[] = [];
     const context = {
       cwd: tmpdir(),
@@ -112,7 +112,10 @@ describe("a brief with numbers the request does not give", () => {
     expect(await briefNumbersNotGiven(context, o)).toMatch(
       /^Nothing was made yet: .* 120\. .*Call document again/
     );
+    expect(await briefNumbersNotGiven(context, o)).toMatch(
+      /^Nothing was made yet/
+    );
     expect(await briefNumbersNotGiven(context, o)).toBe(null);
-    expect(asked).toHaveLength(1);
+    expect(asked).toHaveLength(2);
   });
 });

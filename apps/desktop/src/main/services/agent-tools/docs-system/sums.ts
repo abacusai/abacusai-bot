@@ -67,6 +67,13 @@ export function applySums(
       if (el) el.textContent = text;
     };
 
+    // A line is the request's when its price (and any quantity past a
+    // count) is: only then do its amount and the totals count as worked out
+    // (a made-up unit price must not vouch for its own line and total).
+    const given = (v: number): boolean =>
+      ask.briefNumbers == null ||
+      ask.briefNumbers.some((b) => Math.abs(b - v) < 0.005);
+    let trusted = true;
     let subtotal = 0;
     const lines = Array.from(table.querySelectorAll("tr")).filter(
       (tr) => tr.hasAttribute("data-qty") || tr.hasAttribute("data-amount")
@@ -86,10 +93,13 @@ export function applySums(
           continue;
         }
         amount = round2(qty * unit);
-        computed.push(amount);
+        if (given(unit) && (given(qty) || (Number.isInteger(qty) && qty <= 20)))
+          computed.push(amount);
+        else trusted = false;
         set(tr.querySelector('[data-cell="unit"]'), money(unit));
       } else {
         amount = num(tr.getAttribute("data-amount"));
+        if (Number.isFinite(amount) && !given(amount)) trusted = false;
         if (!Number.isFinite(amount)) {
           problems.push(
             `A line has data-amount="${tr.getAttribute("data-amount")}"; it must be a plain number.`
@@ -140,7 +150,7 @@ export function applySums(
         const t = Number.isFinite(pct) ? round2((base * pct) / 100) : 0;
         set(cell(tax), money(t));
         eachTax.push({ pct, amount: t });
-        computed.push(t);
+        if (trusted) computed.push(t);
         all = round2(all + t);
       }
       figures.tax = all;
@@ -154,7 +164,7 @@ export function applySums(
         `The total says it includes tax ("${(row("total")?.textContent ?? "").trim()}") but its table has no tax row: add <tr data-role="tax" data-pct="…"> rows (one each for CGST and SGST) above the total.`
       );
     figures.total = running;
-    computed.push(...Object.values(figures));
+    if (trusted) computed.push(...Object.values(figures));
     set(cell(row("total")), money(running));
     lastTotal = running;
     if (main == null || lines.length > main.lines)
@@ -261,12 +271,13 @@ export function applySums(
         );
         continue;
       }
-      const whole = Math.floor(value);
-      const cents = Math.round((value - whole) * 100);
-      el.textContent = title(
-        words(whole) +
-          (cents > 0 ? ` and ${String(cents).padStart(2, "0")}/100` : "")
-      );
+      // In minor units, so 0.29 is 29/100 and a credit says "minus".
+      const minor = Math.round(Math.abs(value) * 100);
+      const whole = Math.floor(minor / 100);
+      const cents = minor % 100;
+      el.textContent =
+        title((value < 0 ? "minus " : "") + words(whole)) +
+        (cents > 0 ? ` and ${String(cents).padStart(2, "0")}/100` : "");
     }
   }
 
