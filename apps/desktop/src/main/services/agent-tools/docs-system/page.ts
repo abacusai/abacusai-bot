@@ -25,7 +25,10 @@ export const pageFor = (o: {
     ? {
         print: { cssPageNumbers: true, pageSize: o.paper },
         // Less 0.75 in each side, the margins the page prints with.
-        window: { width: Math.round((inches.width - 1.5) * 96), height: px.height },
+        window: {
+          width: Math.round((inches.width - 1.5) * 96),
+          height: px.height,
+        },
       }
     : o.landscape
       ? {
