@@ -174,9 +174,21 @@ describe("withUpgradeReturn", () => {
       "https://apps.abacus.ai.evil.example/bot/link/upgrade",
       "https://apps.abacus.ai/other-product/bot/link/upgrade",
       "https://apps.abacus.ai/bot/link/upgrade-faq",
+      "https://apps.abacus.ai/bot/link/upgrade//",
       "mailto:someone@abacus.ai",
       "not a url",
     ])
       expect(withUpgradeReturn(url, host)).toBe(url);
+  });
+
+  it("answers a long run of slashes at once", () => {
+    for (const url of [
+      `https://apps.abacus.ai/${"/".repeat(10_000)}a`,
+      `https://apps.abacus.ai/bot/link/upgrade${"/".repeat(10_000)}`,
+    ]) {
+      const started = performance.now();
+      expect(withUpgradeReturn(url, host)).toBe(url);
+      expect(performance.now() - started).toBeLessThan(50);
+    }
   });
 });

@@ -71,9 +71,11 @@ export const withUpgradeReturn = (
   const parsed = new URL(url);
   if (
     parsed.origin !== new URL(appHost).origin ||
-    // The page itself (abacus-upgrade.ts builds it from the host's root), a
+    // The page itself (abacus-upgrade.ts builds it from the host's root), one
     // trailing slash allowed; never another product's path ending the same.
-    parsed.pathname.replace(/\/+$/, "") !== BOT_UPGRADE_PATH
+    // Compared whole, so a long path costs one string comparison.
+    (parsed.pathname !== BOT_UPGRADE_PATH &&
+      parsed.pathname !== `${BOT_UPGRADE_PATH}/`)
   )
     return url;
   parsed.searchParams.set("back", "desktop");
