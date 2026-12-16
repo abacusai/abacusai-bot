@@ -31,8 +31,12 @@ vi.mock("node:child_process", () => ({
   },
 }));
 
-const { forgetWindowsCountry, paperHere, readWindowsCountry } =
-  await import("./paper-here");
+const {
+  forgetWindowsCountry,
+  paperHere,
+  paperHereSettled,
+  readWindowsCountry,
+} = await import("./paper-here");
 
 describe("the paper on this computer", () => {
   const platform = process.platform;
@@ -71,6 +75,14 @@ describe("the paper on this computer", () => {
     expect(paperHere()).toBe("A4");
     Object.assign(state, { zone: "America/Chicago" });
     expect(paperHere()).toBe("Letter");
+  });
+
+  it("a document printed right after start waits for the setting: Brazil's A4, not the US formats' Letter", async () => {
+    on("win32");
+    Object.assign(state, { locale: "US", geo: "BR", zone: "UTC" });
+    expect(paperHere()).toBe("Letter");
+    expect(await paperHereSettled()).toBe("A4");
+    expect(await paperHereSettled("Legal")).toBe("Legal");
   });
 
   it("on English (US) Windows in Brazil with no Location set: the São Paulo clock wins over US formats", async () => {

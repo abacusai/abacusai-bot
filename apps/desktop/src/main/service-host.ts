@@ -4572,7 +4572,8 @@ export class ServiceHost {
         const fsp = await import("fs/promises");
         const { designsGuide } =
           await import("./services/agent-tools/docs-system/designs");
-        const { paperHere } = await import("./services/agent-tools/paper-here");
+        const { paperHereSettled } =
+          await import("./services/agent-tools/paper-here");
         const { SHEETS } = await import("./services/agent-tools/paper");
         const { isPaper } = await import("./services/agent-tools/paper");
         const named = (payload as { paper?: unknown } | null)?.paper;
@@ -4592,7 +4593,7 @@ export class ServiceHost {
                   at.outBase,
                   isPaper(named) ? named : null
                 )
-              : paperHere(isPaper(named) ? named : null)
+              : await paperHereSettled(isPaper(named) ? named : null)
           ].name;
         return (
           (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +

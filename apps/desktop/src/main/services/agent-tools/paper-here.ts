@@ -7,6 +7,9 @@ import { app } from "electron";
 import { type Paper, paperOfPage, regionPaper } from "./paper";
 
 let windowsLocation: string | null | undefined;
+let windowsRead: Promise<string | null> | null = null;
+/** The longest a document waits for the setting before its first print. */
+const REGION_WAIT_MS = 3500;
 
 /**
  * Windows' own "Country or region" setting (Settings > Time & language >
@@ -15,24 +18,26 @@ let windowsLocation: string | null | undefined;
  * user in Brazil. Read once, in the background after the window shows: a
  * synchronous read held the main process (and the UI) for up to its timeout.
  */
-export const readWindowsCountry = (): Promise<string | null> =>
-  process.platform !== "win32"
-    ? Promise.resolve(null)
-    : new Promise((resolve) => {
-        execFile(
-          "reg",
-          ["query", "HKCU\\Control Panel\\International\\Geo", "/v", "Name"],
-          { encoding: "utf8", timeout: 3000, windowsHide: true },
-          (error, out) => {
-            // No such value (older Windows): the format locale's country stands.
-            windowsLocation =
-              error == null
-                ? (/\bName\s+REG_SZ\s+([A-Z]{2})\b/.exec(out)?.[1] ?? null)
-                : null;
-            resolve(windowsLocation);
-          }
-        );
-      });
+export const readWindowsCountry = (): Promise<string | null> => {
+  if (process.platform !== "win32") return Promise.resolve(null);
+  windowsRead ??= new Promise((resolve) => {
+    execFile(
+      // Windows' own reg.exe, never one a folder on PATH puts first.
+      path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe"),
+      ["query", "HKCU\\Control Panel\\International\\Geo", "/v", "Name"],
+      { encoding: "utf8", timeout: 3000, windowsHide: true },
+      (error, out) => {
+        // No such value (older Windows): the format locale's country stands.
+        windowsLocation =
+          error == null
+            ? (/\bName\s+REG_SZ\s+([A-Z]{2})\b/.exec(out)?.[1] ?? null)
+            : null;
+        resolve(windowsLocation);
+      }
+    );
+  });
+  return windowsRead;
+};
 
 /** The setting once read; null before (or without) it. */
 export const windowsCountry = (): string | null => windowsLocation ?? null;
@@ -40,6 +45,7 @@ export const windowsCountry = (): string | null => windowsLocation ?? null;
 /** For tests: forget the setting read. */
 export const forgetWindowsCountry = (): void => {
   windowsLocation = undefined;
+  windowsRead = null;
 };
 
 /**
@@ -62,6 +68,23 @@ export const paperHere = (named?: Paper | null): Paper => {
 };
 
 /**
+ * paperHere once Windows' region setting is read (the one read the app started,
+ * waited for at most REGION_WAIT_MS), so a document printed right after start
+ * does not take the format locale's paper and keep it on every reprint.
+ */
+export const paperHereSettled = async (
+  named?: Paper | null
+): Promise<Paper> => {
+  if (named != null) return named;
+  if (process.platform === "win32" && windowsLocation === undefined)
+    await Promise.race([
+      readWindowsCountry(),
+      new Promise((resolve) => setTimeout(resolve, REGION_WAIT_MS)),
+    ]);
+  return paperHere();
+};
+
+/**
  * The sheet a document prints on: the size named now, else the one it printed
  * on before (a change keeps its size; a print from before sheets were recorded
  * was A4), else the region's. The guide names the same one.
@@ -79,5 +102,5 @@ export const documentPaper = async (
     )
     .then((html) => paperOfPage(html) ?? "A4")
     .catch(() => null);
-  return before ?? paperHere();
+  return before ?? (await paperHereSettled());
 };

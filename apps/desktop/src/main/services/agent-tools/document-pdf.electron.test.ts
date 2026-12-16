@@ -75,6 +75,8 @@ app.whenReady().then(async () => {
       await exportDocumentPdf({ htmlPath: page("cert-" + size, style, cert), outputPath: path.join(dir, "cert-" + size + ".pdf"), pageSize: size, landscape: true, fullBleed: true });
     // The author's own @page size, with another size asked: theirs.
     await exportDocumentPdf({ htmlPath: page("own", "<style>@page { size: A4; margin: 1cm }</style>", "<h1>Own size</h1>"), outputPath: path.join(dir, "own.pdf"), pageSize: "Letter" });
+    // An A5 form whose size sits inside @media print, on a Letter machine: A5, and not fitted to Letter.
+    await exportDocumentPdf({ htmlPath: page("nested", "<style>@media print { @page { size: A5; margin: 1cm } }</style>", '<form data-fill-page><h1>Sign-up</h1><p>Name ____</p></form>'), outputPath: path.join(dir, "nested.pdf"), pageSize: "Letter" });
     // A page printed before on A5, reprinted with no size: A5 again; with one named: that one.
     const earlier = page("earlier", '<meta name="paper" content="A5">', "<h1>Printed before</h1>");
     await exportDocumentPdf({ htmlPath: earlier, outputPath: path.join(dir, "earlier.pdf") });
@@ -109,6 +111,7 @@ app.whenReady().then(async () => {
       ).toBe(true);
     };
     await sized("own.pdf", 595, 842);
+    await sized("nested.pdf", 420, 595);
     await sized("earlier.pdf", 420, 595);
     await sized("earlier-named.pdf", 842, 1191);
   } finally {

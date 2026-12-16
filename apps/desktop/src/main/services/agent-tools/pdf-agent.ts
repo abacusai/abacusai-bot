@@ -27,7 +27,7 @@ import { localiseImages, rewriteImageSources } from "./document-images";
 import { labelsFor, languageOf } from "./document-labels";
 import { exportDocumentPdf } from "./document-pdf";
 import { isPaper, paperMeta } from "./paper";
-import { paperHere } from "./paper-here";
+import { paperHereSettled } from "./paper-here";
 
 /** More than this is a book, not a brief. */
 const MAX_SECTIONS = 15;
@@ -352,7 +352,9 @@ export const renderDocument = async (
   const startedAt = Date.now();
   // The sheet the user named, else the region's; written into the page so a
   // reprint keeps it.
-  const paper = paperHere(isPaper(request.paper) ? request.paper : null);
+  const paper = await paperHereSettled(
+    isPaper(request.paper) ? request.paper : null
+  );
 
   const title = request.title.trim().slice(0, 160);
   if (title.length === 0) throw new Error("A document needs a title.");

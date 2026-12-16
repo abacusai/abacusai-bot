@@ -11,7 +11,7 @@ import { BrowserWindow } from "electron";
 
 import { fillPage } from "./document-fill";
 import { type Paper, paperOfPage, SHEETS } from "./paper";
-import { paperHere } from "./paper-here";
+import { paperHereSettled } from "./paper-here";
 
 export type DocumentPdfOptions = {
   /** Absolute path to the document's HTML file. */
@@ -56,14 +56,24 @@ export type DocumentPdfResult = {
 
 const EXPORT_TIMEOUT_MS = 120_000;
 
-/** Whether the page's own stylesheets set a sheet size (`@page { size: … }`). */
+/**
+ * Whether the page's own stylesheets set a sheet size (`@page { size: … }`),
+ * at the top or inside a print rule (`@media print`, `@supports`).
+ */
 const OWN_PAGE_SIZE = `(() => {
+  const sets = (rules) => {
+    for (const rule of rules) {
+      if (rule instanceof CSSPageRule && rule.style.getPropertyValue("size").trim() !== "") return true
+      if (rule instanceof CSSMediaRule && !/\\b(print|all)\\b/i.test(rule.media.mediaText)) continue
+      if (rule.cssRules && sets(rule.cssRules)) return true
+    }
+    return false
+  }
   for (const sheet of document.styleSheets) {
     if (sheet.ownerNode && sheet.ownerNode.id === "page-numbers") continue
     let rules
     try { rules = sheet.cssRules } catch { continue }
-    for (const rule of rules)
-      if (rule instanceof CSSPageRule && rule.style.getPropertyValue("size").trim() !== "") return true
+    if (sets(rules)) return true
   }
   return false
 })()`;
@@ -136,7 +146,8 @@ export const exportDocumentPdf = async (
   );
 
   const source = await fs.readFile(htmlPath, "utf8").catch(() => "");
-  const paper = options.pageSize ?? paperOfPage(source) ?? paperHere();
+  const paper =
+    options.pageSize ?? paperOfPage(source) ?? (await paperHereSettled());
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
@@ -165,8 +176,10 @@ export const exportDocumentPdf = async (
     const ownSize = (await win.webContents.executeJavaScript(
       OWN_PAGE_SIZE
     )) as boolean;
-    // A one-page form grows to use its page, measured for its margins.
-    if (!bleed) await win.webContents.executeJavaScript(fillPage(paper));
+    // A one-page form grows to use its page, measured for its margins; a page
+    // with its own size (an A5 form on a Letter machine) is not fitted to ours.
+    if (!bleed && !ownSize)
+      await win.webContents.executeJavaScript(fillPage(paper));
     const sheet = {
       pageSize: paper,
       landscape: options.landscape === true,
