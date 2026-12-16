@@ -85,11 +85,11 @@ import {
   walkPage,
 } from "../agent-tools/site-pack";
 import { htmlPagesIn } from "../agent-tools/static-server";
-import { boundedFileCheck } from "../bounded-file-check";
 import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
 import { scrubForShare } from "../providers/abacus-share-service";
 import { bundlePage } from "../providers/share-bundle";
+import { boundedFileCheck } from "../workspace/bounded-file-check";
 import { editingTurn, onTurnEnding } from "./agent-runs";
 import { serveDialogs, showBox } from "./app-dialogs";
 import {

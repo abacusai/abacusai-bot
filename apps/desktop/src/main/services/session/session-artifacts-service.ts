@@ -3,7 +3,7 @@ import path from "path";
 
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
-import { boundedFileCheck } from "../bounded-file-check";
+import { boundedFileCheck } from "../workspace/bounded-file-check";
 import { canonicalPath } from "./canonical-path";
 import { extractArtifacts, wasShown } from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
