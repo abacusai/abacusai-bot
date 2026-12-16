@@ -19,11 +19,11 @@ import type { AgentEvent } from "./protocol.js";
 import { withSourceFile } from "./source-file.js";
 import { resolveInWorkspace } from "./workspace-path.js";
 
-/** Off with its toolset, like every other tool the panel can withhold. */
-/** Turns whose brief was sent back for its language (once a turn). */
 /** Paper sizes the printers know (apps/desktop paper.ts). */
 const PAPERS = ["A4", "Letter", "Legal", "A3", "A5"] as const;
 
+/** Off with its toolset, like every other tool the panel can withhold. */
+/** Turns whose brief was sent back for its language (once a turn). */
 const languageSent = new Set<string>();
 
 export function documentToolEnabled(): boolean {

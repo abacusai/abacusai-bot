@@ -4578,7 +4578,11 @@ export class ServiceHost {
         const named = (payload as { paper?: unknown } | null)?.paper;
         const { documentPaper } =
           await import("./services/agent-tools/paper-here");
-        const at = (payload ?? {}) as { htmlPath?: string; outBase?: string };
+        const at = (payload ?? {}) as {
+          htmlPath?: string;
+          outBase?: string;
+          kind?: string;
+        };
         // The sheet the print will use: named, else the one it printed on before, else the region's.
         const sheet =
           SHEETS[
@@ -4593,7 +4597,10 @@ export class ServiceHost {
         return (
           (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +
           designsGuide() +
-          `\n\n## Paper\nThis document prints on ${sheet}: the size the user named, else the one their region uses. Say ${sheet} when you name the paper.\n`
+          // A deck prints on its slide size, never on paper: only a document is told its sheet.
+          (at.kind === "deck"
+            ? ""
+            : `\n\n## Paper\nThis document prints on ${sheet}: the size the user named, else the one their region uses. Say ${sheet} when you name the paper.\n`)
         );
       }
       case "render_docs": {

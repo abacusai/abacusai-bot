@@ -416,6 +416,7 @@ export async function runDocsSystemTask(
       await context.hostServices.request("docs_guide", {
         htmlPath: sourcePath,
         outBase,
+        kind,
         ...(paper != null ? { paper } : {}),
       })
     );

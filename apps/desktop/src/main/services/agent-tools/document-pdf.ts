@@ -56,7 +56,6 @@ export type DocumentPdfResult = {
 
 const EXPORT_TIMEOUT_MS = 120_000;
 
-/** Wait for webfonts and images, which otherwise silently ruin a capture. */
 /** Whether the page's own stylesheets set a sheet size (`@page { size: … }`). */
 const OWN_PAGE_SIZE = `(() => {
   for (const sheet of document.styleSheets) {
@@ -69,6 +68,7 @@ const OWN_PAGE_SIZE = `(() => {
   return false
 })()`;
 
+/** Wait for webfonts and images, which otherwise silently ruin a capture. */
 const AWAIT_READY = `(async () => {
   try { await document.fonts.ready } catch { /* no font API */ }
   await Promise.all([...document.images].map((img) =>
