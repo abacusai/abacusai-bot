@@ -64,7 +64,7 @@ Asked for a résumé with no details of the person, or only the role and years (
 Sign-off lines only for people the user named.
 
 ## Menu or price list (a poster: `<body class="doc bleed">`)
-Inside the poster's `.body`: `<div class="menu"><section><h2>Breakfast</h2><div class="item"><span class="name">Full English</span><span class="price">£9.50</span><p class="desc">…</p></div>…</section>…</div>`. Code draws the dotted line to each price; prices exactly as the user gave them. A price the user did not give is a blank (`[price]`) or left out with its `.price` span, and then no note about prices (samples, taxes) either.
+Inside the poster's `.body`: `<div class="menu"><section><h2>Breakfast</h2><div class="item"><span class="name">Full English</span><span class="price">£9.50</span><p class="desc">…</p></div>…</section>…</div>`. Code draws the dotted line to each price; prices exactly as the user gave them. A price the user did not give is left out with its `.price` span (no blank, no currency sign), and then no line about prices anywhere on the poster (samples, taxes, "to be filled in").
 
 ## Numbers you work out: never type them
 Any number that is not written in the brief, but worked out from it (a share, a change, a total, a per-month or per-unit figure), goes in `data-calc` as arithmetic on the brief's own numbers. Code computes and formats it:
@@ -89,7 +89,7 @@ Any number that is not written in the brief, but worked out from it (a share, a 
 </table>
 <p>Total à vista: <b data-ref="total"></b></p>     <!-- data-ref="subtotal|discount|tax|total" repeats a figure anywhere -->
 ```
-Several taxes are several tax rows, each with its own `data-pct`, all in the same table above the total: Indian GST at 18% within a state is `<tr data-role="tax" data-pct="9">…CGST 9%…` and `<tr data-role="tax" data-pct="9">…SGST 9%…` (IGST 18% across states). Never put tax in a separate table. A `data-ref="tax"` in a row that names one rate ("CGST 9%"), or with its own `data-pct`, repeats that rate's amount; elsewhere it is all the tax, also in a row of its own in the table (`<tr><td>Total GST 18%</td><td data-ref="tax"></td></tr>`). An amount in words is `<span data-words="total"></span>` (English pages; on any other page write the words yourself).
+Several taxes are several tax rows, each with its own `data-pct`, all in the same table above the total: Indian GST at 18% within a state is `<tr data-role="tax" data-pct="9">…CGST 9%…` and `<tr data-role="tax" data-pct="9">…SGST 9%…` (IGST 18% across states). Never put tax in a separate table, and never work out a tax amount with `data-calc`: each rate is its own tax row, and code fills its amount. Write no state code, GSTIN or phone number the user did not give (a blank like `[GSTIN]`). A `data-ref="tax"` in a row that names one rate ("CGST 9%"), or with its own `data-pct`, repeats that rate's amount; elsewhere it is all the tax, also in a row of its own in the table (`<tr><td>Total GST 18%</td><td data-ref="tax"></td></tr>`). An amount in words is `<span data-words="total"></span>` (English pages; on any other page write the words yourself).
 
 Use a `data-currency` table only for priced line items (a quote, an invoice, a price list). Figures in a report go in an ordinary `table.data`.
 

@@ -33,6 +33,36 @@ export function applySums(
 ): SumsReport {
   const problems: string[] = [];
   const computed: number[] = [];
+  // A menu price that is only a blank ("$ ___", "₹ ...", "[price]") is a
+  // price nobody gave: it goes, so the item draws no leader to it (café
+  // poster, Mac). Words a user gave ("Free", "Market price") stay.
+  for (const price of Array.from(doc.querySelectorAll(".menu .item .price"))) {
+    const t = (price.textContent || "").trim();
+    if (/^[\p{Sc}\s_.…\-–—]*$/u.test(t) || /^\[[^\]]*\]$/.test(t))
+      price.remove();
+  }
+  // A menu left with no price at all: a line outside it about prices ("Prices
+  // shown are sample prices", "inclusive of taxes") describes prices the
+  // poster does not have, and goes. Only short lines with no figure.
+  if (
+    doc.querySelector(".menu") != null &&
+    doc.querySelector(".menu .item .price") == null
+  ) {
+    const aboutPrices =
+      /\b(prices?|pricing|taxes|GST|VAT)\b|\bprix\b|\bprecios?\b|\bpreise?\b|\bprezz[io]\b|\bpreços?\b|\bfiyat/i;
+    for (const el of Array.from(
+      doc.querySelectorAll("p, small, li, figcaption, .note, footer span")
+    )) {
+      const t = (el.textContent || "").trim();
+      if (
+        !el.closest(".menu") &&
+        t.length < 160 &&
+        !/\d/.test(t) &&
+        aboutPrices.test(t)
+      )
+        el.remove();
+    }
+  }
   const lang = doc.documentElement.getAttribute("lang") || "en-GB";
   const round2 = (n: number): number => Math.round(n * 100) / 100;
   const num = (v: string | null): number => {
@@ -101,6 +131,15 @@ export function applySums(
       subtotal = round2(subtotal + amount);
     }
 
+    // A cell hook the app does not know stays empty: a GST invoice's own
+    // "tax-half" and "gross" cells printed no tax and a total without it (live).
+    for (const own of Array.from(table.querySelectorAll("[data-cell]"))) {
+      const hook = own.getAttribute("data-cell") || "";
+      if (hook !== "unit" && hook !== "amount")
+        problems.push(
+          `data-cell="${hook}" is not filled by the app: use data-cell="unit" or "amount" in a line or role row (each tax its own data-role="tax" row with data-pct), and data-ref="subtotal|discount|tax|total" for a figure in a row of its own.`
+        );
+    }
     const row = (role: string): Element | null =>
       table.querySelector(`tr[data-role="${role}"]`);
     const cell = (tr: Element | null): Element | null =>
