@@ -16,7 +16,7 @@ vi.mock("electron", () => ({
 
 const { servePreview } = await import("../agent-tools/served-previews");
 const { stopAllServed } = await import("../agent-tools/static-server");
-const { appStatus } = await import("./artifact-apps");
+const { appStatus, chatPageFor } = await import("./artifact-apps");
 
 let home: string;
 const savedHome = process.env.ABACUSAI_BOT_HOME;
@@ -110,5 +110,35 @@ describe("a file's status", () => {
     expect(await appStatus(pathToFileURL(page).href)).toMatchObject({
       gone: true,
     });
+  });
+});
+
+describe("another server's address the chat wrote the page for", () => {
+  const site = "/home/u/site";
+  const files = [
+    `${site}/index.html`,
+    `${site}/about.html`,
+    `${site}/notes.md`,
+  ];
+
+  it("is the chat's one file its path names, a folder's being its index.html", () => {
+    expect(chatPageFor("http://127.0.0.1:8000", files)).toBe(files[0]);
+    expect(chatPageFor("http://127.0.0.1:8000/", files)).toBe(files[0]);
+    expect(chatPageFor("http://localhost:8000/about.html", files)).toBe(
+      files[1]
+    );
+    expect(
+      chatPageFor("http://127.0.0.1:8099/site/", [`${site}/index.html`])
+    ).toBe(files[0]);
+  });
+
+  it("is not known when two of the chat's files match, or none", () => {
+    expect(
+      chatPageFor("http://127.0.0.1:8000/", [
+        `${site}/index.html`,
+        "/home/u/dist/index.html",
+      ])
+    ).toBeNull();
+    expect(chatPageFor("http://127.0.0.1:8000/menu.html", files)).toBeNull();
   });
 });

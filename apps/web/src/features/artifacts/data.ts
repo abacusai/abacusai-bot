@@ -19,9 +19,10 @@ import { foldSearch } from "#renderer/lib/use-app-context";
  * A row as the page lists it: its one name (what the page or document calls
  * itself, else the app's, else the label it was handed over with), shown on
  * its card, read by its labels and found by search; and, for a kept app's
- * own row (its chat gone, or never listed), the app's id; for an address
- * served here, the page file it serves (its picture and its name, its server
- * running or not).
+ * own row (its chat gone, or never listed), the app's id; its page: for an
+ * address on this computer, the page file it serves (its picture and its
+ * name, its server running or not), for a kept app whose page was deleted,
+ * its kept copy.
  */
 export type ListedRow = ArtifactRow & {
   name?: string;

@@ -199,6 +199,8 @@ export interface AppsDeps {
   changed(): void;
   /** Whether `sessionId` made `page` as a new file (service-host chatMade). */
   chatMade?(sessionId: string, page: string): Promise<boolean>;
+  /** Every file `sessionId`'s ledger rows name, deleted since or not. */
+  chatFiles?(sessionId: string): readonly string[];
 }
 
 let deps: AppsDeps = {
@@ -346,12 +348,20 @@ export const appsList = (): Array<{
   detached: boolean;
   kind: "app" | "site";
   openedAt: string | null;
+  gone: boolean;
+  copy: string;
 }> =>
   installedApps().map((a) => ({
     id: a.id,
     title: a.title,
     installed: hasLauncher(a),
     page: join(a.dir, a.entry),
+    // Its page deleted (a replaced one's path holds another's page): what it
+    // is now is its kept copy.
+    gone:
+      a.sourceGoneAt != null ||
+      (!a.detached && !existsSync(join(a.dir, a.entry))),
+    copy: join(versionDir(a.id, a.current), a.entry),
     sessionId: a.sessionId,
     installedAt: a.installedAt,
     updatedAt: new Date(a.updatedAt ?? Date.parse(a.installedAt)).toISOString(),
@@ -1082,12 +1092,56 @@ const targetGone = (target: string): boolean => {
   return !existsSync(resolve(dir, path));
 };
 
+/**
+ * The page file another program's server on this computer serves at `url`,
+ * when the chat that handed the address over wrote it: the one file of that
+ * chat's whose path ends in the address's path (a folder's index.html).
+ * Two such files, or none: not known.
+ */
+export const chatPageFor = (
+  url: string,
+  files: readonly string[]
+): string | null => {
+  let path: string;
+  try {
+    path = decodeURIComponent(new URL(url).pathname).replace(/^\/+/, "");
+  } catch {
+    return null;
+  }
+  const named = HTML.test(path)
+    ? path
+    : `${path}${path === "" || path.endsWith("/") ? "" : "/"}index.html`;
+  const tail = named.split("/").filter(Boolean);
+  const matches = [...new Set(files)].filter((file) => {
+    const parts = file.split(/[\\/]/);
+    return (
+      parts.length > tail.length &&
+      tail.every((part, i) => parts[parts.length - tail.length + i] === part)
+    );
+  });
+  return matches.length === 1 ? matches[0]! : null;
+};
+
+const foreignPage = (
+  target: string,
+  sessionId: string | null | undefined
+): string | null =>
+  sessionId != null &&
+  deps.chatFiles != null &&
+  isLoopbackUrl(target) &&
+  previewDirectory(target) == null
+    ? chatPageFor(target, deps.chatFiles(sessionId))
+    : null;
+
 export const appStatus = async (
   target: string,
   /** The row's chat: a row from a chat that never knew the app here shows nothing. */
   sessionId?: string | null
 ): Promise<AppStatus> => {
   const source = await sourceOf(target).catch(() => null);
+  // Another program's server: its page is the chat's own file, when the
+  // chat wrote one by that name.
+  const foreign = source == null ? foreignPage(target, sessionId) : null;
   if (source == null)
     return {
       installable: false,
@@ -1095,9 +1149,13 @@ export const appStatus = async (
       installed: false,
       kind: "site",
       kindSaid: false,
-      // Its file deleted since (a page's, or the one an address served here
-      // names); another server's address (a dev server) is not ours to judge.
-      ...(targetGone(target) && { gone: true }),
+      ...(foreign != null && { page: foreign }),
+      // Its file deleted since (a page's, the one an address served here
+      // names, or the chat's own page another server serves); another
+      // server's address is not otherwise ours to judge.
+      ...((foreign != null ? !existsSync(foreign) : targetGone(target)) && {
+        gone: true,
+      }),
     };
   // The ledger's own spelling of the file, so its rows and this answer match.
   const page = canonicalPath(join(source.dir, source.entry));

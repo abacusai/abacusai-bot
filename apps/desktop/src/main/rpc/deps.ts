@@ -190,6 +190,8 @@ export interface AppOperations {
       detached: boolean;
       kind: "app" | "site";
       openedAt: string | null;
+      gone: boolean;
+      copy: string;
     }>;
     status(
       target: string,

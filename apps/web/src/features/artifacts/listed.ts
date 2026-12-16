@@ -41,6 +41,8 @@ export type KeptApp = {
   detached: boolean;
   kind: "app" | "site";
   openedAt: string | null;
+  gone: boolean;
+  copy: string;
 };
 
 /**
@@ -192,8 +194,10 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       )
       .sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0))[0]?.id ??
     "";
+  // A deleted file has no card: a kept app whose page was deleted is listed
+  // only if the user installed it, drawn from its kept copy.
   const keptRows: ListedRow[] = kept
-    .filter((app) => !shownByChat.has(app.id))
+    .filter((app) => !shownByChat.has(app.id) && (app.installed || !app.gone))
     .map((app) => ({
       id: `kept:${app.id}`,
       keptId: app.id,
@@ -205,6 +209,7 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       toolName: "present_deliverable",
       createdAt: app.installedAt,
       updatedAt: app.updatedAt,
+      ...(app.gone && { page: app.copy }),
     }));
   // A file deleted since, or an address served here whose page was, has
   // nothing to open or draw.
@@ -220,7 +225,7 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   ];
   /** The file a row's card draws and is named by. */
   const fileOf = (a: ListedRow): string | null =>
-    a.kind === "file" ? a.location : (a.page ?? null);
+    a.page ?? (a.kind === "file" ? a.location : null);
   // What each page or document calls itself, read by main in one call.
   const files = [...new Set(all.flatMap((a) => fileOf(a) ?? []))];
   const titleInput = {

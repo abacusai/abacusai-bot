@@ -151,7 +151,10 @@ export type ArtifactAppStatus = {
   why?: string;
   /** The page file it is: a served address's own page, so one page is one card. */
   page?: string;
-  /** An address this app served whose file is gone: nothing to open or draw. */
+  /**
+   * Its file is gone (a file deleted, or the page an address served here, or
+   * by another server from the chat's own file, names): nothing to open or draw.
+   */
   gone?: boolean;
 };
 
@@ -261,6 +264,10 @@ export const system = {
           kind: "app" | "site";
           /** When its own window last opened, or null: never. */
           openedAt: string | null;
+          /** Its page was deleted: what it is now is its kept copy. */
+          gone: boolean;
+          /** Its kept copy's page (its newest version). */
+          copy: string;
         }>
       >()
     ),

@@ -31,13 +31,15 @@ const lookOf = (format: string) =>
   LOOK[format] ?? { Icon: File, tint: "oklch(0.55 0.02 260)" };
 
 /**
- * The file a card's picture is drawn from: the row's own, or for an address
- * served here the page it serves (its server running or not); null: none.
+ * The file a card's picture is drawn from: its page when it has one (an
+ * address's, its server running or not; a deleted app's kept copy), else the
+ * row's own file; null: none.
  */
 const drawnFile = (artifact: ArtifactRow & { page?: string }): string | null =>
-  artifact.kind === "file" || artifact.kind === "image"
+  artifact.page ??
+  (artifact.kind === "file" || artifact.kind === "image"
     ? artifact.location
-    : (artifact.page ?? null);
+    : null);
 
 /** The picture main draws for a file (files.thumbnail), by URL; null: none. */
 const pictureQuery = (

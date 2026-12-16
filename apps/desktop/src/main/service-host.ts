@@ -6959,6 +6959,11 @@ export class ServiceHost {
     return this.sessionDirectory(sessionId);
   }
 
+  /** Every file a chat's ledger rows name, deleted since or not. */
+  chatFiles(sessionId: string): string[] {
+    return this.sessionArtifactsService.filesOf(sessionId);
+  }
+
   /** Whether `sessionId` made `file` as a new file (chat-made.ts). */
   async chatMade(sessionId: string, file: string): Promise<boolean> {
     const cwd = this.sessionDirectory(sessionId);

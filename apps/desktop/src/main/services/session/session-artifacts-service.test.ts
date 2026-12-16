@@ -122,3 +122,62 @@ describe("a ledger from before rows were marked", () => {
     expect(by(page)).toBe(true);
   });
 });
+
+describe("a document row from before rows named the file written", () => {
+  it("moves to the <name>-N.pdf printed when it was made, or goes", () => {
+    const made = Date.parse("2026-12-16T05:00:00.000Z");
+    const at = (file: string, ms: number) => {
+      fs.writeFileSync(file, "%PDF-1.4");
+      fs.utimesSync(file, ms / 1000, ms / 1000);
+    };
+    // The older flyer was there; the chat printed flyer-2.pdf beside it.
+    const flyer = path.join(dir, "yard-sale-flyer.pdf");
+    const printed = path.join(dir, "yard-sale-flyer-2.pdf");
+    at(flyer, made - 3_600_000);
+    at(printed, made - 4_000);
+    // A menu older than its row with nothing printed beside it.
+    const menu = path.join(dir, "menu.pdf");
+    at(menu, made - 3_600_000);
+    // A report the chat did print: as it was.
+    const report = path.join(dir, "report.pdf");
+    at(report, made - 2_000);
+    const row = (location: string, sessionId: string) => ({
+      id: `${sessionId}::${location}`,
+      workspaceId: "w",
+      sessionId,
+      kind: "file",
+      title: path.basename(location),
+      location,
+      toolName: "document",
+      handedOver: true,
+      createdAt: new Date(made).toISOString(),
+      updatedAt: new Date(made).toISOString(),
+    });
+    stored.set("localCode.sessionArtifacts", [
+      row(flyer, "a5"),
+      row(menu, "a5"),
+      row(report, "a6"),
+    ]);
+    const ledger = new SessionArtifactsService({
+      resolveWorkspacePath: () => dir,
+      isWorkspaceRemote: () => false,
+      onChanged: () => undefined,
+    });
+    ledger.initialize(["w"]);
+    expect(
+      ledger
+        .list()
+        .map((a) => [a.sessionId, a.title, a.location])
+        .toSorted()
+    ).toEqual([
+      ["a5", "yard-sale-flyer-2.pdf", printed],
+      ["a6", "report.pdf", report],
+    ]);
+    // Stored repaired, so the next start reads it so.
+    expect(
+      (stored.get("localCode.sessionArtifacts") as Array<{ id: string }>).map(
+        (a) => a.id
+      )
+    ).toEqual([`a5::${printed}`, `a6::${report}`]);
+  });
+});

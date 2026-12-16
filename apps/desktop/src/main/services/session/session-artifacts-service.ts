@@ -1,9 +1,14 @@
 import fs from "fs";
+import path from "path";
 
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
 import { canonicalPath } from "./canonical-path";
-import { extractArtifacts, wasShown } from "./session-artifacts.utils";
+import {
+  extractArtifacts,
+  isDocumentTool,
+  wasShown,
+} from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
 
 const ARTIFACTS_STORAGE_KEY = "localCode.sessionArtifacts";
@@ -15,6 +20,9 @@ const MAX_ARTIFACTS = 2000;
 // edits thirty files must not rewrite the store and wake the renderer thirty
 // times.
 const COALESCE_MS = 250;
+
+/** A file a tool wrote is stamped at most this long before its row is. */
+const SETTLE_MS = 120_000;
 
 /**
  * The session -> artifacts ledger behind the Artifacts view. Fed off the
@@ -48,6 +56,83 @@ export class SessionArtifactsService {
               entry != null && allowed.has(entry.workspaceId)
           )
       : [];
+    if (this.repairDocumentRows()) this.persist();
+  }
+
+  /**
+   * A document row recorded before rows named the file written: when a file
+   * of the asked-for name was there, `document` printed `<name>-N.pdf` beside
+   * it, and the row named the older file, which that chat never wrote (it is
+   * older than the row). Such a row moves to the `<name>-N.pdf` printed just
+   * before it was made, else is dropped. Whether anything changed.
+   */
+  private repairDocumentRows(): boolean {
+    let changed = false;
+    const ids = new Set(this.artifacts.map((artifact) => artifact.id));
+    const next: SessionArtifact[] = [];
+    for (const row of this.artifacts) {
+      const made = Date.parse(row.createdAt);
+      const older = (file: string) => this.mtime(file) < made - SETTLE_MS;
+      if (
+        row.kind !== "file" ||
+        !isDocumentTool(row.toolName) ||
+        Number.isNaN(made) ||
+        !older(row.location)
+      ) {
+        next.push(row);
+        continue;
+      }
+      changed = true;
+      const written = this.printedBeside(row.location, made);
+      const id = written == null ? null : `${row.sessionId}::${written}`;
+      if (written == null || id == null || ids.has(id)) continue;
+      ids.add(id);
+      next.push({
+        ...row,
+        id,
+        location: written,
+        title: path.basename(written),
+      });
+    }
+    this.artifacts = next;
+    return changed;
+  }
+
+  /** The `<name>-N.pdf` beside `file` last written closest before `made`. */
+  private printedBeside(file: string, made: number): string | null {
+    const { dir, name, ext } = path.parse(file);
+    let names: string[];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      return null;
+    }
+    const escape = (text: string) =>
+      text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const twin = new RegExp(`^${escape(name)}-\\d+${escape(ext)}$`, "i");
+    return (
+      names
+        .filter((other) => twin.test(other))
+        .map((other) => path.join(dir, other))
+        .map((other) => ({ other, at: this.mtime(other) }))
+        .filter(({ at }) => at >= made - SETTLE_MS && at <= made + 5_000)
+        .sort((a, b) => b.at - a.at)[0]?.other ?? null
+    );
+  }
+
+  private mtime(file: string): number {
+    try {
+      return fs.statSync(file).mtimeMs;
+    } catch {
+      return Number.NaN;
+    }
+  }
+
+  /** Every file a chat's rows name, deleted since or not. */
+  filesOf(sessionId: string): string[] {
+    return this.artifacts
+      .filter((a) => a.sessionId === sessionId && a.kind === "file")
+      .map((a) => a.location);
   }
 
   /**
