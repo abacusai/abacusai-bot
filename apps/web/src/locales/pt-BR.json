@@ -1553,7 +1553,8 @@
       "public": "Qualquer pessoa com o link",
       "publicHint": "Funciona sem fazer login.",
       "publish": "Criar link",
-      "update": "Atualizar link"
+      "update": "Atualizar link",
+      "forgets": "Outras pessoas podem usar, mas o que elas digitam não fica salvo depois que saem, e as mensagens de formulário não chegam até você."
     }
   },
   "routines": {

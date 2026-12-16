@@ -1553,7 +1553,8 @@
       "public": "Alle mit dem Link",
       "publicHint": "Funktioniert ohne Anmeldung.",
       "publish": "Link erstellen",
-      "update": "Link aktualisieren"
+      "update": "Link aktualisieren",
+      "forgets": "Andere können sie nutzen, aber was sie eingeben, wird nach dem Verlassen nicht gespeichert, und Formularnachrichten erreichen dich nicht."
     }
   },
   "routines": {

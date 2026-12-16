@@ -95,7 +95,15 @@ export type ArtifactPublished =
 
 /** A web page as its live link will show it, files beside it folded in. */
 export type PagePreview =
-  | { ok: true; document: string }
+  | {
+      ok: true;
+      document: string;
+      /**
+       * The page keeps what people type (browser storage) or sends a form:
+       * on the link neither outlasts the visit, and no form reaches anyone.
+       */
+      forgets: boolean;
+    }
   | { ok: false; code: ShareRefusal };
 
 /** A page shared live, as the platform lists it. */

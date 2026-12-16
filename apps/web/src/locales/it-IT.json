@@ -1553,7 +1553,8 @@
       "public": "Chiunque abbia il link",
       "publicHint": "Funziona senza accedere.",
       "publish": "Crea link",
-      "update": "Aggiorna link"
+      "update": "Aggiorna link",
+      "forgets": "Altri possono usarla, ma ciò che scrivono non viene salvato quando escono e i messaggi dei moduli non ti arrivano."
     }
   },
   "routines": {

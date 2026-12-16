@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withSandboxShim } from "./share-bundle";
+import { forgetsInput, withSandboxShim } from "./share-bundle";
 
 describe("withSandboxShim", () => {
   it("runs before the page's own scripts and keeps the doctype first", () => {
@@ -20,4 +20,14 @@ describe("withSandboxShim", () => {
     expect(out.startsWith("<script>")).toBe(true);
     expect(out.endsWith("</script><p>hi</p>")).toBe(true);
   });
+});
+
+// Mac run: a shared to-do list lost its items on reload; the dialog says so.
+it("tells a page that keeps what people type, or sends a form, from one that does neither", () => {
+  expect(forgetsInput('<script>localStorage.setItem("todo", x)</script>')).toBe(
+    true
+  );
+  expect(forgetsInput('<form id="contact"><input></form>')).toBe(true);
+  expect(forgetsInput('<button onclick="count++">+</button>')).toBe(false);
+  expect(forgetsInput(withSandboxShim("<p>hi</p>"))).toBe(true);
 });

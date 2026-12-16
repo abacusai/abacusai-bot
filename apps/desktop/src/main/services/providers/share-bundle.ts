@@ -309,6 +309,16 @@ var request=HTMLFormElement.prototype.requestSubmit;
 if(request)HTMLFormElement.prototype.requestSubmit=function(s){request.call(this,s);check(this,s||null)};
 })();</script>`;
 
+/**
+ * Whether the page keeps what people type or sends a form. The link's frame
+ * has no same-origin and no forms: the shim keeps storage for the visit and
+ * runs the page's own submit handler, so nothing outlasts a reload and no
+ * form message reaches anyone (Mac run: a to-do list "stays here next time").
+ */
+export const forgetsInput = (html: string): boolean =>
+  /\b(?:localStorage|sessionStorage|indexedDB)\b/.test(html) ||
+  /<form\b/i.test(html);
+
 /** The page with the shim in front of its first script (after any doctype, so the mode stays). */
 export const withSandboxShim = (html: string): string => {
   const doctype = /^\s*<!doctype[^>]*>/i.exec(html);

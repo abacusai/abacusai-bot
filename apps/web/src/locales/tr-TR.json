@@ -1553,7 +1553,8 @@
       "public": "Bağlantıya sahip herkes",
       "publicHint": "Giriş yapmadan çalışır.",
       "publish": "Bağlantı oluştur",
-      "update": "Bağlantıyı güncelle"
+      "update": "Bağlantıyı güncelle",
+      "forgets": "Başkaları kullanabilir, ancak yazdıkları sayfadan çıkınca kaydedilmez ve form mesajları size ulaşmaz."
     }
   },
   "routines": {

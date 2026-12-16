@@ -226,6 +226,11 @@ const ArtifactShare = ({ path, from }: { path: string; from: ShareEntry }) => {
           className="h-80 w-full rounded-lg border bg-white"
         />
       )}
+      {preview?.ok === true && preview.forgets && (
+        <p className="text-muted-foreground text-sm" data-slot="share-forgets">
+          {t("share.artifact.forgets")}
+        </p>
+      )}
       <div role="radiogroup" className="flex flex-col gap-2">
         {ARTIFACT_ACCESS.map((option) => (
           <label

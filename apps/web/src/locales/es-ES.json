@@ -1553,7 +1553,8 @@
       "public": "Cualquiera con el enlace",
       "publicHint": "Funciona sin iniciar sesión.",
       "publish": "Crear enlace",
-      "update": "Actualizar enlace"
+      "update": "Actualizar enlace",
+      "forgets": "Otras personas pueden usarla, pero lo que escriben no se guarda al salir y los mensajes de formularios no te llegan."
     }
   },
   "routines": {

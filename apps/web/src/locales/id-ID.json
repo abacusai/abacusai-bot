@@ -1553,7 +1553,8 @@
       "public": "Siapa pun yang memiliki tautan",
       "publicHint": "Berfungsi tanpa perlu masuk.",
       "publish": "Buat tautan",
-      "update": "Perbarui tautan"
+      "update": "Perbarui tautan",
+      "forgets": "Orang lain bisa memakainya, tetapi yang mereka ketik tidak tersimpan setelah mereka pergi, dan pesan formulir tidak sampai kepada Anda."
     }
   },
   "routines": {

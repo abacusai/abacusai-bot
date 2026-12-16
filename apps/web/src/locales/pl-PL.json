@@ -1569,7 +1569,8 @@
       "public": "Każdy, kto ma link",
       "publicHint": "Działa bez logowania.",
       "publish": "Utwórz link",
-      "update": "Zaktualizuj link"
+      "update": "Zaktualizuj link",
+      "forgets": "Inni mogą z niej korzystać, ale to, co wpiszą, nie zostaje zapisane po wyjściu, a wiadomości z formularzy do Ciebie nie trafiają."
     }
   },
   "routines": {

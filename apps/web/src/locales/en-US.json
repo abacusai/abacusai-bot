@@ -1553,7 +1553,8 @@
       "public": "Anyone with the link",
       "publicHint": "Works without signing in.",
       "publish": "Create link",
-      "update": "Update link"
+      "update": "Update link",
+      "forgets": "People can use it, but what they type isn't saved after they leave, and form messages don't reach you."
     }
   },
   "routines": {
