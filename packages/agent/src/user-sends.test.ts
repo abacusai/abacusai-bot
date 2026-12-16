@@ -1,9 +1,13 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MessageVerdict } from "./message-judge.js";
 import type { UserTextTags } from "./protocol.js";
 import { RecentOwnWords } from "./reply-language.js";
-import { seedChat, UserSends } from "./user-sends.js";
+import { readAsked, seedChat, storeAsked, UserSends } from "./user-sends.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -177,5 +181,29 @@ describe("UserSends", () => {
     expect(await next.later).toEqual([
       { type: "credit_question", group: "deepseek" },
     ]);
+  });
+
+  it("keeps the counted spend question with the chat, so a reopened one neither counts it again nor guesses", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "usage-"));
+    const file = path.join(dir, "chat.jsonl");
+    try {
+      expect(readAsked(file)).toBeUndefined();
+      storeAsked(file, true);
+      const reopened = sends();
+      seedChat([], new RecentOwnWords(), reopened, readAsked(file));
+      expect(reopened.counted).toBe(true);
+      storeAsked(file, false);
+      const cleared = sends();
+      // Its words read as a spend question, but the judge said no.
+      seedChat(
+        [{ role: "user", content: "why so many credits" }],
+        new RecentOwnWords(),
+        cleared,
+        readAsked(file)
+      );
+      expect(cleared.counted).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

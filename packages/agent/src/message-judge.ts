@@ -12,6 +12,7 @@
  */
 import { abacusV1BaseUrl } from "./abacus-endpoint.js";
 import { TURN_END_JUDGE_MODEL } from "./promised-work.js";
+import { asksAboutSpend } from "./usage-words.js";
 
 const TIMEOUT_MS = 3_000;
 const ASK_CHARS = 600;
@@ -89,6 +90,24 @@ export async function judgeMessage(
     return null;
   }
 }
+
+/**
+ * The verdict for a chat running on `provider`. Only a chat that already goes
+ * through the Abacus key makes the call: the user's message (its first 600
+ * characters) and the end of the reply before it (600) go to the Abacus
+ * endpoint the chat itself uses, on the same key and the same plan's credits.
+ * Any other provider (the user's own key, another service) sends nothing
+ * more: the spend question is read by the word rule, and no complaint counts.
+ */
+export const judgeFor = (
+  provider: string | undefined,
+  ask: string,
+  reply: string,
+  judge: typeof judgeMessage = judgeMessage
+): Promise<MessageVerdict | null> =>
+  provider === "abacus"
+    ? judge(ask, reply)
+    : Promise.resolve({ complaint: false, spend: asksAboutSpend(ask) });
 
 const textOf = (content: unknown): string =>
   Array.isArray(content)

@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs";
+
 import type { MessageVerdict } from "./message-judge.js";
 /**
  * The messages the user sends from a desktop chat, for usage counts: the
@@ -48,12 +50,14 @@ export class UserSends {
   /**
    * A chat opened with the user's own words in its earlier messages (none
    * for a new or reset one): whether they wrote in it, and whether they
-   * already asked what it spends (by the word rules: old messages get no call).
+   * already asked what it spends: `asked` as stored with the chat when it
+   * was counted, else by the word rules (old messages get no call).
    */
-  seed(earlierWords: readonly string[]): void {
+  seed(earlierWords: readonly string[], asked?: boolean): void {
     this.generation += 1;
     this.spoke = earlierWords.some((words) => words.trim() !== "");
-    this.asked = earlierWords.some(asksAboutSpend);
+    // As counted and stored with the chat; a chat from before that, by the words.
+    this.asked = asked ?? earlierWords.some(asksAboutSpend);
   }
 
   /**
@@ -65,6 +69,11 @@ export class UserSends {
    * `judge` gives a message's verdict (message-judge.ts, the counts' own
    * call); none, no complaint or spend counts.
    */
+  /** Whether this chat's spend question was counted (to keep with the chat). */
+  get counted(): boolean {
+    return this.asked;
+  }
+
   constructor(
     private readonly judge: (
       words: string
@@ -111,13 +120,50 @@ export class UserSends {
 export const seedChat = (
   messages: readonly unknown[],
   words: RecentOwnWords,
-  sends: UserSends
+  sends: UserSends,
+  asked?: boolean
 ): void => {
   words.clear();
   words.seed(messages, earlierOwnWords);
   sends.seed(
     messages
       .filter((message) => roleOf(message) === "user")
-      .map((message) => earlierOwnWords(textOf(message)))
+      .map((message) => earlierOwnWords(textOf(message))),
+    asked
   );
+};
+
+/** Where a chat's counted credit_question is kept: beside its session file. */
+export const askedFile = (sessionFile: string): string =>
+  `${sessionFile}.usage.json`;
+
+/** The stored flag, or undefined for a chat counted before it was stored. */
+export const readAsked = (
+  sessionFile: string | undefined
+): boolean | undefined => {
+  if (sessionFile == null) return undefined;
+  try {
+    return (
+      (
+        JSON.parse(readFileSync(askedFile(sessionFile), "utf8")) as {
+          asked?: unknown;
+        }
+      ).asked === true
+    );
+  } catch {
+    return undefined;
+  }
+};
+
+/** Kept with the chat after each verdict, so a restart neither counts it again nor guesses. */
+export const storeAsked = (
+  sessionFile: string | undefined,
+  asked: boolean
+): void => {
+  if (sessionFile == null) return;
+  try {
+    writeFileSync(askedFile(sessionFile), JSON.stringify({ asked }));
+  } catch {
+    // Not kept: a reopened chat reads its words instead.
+  }
 };
