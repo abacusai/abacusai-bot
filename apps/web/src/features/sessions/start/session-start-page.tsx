@@ -254,6 +254,14 @@ export const SessionStartPage = ({
     if (inFlight.has("submit")) return;
     inFlight.add("submit");
     endFirstTaskHint(draft.id);
+    // What was picked here (the mode, the model) goes with the chat: its
+    // first message, said later, carries them as a typed one would.
+    const picked = draftStore.state[`draft:${draft.id}`];
+    updateDraft(draft.id, (current) => ({
+      ...current,
+      ...(picked?.mode != null ? { mode: picked.mode } : {}),
+      ...(picked?.model != null ? { model: picked.model } : {}),
+    }));
     voiceOnOpen.add(draft.id);
     setPending(true);
     setError(null);
