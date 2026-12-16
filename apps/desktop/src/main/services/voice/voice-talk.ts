@@ -352,6 +352,7 @@ export async function* voiceTalk(
     ]();
     return { model, abort, events, first: events.next() };
   };
+  const asked = performance.now();
   const calls = [start(VOICE_TALK_MODEL)];
   let hedge: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<"late">(
@@ -391,6 +392,9 @@ export async function* voiceTalk(
       // The reply: the other call is cut, this one is followed to its end.
       for (const other of calls) if (other !== call) other.abort.abort();
       clearTimeout(hedge);
+      console.info(
+        `[voice] talker: answered by ${call.model} in ${Math.round(performance.now() - asked)} ms`
+      );
       yield result.value;
       for (
         let more = await call.events.next();
