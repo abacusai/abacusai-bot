@@ -209,6 +209,12 @@ import type {
   ToolDefinition,
   ToolResult,
 } from "./tools/definition";
+import type { PageCheck } from "./tools/page-check";
+import {
+  pageHash,
+  pageLookLines,
+  type PageLookState,
+} from "./tools/page-rounds";
 import {
   type PaidFeatureReply,
   paidFeaturePlace,
@@ -495,6 +501,19 @@ export interface McpAgentToolsServerOptions {
     sessionId: string,
     signal: AbortSignal
   ) => Promise<ServedPageCheck | null>;
+  /**
+   * Looks at a page file (loaded from `url` when the chat serves it) at a
+   * phone's and a desktop's width and presses its controls; null where it
+   * could not be looked at in time.
+   */
+  checkPageLook?: (
+    file: string,
+    url: string | null,
+    signal: AbortSignal,
+    sessionId: string
+  ) => Promise<PageCheck | null>;
+  /** When the chat began (ms): only a page made since is the bot's to fix. */
+  chatStartedAt?: (sessionId: string) => number | null;
   /** Set for the turn behind a routine page's composer; it sees only cron. */
   routineEditorFor?: (sessionId: string) => string | null;
   /** ServiceHost.handOffSession: a new chat, beside this one, on the task. */
@@ -869,6 +888,9 @@ const printedSourceOf = async (file: string): Promise<string | null> => {
     : null;
 };
 
+/** One cap on every page check of a single hand-over. */
+const PAGE_LOOKS_TOTAL_MS = 45_000;
+
 const isPageItem = (item: { target: string; isUrl: boolean }): boolean =>
   item.isUrl ? isLoopbackUrl(item.target) : /\.html?$/i.test(item.target);
 
@@ -884,6 +906,8 @@ export class McpAgentToolsServer extends McpHttpServer {
   private readonly servedOrigins = new Map<string, Set<string>>();
   /** The problems each set of files was last presented with: a fix round that changed nothing shows. */
   private readonly lastDeliverableProblems = new Map<string, string>();
+  /** Per chat and page: the content last looked at, what went back, how many rounds. */
+  private readonly pageLooks = new Map<string, PageLookState>();
 
   private readonly routineSends: RoutineSendLedger;
 
@@ -1107,7 +1131,8 @@ export class McpAgentToolsServer extends McpHttpServer {
   async executeTool(
     name: string,
     args: Record<string, unknown>,
-    callerSession?: string
+    callerSession?: string,
+    signal?: AbortSignal
   ): Promise<ToolResult> {
     if (this.refusesCaller(callerSession))
       return this.err("This call names no session here, so no tool runs.");
@@ -1159,7 +1184,7 @@ export class McpAgentToolsServer extends McpHttpServer {
     }
 
     try {
-      return await definition.run(this, args, callerSession);
+      return await definition.run(this, args, callerSession, signal);
     } catch (error) {
       return this.err(
         withUpgradeNudge(error instanceof Error ? error.message : String(error))
@@ -2358,7 +2383,8 @@ export class McpAgentToolsServer extends McpHttpServer {
    */
   async presentDeliverable(
     args: Record<string, unknown>,
-    callerSession?: string
+    callerSession?: string,
+    signal?: AbortSignal
   ): Promise<ToolResult> {
     const rawItems = Array.isArray(args.items) ? args.items : [];
 
@@ -2502,6 +2528,8 @@ export class McpAgentToolsServer extends McpHttpServer {
     );
     this.lastDeliverableProblems.set(presented, signature);
 
+    const lookLines = await this.lookAtPages(valid, callerSession, signal);
+
     const first = valid[0]!;
     // Only the first item goes to the preview pane; the rest are rows of the
     // files card. A bot's turn opens nothing: a document jumping open over
@@ -2573,6 +2601,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         ...unanswered.map((line) => `- ${line}`)
       );
     if (checked.length > 0) lines.push("", "Checked:", ...checked);
+    lines.push(...lookLines);
     lines.push(...problemLines);
     if (!forBot && channel.pane && unanswered.length === 0 && keptNow)
       lines.push(
@@ -2585,6 +2614,126 @@ export class McpAgentToolsServer extends McpHttpServer {
     lines.push("", ...valid.map((item) => artifactPathLine(item.target)));
 
     return this.ok(lines.join("\n"));
+  }
+
+  /**
+   * The page file a presented page item shows: an .html path, or the file a
+   * folder `serve` handed out shows at that address. Null for anything else
+   * (a server of the app's own: what it shows lives in that server).
+   */
+  private async pageFileOf(item: {
+    target: string;
+    isUrl: boolean;
+  }): Promise<{ file: string; url: string | null } | null> {
+    if (!item.isUrl)
+      return /\.html?$/i.test(item.target)
+        ? { file: item.target, url: null }
+        : null;
+    if (!isLoopbackUrl(item.target)) return null;
+    const dir = previewDirectory(item.target);
+    if (dir == null) return null;
+    let entry: string;
+    try {
+      entry = decodeURIComponent(new URL(item.target).pathname).replace(
+        /^\/+/,
+        ""
+      );
+    } catch {
+      return null;
+    }
+    let full = path.resolve(dir, entry);
+    if (full !== dir && !isWithin(full, dir)) return null;
+    const stat = await fs.promises.stat(full).catch(() => null);
+    if (stat == null) return null;
+    if (stat.isDirectory()) {
+      const page = (await htmlPagesIn(full).catch(() => []))[0];
+      if (page == null) return null;
+      full = path.join(full, page);
+    }
+    return /\.html?$/i.test(full) ? { file: full, url: item.target } : null;
+  }
+
+  /**
+   * Every page this chat made, looked at as a person meets it before the bot
+   * says it is done: the problems go back to fix. The same content (the page
+   * with its own stylesheets and scripts) is looked at once, a look that ran
+   * out of time included. A problem goes back once; one still there after a
+   * fix, or anything left after two rounds, is for the model to tell the
+   * user, not to keep editing for.
+   *
+   * "Made in this chat" is the file's birth time, so a page of the user's
+   * rewritten in place (sed -i, a checkout) counts as new, and a page the bot
+   * made in an earlier chat is not looked at again.
+   */
+  private async lookAtPages(
+    valid: ReadonlyArray<{ label: string; target: string; isUrl: boolean }>,
+    callerSession?: string,
+    signal?: AbortSignal
+  ): Promise<string[]> {
+    const look = this.options.checkPageLook;
+    if (look == null || callerSession == null) return [];
+    const started = this.options.chatStartedAt?.(callerSession) ?? null;
+    if (started == null) return [];
+    // One cap for the whole hand-over, and Stop ends it.
+    const stop = new AbortController();
+    const cap = setTimeout(() => stop.abort(), PAGE_LOOKS_TOTAL_MS);
+    const onAbort = () => stop.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) stop.abort();
+    const seen = new Set<string>();
+    const jobs: Array<() => Promise<string[]>> = [];
+    for (const item of valid.filter(isPageItem)) {
+      const page = await this.pageFileOf(item);
+      if (page == null || seen.has(page.file)) continue;
+      seen.add(page.file);
+      jobs.push(async () => {
+        if (stop.signal.aborted) return [];
+        const stat = await fs.promises.stat(page.file).catch(() => null);
+        if (stat == null || !stat.isFile() || stat.size > 2 * 1024 * 1024)
+          return [];
+        // Only a page this chat made: the user's own site is not the bot's
+        // to fix (birth time; 0 where a disk keeps none).
+        if (!(stat.birthtimeMs > 0 && stat.birthtimeMs >= started - 2000))
+          return [];
+        const hash = await pageHash(page.file);
+        if (hash == null) return [];
+        const key = `${callerSession}\t${page.file}`;
+        const state = this.pageLooks.get(key) ?? {
+          hash: "",
+          sent: new Set<string>(),
+          rounds: 0,
+        };
+        if (state.hash === hash) return [];
+        const check = await look(
+          page.file,
+          page.url,
+          stop.signal,
+          callerSession
+        ).catch(() => null);
+        // Stopped: looked at again next time. Out of time: the same content
+        // is not tried again, so a page that hangs costs the wait once.
+        if (check == null && stop.signal.aborted) return [];
+        state.hash = hash;
+        this.pageLooks.delete(key);
+        this.pageLooks.set(key, state);
+        if (this.pageLooks.size > 200)
+          this.pageLooks.delete(this.pageLooks.keys().next().value!);
+        if (check == null) return [];
+        return pageLookLines(item.label, check.problems, state);
+      });
+    }
+    const out: string[] = [];
+    try {
+      for (let i = 0; i < jobs.length; i += 2)
+        for (const lines of await Promise.all(
+          jobs.slice(i, i + 2).map((job) => job())
+        ))
+          out.push(...lines);
+    } finally {
+      clearTimeout(cap);
+      signal?.removeEventListener("abort", onAbort);
+    }
+    return out;
   }
 
   /**

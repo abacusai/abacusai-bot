@@ -515,3 +515,105 @@ describe("offer_session", () => {
     expect(refused.isError).toBe(true);
   });
 });
+
+describe("a page this chat made, looked at before it is handed over", () => {
+  const made = (): { dir: string; page: string } => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "page-look-"));
+    const page = path.join(dir, "index.html");
+    fs.writeFileSync(
+      page,
+      '<!doctype html><link rel="stylesheet" href="style.css"><h1>Hi</h1>'
+    );
+    fs.writeFileSync(path.join(dir, "style.css"), "h1{color:red}");
+    return { dir, page };
+  };
+  const looking = (
+    look: (signal: AbortSignal) => Promise<unknown>,
+    extra: Record<string, unknown> = {}
+  ) => {
+    const host = server({
+      chatStartedAt: () => Date.now() - 60_000,
+      checkPageLook: (
+        _file: string,
+        _url: string | null,
+        signal: AbortSignal
+      ) => look(signal),
+      ...extra,
+    }) as unknown as {
+      executeTool: (
+        name: string,
+        args: Record<string, unknown>,
+        session?: string,
+        signal?: AbortSignal
+      ) => Promise<{ content: { text?: string }[] }>;
+    };
+    return async (page: string, signal?: AbortSignal): Promise<string> =>
+      (
+        await host.executeTool(
+          "present_deliverable",
+          { items: [{ path: page }] },
+          "session-1",
+          signal
+        )
+      ).content
+        .map((part) => part.text ?? "")
+        .join("");
+  };
+  const wide = {
+    kind: "sideways@a phone",
+    text: "On a phone the page is wider than the screen.",
+  };
+
+  it("says a problem still there after the fix is left, for the user to hear", async () => {
+    const { dir, page } = made();
+    const present = looking(async () => ({ problems: [wide], ms: 1 }));
+    expect(await present(page)).toContain("Fix only these, in place");
+    fs.appendFileSync(page, "<p>fixed?</p>");
+    const second = await present(page);
+    expect(second).toContain(`- still: ${wide.text}`);
+    expect(second).toContain("tell the user in one line what is left");
+    fs.rmSync(dir, { recursive: true });
+  });
+
+  it("looks at a page that ran out of time once, and again when its stylesheet changes", async () => {
+    const { dir, page } = made();
+    let looks = 0;
+    const present = looking(async () => {
+      looks++;
+      return null;
+    });
+    await present(page);
+    await present(page);
+    expect(looks).toBe(1);
+    fs.writeFileSync(path.join(dir, "style.css"), "h1{color:blue}");
+    await present(page);
+    expect(looks).toBe(2);
+    fs.rmSync(dir, { recursive: true });
+  });
+
+  it("stops the look when the call is stopped, and looks again next time", async () => {
+    const { dir, page } = made();
+    let seen: AbortSignal | undefined;
+    let looks = 0;
+    const present = looking(
+      (signal) =>
+        new Promise((resolve) => {
+          looks++;
+          seen = signal;
+          signal.addEventListener("abort", () => resolve(null));
+        })
+    );
+    const stop = new AbortController();
+    const presented = present(page, stop.signal);
+    await vi.waitFor(() => expect(seen).toBeDefined());
+    stop.abort();
+    await presented;
+    expect(seen?.aborted).toBe(true);
+    const stopAgain = new AbortController();
+    const again = present(page, stopAgain.signal);
+    await vi.waitFor(() => expect(looks).toBe(2));
+    stopAgain.abort();
+    await again;
+    fs.rmSync(dir, { recursive: true });
+  });
+});
