@@ -1,9 +1,8 @@
 /**
- * Whether a resumed chat's earlier messages already asked what this app
- * spends, read without a model call (user-sends.ts seeds credit_question
- * once per chat from it). A new message is judged by the message judge
- * (message-judge.ts); these words undercount (a blind set found 40% recall at
- * 100% precision), so they only keep a resumed chat from counting it twice.
+ * Whether a message asks what this app spends, read without a model call:
+ * the credit_question count (user-sends.ts), for a new message and a resumed
+ * chat's history alike. It undercounts (a blind set found 40% recall at 100%
+ * precision): nothing leaves the computer for it, and nothing is paid.
  * Read in the eight languages, after code and pasted logs are taken out.
  */
 import { normalizedText, wordsPattern } from "./complaint.js";

@@ -1297,7 +1297,7 @@ describe("turn_sent: each message the user sends counts once", () => {
     }
   });
 
-  it("a run cancelled before its prompt, then retried with its id, counts once", async () => {
+  it("a run cancelled while its model switches counts at admission, once, and its retry (a resend after the echo) not again", async () => {
     const s = await scripted(async (turn) => turn.settled());
     let hold: (() => void) | undefined;
     (s.session as { setModel: () => Promise<void> }).setModel = () =>
@@ -1311,10 +1311,14 @@ describe("turn_sent: each message the user sends counts once", () => {
         () => s.events().some((event) => event.type === "RUN_FINISHED"),
         "cancelled"
       );
-      expect(s.session.counted).toEqual([]);
+      // The user sent it: counted before the echo, so a stop loses nothing.
+      expect(s.session.counted).toEqual(["hello"]);
       (s.session as { setModel: () => Promise<void> }).setModel =
         async () => {};
-      s.send(runWith("r2", "m1", "hello", { model: "fake/other" }));
+      // The app saw the echo, so its retry is a resend: not counted again.
+      s.send(
+        runWith("r2", "m1", "hello", { model: "fake/other", intent: "resend" })
+      );
       await s.waitFor(() => s.session.sent.length === 1, "retried");
       expect(s.session.counted).toEqual(["hello"]);
     } finally {

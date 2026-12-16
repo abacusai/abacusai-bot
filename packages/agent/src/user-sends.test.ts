@@ -1,13 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { MessageVerdict } from "./message-judge.js";
 import type { UserTextTags } from "./protocol.js";
 import { RecentOwnWords } from "./reply-language.js";
-import { readAsked, seedChat, storeAsked, UserSends } from "./user-sends.js";
+import { seedChat, UserSends } from "./user-sends.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -21,27 +16,13 @@ const assistant = (text: string) => ({
   role: "assistant",
   content: [{ type: "text", text }],
 });
-/** A judge that knows a few messages; any other, or a failed call, is no verdict. */
-const VERDICTS: Record<string, MessageVerdict> = {
-  "it still doesn't open": { complaint: true, spend: false },
-  "why is this using so many credits": { complaint: false, spend: true },
-  "how many credits do I have left?": { complaint: false, spend: true },
-  "it ate my credits and it still doesn't work": {
-    complaint: true,
-    spend: true,
-  },
-};
-const judge = vi.fn(async (words: string) => VERDICTS[words] ?? null);
-const sends = (): UserSends => new UserSends(judge);
+const sends = (): UserSends => new UserSends();
 const counted = async (
   user: UserSends,
   text: string,
   model: string,
   userText?: UserTextTags
-) => {
-  const { now, later } = user.note(text, userText, model);
-  return [...now, ...(await later)];
-};
+) => user.note(text, userText, model);
 
 const seeded = (messages: unknown[]): UserSends => {
   const user = sends();
@@ -81,9 +62,8 @@ describe("UserSends", () => {
     ).toEqual(expect.objectContaining({ first: true }));
   });
 
-  it("does not count or judge the app's own turn, and it leaves the next one first", async () => {
+  it("does not count the app's own turn, and it leaves the next one first", async () => {
     const user = sends();
-    judge.mockClear();
     expect(
       await counted(user, "[first run] Introduce yourself.", DEEPSEEK)
     ).toEqual([]);
@@ -92,7 +72,6 @@ describe("UserSends", () => {
         operator: { kind: "kickstart" },
       } as never)
     ).toEqual([]);
-    expect(judge).not.toHaveBeenCalled();
     expect((await counted(user, "hello", DEEPSEEK))[0]).toEqual(
       expect.objectContaining({ first: true })
     );
@@ -109,7 +88,7 @@ describe("UserSends", () => {
     );
   });
 
-  it("counts each complaint the judge finds, on any model, and a question about spend once per chat", async () => {
+  it("counts each complaint its words show, on any model, and a question about spend once per chat", async () => {
     const user = sends();
     expect(await counted(user, "it still doesn't open", OPUS)).toEqual([
       { type: "turn_sent", group: "opus_gpt", first: true },
@@ -130,15 +109,6 @@ describe("UserSends", () => {
       { type: "turn_sent", group: "opus_gpt", first: false },
       { type: "user_complaint", group: "opus_gpt" },
     ]);
-  });
-
-  it("counts only turn_sent when the judge has no verdict", async () => {
-    expect(
-      await counted(sends(), "something the judge cannot read", OPUS)
-    ).toEqual([{ type: "turn_sent", group: "opus_gpt", first: true }]);
-    expect(
-      await counted(new UserSends(), "it still doesn't open", OPUS)
-    ).toEqual([{ type: "turn_sent", group: "opus_gpt", first: true }]);
   });
 
   it("reads a resumed chat's spend question off its history, without the reply quote, and starts over on a reset", async () => {
@@ -164,46 +134,5 @@ describe("UserSends", () => {
       { type: "turn_sent", group: "deepseek", first: true },
       { type: "credit_question", group: "deepseek" },
     ]);
-  });
-
-  it("drops a verdict that lands after the chat was reset", async () => {
-    let answer: (verdict: MessageVerdict) => void = () => {};
-    const chat = new UserSends(
-      () => new Promise((resolve) => (answer = resolve))
-    );
-    const { later } = chat.note("why so many credits", undefined, DEEPSEEK);
-    seedChat([], new RecentOwnWords(), chat);
-    answer({ complaint: true, spend: true });
-    expect(await later).toEqual([]);
-    // The new chat's own spend question still counts.
-    const next = chat.note("why so many credits", undefined, DEEPSEEK);
-    answer({ complaint: false, spend: true });
-    expect(await next.later).toEqual([
-      { type: "credit_question", group: "deepseek" },
-    ]);
-  });
-
-  it("keeps the counted spend question with the chat, so a reopened one neither counts it again nor guesses", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "usage-"));
-    const file = path.join(dir, "chat.jsonl");
-    try {
-      expect(readAsked(file)).toBeUndefined();
-      storeAsked(file, true);
-      const reopened = sends();
-      seedChat([], new RecentOwnWords(), reopened, readAsked(file));
-      expect(reopened.counted).toBe(true);
-      storeAsked(file, false);
-      const cleared = sends();
-      // Its words read as a spend question, but the judge said no.
-      seedChat(
-        [{ role: "user", content: "why so many credits" }],
-        new RecentOwnWords(),
-        cleared,
-        readAsked(file)
-      );
-      expect(cleared.counted).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });

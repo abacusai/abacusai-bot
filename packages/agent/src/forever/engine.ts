@@ -103,7 +103,6 @@ import {
 } from "../mcp/index.js";
 import { McpToolSync } from "../mcp/tool-sync.js";
 import { buildMcpToolDefinitions, mcpToolCaller } from "../mcp/tools.js";
-import { judgeMessage, lastAssistantText } from "../message-judge.js";
 import { MidRunMessages } from "../mid-run-message.js";
 import { MidTaskInbox, type MidTaskMessage } from "../mid-task-inbox.js";
 import { refreshLiveModelIds } from "../model-catalog.js";
@@ -443,23 +442,21 @@ export class ForeverEngine {
   /** The words of whoever writes here (the user, or a sender) over recent turns. */
   private readonly userWords = new RecentOwnWords();
   /** The usage counts' own judge call. */
-  private readonly userSends = new UserSends((words) =>
-    judgeMessage(words, lastAssistantText(this.session?.messages ?? []))
-  );
+  private readonly userSends = new UserSends();
 
   /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
-  noteUserSend(text: string, userText?: UserTextTags): void {
-    const { now, later } = this.userSends.note(
+  noteUserSend(
+    text: string,
+    userText?: UserTextTags,
+    /** The model the message goes to, when it is not the current one yet. */
+    model?: string
+  ): void {
+    for (const count of this.userSends.note(
       text,
       userText,
-      this.currentModelReference()
-    );
-    for (const count of now) this.options.emit(count);
-    later
-      .then((counts) => {
-        for (const count of counts) this.options.emit(count);
-      })
-      .catch(() => {});
+      model ?? this.currentModelReference()
+    ))
+      this.options.emit(count);
   }
   /** The run a romanized candidate came from, until its check is done. */
   private languageCheckRun: {

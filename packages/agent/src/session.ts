@@ -126,7 +126,6 @@ import {
   MEMORY_CONTEXT_TYPE,
   MEMORY_SAVE_CHECK_TYPE,
 } from "./memory/chat.js";
-import { judgeFor, lastAssistantText } from "./message-judge.js";
 import { MidRunMessages } from "./mid-run-message.js";
 import { refreshLiveModelIds } from "./model-catalog.js";
 import { modelGroup } from "./model-group.js";
@@ -274,7 +273,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "./user-language.js";
-import { readAsked, seedChat, storeAsked, UserSends } from "./user-sends.js";
+import { seedChat, UserSends } from "./user-sends.js";
 import { isAppTurnForPerson, ownWords } from "./user-text.js";
 import { webHostPrompt } from "./web-host-prompt.js";
 import { desktopXSearchAvailable, searchAvailable } from "./web/search.js";
@@ -1435,12 +1434,7 @@ export class AbacusBotSession {
       new Set(this.session.getAllTools().map((tool) => tool.name))
     );
     // A resumed chat: its earlier turns tell whose words the replies follow.
-    seedChat(
-      this.session.messages,
-      this.userWords,
-      this.userSends,
-      readAsked(this.session.sessionFile)
-    );
+    seedChat(this.session.messages, this.userWords, this.userSends);
     // The language model loads off the turn's path; a turn before it has is judged by script.
     void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
@@ -3001,28 +2995,21 @@ export class AbacusBotSession {
   }
 
   /** The usage counts' own judge call; the stuck guard keeps its own. */
-  private readonly userSends = new UserSends((words) =>
-    judgeFor(
-      this.session?.model?.provider,
-      words,
-      lastAssistantText(this.session?.messages ?? [])
-    )
-  );
+  private readonly userSends = new UserSends();
 
   /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
-  noteUserSend(text: string, userText?: UserTextTags): void {
-    const { now, later } = this.userSends.note(
+  noteUserSend(
+    text: string,
+    userText?: UserTextTags,
+    /** The model the message goes to, when it is not the current one yet. */
+    model?: string
+  ): void {
+    for (const count of this.userSends.note(
       text,
       userText,
-      this.currentModelReference()
-    );
-    for (const count of now) this.options.emit(count);
-    later
-      .then((counts) => {
-        for (const count of counts) this.options.emit(count);
-        storeAsked(this.session?.sessionFile, this.userSends.counted);
-      })
-      .catch(() => {});
+      model ?? this.currentModelReference()
+    ))
+      this.options.emit(count);
   }
 
   /**

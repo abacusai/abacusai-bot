@@ -253,7 +253,8 @@ export class AguiHost {
   private countSend(
     text: string,
     message: { id?: string; userText?: UserTextTags } | undefined,
-    intent: unknown
+    intent: unknown,
+    model?: unknown
   ): void {
     if (intent === "resend" || intent === "regenerate" || intent === "continue")
       return;
@@ -261,7 +262,11 @@ export class AguiHost {
       if (this.countedIds.has(message.id)) return;
       this.countedIds.add(message.id);
     }
-    this.core.session.noteUserSend(text, message?.userText);
+    this.core.session.noteUserSend(
+      text,
+      message?.userText,
+      typeof model === "string" && model.length > 0 ? model : undefined
+    );
   }
   /**
    * Client user-message ids already echoed on stdout this incarnation. A
@@ -692,6 +697,10 @@ export class AguiHost {
 
     this.ack(runId, "started");
     this.runs.open(token, runId, { serverInitiated: false });
+    // Counted at admission, before the echo the app reads as "the agent has
+    // it" (its retry then resends): a stop while the model switches must not
+    // lose the send. The group is the model it goes to.
+    this.countSend(text, newest, forwarded.intent, forwarded.model);
     // A retry reuses its message id, and its text is already on stdout.
     if (newest?.id == null || !this.echoedUserIds.has(newest.id)) {
       for (const event of this.emitter.userInput(runId, text, {
@@ -753,8 +762,6 @@ export class AguiHost {
 
       this.core.preparing = false;
       prompted = true;
-      // After set_model: the group is the model this message goes to.
-      this.countSend(text, newest, forwarded.intent);
       await this.core.runHeld(text, "run", {
         token,
         ...(continueCut && { continueCut }),
