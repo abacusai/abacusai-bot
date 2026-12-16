@@ -71,7 +71,7 @@ export const pageLookLines = (
       ? []
       : [
           "",
-          `${label}: ${played} You may tell the user it was played and with which keys.`,
+          `${label}: the game was played. Tell the user this line as written: "${played}"`,
         ];
   if (problems.length === 0) {
     state.rounds = 0;

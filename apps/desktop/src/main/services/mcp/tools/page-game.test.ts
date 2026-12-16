@@ -370,14 +370,14 @@ describe("checkGame says nothing", () => {
 });
 
 describe("the hand-over of a played game", () => {
-  it("says it was played even when nothing was found, and beside what was", async () => {
+  it("hands over one line for the user, said whatever was found", async () => {
     const { pageLookLines } = await import("./page-rounds");
     const played =
-      "Played it for a few seconds as a person would: clicked the game; it answered the controls.";
+      "I played it for a few seconds: clicked it, then pressed Enter, Space, the arrow keys and W, A, S and D. Space and the arrow keys changed the game; Enter and W, A, S and D did nothing.";
     const state = { hash: "", sent: new Set<string>(), rounds: 0 };
     expect(pageLookLines("Snake", [], state, played)).toEqual([
       "",
-      `Snake: ${played} You may tell the user it was played and with which keys.`,
+      `Snake: the game was played. Tell the user this line as written: "${played}"`,
     ]);
     const lines = pageLookLines(
       "Snake",
@@ -385,8 +385,39 @@ describe("the hand-over of a played game", () => {
       state,
       played
     );
-    expect(lines[1]).toContain("Snake: Played it");
+    expect(lines[1]).toContain("Tell the user this line as written");
     expect(lines).toContain('- Pressing "Pause" may do nothing.');
     expect(pageLookLines("Snake", [], state)).toEqual([]);
+  });
+
+  it("says which keys changed the game, and what started it moving", async () => {
+    const { gamePlayedLine } = await import("./page-game");
+    const play = {
+      game: true,
+      seen: true,
+      blank: false,
+      animating: false,
+      answered: true,
+      keys: true,
+      pointer: false,
+      loopStopped: false,
+      playErrors: [],
+      errorPresses: [],
+      doubleDialogs: [],
+    };
+    expect(
+      gamePlayedLine({ ...play, moved: ["Space", "the arrow keys"] })
+    ).toMatch(
+      /\. Space and the arrow keys changed the game; Enter and W, A, S and D did nothing\.$/
+    );
+    expect(
+      gamePlayedLine({ ...play, moved: ["Space"], startedBy: "Space" })
+    ).toMatch(
+      /\. Space started it \(Enter did nothing\), and then it kept moving on its own\.$/
+    );
+    expect(gamePlayedLine({ ...play, answered: false, moved: [] })).toMatch(
+      /, and nothing on screen changed\.$/
+    );
+    expect(gamePlayedLine({ ...play, game: false })).toBeNull();
   });
 });

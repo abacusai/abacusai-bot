@@ -237,8 +237,9 @@ describe.skipIf(!availability.usable)(
         expect(kinds(name)).toEqual(WANT[name] ?? []);
       });
     it("says in the hand-over that a game was played, with what was pressed and what it did", () => {
-      expect(found.clean_snake!.played).toMatch(
-        /^Played it .*pressed Enter, Space, the arrow keys and W, A, S and D.*it answered the controls\.$/
+      // Space starts it; the arrows move it; it never moves on its own.
+      expect(found.clean_snake!.played).toBe(
+        "I played it for a few seconds: clicked it, then pressed Enter, Space, the arrow keys and W, A, S and D. Space and the arrow keys changed the game; Enter and W, A, S and D did nothing."
       );
       expect(found.still!.played).toMatch(/nothing on screen changed\.$/);
       // Not a game: nothing said about a play.

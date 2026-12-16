@@ -402,7 +402,26 @@ export interface GamePlay {
   /** What was being pressed when they first failed ("Space", "a click on it"). */
   errorPresses: string[];
   doubleDialogs: string[];
+  /** The key groups (KEY_GROUP) whose press changed the screen, in the order pressed. */
+  moved?: string[];
+  /** What started it moving on its own (a key group, "a click on it"): later changes are not the keys'. */
+  startedBy?: string;
 }
+
+/** How a person names the keys pressed, by group. */
+const KEY_GROUP: Record<string, string> = {
+  Enter: "Enter",
+  Space: "Space",
+  ArrowLeft: "the arrow keys",
+  ArrowUp: "the arrow keys",
+  ArrowRight: "the arrow keys",
+  ArrowDown: "the arrow keys",
+  KeyW: "W, A, S and D",
+  KeyA: "W, A, S and D",
+  KeyS: "W, A, S and D",
+  KeyD: "W, A, S and D",
+};
+const GROUPS = ["Enter", "Space", "the arrow keys", "W, A, S and D"];
 
 /** "A, B and C". */
 const listOf = (items: string[]): string =>
@@ -426,18 +445,28 @@ const NO_PLAY: GamePlay = {
 };
 
 /**
- * What the play did, for the hand-over: a game the user is handed was played,
- * and the reply can say so and with which keys. Null: not played (not a game,
- * not watched, or cut short).
+ * What the play did, as one sentence for the user: a game they are handed
+ * was played, with which keys and what each did. Null: not played (not a
+ * game, not watched, or cut short).
  */
 export const gamePlayedLine = (play: GamePlay): string | null => {
   if (!play.game || !play.seen) return null;
-  const did = play.answered
-    ? "it answered the controls"
-    : play.animating
-      ? "it moved on its own"
-      : "nothing on screen changed";
-  return `Played it for a few seconds as a person would: clicked the game, then pressed Enter, Space, the arrow keys and W, A, S and D, each briefly; ${did}.`;
+  const moved = play.moved ?? [];
+  const pressed = `I played it for a few seconds: clicked it, then pressed ${listOf(GROUPS)}`;
+  if (play.animating)
+    return `${pressed}. It moves on its own, so I could not tell which keys it answers.`;
+  if (play.startedBy != null) {
+    const before = GROUPS.slice(0, Math.max(0, GROUPS.indexOf(play.startedBy)));
+    const idle = before.length > 0 ? ` (${listOf(before)} did nothing)` : "";
+    return `${pressed}. ${play.startedBy === "a click on it" ? "Clicking it" : play.startedBy} started it${idle}, and then it kept moving on its own.`;
+  }
+  if (moved.length > 0) {
+    const idle = GROUPS.filter((g) => !moved.includes(g));
+    return `${pressed}. ${listOf(moved)} changed the game${idle.length > 0 ? `; ${listOf(idle)} did nothing` : ""}.`;
+  }
+  return play.answered
+    ? `${pressed}, and the game changed.`
+    : `${pressed}, and nothing on screen changed.`;
 };
 
 /** What a play means for a person, in the checker's "may…" words. */
@@ -639,6 +668,22 @@ export const playGame = async (
         play.errorPresses.push(what);
     };
     let mark = driver.errors().length;
+    // Which presses changed the screen, each against the screen before it,
+    // until something starts it moving on its own (then nothing is the keys').
+    let prev = b;
+    const moved = new Set<string>();
+    const pressed = async (what: string) => {
+      const after = await look();
+      if (play.animating || play.startedBy != null || !differ(prev, after))
+        return void (prev = after);
+      play.answered = true;
+      // Started moving on its own? Asked once per group: a game starts on its first.
+      if (moved.has(what)) return void (prev = after);
+      moved.add(what);
+      await sleep(300);
+      prev = await look();
+      if (differ(after, prev)) play.startedBy = what;
+    };
     if (probe.canvas != null) {
       await driver.click(
         probe.canvas.x + probe.canvas.width / 2,
@@ -646,15 +691,16 @@ export const playGame = async (
       );
       await sleep(50);
       failedOn("a click on it", mark);
+      await pressed("a click on it");
     }
     for (const code of GAME_KEYS) {
       if (signal?.aborted) break;
       mark = driver.errors().length;
       await driver.key(code, KEY_HOLD_MS);
       failedOn(KEY_NAMES[code] ?? code, mark);
-      if (!play.animating && !play.answered && differ(b, await look()))
-        play.answered = true;
+      await pressed(KEY_GROUP[code] ?? code);
     }
+    play.moved = GROUPS.filter((g) => moved.has(g));
     await sleep(150);
     const c = await look();
     // A game that moves by itself changes anyway: keys are judged by what listens.
