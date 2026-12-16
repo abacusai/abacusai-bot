@@ -308,6 +308,57 @@ export const wrongWeekdays = (text: string, today: string): string[] => {
 };
 
 /**
+ * What a brief may work out from the request's own numbers before any page
+ * exists: an invoice's line amounts and total, a budget's remainder, a tax at
+ * the rate given. Pairs of the first numbers, the sum of all, the sum of each
+ * pair's product (quantity × price) and the remainder beside each number,
+ * then a rate of any of those, or its share in percent, and each split
+ * evenly (CGST and SGST halves of a GST). A brief's total is not sent back
+ * for being a total; the page still computes it with data-calc.
+ */
+export const workedFrom = (request: string): number[] => {
+  const given = tokens(request)
+    .map((t) => values(t)[0])
+    .filter((v): v is number => v != null && Number.isFinite(v));
+  const g = [...new Set(given)].slice(0, 40);
+  const out = new Set<number>();
+  const sum = g.reduce((a, b) => a + b, 0);
+  const ofPairs = given
+    .slice(0, 80)
+    .reduce((acc, v, i, all) => (i % 2 === 1 ? acc + all[i - 1]! * v : acc), 0);
+  const firsts = [
+    sum,
+    ofPairs,
+    ...g.map((a) => sum - a),
+    ...g.map((a) => 2 * a - sum),
+  ];
+  for (const a of g)
+    for (const b of g) {
+      out.add(a + b);
+      out.add(Math.abs(a - b));
+      out.add(a * b);
+      if (b !== 0) out.add(a / b);
+    }
+  // Split evenly (two halves of a tax, a year by the month): of a number,
+  // a rate, or a rate's amount.
+  const split = (v: number): void => {
+    for (let n = 2; n <= 12; n++) out.add(v / n);
+  };
+  for (const a of [...g, ...firsts]) {
+    out.add(a);
+    split(a);
+    for (const r of g) {
+      out.add((a * r) / 100);
+      split((a * r) / 100);
+      out.add(a + (a * r) / 100);
+      out.add(a - (a * r) / 100);
+      if (r !== 0) out.add((a / r) * 100);
+    }
+  }
+  return [...out].filter((v) => Number.isFinite(v) && v > 0);
+};
+
+/**
  * What a table row works out from its own cells: each pair's difference, sum
  * and change in percent. A number that equals one is checked by code, as if
  * written with data-calc: a 30-row sales table typed its changes, and two

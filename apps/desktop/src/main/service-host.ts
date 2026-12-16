@@ -4584,7 +4584,7 @@ export class ServiceHost {
           await import("./services/agent-tools/docs-system/make");
         const { readAsk } =
           await import("./services/agent-tools/docs-system/ask");
-        const { unsupportedNumbers } =
+        const { READ_MARK, unsupportedNumbers, workedFrom } =
           await import("./services/agent-tools/docs-system/faithful");
         const p = payload as {
           brief: string;
@@ -4597,7 +4597,7 @@ export class ServiceHost {
         return checksFacts(ask, p.facts)
           ? unsupportedNumbers(p.brief, {
               brief: p.facts,
-              computed: [],
+              computed: workedFrom(p.facts.split(READ_MARK)[0] ?? ""),
               today: p.today,
             })
           : [];
