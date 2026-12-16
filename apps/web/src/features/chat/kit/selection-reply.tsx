@@ -63,10 +63,16 @@ const selectionReply = (
   if (text === "") return null;
   // A long selection is quoted in part, as the menu's Reply quotes a line,
   // cut between characters (an emoji stays whole).
-  const characters = Array.from(
-    new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
-    (part) => part.segment
-  );
+  // (Firefox before 125 has no Segmenter: code points, so no half emoji.)
+  const characters =
+    typeof Intl.Segmenter === "function"
+      ? Array.from(
+          new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+            text
+          ),
+          (part) => part.segment
+        )
+      : Array.from(text);
   const excerpt =
     characters.length > MAX_CHARS
       ? `${characters.slice(0, MAX_CHARS).join("").trimEnd()}…`
