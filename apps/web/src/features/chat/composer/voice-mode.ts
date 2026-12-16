@@ -62,6 +62,7 @@ import {
   soundsFinished,
   TurnTaking,
   FRAME_MS,
+  FRAME_SAMPLES,
 } from "#renderer/lib/voice/turn-taking";
 import { createVad, type Vad } from "#renderer/lib/voice/vad";
 import {
@@ -91,6 +92,28 @@ const rms = (samples: Float32Array): number => {
   return Math.sqrt(sum / Math.max(1, samples.length));
 };
 const silent = (samples: Float32Array): boolean => rms(samples) < SILENCE_RMS;
+/** Smart Turn at or above this needs no more words to be sure a turn is finished. */
+const SMART_TURN_SURE = 0.7;
+/**
+ * A stretch from just before its first loud frame: Moonshine writes down
+ * nothing for speech after a third of a second of quiet (16 Dec, 8 of 53
+ * real clips with 0.5 s before them, "stop" and "no" among them), and a
+ * turn's kept lead-in or a cut-in's start is often that long.
+ */
+const leadIn = (audio: Float32Array): Float32Array => {
+  const frames = Math.floor(audio.length / FRAME_SAMPLES);
+  const levels = Array.from({ length: frames }, (_, i) =>
+    rms(audio.subarray(i * FRAME_SAMPLES, (i + 1) * FRAME_SAMPLES))
+  );
+  const bar = Math.max(SILENCE_RMS, Math.max(0, ...levels) * 0.1);
+  const first = levels.findIndex((level) => level >= bar);
+  if (first < 0) return audio;
+  return audio.subarray(Math.max(0, first * FRAME_SAMPLES - LEAD_IN_SAMPLES));
+};
+/** Quiet kept before the first loud frame: 0.15 s (0.2 s read right, 0.32 s did not). */
+const LEAD_IN_SAMPLES = 2_400;
+/** How often the microphone's line is logged. */
+const MIC_LOG_MS = 5_000;
 
 /**
  * A frame's loudness for the bar's waveform, 0–1 in steps so a quiet room
@@ -146,6 +169,39 @@ const STOP_WORDS = new Set([
   "hold",
 ]);
 
+/** A stop word, or a word that starts like one of the longer ones ("Start", "Star" for "Stop"). */
+const soundsLikeStop = (word: string): boolean =>
+  STOP_WORDS.has(word) ||
+  (word.length >= 3 &&
+    [...STOP_WORDS].some(
+      (stop) => stop.length >= 4 && word.slice(0, 2) === stop.slice(0, 2)
+    ));
+
+/**
+ * Said while listening, not to take the floor ("yeah", "uh-huh", "okay"),
+ * and what a cough is often written down as (16 Dec rig: "Yeah"): over the
+ * reply, words that are only these never cut it.
+ */
+const ACKNOWLEDGEMENTS = new Set([
+  "yeah",
+  "yes",
+  "yep",
+  "yup",
+  "ok",
+  "okay",
+  "right",
+  "sure",
+  "mm",
+  "mmm",
+  "mhm",
+  "hmm",
+  "uh",
+  "huh",
+  "ah",
+  "oh",
+  "aha",
+]);
+
 /**
  * Words heard while voice mode spoke are the user's when two or more are
  * not its own, or one is a stop word it did not say. A heard word is its
@@ -154,9 +210,11 @@ const STOP_WORDS = new Set([
  * "lamplighter"); a lone unknown word is a fragment of it.
  *
  * Where echo cancelling takes its voice out of the microphone, what is
- * heard under it is the user, misheard as often as not (a lone "Stop" comes
- * out "Start", "Star", "The starter"): any one word it did not just say is
- * theirs.
+ * heard under it is the user, misheard as often as not, or noise written
+ * down as a word (16 Dec rig, typing as "Let", a cough as "Yeah"): two
+ * words it did not just say, or one that sounds like a stop word (a lone
+ * "Stop" comes out "Start", "Star"), are theirs. Speech that goes
+ * on is written down again, longer, so a sentence soon has two.
  */
 const userWords = (
   heard: string,
@@ -165,11 +223,17 @@ const userWords = (
 ): boolean => {
   const saidWords = wordsOf(said);
   const exact = new Set(saidWords);
-  if (echoCancelled) return wordsOf(heard).some((word) => !exact.has(word));
+  const heardWords = wordsOf(heard).filter(
+    (word) => !ACKNOWLEDGEMENTS.has(word)
+  );
+  if (echoCancelled) {
+    const theirs = heardWords.filter((word) => !exact.has(word));
+    return theirs.length >= 2 || theirs.some(soundsLikeStop);
+  }
   const stems = new Set(
     saidWords.filter((word) => word.length >= 4).map((w) => w.slice(0, 4))
   );
-  const theirs = wordsOf(heard).filter(
+  const theirs = heardWords.filter(
     (word) =>
       !exact.has(word) && !(word.length >= 4 && stems.has(word.slice(0, 4)))
   );
@@ -340,6 +404,12 @@ class VoiceLoop {
   #sinceWords = 0;
   /** Frames since the microphone opened: its first moments are not listened to. */
   #micFrames = 0;
+  /**
+   * The microphone over the last MIC_LOG_MS, logged in one line: frames that
+   * came in and frames judged (a stalled chain shows as fewer judged), the
+   * loudest frame and the highest speech probability, and speech starts.
+   */
+  #heardMic = { at: 0, in: 0, judged: 0, level: 0, speech: 0, starts: 0 };
   #writingWords = false;
   readonly #output = new AudioContext();
 
@@ -762,6 +832,7 @@ class VoiceLoop {
     void this.#listenIn(audio)
       .then((heard) => {
         if (heard === "") {
+          this.#log(`over the reply: no words in ${speechMs} ms of speech`);
           this.#unduck();
           return;
         }
@@ -852,16 +923,23 @@ class VoiceLoop {
     );
     const heard = await this.#listenIn(audio);
     const intonation = (await ended) ?? null;
+    // A word or two, only just finished ("Hey", "So"), is mostly a lead-in:
+    // it waits the extension, and speech in it is the same turn (Mac, 16 Dec:
+    // one word at 0.52 was sent). Whole questions read 0.57 and up (rig).
+    const unsure =
+      intonation != null &&
+      intonation.probability < SMART_TURN_SURE &&
+      wordsOf(heard).length <= 2;
     return {
       heard,
       finished:
         intonation == null
           ? soundsFinished(heard)
-          : intonation.probability >= SMART_TURN_FINISHED,
+          : intonation.probability >= SMART_TURN_FINISHED && !unsure,
       how:
         intonation == null
           ? "words"
-          : `intonation ${intonation.probability.toFixed(2)} in ${intonation.ms} ms`,
+          : `intonation ${intonation.probability.toFixed(2)} in ${intonation.ms} ms${unsure ? ", short and unsure" : ""}`,
     };
   }
 
@@ -937,7 +1015,7 @@ class VoiceLoop {
   /** A stretch of speech written down; noise written down as no words is nothing. */
   async #listenIn(audio: Float32Array): Promise<string> {
     if (silent(audio) || this.#listener == null) return "";
-    const heard = cleanTranscript(await this.#listener.asr(audio));
+    const heard = cleanTranscript(await this.#listener.asr(leadIn(audio)));
     return hasWords(heard) ? heard : "";
   }
 
@@ -1070,6 +1148,7 @@ class VoiceLoop {
   }
 
   #onFrame(frame: Float32Array): void {
+    this.#micLog();
     this.#frames = this.#frames
       .then(async () => {
         if (!this.alive || !this.#ready || this.#vad == null) return;
@@ -1077,6 +1156,10 @@ class VoiceLoop {
         // it opening) are not speech.
         if (++this.#micFrames <= MIC_SETTLE_FRAMES) return;
         const probability = await this.#vad.probability(frame);
+        const mic = this.#heardMic;
+        mic.judged++;
+        mic.level = Math.max(mic.level, rms(frame));
+        mic.speech = Math.max(mic.speech, probability);
         const turn = this.#turn;
         // Any sound voice mode makes (a reply, a notice) is not the user;
         // a piece still being made is silence, and speech in it is theirs.
@@ -1101,6 +1184,8 @@ class VoiceLoop {
             continue;
           }
           if (event.type === "speech-start") {
+            mic.starts++;
+            this.#log("speech started");
             // A turn in flight holds its sound until the pause decides (over
             // its sound only past the echo margin: the barge-in before this).
             turn?.speaker.hold();
@@ -1166,6 +1251,26 @@ class VoiceLoop {
         // One bad frame never ends listening.
         console.warn("[voice] frame failed", error);
       });
+  }
+
+  /** Counts a frame in; every MIC_LOG_MS, the line for the time before. */
+  #micLog(): void {
+    const mic = this.#heardMic;
+    mic.in++;
+    const now = performance.now();
+    if (mic.at === 0) mic.at = now;
+    if (now - mic.at < MIC_LOG_MS || !this.#ready) return;
+    this.#log(
+      `mic ${((now - mic.at) / 1000).toFixed(0)} s: ${mic.in} frames, ${mic.judged} judged, level ${mic.level.toFixed(3)}, speech ${mic.speech.toFixed(2)}, ${mic.starts} start${mic.starts === 1 ? "" : "s"} (${this.#turns.phase}, mic ${this.#mic?.state() ?? "none"})`
+    );
+    this.#heardMic = {
+      at: now,
+      in: 0,
+      judged: 0,
+      level: 0,
+      speech: 0,
+      starts: 0,
+    };
   }
 
   async #send(heard: string, speechEnd: number, called: number): Promise<void> {

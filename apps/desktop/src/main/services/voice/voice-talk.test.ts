@@ -139,7 +139,7 @@ describe("voiceTalk", () => {
           fetchImpl as unknown as typeof fetch
         )
       )
-    ).toEqual([{ type: "failed", error: "answered 502" }]);
+    ).toEqual([{ type: "failed", error: "answered 502: no" }]);
     expect(
       await collect(
         voiceTalk(

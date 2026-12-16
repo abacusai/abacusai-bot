@@ -88,7 +88,11 @@ export async function* cloudSpeech(
       signal: abort.signal,
     });
     if (!response.ok || response.body == null) {
-      error = `answered ${response.status}`;
+      // The router's reason, short: a refused key, model or request reads differently.
+      const why = (await response.text().catch(() => ""))
+        .replace(/\s+/g, " ")
+        .slice(0, 160);
+      error = `answered ${response.status}${why === "" ? "" : `: ${why}`}`;
     } else {
       reader = response.body.getReader();
       const decoder = new TextDecoder();
