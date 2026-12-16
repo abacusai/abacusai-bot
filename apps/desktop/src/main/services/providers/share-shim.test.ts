@@ -3,7 +3,10 @@ import { expect, it } from "vitest";
 
 import { withSandboxShim } from "./share-bundle";
 
-const SHIM = /<script>([\s\S]*?)<\/script>/.exec(withSandboxShim(""))![1]!;
+// The shim's code as a browser reads it: parsed, not cut out with a pattern.
+const SHIM = new JSDOM(withSandboxShim("")).window.document.querySelector(
+  "script"
+)!.textContent!;
 
 /** A page with the shim run first; `restricted` is the link's frame (storage throws). */
 const page = (
