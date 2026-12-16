@@ -252,7 +252,9 @@ const COVER =
 /** A photo app pictures decode in main: the two every system decodes. */
 const DECODED = /\.(png|jpe?g)$/i;
 /** A photo larger than this is not decoded for a card (it would hold main). */
-const DECODE_MAX_BYTES = 40 * 1024 * 1024;
+// Decoded on the main thread: a larger image is not drawn (a phone photo is
+// well under this; a 40 MB scan would hold the window).
+const DECODE_MAX_BYTES = 12 * 1024 * 1024;
 
 /**
  * A PNG or JPEG, scaled to the card's width; null for another kind (drawn in

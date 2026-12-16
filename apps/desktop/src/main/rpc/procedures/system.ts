@@ -125,21 +125,32 @@ export const systemRouter = impl.system.router({
           kind: "site" as const,
         }
     ),
-    statuses: impl.system.artifactApps.statuses.handler(({ input, context }) =>
-      Promise.all(
-        input.items.map(
-          async (item) =>
-            (await context.deps.app.artifactApps?.status(
-              item.target,
-              item.sessionId ?? null
-            )) ?? {
-              installable: false,
-              appId: null,
-              installed: false,
-              kind: "site" as const,
-            }
-        )
-      )
+    statuses: impl.system.artifactApps.statuses.handler(
+      async ({ input, context }) => {
+        const none = {
+          installable: false,
+          appId: null,
+          installed: false,
+          kind: "site" as const,
+        };
+        const apps = context.deps.app.artifactApps;
+        if (!apps) return input.items.map(() => none);
+        // A few at a time: each may wait on a file, and a drive that does not
+        // answer must not hold every other row (appStatus bounds each wait).
+        const out: Array<Awaited<ReturnType<typeof apps.status>>> = [];
+        let next = 0;
+        const worker = async () => {
+          while (next < input.items.length) {
+            const i = next++;
+            const item = input.items[i]!;
+            out[i] = await apps.status(item.target, item.sessionId ?? null);
+          }
+        };
+        await Promise.all(
+          Array.from({ length: Math.min(4, input.items.length) }, worker)
+        );
+        return out;
+      }
     ),
     install: impl.system.artifactApps.install.handler(
       async ({ input, context }) => {

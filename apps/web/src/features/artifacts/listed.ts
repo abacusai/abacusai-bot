@@ -15,6 +15,7 @@ import { useEffect } from "react";
 
 import { INSTALLED_APPS_CHANGED } from "#renderer/components/file-preview/install-app-button";
 import { useCollections } from "#renderer/data/db";
+import type { Transport } from "#renderer/data/transport";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { useAppContext } from "#renderer/lib/use-app-context";
 
@@ -27,6 +28,60 @@ import {
   type ArtifactType,
   type ListedRow,
 } from "./data";
+
+/** How long a row's app status (and whether its file is gone) is trusted. */
+const STATUS_FRESH_MS = 30_000;
+type RowStatus = Awaited<
+  ReturnType<Transport["client"]["system"]["artifactApps"]["statuses"]>
+>[number];
+/** Each row's last answer and when it came, shared by the page and its sidebar. */
+const rowAnswers = new Map<string, { at: number; status: RowStatus }>();
+
+/** A short signature of a list of row keys (FNV-1a), for a query key. */
+const listSignature = (keys: readonly string[]): string => {
+  let hash = 0x811c9dc5;
+  for (const key of keys) {
+    for (let i = 0; i < key.length; i++)
+      hash = Math.imul(hash ^ key.charCodeAt(i), 0x01000193);
+    hash = Math.imul(hash ^ 10, 0x01000193);
+  }
+  return `${keys.length}:${(hash >>> 0).toString(36)}`;
+};
+
+/**
+ * The rows' statuses: those answered within STATUS_FRESH_MS from rowAnswers,
+ * the rest asked of main in one call (and kept there).
+ */
+const askStatuses = async (
+  transport: Pick<Transport, "client">,
+  rows: readonly ArtifactRow[],
+  signal: AbortSignal
+): Promise<Map<string, RowStatus>> => {
+  const at = Date.now();
+  const ask = rows.filter(
+    (row) => !(at - (rowAnswers.get(rowKey(row))?.at ?? 0) < STATUS_FRESH_MS)
+  );
+  if (ask.length > 0) {
+    const answers = await transport.client.system.artifactApps.statuses(
+      {
+        items: ask.map((a) => ({
+          target: a.location,
+          sessionId: a.sessionId || null,
+        })),
+      },
+      { signal }
+    );
+    ask.forEach((row, i) =>
+      rowAnswers.set(rowKey(row), { at, status: answers[i]! })
+    );
+  }
+  return new Map(
+    rows.flatMap((row) => {
+      const answer = rowAnswers.get(rowKey(row));
+      return answer ? [[rowKey(row), answer.status] as const] : [];
+    })
+  );
+};
 
 /** A row's page, by chat: two chats' rows of one path can differ. */
 export const rowKey = (a: ArtifactRow): string =>
@@ -147,30 +202,25 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const pageRows = shown.filter(isPage);
   // Pages for what they are, and every file for whether it is still there.
   const statusRows = shown.filter((a) => isPage(a) || a.kind === "file");
-  const statusInput = {
-    items: statusRows.map((a) => ({
-      target: a.location,
-      sessionId: a.sessionId || null,
-    })),
-  };
-  // Each answer by its row's page, so one kept while a newer list is asked
-  // about still reads right.
+  // Each answer kept by its row's page for STATUS_FRESH_MS: a new row, or
+  // one answered long ago, is asked about, never the whole list again. The
+  // key is the list's short signature, so a changed list asks at once.
   const statuses = useQuery({
-    ...appsApi.statuses.queryOptions({ input: statusInput }),
-    queryFn: async ({ signal }) => {
-      const answers = await transport.client.system.artifactApps.statuses(
-        statusInput,
-        { signal }
-      );
-      return new Map(statusRows.map((row, i) => [rowKey(row), answers[i]!]));
-    },
+    queryKey: [
+      ...appsApi.statuses.key(),
+      listSignature(statusRows.map(rowKey)),
+    ],
+    queryFn: ({ signal }) => askStatuses(transport, statusRows, signal),
     enabled: IS_ELECTRON && statusRows.length > 0,
+    staleTime: STATUS_FRESH_MS,
     placeholderData: keepPreviousData,
   }).data;
   // An install or uninstall here or elsewhere (the app's own window).
   useEffect(() => {
-    const changed = () =>
+    const changed = () => {
+      rowAnswers.clear();
       void queryClient.invalidateQueries({ queryKey: appsApi.key() });
+    };
     globalThis.addEventListener(INSTALLED_APPS_CHANGED, changed);
     return () =>
       globalThis.removeEventListener(INSTALLED_APPS_CHANGED, changed);
@@ -270,8 +320,10 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
     typeOfRow: (row: ListedRow): ArtifactType =>
       typeOf(row, twins.get(row.id), appOf(row)?.kind === "app"),
     /** Ask the host again (after an install, uninstall or delete here). */
-    refresh: () =>
-      void queryClient.invalidateQueries({ queryKey: appsApi.key() }),
+    refresh: () => {
+      rowAnswers.clear();
+      void queryClient.invalidateQueries({ queryKey: appsApi.key() });
+    },
     sources: new Map(
       rows.map((a) => [
         a.id,

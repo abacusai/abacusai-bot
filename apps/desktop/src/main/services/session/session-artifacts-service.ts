@@ -24,6 +24,60 @@ const COALESCE_MS = 250;
 /** A file a tool wrote is stamped at most this long before its row is. */
 const SETTLE_MS = 120_000;
 
+const REPAIR_KEY = "localCode.sessionArtifactsRepaired";
+/** The document-row repair's version: a later repair bumps it to run once more. */
+const REPAIR_VERSION = 1;
+/** How long one file may take to answer (an offline network drive can take many seconds). */
+const FILE_CHECK_MS = 1_500;
+
+/** `promise`'s value, or undefined when it takes longer than FILE_CHECK_MS. */
+const inTime = async <T>(promise: Promise<T>): Promise<T | undefined> => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<undefined>((done) => {
+        timer = setTimeout(() => done(undefined), FILE_CHECK_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** A file's mtime (ms); null: not there; undefined: it did not answer. */
+const mtimeOf = (file: string): Promise<number | null | undefined> =>
+  inTime(
+    fs.promises.stat(file).then(
+      (stat) => stat.mtimeMs,
+      () => null
+    )
+  );
+
+/**
+ * The `<name>-N.pdf` beside `file` written closest before `made` (within
+ * SETTLE_MS); null: none; undefined: the folder did not answer.
+ */
+const printedBeside = async (
+  file: string,
+  made: number
+): Promise<string | null | undefined> => {
+  const { dir, name, ext } = path.parse(file);
+  const names = await inTime(fs.promises.readdir(dir).catch(() => []));
+  if (names === undefined) return undefined;
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const twin = new RegExp(`^${escape(name)}-\\d+${escape(ext)}$`, "i");
+  let best: { other: string; at: number } | null = null;
+  for (const other of names.filter((n) => twin.test(n))) {
+    const at = await mtimeOf(path.join(dir, other));
+    if (at === undefined) return undefined;
+    if (at == null || at < made - SETTLE_MS || at > made + 5_000) continue;
+    if (best == null || at > best.at)
+      best = { other: path.join(dir, other), at };
+  }
+  return best?.other ?? null;
+};
+
 /**
  * The session -> artifacts ledger behind the Artifacts view. Fed off the
  * agent's NDJSON stream rather than the transcript, which does not survive a
@@ -56,76 +110,72 @@ export class SessionArtifactsService {
               entry != null && allowed.has(entry.workspaceId)
           )
       : [];
-    if (this.repairDocumentRows()) this.persist();
+    this.repaired = this.repairDocumentRowsOnce();
   }
+
+  /** The one-time repair's run (tests await it). */
+  repaired: Promise<void> = Promise.resolve();
 
   /**
-   * A document row recorded before rows named the file written: when a file
-   * of the asked-for name was there, `document` printed `<name>-N.pdf` beside
-   * it, and the row named the older file, which that chat never wrote (it is
-   * older than the row). Such a row moves to the `<name>-N.pdf` printed just
-   * before it was made, else is dropped. Whether anything changed.
+   * Document rows recorded before rows named the file written: when a file of
+   * the asked-for name was there, `document` printed `<name>-N.pdf` beside it
+   * and the row named the older file. A row moves to that twin only when the
+   * twin proves it: the row's own file is older than the row, and a
+   * `<name>-N.pdf` beside it was written just before the row was made. A file
+   * that is only old (a restore, a sync that keeps times, a share's clock) is
+   * left as it is. Run once per ledger, off the main thread, a few files at a
+   * time; a file that does not answer in time leaves the repair for the next
+   * start.
    */
-  private repairDocumentRows(): boolean {
-    let changed = false;
-    const ids = new Set(this.artifacts.map((artifact) => artifact.id));
-    const next: SessionArtifact[] = [];
-    for (const row of this.artifacts) {
-      const made = Date.parse(row.createdAt);
-      const older = (file: string) => this.mtime(file) < made - SETTLE_MS;
-      if (
-        row.kind !== "file" ||
-        !isDocumentTool(row.toolName) ||
-        Number.isNaN(made) ||
-        !older(row.location)
-      ) {
-        next.push(row);
-        continue;
-      }
-      changed = true;
-      const written = this.printedBeside(row.location, made);
-      const id = written == null ? null : `${row.sessionId}::${written}`;
-      if (written == null || id == null || ids.has(id)) continue;
-      ids.add(id);
-      next.push({
-        ...row,
-        id,
-        location: written,
-        title: path.basename(written),
-      });
-    }
-    this.artifacts = next;
-    return changed;
-  }
-
-  /** The `<name>-N.pdf` beside `file` last written closest before `made`. */
-  private printedBeside(file: string, made: number): string | null {
-    const { dir, name, ext } = path.parse(file);
-    let names: string[];
-    try {
-      names = fs.readdirSync(dir);
-    } catch {
-      return null;
-    }
-    const escape = (text: string) =>
-      text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const twin = new RegExp(`^${escape(name)}-\\d+${escape(ext)}$`, "i");
-    return (
-      names
-        .filter((other) => twin.test(other))
-        .map((other) => path.join(dir, other))
-        .map((other) => ({ other, at: this.mtime(other) }))
-        .filter(({ at }) => at >= made - SETTLE_MS && at <= made + 5_000)
-        .sort((a, b) => b.at - a.at)[0]?.other ?? null
+  private async repairDocumentRowsOnce(): Promise<void> {
+    if ((this.store.get(REPAIR_KEY) ?? 0) >= REPAIR_VERSION) return;
+    const rows = this.artifacts.filter(
+      (row) =>
+        row.kind === "file" &&
+        isDocumentTool(row.toolName) &&
+        !Number.isNaN(Date.parse(row.createdAt))
     );
-  }
-
-  private mtime(file: string): number {
-    try {
-      return fs.statSync(file).mtimeMs;
-    } catch {
-      return Number.NaN;
+    let unanswered = false;
+    const moves = new Map<string, string>();
+    let next = 0;
+    const worker = async () => {
+      while (next < rows.length) {
+        const row = rows[next++]!;
+        const made = Date.parse(row.createdAt);
+        const own = await mtimeOf(row.location);
+        if (own === undefined) unanswered = true;
+        if (own == null || own >= made - SETTLE_MS) continue;
+        const twin = await printedBeside(row.location, made);
+        if (twin === undefined) unanswered = true;
+        else if (twin != null) moves.set(row.id, twin);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, rows.length) }, worker));
+    if (moves.size > 0) {
+      const ids = new Set(this.artifacts.map((artifact) => artifact.id));
+      const next: SessionArtifact[] = [];
+      for (const row of this.artifacts) {
+        const written = moves.get(row.id);
+        if (written == null) {
+          next.push(row);
+          continue;
+        }
+        const id = `${row.sessionId}::${written}`;
+        // The chat's row of the file it wrote is there already: this one goes.
+        if (ids.has(id)) continue;
+        ids.add(id);
+        next.push({
+          ...row,
+          id,
+          location: written,
+          title: path.basename(written),
+        });
+      }
+      this.artifacts = next;
+      this.persist();
+      this.deps.onChanged();
     }
+    if (!unanswered) this.store.set(REPAIR_KEY, REPAIR_VERSION);
   }
 
   /** Every file a chat's rows name, deleted since or not. */

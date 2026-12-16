@@ -132,6 +132,20 @@ describe("another server's address the chat wrote the page for", () => {
     ).toBe(files[0]);
   });
 
+  it("matches whatever the case on Windows, and exactly on Linux", () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    try {
+      Object.defineProperty(process, "platform", { value: "win32" });
+      expect(chatPageFor("http://127.0.0.1:8000/About.HTML", files)).toBe(
+        files[1]
+      );
+      Object.defineProperty(process, "platform", { value: "linux" });
+      expect(chatPageFor("http://127.0.0.1:8000/About.HTML", files)).toBeNull();
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+    }
+  });
+
   it("is not known when two of the chat's files match, or none", () => {
     expect(
       chatPageFor("http://127.0.0.1:8000/", [

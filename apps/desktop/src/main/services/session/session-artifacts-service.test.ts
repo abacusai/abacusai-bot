@@ -124,7 +124,7 @@ describe("a ledger from before rows were marked", () => {
 });
 
 describe("a document row from before rows named the file written", () => {
-  it("moves to the <name>-N.pdf printed when it was made, or goes", () => {
+  it("moves to the <name>-N.pdf printed when it was made, only when that twin proves it, and only once", async () => {
     const made = Date.parse("2026-12-16T05:00:00.000Z");
     const at = (file: string, ms: number) => {
       fs.writeFileSync(file, "%PDF-1.4");
@@ -135,7 +135,8 @@ describe("a document row from before rows named the file written", () => {
     const printed = path.join(dir, "yard-sale-flyer-2.pdf");
     at(flyer, made - 3_600_000);
     at(printed, made - 4_000);
-    // A menu older than its row with nothing printed beside it.
+    // A menu that is only older than its row (restored, synced, a share's
+    // clock): kept as it is.
     const menu = path.join(dir, "menu.pdf");
     at(menu, made - 3_600_000);
     // A report the chat did print: as it was.
@@ -158,26 +159,29 @@ describe("a document row from before rows named the file written", () => {
       row(menu, "a5"),
       row(report, "a6"),
     ]);
-    const ledger = new SessionArtifactsService({
-      resolveWorkspacePath: () => dir,
-      isWorkspaceRemote: () => false,
-      onChanged: () => undefined,
-    });
-    ledger.initialize(["w"]);
-    expect(
-      ledger
+    const open = async () => {
+      const ledger = new SessionArtifactsService({
+        resolveWorkspacePath: () => dir,
+        isWorkspaceRemote: () => false,
+        onChanged: () => undefined,
+      });
+      ledger.initialize(["w"]);
+      await ledger.repaired;
+      return ledger
         .list()
         .map((a) => [a.sessionId, a.title, a.location])
-        .toSorted()
-    ).toEqual([
+        .toSorted();
+    };
+    const repaired = [
+      ["a5", "menu.pdf", menu],
       ["a5", "yard-sale-flyer-2.pdf", printed],
       ["a6", "report.pdf", report],
-    ]);
-    // Stored repaired, so the next start reads it so.
-    expect(
-      (stored.get("localCode.sessionArtifacts") as Array<{ id: string }>).map(
-        (a) => a.id
-      )
-    ).toEqual([`a5::${printed}`, `a6::${report}`]);
+    ];
+    expect(await open()).toEqual(repaired);
+    // Stored repaired and marked done: a later start changes nothing, even
+    // with a twin that would have moved a row.
+    expect(stored.get("localCode.sessionArtifactsRepaired")).toBe(1);
+    at(path.join(dir, "menu-2.pdf"), made - 3_000);
+    expect(await open()).toEqual(repaired);
   });
 });

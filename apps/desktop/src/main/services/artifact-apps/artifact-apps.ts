@@ -39,6 +39,7 @@ import {
   writeFileSync,
   type FSWatcher,
 } from "node:fs";
+import { access } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -337,30 +338,32 @@ export const installedApps = (): InstalledApp[] =>
 
 const hasLauncher = (entry: InstalledApp): boolean => entry.installed;
 
-export const appsList = (): Array<{
-  id: string;
-  title: string;
-  installed: boolean;
-  page: string;
-  sessionId: string | null;
-  installedAt: string;
-  updatedAt: string;
-  detached: boolean;
-  kind: "app" | "site";
-  openedAt: string | null;
-  gone: boolean;
-  copy: string;
-}> =>
-  installedApps().map((a) => ({
+export const appsList = async (): Promise<
+  Array<{
+    id: string;
+    title: string;
+    installed: boolean;
+    page: string;
+    sessionId: string | null;
+    installedAt: string;
+    updatedAt: string;
+    detached: boolean;
+    kind: "app" | "site";
+    openedAt: string | null;
+    gone: boolean;
+    copy: string;
+  }>
+> =>
+  mapLimit(installedApps(), PATH_CHECKS_AT_ONCE, async (a) => ({
     id: a.id,
     title: a.title,
     installed: hasLauncher(a),
     page: join(a.dir, a.entry),
     // Its page deleted (a replaced one's path holds another's page): what it
-    // is now is its kept copy.
+    // is now is its kept copy. A page that does not answer is not gone.
     gone:
       a.sourceGoneAt != null ||
-      (!a.detached && !existsSync(join(a.dir, a.entry))),
+      (!a.detached && (await pathState(join(a.dir, a.entry))) === "gone"),
     copy: join(versionDir(a.id, a.current), a.entry),
     sessionId: a.sessionId,
     installedAt: a.installedAt,
@@ -369,6 +372,71 @@ export const appsList = (): Array<{
     kind: kindOfApp(a),
     openedAt: a.openedAt ? new Date(a.openedAt).toISOString() : null,
   }));
+
+/** How many path checks run at once: each may wait on a drive that does not answer. */
+export const PATH_CHECKS_AT_ONCE = 4;
+/** How long a path may take to say whether it is there (an offline mapped drive or share can take many seconds). */
+const PATH_CHECK_MS = 1_500;
+
+/** `fn` over `items`, at most `limit` at a time, in order. */
+export const mapLimit = async <T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>
+): Promise<R[]> => {
+  const out: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker)
+  );
+  return out;
+};
+
+/**
+ * Whether `path` is there, asked off the main thread: "unknown" when it did
+ * not answer in PATH_CHECK_MS (an offline network drive) or could not be
+ * asked, which is never taken for gone.
+ */
+export const pathState = async (
+  path: string
+): Promise<"there" | "gone" | "unknown"> => {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<"unknown">((done) => {
+    timer = setTimeout(() => done("unknown"), PATH_CHECK_MS);
+  });
+  try {
+    return await Promise.race([
+      access(path).then(
+        () => "there" as const,
+        (error: NodeJS.ErrnoException) =>
+          error?.code === "ENOENT" || error?.code === "ENOTDIR"
+            ? ("gone" as const)
+            : ("unknown" as const)
+      ),
+      late,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** The file a target names on this computer (a path, a file: URL), or null. */
+const localPathOf = (target: string): string | null => {
+  if (target.startsWith("file:")) {
+    try {
+      return fileURLToPath(target);
+    } catch {
+      return null;
+    }
+  }
+  return isAbsolute(target) ? target : null;
+};
 
 /**
  * Where the agent may change each app: its folder, or its page alone when the
@@ -1072,15 +1140,10 @@ const keepRefusal = (
  * folder or the file the address names in it is not (any kind of file).
  * Another server's address is not ours to judge, nor a bad escape.
  */
-const targetGone = (target: string): boolean => {
-  if (target.startsWith("file:")) {
-    try {
-      return !existsSync(fileURLToPath(target));
-    } catch {
-      return false;
-    }
-  }
-  if (isAbsolute(target)) return !existsSync(target);
+const targetGone = async (target: string): Promise<boolean> => {
+  const local = localPathOf(target);
+  if (local != null) return (await pathState(local)) === "gone";
+  if (target.startsWith("file:")) return false;
   const dir = previewDirectory(target);
   if (dir == null) return false;
   let path: string;
@@ -1089,7 +1152,7 @@ const targetGone = (target: string): boolean => {
   } catch {
     return false;
   }
-  return !existsSync(resolve(dir, path));
+  return (await pathState(resolve(dir, path))) === "gone";
 };
 
 /**
@@ -1111,9 +1174,14 @@ export const chatPageFor = (
   const named = HTML.test(path)
     ? path
     : `${path}${path === "" || path.endsWith("/") ? "" : "/"}index.html`;
-  const tail = named.split("/").filter(Boolean);
+  // Windows and macOS name files without regard to case.
+  const fold = (text: string) =>
+    process.platform === "win32" || process.platform === "darwin"
+      ? text.toLowerCase()
+      : text;
+  const tail = fold(named).split("/").filter(Boolean);
   const matches = [...new Set(files)].filter((file) => {
-    const parts = file.split(/[\\/]/);
+    const parts = fold(file).split(/[\\/]/);
     return (
       parts.length > tail.length &&
       tail.every((part, i) => parts[parts.length - tail.length + i] === part)
@@ -1138,6 +1206,22 @@ export const appStatus = async (
   /** The row's chat: a row from a chat that never knew the app here shows nothing. */
   sessionId?: string | null
 ): Promise<AppStatus> => {
+  // A file is asked first, off the main thread: one on a drive that does not
+  // answer (an offline share) is looked at no further, as what follows reads
+  // it synchronously; one that is gone has nothing more to say.
+  const local = localPathOf(target);
+  if (local != null) {
+    const state = await pathState(local);
+    if (state !== "there")
+      return {
+        installable: false,
+        appId: null,
+        installed: false,
+        kind: "site",
+        kindSaid: false,
+        ...(state === "gone" && { gone: true }),
+      };
+  }
   const source = await sourceOf(target).catch(() => null);
   // Another program's server: its page is the chat's own file, when the
   // chat wrote one by that name.
@@ -1153,9 +1237,9 @@ export const appStatus = async (
       // Its file deleted since (a page's, the one an address served here
       // names, or the chat's own page another server serves); another
       // server's address is not otherwise ours to judge.
-      ...((foreign != null ? !existsSync(foreign) : targetGone(target)) && {
-        gone: true,
-      }),
+      ...((foreign != null
+        ? (await pathState(foreign)) === "gone"
+        : await targetGone(target)) && { gone: true }),
     };
   // The ledger's own spelling of the file, so its rows and this answer match.
   const page = canonicalPath(join(source.dir, source.entry));
