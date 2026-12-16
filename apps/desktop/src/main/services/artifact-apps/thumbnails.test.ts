@@ -88,29 +88,73 @@ describe("what is drawn for a card", () => {
 
 const { drawRequestAllowed } = await import("./thumbnails");
 describe("what a page being drawn may load", () => {
-  it("its own folder, inline data and a few font and library hosts only", () => {
+  it("its own folder, inline data and a few font and library hosts only", async () => {
     const root = "/w/tip";
-    expect(drawRequestAllowed(root, "file:///w/tip/index.html")).toBe(true);
-    expect(drawRequestAllowed(root, "file:///w/tip/css/app.css")).toBe(true);
-    expect(drawRequestAllowed(root, "data:image/png;base64,AA")).toBe(true);
+    expect(await drawRequestAllowed(root, "file:///w/tip/index.html")).toBe(
+      true
+    );
+    expect(await drawRequestAllowed(root, "file:///w/tip/css/app.css")).toBe(
+      true
+    );
+    expect(await drawRequestAllowed(root, "data:image/png;base64,AA")).toBe(
+      true
+    );
     expect(
-      drawRequestAllowed(root, "https://fonts.gstatic.com/s/inter.woff2")
+      await drawRequestAllowed(root, "https://fonts.gstatic.com/s/inter.woff2")
     ).toBe(true);
-    expect(drawRequestAllowed(root, "file:///w/notes.txt")).toBe(false);
-    expect(drawRequestAllowed(root, "file:///home/me/.ssh/id_rsa")).toBe(false);
+    expect(await drawRequestAllowed(root, "file:///w/notes.txt")).toBe(false);
+    expect(await drawRequestAllowed(root, "file:///home/me/.ssh/id_rsa")).toBe(
+      false
+    );
     expect(
-      drawRequestAllowed(root, "file://attacker.example/share/a.png")
+      await drawRequestAllowed(root, "file://attacker.example/share/a.png")
     ).toBe(false);
-    expect(drawRequestAllowed(root, "https://example.com/x.js")).toBe(false);
+    expect(await drawRequestAllowed(root, "https://example.com/x.js")).toBe(
+      false
+    );
     for (const lib of [
       "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js",
       "https://unpkg.com/react@18.3.1/umd/react.production.min.js",
     ])
-      expect(drawRequestAllowed(root, lib)).toBe(true);
+      expect(await drawRequestAllowed(root, lib)).toBe(true);
     expect(
-      drawRequestAllowed(root, "https://cdn.jsdelivr.net.example.com/x.js")
+      await drawRequestAllowed(
+        root,
+        "https://cdn.jsdelivr.net.example.com/x.js"
+      )
     ).toBe(false);
-    expect(drawRequestAllowed(null, "file:///w/tip/index.html")).toBe(false);
+    expect(await drawRequestAllowed(null, "file:///w/tip/index.html")).toBe(
+      false
+    );
+  });
+
+  it("from those hosts, only a library, sheet, font or picture fetched, nothing posted", async () => {
+    const lib =
+      "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
+    expect(
+      await drawRequestAllowed("/w", lib, {
+        method: "GET",
+        resourceType: "script",
+      })
+    ).toBe(true);
+    expect(
+      await drawRequestAllowed("/w", lib, {
+        method: "POST",
+        resourceType: "xhr",
+      })
+    ).toBe(false);
+    expect(
+      await drawRequestAllowed("/w", lib, {
+        method: "GET",
+        resourceType: "xhr",
+      })
+    ).toBe(false);
+    expect(
+      await drawRequestAllowed("/w", "https://fonts.gstatic.com/s/a.woff2", {
+        method: "GET",
+        resourceType: "font",
+      })
+    ).toBe(true);
   });
 });
 
@@ -181,5 +225,55 @@ describe("the order pictures are drawn in", () => {
       "kept",
     ]);
     expect(order).toEqual(["first", "kept", "newer"]);
+  });
+});
+
+describe("a document's source found by name", () => {
+  it("is drawn and read only when it really lies in the document's folder", async () => {
+    // report-source is a link to a folder elsewhere.
+    const dir = await folder(["report.pdf"]);
+    const elsewhere = await folder(["report.html"]);
+    await fs.symlink(elsewhere, path.join(dir, "report-source"));
+    expect(await pageToDraw(path.join(dir, "report.pdf"))).toBeNull();
+    // A real source folder beside it is drawn.
+    const own = await folder(["report.pdf", "report-source/report.html"]);
+    expect(await pageToDraw(path.join(own, "report.pdf"))).toMatchObject({
+      page: path.join(own, "report-source", "report.html"),
+    });
+  });
+});
+
+const { pixelsOf } = await import("./thumbnails");
+describe("a picture's size, from its header", () => {
+  it("reads a PNG's and a JPEG's width and height", () => {
+    const png = Buffer.alloc(24);
+    png.writeUInt32BE(0x89504e47, 0);
+    png.writeUInt32BE(6000, 16);
+    png.writeUInt32BE(5000, 20);
+    expect(pixelsOf(png)).toBe(30_000_000);
+    // SOI, an APP0 of 16 bytes, then SOF0: precision, height 4000, width 3000.
+    const jpeg = Buffer.from([
+      0xff,
+      0xd8,
+      0xff,
+      0xe0,
+      0x00,
+      0x10,
+      ...Array(14).fill(0),
+      0xff,
+      0xc0,
+      0x00,
+      0x11,
+      0x08,
+      0x0f,
+      0xa0,
+      0x0b,
+      0xb8,
+      0,
+      0,
+      0,
+    ]);
+    expect(pixelsOf(jpeg)).toBe(12_000_000);
+    expect(pixelsOf(Buffer.from("GIF89a"))).toBeNull();
   });
 });

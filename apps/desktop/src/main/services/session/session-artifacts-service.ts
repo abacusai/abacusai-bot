@@ -137,6 +137,10 @@ export class SessionArtifactsService {
     );
     let unanswered = false;
     const moves = new Map<string, string>();
+    const claimed = (file: string, sessionId: string) =>
+      this.artifacts.some(
+        (other) => other.location === file && other.sessionId !== sessionId
+      );
     let next = 0;
     const worker = async () => {
       while (next < rows.length) {
@@ -147,7 +151,10 @@ export class SessionArtifactsService {
         if (own == null || own >= made - SETTLE_MS) continue;
         const twin = await printedBeside(row.location, made);
         if (twin === undefined) unanswered = true;
-        else if (twin != null) moves.set(row.id, twin);
+        // A twin another chat has a row for is that chat's (two chats
+        // printing the same name): no proof for this one.
+        else if (twin != null && !claimed(twin, row.sessionId))
+          moves.set(row.id, twin);
       }
     };
     await Promise.all(Array.from({ length: Math.min(4, rows.length) }, worker));

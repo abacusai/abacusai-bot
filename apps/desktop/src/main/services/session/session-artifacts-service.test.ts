@@ -185,3 +185,46 @@ describe("a document row from before rows named the file written", () => {
     expect(await open()).toEqual(repaired);
   });
 });
+
+describe("a document row whose twin another chat printed", () => {
+  it("stays as it is: the twin is that chat's, no proof for this one", async () => {
+    const made = Date.parse("2026-12-16T05:00:00.000Z");
+    const at = (file: string, ms: number) => {
+      fs.writeFileSync(file, "%PDF-1.4");
+      fs.utimesSync(file, ms / 1000, ms / 1000);
+    };
+    const menu = path.join(dir, "menu.pdf");
+    const twin = path.join(dir, "menu-2.pdf");
+    at(menu, made - 3_600_000);
+    at(twin, made - 3_000);
+    const row = (location: string, sessionId: string) => ({
+      id: `${sessionId}::${location}`,
+      workspaceId: "w",
+      sessionId,
+      kind: "file",
+      title: path.basename(location),
+      location,
+      toolName: "document",
+      handedOver: true,
+      createdAt: new Date(made).toISOString(),
+      updatedAt: new Date(made).toISOString(),
+    });
+    stored.set("localCode.sessionArtifacts", [row(menu, "a"), row(twin, "b")]);
+    const ledger = new SessionArtifactsService({
+      resolveWorkspacePath: () => dir,
+      isWorkspaceRemote: () => false,
+      onChanged: () => undefined,
+    });
+    ledger.initialize(["w"]);
+    await ledger.repaired;
+    expect(
+      ledger
+        .list()
+        .map((a) => [a.sessionId, a.location])
+        .toSorted()
+    ).toEqual([
+      ["a", menu],
+      ["b", twin],
+    ]);
+  });
+});

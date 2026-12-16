@@ -8,7 +8,6 @@
  * comes back on screen costs nothing.
  */
 import crypto from "node:crypto";
-import { realpathSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -101,12 +100,24 @@ export const pageToDraw = async (realFile: string): Promise<Target | null> => {
   if (ext !== ".pdf" && ext !== ".pptx" && ext !== ".docx") return null;
   const dir = path.dirname(realFile);
   const base = path.basename(realFile, path.extname(realFile));
-  const deck = path.join(dir, `${base}-deck`, "deck.html");
-  if (await exists(deck)) return { page: deck, width: 1280, height: 800 };
+  // A source is found by name beside the file: only one that really lies in
+  // the file's own folder (not a link or junction out of it) is read or drawn.
+  const inside = async (candidate: string): Promise<string | null> => {
+    if (!(await exists(candidate))) return null;
+    const [real, root] = await Promise.all([
+      fs.realpath(candidate).catch(() => null),
+      fs.realpath(dir).catch(() => null),
+    ]);
+    return real != null && root != null && isInsideRoot(root, real)
+      ? real
+      : null;
+  };
+  const deck = await inside(path.join(dir, `${base}-deck`, "deck.html"));
+  if (deck != null) return { page: deck, width: 1280, height: 800 };
   for (const name of [`${base}.print.html`, `${base}.html`]) {
-    const source = path.join(dir, `${base}-source`, name);
+    const source = await inside(path.join(dir, `${base}-source`, name));
     // An A4 page is about 794 px wide: its top, at the card's 16:10.
-    if (await exists(source)) return { page: source, width: 800, height: 500 };
+    if (source != null) return { page: source, width: 800, height: 500 };
   }
   return null;
 };
@@ -120,17 +131,23 @@ let drawRoot: string | null = null;
  * font and library hosts (the deck templates take their charts from
  * jsdelivr).
  */
-export const drawRequestAllowed = (
+export const drawRequestAllowed = async (
   root: string | null,
-  url: string
-): boolean => {
+  url: string,
+  /** The request's method and kind (Electron's resourceType), when known. */
+  request: { method?: string; resourceType?: string } = {}
+): Promise<boolean> => {
   if (/^(data|blob):/.test(url)) return true;
   if (
     /^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//.test(
       url
     )
   )
-    return true;
+    // Only a library, a sheet, a font or a picture fetched: nothing posted.
+    return (
+      (request.method ?? "GET") === "GET" &&
+      (request.resourceType == null || NETWORK_KINDS.has(request.resourceType))
+    );
   if (root == null) return false;
   let parsed: URL;
   try {
@@ -146,13 +163,13 @@ export const drawRequestAllowed = (
     return false;
   }
   if (file.startsWith("\\\\")) return false;
-  try {
-    file = realpathSync(file);
-  } catch {
-    // Not there: judged by the path as written.
-  }
+  // Not there: judged by the path as written.
+  file = await fs.realpath(file).catch(() => file);
   return isInsideRoot(root, file);
 };
+
+/** The kinds of request a page being drawn may make to the hosts above. */
+const NETWORK_KINDS = new Set(["script", "stylesheet", "font", "image"]);
 
 const ENTITIES: Record<string, string> = {
   amp: "&",
@@ -216,7 +233,10 @@ const drawSession = (): Session => {
   if (sealed != null) return sealed;
   const ses = session.fromPartition("artifact-thumbnails");
   ses.webRequest.onBeforeRequest((details, callback) => {
-    callback({ cancel: !drawRequestAllowed(drawRoot, details.url) });
+    void drawRequestAllowed(drawRoot, details.url, details).then(
+      (allowed) => callback({ cancel: !allowed }),
+      () => callback({ cancel: true })
+    );
   });
   ses.setPermissionRequestHandler((_wc, _permission, callback) =>
     callback(false)
@@ -255,6 +275,29 @@ const DECODED = /\.(png|jpe?g)$/i;
 // Decoded on the main thread: a larger image is not drawn (a phone photo is
 // well under this; a 40 MB scan would hold the window).
 const DECODE_MAX_BYTES = 12 * 1024 * 1024;
+/** Nor one of more pixels than this (a 6000 x 4000 photo). */
+const DECODE_MAX_PIXELS = 24_000_000;
+
+/** A PNG's or JPEG's width times height from its header, or null. */
+export const pixelsOf = (bytes: Buffer): number | null => {
+  if (bytes.length >= 24 && bytes.readUInt32BE(0) === 0x89504e47)
+    return bytes.readUInt32BE(16) * bytes.readUInt32BE(20);
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < bytes.length) {
+    if (bytes[i] !== 0xff) return null;
+    const marker = bytes[i + 1]!;
+    // A start of frame (not DHT, JPG or DAC) holds the height and width.
+    if (
+      marker >= 0xc0 &&
+      marker <= 0xcf &&
+      ![0xc4, 0xc8, 0xcc].includes(marker)
+    )
+      return bytes.readUInt16BE(i + 5) * bytes.readUInt16BE(i + 7);
+    i += 2 + bytes.readUInt16BE(i + 2);
+  }
+  return null;
+};
 
 /**
  * A PNG or JPEG, scaled to the card's width; null for another kind (drawn in
@@ -265,7 +308,10 @@ const decodedImage = async (file: string): Promise<Drawn | undefined> => {
   if (!DECODED.test(file)) return undefined;
   const size = (await fs.stat(file).catch(() => null))?.size ?? 0;
   if (size === 0 || size > DECODE_MAX_BYTES) return "blank";
-  const image = nativeImage.createFromBuffer(await fs.readFile(file));
+  const bytes = await fs.readFile(file);
+  // A small file can still be a huge picture: its size is read first.
+  if ((pixelsOf(bytes) ?? 0) > DECODE_MAX_PIXELS) return "blank";
+  const image = nativeImage.createFromBuffer(bytes);
   if (image.isEmpty()) return "blank";
   const { width } = image.getSize();
   return image
@@ -292,13 +338,8 @@ const draw = async (target: Target): Promise<Drawn> => {
       backgroundThrottling: false,
     },
   });
-  drawRoot = (() => {
-    try {
-      return realpathSync(path.dirname(target.page));
-    } catch {
-      return path.dirname(target.page);
-    }
-  })();
+  // pageToDraw's page is already its real path, inside the file's folder.
+  drawRoot = path.dirname(target.page);
   const contents = win.webContents;
   contents.setAudioMuted(true);
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
