@@ -269,6 +269,34 @@ describe("TurnTaking", () => {
     ]);
   });
 
+  it("with echo cancelling on, holdMs of speech under the reply is sustained once, from where it began; never without it", () => {
+    const sound = (amplitude: number) =>
+      new Float32Array(FRAME_SAMPLES).map(
+        (_, i) => Math.sin(i / 3) * amplitude
+      );
+    const run = (duckOnSpeech: boolean, speechFrames: number) => {
+      const t = new TurnTaking();
+      t.duckOnSpeech = duckOnSpeech;
+      // The leak at about the user's level (echo cancelling takes them out together): no barge-in.
+      for (let i = 0; i < 60; i++) t.frame(0.02, sound(0.04), true);
+      const events: TurnEvent[] = [];
+      for (let i = 0; i < speechFrames; i++)
+        events.push(...t.frame(0.99, sound(0.05), true));
+      return { t, held: events.filter((e) => e.type === "sustained") };
+    };
+    const frames = Math.ceil(DEFAULT_TURN_TAKING.holdMs / FRAME_MS);
+    // A cough's worth: not held.
+    expect(run(true, frames - 4).held).toEqual([]);
+    const { t, held } = run(true, frames + 10);
+    expect(held).toHaveLength(1);
+    // The turn starts where the speech did, and goes on as any turn.
+    const from = (held[0] as { from: number }).from;
+    expect(t.cutIn(from)).toBe(true);
+    expect(t.phase).toBe("speaking");
+    // Without echo cancelling the reply's own leak is speech: never held.
+    expect(run(false, frames + 10).held).toEqual([]);
+  });
+
   it("with echo cancelling on, speech starting under the reply ducks it at once, at no louder than its leak", () => {
     const sound = (amplitude: number) =>
       new Float32Array(FRAME_SAMPLES).map(
@@ -287,7 +315,12 @@ describe("TurnTaking", () => {
         events.push(...t.frame(0.02, sound(0.001), true).map((e) => e.type));
       for (let i = 0; i < 4; i++)
         events.push(...t.frame(0.99, sound(0.05), true).map((e) => e.type));
-      return { t, events: events.filter((type) => type !== "overheard") };
+      return {
+        t,
+        events: events.filter(
+          (type) => type !== "overheard" && type !== "sustained"
+        ),
+      };
     };
     // Without it, speech as loud as the leak may be the leak: never ducked.
     expect(run(false, 0.05).events).toEqual([]);

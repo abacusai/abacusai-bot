@@ -26,7 +26,9 @@
  *   cut decides), and back to full if the count falls to none.
  * - Where echo cancelling takes the reply out (`duckOnSpeech`), speech under
  *   it is almost always the user: a stretch starting ducks it at once, and
- *   the caller undoes that (`unduck`) when the stretch is not theirs.
+ *   the caller undoes that (`unduck`) when the stretch is not theirs. After
+ *   `holdMs` of it, `sustained`: the caller holds the reply and makes the
+ *   turn from the stretch (`cutIn`); its pause decides, as any turn's.
  * - Speech under the reply is never lost to that bar: a stretch of it is
  *   handed out (`overheard`) every `overheardMs` and at its pause, for the
  *   caller to write down, each time whole from where it began (its latest
@@ -58,6 +60,8 @@ export interface TurnTakingOptions {
   bargeMarginDb: number;
   echoWindowFrames: number;
   overheardMs: number;
+  /** With echo cancelling, this much speech under the reply holds it (`sustained`): the user is heard clean from there. */
+  holdMs: number;
 }
 
 export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
@@ -81,6 +85,9 @@ export const DEFAULT_TURN_TAKING: TurnTakingOptions = {
   // Half a second of speech (a cut needs 0.4 s) once its lead-in is
   // counted; speech that goes on is written down again, whole.
   overheardMs: 800,
+  // Echo cancelling takes the user out with the reply while both sound (16
+  // Dec rig: a question under it read "The"); held, the rest of it is clean.
+  holdMs: 300,
 };
 
 export type TurnEvent =
@@ -99,7 +106,9 @@ export type TurnEvent =
   | { type: "duck" }
   | { type: "unduck" }
   /** Speech while the reply played, from frame `from`: the reply's own, or the user (then `cutIn(from)`). */
-  | { type: "overheard"; from: number; audio: Float32Array; speechMs: number };
+  | { type: "overheard"; from: number; audio: Float32Array; speechMs: number }
+  /** `holdMs` of speech under the reply, from frame `from` (echo cancelling on): hold it, and `cutIn(from)`. */
+  | { type: "sustained"; from: number };
 
 type Phase = "waiting" | "speaking" | "paused" | "extended";
 
@@ -270,7 +279,15 @@ export class TurnTaking {
         out.push({ type: "duck" });
       }
     }
-    if (probability >= o.on) this.#stretchSpeech++;
+    if (probability >= o.on) {
+      this.#stretchSpeech++;
+      if (
+        this.duckOnSpeech &&
+        this.#stretchSpeech * FRAME_MS >= o.holdMs &&
+        (this.#stretchSpeech - 1) * FRAME_MS < o.holdMs
+      )
+        out.push({ type: "sustained", from: this.#stretch });
+    }
     if (probability >= o.on) this.#stretchQuiet = 0;
     else if (probability < o.off) this.#stretchQuiet++;
     // A long stretch (the reply's own leak, with no echo cancelling) slides:

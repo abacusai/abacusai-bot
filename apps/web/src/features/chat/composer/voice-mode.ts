@@ -404,6 +404,8 @@ class VoiceLoop {
   #sinceWords = 0;
   /** Frames since the microphone opened: its first moments are not listened to. */
   #micFrames = 0;
+  /** The reply is held for speech under it (`sustained`), until the pause decides. */
+  #held = false;
   /**
    * The microphone over the last MIC_LOG_MS, logged in one line: frames that
    * came in and frames judged (a stalled chain shows as fewer judged), the
@@ -875,15 +877,27 @@ class VoiceLoop {
 
   /**
    * At a pause, what the user said decides: words take the floor (unless
-   * they answer the reply's question); nothing lets the reply go on.
+   * they answer the reply's question); nothing lets the reply go on. A turn
+   * the reply was held for (`sustained`) is the user's only by the rule for
+   * words heard under it (userWords): its own voice, or noise, lets it go
+   * on. Returns the words that are the user's turn.
    */
-  #decide(heard: string): void {
+  #decide(heard: string): string {
     const turn = this.#turn;
-    if (turn == null) return;
-    if (heard === "") {
-      turn.speaker.release();
-      this.#set(turn.speaker.busy() ? "speaking" : "thinking");
-    } else this.#takeFloor();
+    const held = this.#held;
+    this.#held = false;
+    if (turn == null) return heard;
+    const theirs =
+      heard !== "" &&
+      (!held || userWords(heard, this.#said, this.#turns.duckOnSpeech));
+    if (theirs) {
+      this.#takeFloor();
+      return heard;
+    }
+    if (heard !== "") this.#log(`over the reply: "${heard}" (its own voice)`);
+    turn.speaker.release();
+    this.#set(turn.speaker.busy() ? "speaking" : "thinking");
+    return "";
   }
 
   /**
@@ -1183,6 +1197,20 @@ class VoiceLoop {
             this.#overheard(event.from, event.audio, event.speechMs);
             continue;
           }
+          if (event.type === "sustained") {
+            // The user, most likely: the reply holds (its sound stops, so echo
+            // cancelling lets them through whole), and their turn starts where
+            // they began. Its pause decides: words take the floor, none let
+            // the reply go on (#decide).
+            if (!this.#turns.cutIn(event.from)) continue;
+            this.#held = turn != null;
+            turn?.speaker.hold();
+            turn?.speaker.duck(false);
+            this.#notice?.stop();
+            this.#log("over the reply: held, someone is speaking");
+            this.#set("hearing");
+            continue;
+          }
           if (event.type === "speech-start") {
             mic.starts++;
             this.#log("speech started");
@@ -1221,14 +1249,16 @@ class VoiceLoop {
                   if (this.#turn === early.turn) this.#keepEarly(early.turn);
                   return;
                 }
-                this.#decide(heard);
+                const theirs = this.#decide(heard);
+                // Words that were not the user's end the turn at once: the reply goes on.
+                const done = finished || theirs !== heard;
                 this.#log(
-                  `pause (${(event.audio.length / 16000).toFixed(1)} s): "${heard}" ${finished ? "finished" : "unfinished, waiting"} (${verdict.how})`
+                  `pause (${(event.audio.length / 16000).toFixed(1)} s): "${heard}" ${done ? "finished" : "unfinished, waiting"} (${verdict.how})`
                 );
                 const called = performance.now();
-                for (const next of this.#turns.settle(event.id, finished))
+                for (const next of this.#turns.settle(event.id, done))
                   if (next.type === "end")
-                    void this.#send(heard, speechEnd, called);
+                    void this.#send(theirs, speechEnd, called);
               })
               .catch((error: unknown) => this.#failed(error));
           } else if (event.type === "end") {
@@ -1239,10 +1269,9 @@ class VoiceLoop {
               this.#turns.options.hangoverMs -
               this.#turns.options.extendMs;
             void this.#listenIn(event.audio)
-              .then((heard) => {
-                this.#decide(heard);
-                return this.#send(heard, speechEnd, called);
-              })
+              .then((heard) =>
+                this.#send(this.#decide(heard), speechEnd, called)
+              )
               .catch((error: unknown) => this.#failed(error));
           }
         }
