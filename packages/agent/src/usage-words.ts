@@ -417,6 +417,49 @@ const COMPARED = wordsPattern([
   "से महंगा",
 ]);
 
+/** A payment card or a credit score: another kind of credit, read as if absent. */
+const CARD = new RegExp(
+  wordsPattern([
+    "credit card*",
+    "credit score*",
+    "kredi kart*",
+    "kreditkart*",
+    "carte de crédit",
+    "cartes de crédit",
+    "cartão de crédito",
+    "cartões de crédito",
+    "tarjeta de crédito",
+    "tarjetas de crédito",
+    "carta di credito",
+    "carte di credito",
+    "kartu kredit",
+    "क्रेडिट कार्ड",
+  ]).source,
+  "gu"
+);
+
+/** School credits: a sentence about a degree's or a course's credits is not about this app. */
+const SCHOOL = wordsPattern([
+  "graduat*",
+  "semester*",
+  "degree",
+  "college*",
+  "universit*",
+  "ects",
+  "akts",
+  "gpa",
+  "diploma*",
+  "üniversite*",
+  "mezun*",
+  "faculdade",
+  "universidad*",
+  "laurea",
+  "kuliah",
+  "sks",
+  "कॉलेज",
+  "डिग्री",
+]);
+
 /** A model, or the app's router: what a price comparison here is about. */
 const MODEL = wordsPattern([
   "model*",
@@ -446,8 +489,8 @@ const wordsOf = (sentence: string): string[] =>
 
 /** A sentence that asks about this app's credits: a credit word near a spend word, theirs, not others'. */
 const asksAboutCredits = (sentence: string): boolean => {
-  if (THEIRS.test(sentence)) return false;
-  const words = wordsOf(sentence);
+  if (THEIRS.test(sentence) || SCHOOL.test(sentence)) return false;
+  const words = wordsOf(sentence.replace(CARD, " "));
   const credits = words.flatMap((word, at) => (CREDIT.test(word) ? [at] : []));
   if (credits.length === 0) return false;
   const near = (at: number): string =>

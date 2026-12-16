@@ -26,6 +26,7 @@ import {
   type Answer,
   type Scripted,
 } from "./__tests__/scripted-session.js";
+import { BoundedSet, RUN_IDS_KEPT } from "./bounded.js";
 import { isRunScoped } from "./event.js";
 import { newestUserMessage } from "./host.js";
 import { allowedDecisions } from "./permissions.js";
@@ -1313,6 +1314,11 @@ describe("turn_sent: each message the user sends counts once", () => {
       );
       // The user sent it: counted before the echo, so a stop loses nothing.
       expect(s.session.counted).toEqual(["hello"]);
+      // The ids kept for that are bounded: a days-long chat does not grow them.
+      expect(
+        (s.host as unknown as { countedIds: BoundedSet<string> }).countedIds
+          .limit
+      ).toBe(RUN_IDS_KEPT);
       (s.session as { setModel: () => Promise<void> }).setModel =
         async () => {};
       // The app saw the echo, so its retry is a resend: not counted again.

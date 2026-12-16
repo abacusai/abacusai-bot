@@ -241,8 +241,11 @@ export class AguiHost {
   private readonly ackedRunIds = new BoundedSet<string>(RUN_IDS_KEPT);
   /** The newest user message this incarnation prompted, and the run that did. */
   private lastPrompt: { messageId: string; runId: string } | undefined;
-  /** Message ids counted as sent: a retry reusing one is not a new message. */
-  private readonly countedIds = new Set<string>();
+  /**
+   * Message ids counted as sent: a retry reusing one is not a new message.
+   * Bounded like `echoedUserIds`: a retry arrives within the same window.
+   */
+  private readonly countedIds = new BoundedSet<string>(RUN_IDS_KEPT);
 
   /**
    * A message the user sent from the chat, counted once per id (turn_sent),

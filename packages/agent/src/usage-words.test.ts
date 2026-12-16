@@ -18,6 +18,14 @@ const ROWS: [string, boolean][] = [
   ["show a dashboard of how many credits each user spent", false],
   ["build a page where customers see their remaining credits", false],
   ["write a blog post about why credit cards are useful", false],
+  // A payment card or school credits: another kind of credit.
+  ["Use my credit card for this purchase", false],
+  ["how much did I spend on my credit card this month?", false],
+  ["How many credits do I need to graduate?", false],
+  ["bu dönem kaç AKTS kredim kaldı, mezun olabilir miyim?", false],
+  ["paga con mi tarjeta de crédito, cuánto queda", false],
+  // A card named beside a real question about this app's credits: still counted.
+  ["why did you use so many credits on my credit card form?", true],
   ["add a bug report form to the support page", false],
   ["show failed payments in red", false],
   ["faça uma página de preços com três planos", false],
