@@ -478,6 +478,8 @@ export type AgentEvent =
       waitingForConnection?: boolean;
     }
   | { type: "network_status"; online: boolean }
+  /** The turn's Abacus credits so far, after each request that billed. */
+  | { type: "turn_credits"; credits: number }
   | {
       type: "credits";
       creditsUsed: number;

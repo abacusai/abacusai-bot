@@ -133,6 +133,9 @@ const fromLoopEvent = (event: AgentEvent, sessionId: string): string | null => {
     case "network_status":
       return `network ${event.online ? "online" : "offline"}`;
 
+    case "turn_credits":
+      return null;
+
     case "turn_complete":
       return describeTurnComplete(sessionId, event.usage);
 

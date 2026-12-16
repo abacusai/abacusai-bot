@@ -844,6 +844,8 @@ export class AbacusBotSession {
         actions: [{ type: CREDITS_LOW_ACTION, amount: left }],
         notificationKey: CREDITS_LOW_ACTION,
       }),
+    onTurnCredits: (credits) =>
+      this.emitAgentEvent({ type: "turn_credits", credits }),
     onCreditsRestored: () =>
       this.emitAgentEvent({
         type: "notification",

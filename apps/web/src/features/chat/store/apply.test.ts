@@ -327,6 +327,26 @@ describe("what still runs past its turn", () => {
   });
 });
 
+describe("what the running turn has spent", () => {
+  it("follows the run's credits, and a new run or the end clears it", () => {
+    let state = fold([
+      b.runStarted("r1"),
+      b.custom("agent.credits", { credits: 12 }),
+    ]);
+    expect(state.activity.turnCredits).toBe(12);
+    state = applyEvent(state, 3, b.custom("agent.credits", { credits: 40 }));
+    expect(state.activity.turnCredits).toBe(40);
+    const finished = b.runFinished("r1");
+    state = recordTerminal(applyEvent(state, 4, finished), finished, []);
+    expect(state.activity.turnCredits ?? null).toBeNull();
+    // Between runs there is no turn to count for.
+    state = applyEvent(state, 5, b.custom("agent.credits", { credits: 9 }));
+    expect(state.activity.turnCredits ?? null).toBeNull();
+    state = applyEvent(state, 6, b.runStarted("r2"));
+    expect(state.activity.turnCredits ?? null).toBeNull();
+  });
+});
+
 describe("the project rules the agent reads", () => {
   const files = ["/Users/me/code/app/AGENTS.md"];
 

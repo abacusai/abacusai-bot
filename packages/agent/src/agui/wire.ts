@@ -300,6 +300,8 @@ export interface CustomValues {
   "wire.compat_lost": { error: string };
   "agent.status": { status: AgentStatus };
   "agent.heartbeat": { runningTools: number };
+  /** The running turn's Abacus credits so far. */
+  "agent.credits": { credits: number };
   "agent.error": AgentErrorPayload;
   "agent.notification": Record<string, unknown> & {
     message: string;

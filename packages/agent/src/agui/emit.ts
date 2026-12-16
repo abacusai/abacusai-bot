@@ -557,6 +557,11 @@ export class AguiEmitter {
         return [custom("agent.notification", value)];
       }
 
+      case "turn_credits":
+        return this.hiddenDepth > 0
+          ? []
+          : [custom("agent.credits", { credits: event.credits })];
+
       case "mode_changed":
         this.state.mode = event.mode;
         this.state.modeSource = event.source;

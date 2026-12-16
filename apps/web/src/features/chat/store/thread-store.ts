@@ -112,6 +112,8 @@ export interface ThreadStoreState {
      * retry. Kept across the retries in between, so its clock runs on.
      */
     networkWait?: { since: number; lastAt: number } | null;
+    /** The running turn's Abacus credits so far (`agent.credits`). */
+    turnCredits?: number | null;
   };
   notices: Notice[];
   skills: SkillMetadata[];

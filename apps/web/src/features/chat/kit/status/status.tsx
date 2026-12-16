@@ -359,12 +359,15 @@ export const BusyLine = ({
   label,
   startedAt,
   command = null,
+  credits = null,
 }: {
   label: string;
   startedAt: number;
   command?: ReturnType<typeof runningCommandProgress>;
+  /** The turn's credits so far, shown on a paid plan; null hides it. */
+  credits?: number | null;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const now = useSeconds(true);
   return (
     <div
@@ -393,6 +396,21 @@ export const BusyLine = ({
       <span className="chat-mono font-normal">
         {formatElapsed(now - startedAt)}
       </span>
+      {credits != null && credits >= 1 ? (
+        <>
+          <span aria-hidden className="select-none">
+            ·
+          </span>
+          <span className="tabular-nums" data-slot="busy-credits">
+            {t("chat.run.credits", {
+              credits: new Intl.NumberFormat(i18n.language, {
+                maximumFractionDigits: 0,
+              }).format(Math.round(credits)),
+              count: Math.round(credits),
+            })}
+          </span>
+        </>
+      ) : null}
     </div>
   );
 };

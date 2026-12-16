@@ -40,6 +40,7 @@ const SESSION_CUSTOM: ReadonlySet<string> = new Set([
   "wire.compat_lost",
   "agent.status",
   "agent.heartbeat",
+  "agent.credits",
   "agent.error",
   "agent.notification",
   "run.ack",
@@ -253,6 +254,16 @@ const applySessionCustom = (
           runningTools: Number(value.runningTools ?? 0),
         },
       };
+    case "agent.credits":
+      // Only while a run is going: it is that run's spend so far.
+      if (state.runs.active == null) return state;
+      return {
+        ...state,
+        activity: {
+          ...state.activity,
+          turnCredits: Number(value.credits ?? 0),
+        },
+      };
     case "agent.notification":
     case "agent.error":
     case "abacus.notice":
@@ -445,7 +456,12 @@ export const applyEvent = (
           },
         },
         tools: { output: {}, outputAt: {}, display: {} },
-        activity: { ...next.activity, retry: null, networkWait: null },
+        activity: {
+          ...next.activity,
+          retry: null,
+          networkWait: null,
+          turnCredits: null,
+        },
       };
     }
     case "TEXT_MESSAGE_START":
@@ -574,6 +590,11 @@ export const recordTerminal = (
   return {
     ...state,
     runs: { active: null, outcomes: [...state.runs.outcomes, record] },
-    activity: { ...state.activity, retry: null, networkWait: null },
+    activity: {
+      ...state.activity,
+      retry: null,
+      networkWait: null,
+      turnCredits: null,
+    },
   };
 };
