@@ -93,8 +93,13 @@ export const PAGE_ERROR_COLLECTOR = `(() => {
  * other page is checked as it always was.
  */
 export type ServedPageCheck =
-  | { loaded: true; errors: string[] }
-  | { loaded: false; reason: string };
+  | {
+      loaded: true;
+      errors: string[];
+      /** The check held back some of its requests, so these errors may be that refusal's. */
+      uncertain?: boolean;
+    }
+  | { loaded: false; reason: string; uncertain?: boolean };
 
 /** How long a checked page gets to load, then to run its start-up code. */
 const PAGE_CHECK_LOAD_MS = 15_000;

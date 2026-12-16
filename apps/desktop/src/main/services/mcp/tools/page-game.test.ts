@@ -373,11 +373,11 @@ describe("the hand-over of a played game", () => {
   it("hands over one line for the user, said whatever was found", async () => {
     const { pageLookLines } = await import("./page-rounds");
     const played =
-      "I played it for a few seconds: clicked it, then pressed Enter, Space, the arrow keys and W, A, S and D. Space and the arrow keys changed the game; Enter and W, A, S and D did nothing.";
+      "Clicked the game, then pressed Enter, Space, the arrow keys and W, A, S and D. Space and the arrow keys changed the game; Enter and W, A, S and D did nothing.";
     const state = { hash: "", sent: new Set<string>(), rounds: 0 };
     expect(pageLookLines("Snake", [], state, played)).toEqual([
       "",
-      `Snake: the game was played. Tell the user this line as written: "${played}"`,
+      `Snake: Game observations: ${played} Summarize the keys tried and their effects in the conversation language.`,
     ]);
     const lines = pageLookLines(
       "Snake",
@@ -385,7 +385,7 @@ describe("the hand-over of a played game", () => {
       state,
       played
     );
-    expect(lines[1]).toContain("Tell the user this line as written");
+    expect(lines[1]).toContain("in the conversation language");
     expect(lines).toContain('- Pressing "Pause" may do nothing.');
     expect(pageLookLines("Snake", [], state)).toEqual([]);
   });

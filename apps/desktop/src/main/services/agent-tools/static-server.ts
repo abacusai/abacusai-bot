@@ -12,7 +12,10 @@ import path from "path";
 export type ServedDirectory = { directory: string; url: string; port: number };
 
 /** Servers this process started, so they can be listed and stopped. */
-const running = new Map<string, ServedDirectory & { server: http.Server }>();
+const running = new Map<
+  string,
+  ServedDirectory & { server: http.Server; pin: PinnedRoot }
+>();
 
 /**
  * Starts in flight, claimed before the first await; two concurrent serves of
@@ -82,9 +85,12 @@ const insideRel = (rel: string): boolean =>
  */
 export const containedPath = async (
   root: string,
-  target: string
+  target: string,
+  denied?: (file: string) => boolean,
+  onMissing?: () => void
 ): Promise<string | null> => {
-  const realRoot = await fs.realpath(root).catch(() => null);
+  if (denied?.(target)) return null;
+  const realRoot = (await pinRoot(root, denied))?.real;
   if (realRoot == null) return null;
   const full = path.resolve(target);
   const rel = [path.resolve(root), realRoot]
@@ -96,7 +102,11 @@ export const containedPath = async (
   let links = 0;
   while (parts.length > 0) {
     const next = path.join(at, parts.shift()!);
-    const stat = await fs.lstat(next).catch(() => null);
+    if (denied?.(next)) return null;
+    const stat = await fs.lstat(next).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") onMissing?.();
+      return null;
+    });
     if (stat == null) return null;
     if (!stat.isSymbolicLink()) {
       at = next;
@@ -111,6 +121,69 @@ export const containedPath = async (
   }
   return at;
 };
+
+/** A share path (\\\\server\\share or //server/share): never opened. */
+const isNetworkPath = (value: string): boolean => /^(\\\\|\/\/)/.test(value);
+
+/**
+ * The served folder as it was when serving started: where it really is and
+ * which folder that is on disk. Each request is answered from this folder
+ * only, and only while it is still that folder, so a folder moved away and
+ * replaced by a link (to another folder, drive or share) serves nothing.
+ */
+export interface PinnedRoot {
+  real: string;
+  dev: number;
+  ino: number;
+}
+
+/** The folder pinned for serving; null when it is not a local folder (a share, or a link to one, is refused before it is followed). */
+const pinRoot = async (
+  root: string,
+  denied?: (file: string) => boolean
+): Promise<PinnedRoot | null> => {
+  if (isNetworkPath(root) || denied?.(root)) return null;
+  // Inspect each ancestor and each link in a chain before asking the OS
+  // about its children. Even lstat of a child follows parent junctions.
+  let full = path.resolve(root);
+  for (let links = 0; links <= 40; links++) {
+    const base = path.parse(full).root;
+    if (isNetworkPath(base) || denied?.(full)) return null;
+    const parts = path.relative(base, full).split(path.sep);
+    let at = base;
+    let redirected = false;
+    for (const [i, part] of parts.entries()) {
+      at = path.join(at, part);
+      if (denied?.(at)) return null;
+      const stat = await fs.lstat(at).catch(() => null);
+      if (stat == null) return null;
+      if (!stat.isSymbolicLink()) continue;
+      const link = await fs.readlink(at).catch(() => null);
+      if (link == null || isNetworkPath(link)) return null;
+      full = path.resolve(path.dirname(at), link, ...parts.slice(i + 1));
+      redirected = true;
+      break;
+    }
+    if (redirected) continue;
+    const real = await fs.realpath(full).catch(() => null);
+    if (real == null || isNetworkPath(real) || denied?.(real)) return null;
+    const stat = await fs.lstat(real).catch(() => null);
+    if (!stat?.isDirectory()) return null;
+    return { real, dev: stat.dev, ino: stat.ino };
+  }
+  return null;
+};
+
+export const stillPinned = async (
+  root: string,
+  pin: PinnedRoot
+): Promise<boolean> => {
+  const now = await pinRoot(root);
+  return now?.real === pin.real && now.dev === pin.dev && now.ino === pin.ino;
+};
+
+export const servedPin = (directory: string): PinnedRoot | undefined =>
+  running.get(path.resolve(directory))?.pin;
 
 const send = (
   response: http.ServerResponse,
@@ -168,10 +241,23 @@ const directoryEntry = async (
 };
 
 const handle = async (
-  root: string,
+  directory: string,
+  pin: PinnedRoot,
   request: http.IncomingMessage,
-  response: http.ServerResponse
+  response: http.ServerResponse,
+  /** The folder is no longer the one pinned: serving it stops. */
+  gone: () => void
 ): Promise<void> => {
+  if (!(await stillPinned(directory, pin))) {
+    gone();
+    return send(
+      response,
+      410,
+      "This folder changed; serve it again.",
+      "text/plain; charset=utf-8"
+    );
+  }
+  const root = pin.real;
   const resolved = resolveRequest(root, request.url ?? "/");
 
   if (resolved == null)
@@ -204,7 +290,11 @@ const handle = async (
     response,
     200,
     contents,
-    MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream"
+    // The type of the name asked for (or the page a folder opens on), not of
+    // where a link in the folder leads: app.js may point at a build output
+    // with no extension.
+    MIME[path.extname(entry === real ? resolved : entry).toLowerCase()] ??
+      "application/octet-stream"
   );
 };
 
@@ -216,8 +306,11 @@ const handle = async (
  */
 export const serveDirectory = async (
   directory: string,
-  preferredPort?: number
+  preferredPort?: number,
+  expected?: PinnedRoot
 ): Promise<ServedDirectory> => {
+  if (isNetworkPath(directory))
+    throw new Error("Cannot serve a network share.");
   const root = path.resolve(directory);
   const existing = running.get(root);
 
@@ -228,7 +321,7 @@ export const serveDirectory = async (
 
   if (pending != null) return pending;
 
-  const start = startDirectory(root, preferredPort);
+  const start = startDirectory(root, preferredPort, expected);
 
   starting.set(root, start);
 
@@ -258,18 +351,23 @@ const listenOn = async (server: http.Server, port: number): Promise<boolean> =>
 
 const startDirectory = async (
   root: string,
-  preferredPort?: number
+  preferredPort?: number,
+  expected?: PinnedRoot
 ): Promise<ServedDirectory> => {
-  const stat = await fs.stat(root).catch(() => null);
-  if (stat?.isDirectory() !== true)
-    throw new Error(`${root} is not a directory.`);
-
-  const entries = await fs.readdir(root).catch(() => [] as string[]);
+  const pin = expected ?? (await pinRoot(root));
+  if (pin == null || (expected != null && !(await stillPinned(root, expected))))
+    throw new Error(
+      `${root} is not a directory on this computer (a network share, or a link to one, is not served).`
+    );
+  // Read through the pinned folder: a link at the root is judged first.
+  const entries = await fs.readdir(pin.real).catch(() => [] as string[]);
   if (entries.length === 0)
     throw new Error(`${root} is empty. There is nothing to serve.`);
 
   const server = http.createServer((request, response) => {
-    void handle(root, request, response).catch(() => {
+    void handle(root, pin, request, response, () => {
+      if (running.get(root)?.server === server) stopDirectory(root);
+    }).catch(() => {
       send(response, 500, "Server error", "text/plain; charset=utf-8");
     });
   });
@@ -282,7 +380,7 @@ const startDirectory = async (
   }
 
   const served = { directory: root, url: `http://127.0.0.1:${port}`, port };
-  running.set(root, { ...served, server });
+  running.set(root, { ...served, server, pin });
 
   return served;
 };

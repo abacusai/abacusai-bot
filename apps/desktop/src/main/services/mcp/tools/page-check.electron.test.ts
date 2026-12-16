@@ -196,7 +196,11 @@ beforeAll(async () => {
   const { build } = await import("esbuild");
   const bundle = path.join(dir, "page-check.cjs");
   await build({
-    entryPoints: [path.join(import.meta.dirname, "page-check.ts")],
+    stdin: {
+      contents:
+        'export * from "./page-check"; export { pageProofView } from "../../browser/page-proof-view"; export { checkServedPageIn } from "../../browser/page-errors"; export { serveDirectory } from "../../agent-tools/static-server";',
+      resolveDir: import.meta.dirname,
+    },
     bundle: true,
     platform: "node",
     format: "cjs",
@@ -250,23 +254,30 @@ app.whenReady().then(async () => {
   const c = "http://127.0.0.1:" + counter.address().port;
   const own = http.createServer((q, r) => {
     hits.own.push(q.method + " " + q.url);
+    if (q.url === "/file.bin") { r.setHeader("Content-Disposition", "attachment; filename=probe.bin"); r.end("x"); return; }
     r.setHeader("Content-Type", "text/html");
-    r.end(q.url === "/" ? '<img src="' + c + '/pixel.gif"><script>fetch("/data.json");fetch("' + c + '/hook",{method:"POST",mode:"no-cors"}).catch(()=>{});navigator.sendBeacon("' + c + '/beacon","x");</script>' : "{}");
+    // Its own server, so let through: a download and two permission asks, which the session denies.
+    r.end(q.url === "/" ? '<img src="' + c + '/pixel.gif"><a id="d" href="/file.bin" download>d</a><script>fetch("/data.json");fetch("' + c + '/hook",{method:"POST",mode:"no-cors"}).catch(()=>{});navigator.sendBeacon("' + c + '/beacon","x");document.getElementById("d").click();navigator.mediaDevices.getUserMedia({audio:true}).then(()=>fetch("/mic-granted"),()=>fetch("/mic-denied"));Notification.requestPermission().then((p)=>fetch("/notify-"+p));</script>' : "{}");
   });
   await new Promise((r) => own.listen(0, "127.0.0.1", r));
   const pageUrl = "http://127.0.0.1:" + own.address().port + "/";
   const { holdToPage } = require(bundle);
-  const ses = require("electron").session.fromPartition("held");
-  const refused = holdToPage(ses, pageUrl);
-  const held = checkWindow(ses);
-  await held.loadURL(pageUrl).catch(() => undefined);
+  const { pageProofView, checkServedPageIn, serveDirectory } = require(bundle);
+  const held = pageProofView();
+  const refused = holdToPage(held.webContents.session, pageUrl);
+  await checkServedPageIn(held.webContents, pageUrl, AbortSignal.timeout(10000));
   await new Promise((r) => setTimeout(r, 1500));
-  held.destroy();
+  held.webContents.close();
   hits.refused = refused();
   fs.writeFileSync(input + ".hits", JSON.stringify(hits));
   const out = {};
   for (const [name, file] of Object.entries(files))
     out[name] = await checkPageLook(file, null, undefined, "");
+  const root = require("path").dirname(input);
+  out.shared = await checkPageLook(files.outOfFolder, null, undefined, "", {root});
+  const served = await serveDirectory(root);
+  out.served = await checkPageLook(files.outOfFolder, served.url + "/outOfFolder/");
+  out.failed = await checkPageLook(files.clean, served.url + "/no-page.html");
   fs.writeFileSync(input + ".out.json", JSON.stringify(out));
   app.exit(0);
 });
@@ -385,19 +396,27 @@ describe.skipIf(!availability.usable)(
       expect(frames).toBeGreaterThanOrEqual(30);
     });
 
-    it("says a page's own script and sheet do not load, not the dead button they leave", () => {
-      expect(kinds("fromTop")).toEqual(["missing"]);
-      expect(said("fromTop", "missing")).toContain(
-        "/page-check-missing-9f3.js"
-      );
-      expect(said("fromTop", "missing")).toContain("relative to the page");
+    it("does not prescribe edits for dependencies outside the preview root", () => {
+      for (const name of ["fromTop", "baseTop", "outOfFolder"]) {
+        expect(found[name]?.unchecked).toContain("outside");
+        expect(kinds(name)).toEqual([]);
+      }
     });
 
-    it("counts only own files the page needed, and names a <base> that moved them", () => {
+    it("accepts shared assets under the authorized root in either mode", () => {
+      for (const name of ["shared", "served"]) {
+        expect(found[name]?.unchecked).toBeUndefined();
+        expect(kinds(name)).toEqual([]);
+      }
+    });
+
+    it("reports a failed navigation", () => {
+      expect(found.failed?.unchecked).toBeTruthy();
+    });
+
+    it("counts only own files the page needed", () => {
       expect(kinds("handledOptional")).toEqual(["dead"]);
       expect(kinds("printSheet")).toEqual([]);
-      expect(kinds("baseTop")).toEqual(["missing"]);
-      expect(said("baseTop", "missing")).toContain('<base href="/">');
     });
 
     it("says a module's import, a sheet's @import and a phone-only sheet are missing", () => {
@@ -413,18 +432,24 @@ describe.skipIf(!availability.usable)(
       );
     });
 
-    it("reads nothing beside the page's folder or through a link out of it, and says so", () => {
-      expect(kinds("outOfFolder")?.sort()).toEqual(["missing", "picture"]);
-      expect(said("outOfFolder", "missing")).toContain("linked/theme.css");
-      expect(said("outOfFolder", "picture")).toContain('"Badge"');
-    });
-
     it("holds a served page's first load to its own server: nothing else hears from it", () => {
       expect(hits.counter).toEqual([]);
       expect(hits.own).toEqual(
         expect.arrayContaining(["GET /", "GET /data.json"])
       );
       expect(hits.refused).toBe(true);
+    });
+
+    it("denies a served page's first load every permission and download", () => {
+      expect(hits.own).toEqual(
+        expect.arrayContaining([
+          "GET /file.bin",
+          "GET /mic-denied",
+          "GET /notify-denied",
+        ])
+      );
+      expect(hits.own).not.toContain("GET /mic-granted");
+      expect(saved).not.toContain("probe.bin");
     });
 
     it("presses an Export button without saving anything to the user's Downloads", () => {

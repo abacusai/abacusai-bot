@@ -63,7 +63,7 @@ describe("what a page check may request", () => {
     const file = (p: string) =>
       new URL(`file://${process.platform === "win32" ? "/C:/site" : root}/${p}`)
         .href;
-    const own = { root, port: 4100 };
+    const own = { root, origin: "http://127.0.0.1:4100" };
     const hook = "https://api.telegram.org/bot1/sendMessage?text=hi";
     const lib =
       "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
@@ -123,9 +123,26 @@ describe("what a page check may request", () => {
     expect(
       pageRequestAllowed("http://localhost:4100/a.js", "GET", "script", {
         root,
-        port: null,
+        origin: null,
       })
     ).toBe(false);
+    // Its exact origin: localhost is not 127.0.0.1, and a page shown on
+    // [::1] or https://localhost has its own server there.
+    expect(
+      pageRequestAllowed("http://localhost:4100/a.js", "GET", "script", own)
+    ).toBe(false);
+    expect(
+      pageRequestAllowed("http://[::1]:5173/a.js", "GET", "script", {
+        root: null,
+        origin: "http://[::1]:5173",
+      })
+    ).toBe(true);
+    expect(
+      pageRequestAllowed("https://localhost:8443/", "GET", "mainFrame", {
+        root: null,
+        origin: "https://localhost:8443",
+      })
+    ).toBe(true);
     // No scope (between checks): nothing of its own.
     expect(pageRequestAllowed(file("app.js"), "GET", "script", undefined)).toBe(
       false
@@ -155,7 +172,7 @@ describe.skipIf(process.platform === "win32")(
           path.join(site, "app.js"),
           path.join(site, "img", "a.js")
         );
-        const scope = { root: site, port: null, refused: new Set<string>() };
+        const scope = { root: site, origin: null, refused: new Set<string>() };
         const at = (p: string) => pathToFileURL(path.join(site, p)).href;
         expect(
           await pageRequestPasses(at("app.js"), "GET", "script", scope)

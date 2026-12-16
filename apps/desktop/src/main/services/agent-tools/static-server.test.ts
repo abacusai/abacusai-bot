@@ -146,6 +146,62 @@ describe("serving a directory", () => {
     }
   );
 
+  it.skipIf(process.platform === "win32")(
+    "types a file by the name asked for, not by where a link to it leads",
+    async () => {
+      const root = await workspace({
+        "index.html": "x",
+        "build/app-output": "export const a = 1;",
+        "build/theme-output": "body{}",
+      });
+      await fs.symlink(
+        path.join(root, "build/app-output"),
+        path.join(root, "app.js")
+      );
+      await fs.symlink(
+        path.join(root, "build/theme-output"),
+        path.join(root, "theme.css")
+      );
+      const served = await serveDirectory(root);
+
+      expect(
+        (await fetch(`${served.url}/app.js`)).headers.get("content-type")
+      ).toMatch(/javascript/);
+      expect(
+        (await fetch(`${served.url}/theme.css`)).headers.get("content-type")
+      ).toMatch(/css/);
+    }
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "stops serving when the folder is moved away and a link put in its place",
+    async () => {
+      const elsewhere = await workspace({
+        "secret.txt": "secret",
+        "index.html": "other",
+      });
+      const root = await workspace({ "index.html": "mine" });
+      const served = await serveDirectory(root);
+      expect(await (await fetch(served.url)).text()).toBe("mine");
+
+      await fs.rename(root, `${root}-moved`);
+      roots.push(`${root}-moved`);
+      await fs.symlink(elsewhere, root);
+
+      const after = await fetch(`${served.url}/secret.txt`);
+      expect(after.status).toBe(410);
+      expect(await after.text()).not.toContain("secret");
+      // Stopped: nothing answers there any more.
+      expect(listServed().some((s) => s.port === served.port)).toBe(false);
+    }
+  );
+
+  it("refuses to serve a network share", async () => {
+    await expect(serveDirectory("//server/share/site")).rejects.toThrow(
+      /network share/i
+    );
+  });
+
   it("returns the same URL when asked to serve the same directory twice", async () => {
     const root = await workspace({ "index.html": "x" });
 

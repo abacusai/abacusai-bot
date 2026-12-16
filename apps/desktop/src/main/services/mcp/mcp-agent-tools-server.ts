@@ -131,7 +131,13 @@ import {
   servePreview,
   stopPreview,
 } from "../agent-tools/served-previews";
-import { listServed, htmlPagesIn } from "../agent-tools/static-server";
+import {
+  containedPath,
+  htmlPagesIn,
+  listServed,
+  servedPin,
+  stillPinned,
+} from "../agent-tools/static-server";
 import { renderTodos, readTodos, setTodos } from "../agent-tools/todo-store";
 import type { AgentApp } from "../artifact-apps/artifact-apps";
 import {
@@ -212,9 +218,11 @@ import type {
 import type { PageCheck } from "./tools/page-check";
 import {
   pageHash,
+  safePageFile,
   pageLookLines,
   startPageLookTurn,
   type PageLookState,
+  type PageAccess,
 } from "./tools/page-rounds";
 import {
   type PaidFeatureReply,
@@ -507,11 +515,13 @@ export interface McpAgentToolsServerOptions {
    * phone's and a desktop's width and presses its controls; null where it
    * could not be looked at in time.
    */
+  pageRoots?: (sessionId: string) => readonly string[];
   checkPageLook?: (
     file: string,
     url: string | null,
     signal: AbortSignal,
-    sessionId: string
+    sessionId: string,
+    access: PageAccess
   ) => Promise<PageCheck | null>;
   /** When the chat began (ms): only a page made since is the bot's to fix. */
   chatStartedAt?: (sessionId: string) => number | null;
@@ -2624,137 +2634,157 @@ export class McpAgentToolsServer extends McpHttpServer {
    * folder `serve` handed out shows at that address. Null for anything else
    * (a server of the app's own: what it shows lives in that server).
    */
-  private async pageFileOf(item: {
-    target: string;
-    isUrl: boolean;
-  }): Promise<{ file: string; url: string | null } | null> {
-    if (!item.isUrl)
-      return /\.html?$/i.test(item.target)
-        ? { file: item.target, url: null }
-        : null;
-    if (!isLoopbackUrl(item.target)) return null;
-    const dir = previewDirectory(item.target);
-    if (dir == null) return null;
-    let entry: string;
-    try {
-      entry = decodeURIComponent(new URL(item.target).pathname).replace(
-        /^\/+/,
-        ""
-      );
-    } catch {
-      return null;
+  private async pageFileOf(
+    item: { target: string; isUrl: boolean },
+    roots: readonly string[],
+    denied: (file: string) => boolean
+  ): Promise<{ file: string; url: string | null; root: string } | null> {
+    if (!item.isUrl) {
+      if (denied(item.target)) return null;
+      // Match file preview's narrowest chat folder. A newly made file
+      // elsewhere previews under its own directory.
+      const root =
+        roots
+          .filter((dir) => isWithin(item.target, dir))
+          .sort((a, b) => b.length - a.length)[0] ?? path.dirname(item.target);
+      return { file: item.target, url: null, root };
     }
-    let full = path.resolve(dir, entry);
-    if (full !== dir && !isWithin(full, dir)) return null;
-    const stat = await fs.promises.stat(full).catch(() => null);
-    if (stat == null) return null;
+    const url = new URL(item.target);
+    const root = listServed().find((s) => s.url === url.origin)?.directory;
+    if (root == null || denied(root)) return null;
+    const pin = servedPin(root);
+    if (pin == null || !(await stillPinned(root, pin))) return null;
+    let file = path.resolve(root, "." + decodeURIComponent(url.pathname));
+    const real = await containedPath(root, file, denied);
+    if (real == null) return null;
+    const stat = await fs.promises.stat(real);
     if (stat.isDirectory()) {
-      const page = (await htmlPagesIn(full).catch(() => []))[0];
-      if (page == null) return null;
-      full = path.join(full, page);
+      const pages = await htmlPagesIn(real);
+      if (pages[0] !== "index.html" && pages.length !== 1) return null;
+      file = path.join(file, pages[0]!);
     }
-    return /\.html?$/i.test(full) ? { file: full, url: item.target } : null;
+    return /\.html?$/i.test(file) ? { file, url: item.target, root } : null;
   }
 
-  /**
-   * Every page this chat made, looked at as a person meets it before the bot
-   * says it is done: the problems go back to fix. The same content (the page
-   * with its own stylesheets and scripts) is looked at once, a look that ran
-   * out of time included. A problem goes back once; one still there after a
-   * fix, or anything left after two rounds, is for the model to tell the
-   * user, not to keep editing for.
-   *
-   * "Made in this chat" is the file's birth time, so a page of the user's
-   * rewritten in place (sed -i, a checkout) counts as new, and a page the bot
-   * made in an earlier chat is not looked at again.
-   */
+  /** Two looks at a time. Discovery, hashing and navigation share one deadline. */
   private async lookAtPages(
     valid: ReadonlyArray<{ label: string; target: string; isUrl: boolean }>,
     callerSession?: string,
     signal?: AbortSignal
   ): Promise<string[]> {
     const look = this.options.checkPageLook;
-    if (look == null || callerSession == null) return [];
+    if (look == null || callerSession == null || signal?.aborted) return [];
+    const items = valid.filter(isPageItem);
+    if (items.length === 0) return [];
     const started = this.options.chatStartedAt?.(callerSession) ?? null;
-    if (started == null) return [];
-    // One cap for the whole hand-over, and Stop ends it.
+    const workspace = this.options.workspacePath(callerSession);
+    const roots =
+      this.options.pageRoots?.(callerSession) ??
+      (workspace == null ? [] : [workspace]);
+    const secrets = resolveSecretPaths({
+      workspaceRoot: workspace ?? process.cwd(),
+    }).denied;
+    const denied = (file: string) =>
+      secrets.some((secret) => isWithin(file, secret));
     const stop = new AbortController();
-    const cap = setTimeout(() => stop.abort(), PAGE_LOOKS_TOTAL_MS);
-    const onAbort = () => stop.abort();
-    signal?.addEventListener("abort", onAbort, { once: true });
-    if (signal?.aborted) stop.abort();
+    const cancel = () => stop.abort();
+    const stopped = new Promise<void>((resolve) =>
+      stop.signal.addEventListener("abort", () => resolve(), { once: true })
+    );
+    const cap = setTimeout(cancel, PAGE_LOOKS_TOTAL_MS);
+    signal?.addEventListener("abort", cancel, { once: true });
+    const results = new Map<number, string[]>();
     const seen = new Set<string>();
-    const jobs: Array<() => Promise<string[]>> = [];
-    for (const item of valid.filter(isPageItem)) {
-      const page = await this.pageFileOf(item);
-      if (page == null || seen.has(page.file)) continue;
-      seen.add(page.file);
-      jobs.push(async () => {
-        if (stop.signal.aborted) return [];
-        const stat = await fs.promises.stat(page.file).catch(() => null);
-        if (stat == null || !stat.isFile() || stat.size > 2 * 1024 * 1024)
-          return [];
-        // Only a page this chat made: the user's own site is not the bot's
-        // to fix (birth time; 0 where a disk keeps none).
-        if (!(stat.birthtimeMs > 0 && stat.birthtimeMs >= started - 2000))
-          return [];
-        const hash = await pageHash(page.file);
-        if (hash == null) return [];
-        const key = `${callerSession}\t${page.file}`;
-        const state = this.pageLooks.get(key) ?? {
-          hash: "",
-          sent: new Set<string>(),
-          rounds: 0,
-        };
-        if (state.hash === hash) return [];
-        const check = await look(
-          page.file,
-          page.url,
-          stop.signal,
-          callerSession
-        ).catch(() => null);
-        // Stopped: looked at again next time. Out of time: the same content
-        // is not tried again, so a page that hangs costs the wait once.
-        if (check == null && stop.signal.aborted) return [];
-        state.hash = hash;
-        this.pageLooks.delete(key);
-        this.pageLooks.set(key, state);
-        if (this.pageLooks.size > 200)
-          this.pageLooks.delete(this.pageLooks.keys().next().value!);
-        if (check == null) return [];
-        // Not looked at (or not to the end): said, so it is never called checked.
-        if (check.unchecked != null)
-          return [
-            "",
-            `${item.label}: not checked before hand-over (${check.unchecked}). Do not tell the user it was checked.`,
-          ];
-        startPageLookTurn(state, this.options.turnOf?.(callerSession) ?? null);
-        const lines = pageLookLines(
-          item.label,
-          check.problems,
-          state,
-          check.played
+    const unchecked = (label: string, why: string) => [
+      "",
+      `${label}: not checked before hand-over (${why}). Tell the user what was not checked in the conversation language.`,
+    ];
+    const inspect = async (item: (typeof items)[number]): Promise<string[]> => {
+      const skip = (why: string) => unchecked(item.label, why);
+      if (started == null) return skip("the chat start time is unknown");
+      const page = await this.pageFileOf(item, roots, denied);
+      if (page == null || stop.signal.aborted)
+        return skip(
+          item.isUrl
+            ? "no authorized local page for this URL"
+            : "outside the allowed folders"
         );
-        if (check.partial)
-          lines.push(
-            ...(lines.length === 0 ? [""] : []),
-            `${item.label}: it reads live data from the web, which the check does not load; what needs that data was not checked.`
-          );
-        return lines;
-      });
-    }
-    const out: string[] = [];
+      const access = { root: page.root, denied };
+      const real = await safePageFile(page.file, access);
+      if (real == null || stop.signal.aborted)
+        return skip("unavailable, outside the allowed folder or over 2 MB");
+      const stat = await fs.promises.stat(real);
+      if (!(stat.birthtimeMs > 0 && stat.birthtimeMs >= started - 2000))
+        return skip("not known to have been made in this chat");
+      const key = JSON.stringify([
+        callerSession,
+        page.url == null ? "file" : "served",
+        page.root,
+        page.file,
+        page.url,
+      ]);
+      if (seen.has(key) || stop.signal.aborted) return [];
+      seen.add(key);
+      const hash = await pageHash(page.file, access, page.url, stop.signal);
+      if (hash == null || stop.signal.aborted)
+        return skip("could not read the page");
+      const state = this.pageLooks.get(key) ?? {
+        hash: "",
+        sent: new Set<string>(),
+        rounds: 0,
+      };
+      if (state.hash === hash) return [];
+      const check = await look(
+        page.file,
+        page.url,
+        stop.signal,
+        callerSession,
+        access
+      );
+      if (check == null || stop.signal.aborted)
+        return skip("the check did not finish");
+      if (check.unchecked != null) return skip(check.unchecked);
+      state.hash = check.partial ? "" : hash;
+      this.pageLooks.delete(key);
+      this.pageLooks.set(key, state);
+      if (this.pageLooks.size > 200)
+        this.pageLooks.delete(this.pageLooks.keys().next().value!);
+      startPageLookTurn(state, this.options.turnOf?.(callerSession) ?? null);
+      const lines = pageLookLines(
+        item.label,
+        check.problems,
+        state,
+        check.played
+      );
+      if (check.partial)
+        lines.push(
+          "",
+          `${item.label}: tell the user that features requiring live web data were not checked.`
+        );
+      return lines;
+    };
+    let next = 0;
+    const worker = async () => {
+      while (!stop.signal.aborted && next < items.length) {
+        const i = next++;
+        const item = items[i]!;
+        const lines = await inspect(item).catch(() =>
+          unchecked(item.label, "the check failed")
+        );
+        if (!stop.signal.aborted) results.set(i, lines);
+      }
+    };
     try {
-      for (let i = 0; i < jobs.length; i += 2)
-        for (const lines of await Promise.all(
-          jobs.slice(i, i + 2).map((job) => job())
-        ))
-          out.push(...lines);
+      await Promise.race([Promise.all([worker(), worker()]), stopped]);
+      if (signal?.aborted) return [];
+      return items.flatMap(
+        (item, i) =>
+          results.get(i) ?? unchecked(item.label, "the check ran out of time")
+      );
     } finally {
       clearTimeout(cap);
-      signal?.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", cancel);
     }
-    return out;
   }
 
   /**
@@ -2775,6 +2805,14 @@ export class McpAgentToolsServer extends McpHttpServer {
     const page =
       callerSession == null ? null : await this.checkPage(url, callerSession);
     if (page == null) return { url, line: `${answered}.` };
+    // The check held some of the page's requests back (to another site, or
+    // a write): what failed may be that, not the page. Not refused on it, but
+    // never called a clean load either.
+    if (page.uncertain === true)
+      return {
+        url,
+        line: `${answered}. Its page ${"reason" in page ? `did not load (${page.reason})` : `threw as it loaded (${page.errors.join(" | ")})`} while the check held back requests to other sites or writes, so this may be the page's own failure or only the check's. Open it and make sure it runs before telling the user it works.`,
+      };
     if ("reason" in page)
       return { reason: `its page did not load: ${page.reason}` };
     if (page.errors.length > 0)

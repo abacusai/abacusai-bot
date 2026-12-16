@@ -553,7 +553,10 @@ import {
 } from "./services/mcp/builtin-tool-permissions";
 import { HostedMcpConnect } from "./services/mcp/hosted-mcp-connect";
 import { McpAdminService } from "./services/mcp/mcp-admin-service";
-import { McpAgentToolsServer } from "./services/mcp/mcp-agent-tools-server";
+import {
+  McpAgentToolsServer,
+  type McpAgentToolsServerOptions,
+} from "./services/mcp/mcp-agent-tools-server";
 import {
   McpBrowserServer,
   paneMovedNote,
@@ -1099,6 +1102,30 @@ export interface UserNotice {
 
 export class ServiceHost {
   constructor(readonly platform: HostPlatform = "electron") {
+    // Field initializers run before the platform is known. Only desktop
+    // installs a look callback, so hosted hand-overs skip file discovery.
+    if (platform === "electron") {
+      this.agentToolsOptions.pageRoots = (sessionId) => {
+        const { chatFolder, folders } = this.previewSources(
+          this.sessionKey(sessionId)
+        );
+        return chatFolder == null ? folders : [chatFolder, ...folders];
+      };
+      this.agentToolsOptions.checkPageLook = (
+        file,
+        url,
+        signal,
+        sessionId,
+        access
+      ) =>
+        checkPageLook(
+          file,
+          url,
+          signal,
+          (this.userWords.get(sessionId) ?? []).map((w) => w.text).join("\n"),
+          access
+        );
+    }
     this.vault =
       platform === "web-host"
         ? new Vault({ client: new VaultClient(), steps: this.stepEvents })
@@ -2061,7 +2088,7 @@ export class ServiceHost {
     file: () => path.join(abacusBotHome(), "routine-reports.json"),
   });
 
-  private readonly mcpAgentToolsServer = new McpAgentToolsServer({
+  private readonly agentToolsOptions: McpAgentToolsServerOptions = {
     skillsService: this.skillsService,
     previewTargets: this.previewTargets,
     hostedRoutines: () => this.hostedRoutinesOffered(),
@@ -2244,18 +2271,6 @@ export class ServiceHost {
         : ((await this.browserRuntime?.checkServedPage(url, signal, (ses) =>
             holdToPage(ses, url)
           )) ?? null),
-    // Every page the chat made is looked at as a person meets it before it
-    // is called done (this app's own hidden window; not on a hosted computer).
-    checkPageLook: async (file, url, signal, sessionId) =>
-      this.platform === "electron"
-        ? await checkPageLook(
-            file,
-            url,
-            signal,
-            // The user's own words: a phrase they wrote on the page is theirs.
-            (this.userWords.get(sessionId) ?? []).map((w) => w.text).join("\n")
-          )
-        : null,
     chatStartedAt: (sessionId) => {
       const at = Date.parse(
         this.agentSessionManagerService.get(sessionId)?.createdAt ?? ""
@@ -2405,7 +2420,10 @@ export class ServiceHost {
           this.messagingGatewayService.removeSender(candidate),
       },
     },
-  });
+  };
+  private readonly mcpAgentToolsServer = new McpAgentToolsServer(
+    this.agentToolsOptions
+  );
   /** The user's own Chrome, driven through the Playwright Extension. */
   private readonly chromeBrowser = new ChromeBrowserService({
     token: () => this.mcpConfigService.readState().chromeExtensionToken,

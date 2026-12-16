@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => {
       this.zoomFactor = factor;
     });
     readonly setWindowOpenHandler = vi.fn();
+    readonly setAudioMuted = vi.fn();
+    readonly setWebRTCIPHandlingPolicy = vi.fn();
     /** A page the agent made gets its saved data on the view's own IPC. */
     readonly once = vi.fn();
     readonly ipc = { on: vi.fn(), handle: vi.fn() };
@@ -801,9 +803,17 @@ describe("Electron browser runtime", () => {
         (mocks.views[0]!.options as { webPreferences: { partition: string } })
           .webPreferences.partition
       ).toMatch(/^page-check-/);
+      // No dialog from the page: nobody is there to answer it.
+      expect(
+        (
+          mocks.views[0]!.options as {
+            webPreferences: { disableDialogs: boolean };
+          }
+        ).webPreferences.disableDialogs
+      ).toBe(true);
     });
 
-    it("holds the view to its request rules before the page's first request, and says nothing of a failure a refusal may explain", async () => {
+    it("holds the view to its request rules before the page's first request, and keeps a failure a refusal may explain, marked uncertain", async () => {
       const runtime = new ElectronBrowserRuntime(() => owner as never);
       mocks.page.errors = ["Uncaught TypeError: Failed to fetch"];
       const loadedWhenHeld: number[] = [];
@@ -814,7 +824,11 @@ describe("Electron browser runtime", () => {
         return () => true;
       });
 
-      expect(await runtime.checkServedPage(APP, unlimited(), hold)).toBeNull();
+      expect(await runtime.checkServedPage(APP, unlimited(), hold)).toEqual({
+        loaded: true,
+        errors: ["Uncaught TypeError: Failed to fetch"],
+        uncertain: true,
+      });
       expect(hold).toHaveBeenCalledTimes(1);
       // Held before it was driven at all, so its first load is under the rules.
       expect(loadedWhenHeld).toEqual([0]);

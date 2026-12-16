@@ -100,6 +100,16 @@ describe("a served page after a restart", () => {
 });
 
 describe("what is never brought back", () => {
+  it("does not revive a replaced folder after restart", async () => {
+    const directory = site("game");
+    const before = await servePreview(directory);
+    stopAllServed();
+    fs.renameSync(directory, directory + "-old");
+    site("game", "unrelated");
+    await revivePreview(before.url);
+    expect(listServed()).toEqual([]);
+  });
+
   it("a folder serve stopped on purpose", async () => {
     const directory = site("game");
     const before = await servePreview(directory);

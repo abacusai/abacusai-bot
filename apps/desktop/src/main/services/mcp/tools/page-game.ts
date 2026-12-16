@@ -445,16 +445,16 @@ const NO_PLAY: GamePlay = {
 };
 
 /**
- * What the play did, as one sentence for the user: a game they are handed
+ * Observations for the model to summarize in the conversation language: a game they are handed
  * was played, with which keys and what each did. Null: not played (not a
  * game, not watched, or cut short).
  */
 export const gamePlayedLine = (play: GamePlay): string | null => {
   if (!play.game || !play.seen) return null;
   const moved = play.moved ?? [];
-  const pressed = `I played it for a few seconds: clicked it, then pressed ${listOf(GROUPS)}`;
+  const pressed = `Clicked the game, then pressed ${listOf(GROUPS)}`;
   if (play.animating)
-    return `${pressed}. It moves on its own, so I could not tell which keys it answers.`;
+    return `${pressed}. It moves on its own, so the effects of the keys are unclear.`;
   if (play.startedBy != null) {
     const before = GROUPS.slice(0, Math.max(0, GROUPS.indexOf(play.startedBy)));
     const idle = before.length > 0 ? ` (${listOf(before)} did nothing)` : "";

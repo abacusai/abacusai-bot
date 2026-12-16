@@ -238,7 +238,7 @@ describe.skipIf(!availability.usable)(
     it("says in the hand-over that a game was played, with what was pressed and what it did", () => {
       // Space starts it; the arrows move it; it never moves on its own.
       expect(found.clean_snake!.played).toBe(
-        "I played it for a few seconds: clicked it, then pressed Enter, Space, the arrow keys and W, A, S and D. Space and the arrow keys changed the game; Enter and W, A, S and D did nothing."
+        "Clicked the game, then pressed Enter, Space, the arrow keys and W, A, S and D. Space and the arrow keys changed the game; Enter and W, A, S and D did nothing."
       );
       expect(found.still!.played).toMatch(/nothing on screen changed\.$/);
       // Not a game: nothing said about a play.

@@ -20,13 +20,14 @@ import {
   type PageProblem,
   type PageReading,
 } from "./page-look";
+import { safePageFile, type PageAccess } from "./page-rounds";
 
 /**
  * A page the chat made, looked at the way a person meets it before the bot
  * calls it done: at a phone's width and a desktop's, then each visible
  * control pressed once. What a person would hit goes back to the model in
  * plain words. Nothing found says nothing. A check that runs out of time
- * reports nothing (null), so a slow page never holds up the hand-over.
+ * is reported as incomplete.
  */
 
 const WIDTHS = [
@@ -203,12 +204,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** A URL on one of the chat's own static servers (loopback, its port). */
 const servedByUs = (url: string): boolean => {
   try {
-    const u = new URL(url);
-    return (
-      u.protocol === "http:" &&
-      /^(127\.0\.0\.1|localhost)$/.test(u.hostname) &&
-      listServed().some((s) => s.port === Number(u.port))
-    );
+    const origin = new URL(url).origin;
+    return listServed().some((s) => s.url === origin);
   } catch {
     return false;
   }
@@ -235,8 +232,11 @@ const ASSET_HOSTS = new Set([
  */
 export interface PageScope {
   root: string | null;
-  port: number | null;
+  /** The exact origin of the one server showing the page (scheme, host, port); null for a file. */
+  origin: string | null;
   refused?: Set<string>;
+  denied?: (file: string) => boolean;
+  outside?: boolean;
 }
 /** Per session: the scope of the check running in it. */
 const scopes = new WeakMap<Session, PageScope>();
@@ -256,7 +256,7 @@ const localFile = (url: string): string | null => {
  * A file URL the page may read: on this computer (never a network share),
  * inside its folder, judged on the path alone (no `..`, no other drive). What
  * its markup names beside the folder (a `../theme.css`, a `/style.css`) is
- * refused like any other, and said to be missing (ownPicture).
+ * refused and reported as incomplete coverage.
  */
 const ownFile = (url: string, root: string | null): boolean => {
   const file = localFile(url);
@@ -267,16 +267,16 @@ const ownFile = (url: string, root: string | null): boolean => {
     (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
   );
 };
-/** A URL on the one server showing the page (loopback, its port). */
-const onItsServer = (url: string, port: number | null): boolean => {
-  if (port == null) return false;
+/**
+ * A URL on the one server showing the page: its exact origin, so localhost and
+ * 127.0.0.1 are not taken for each other, and [::1] or https://localhost are
+ * its own when the page is shown there.
+ */
+const onItsServer = (url: string, origin: string | null): boolean => {
+  if (origin == null) return false;
   try {
     const u = new URL(url);
-    return (
-      u.protocol === "http:" &&
-      /^(127\.0\.0\.1|localhost)$/.test(u.hostname) &&
-      Number(u.port || 80) === port
-    );
+    return isLoopbackUrl(u.origin) && u.origin === origin;
   } catch {
     return false;
   }
@@ -286,7 +286,7 @@ const ownUrl = (url: string, scope: PageScope | undefined): boolean =>
   scope != null &&
   (url.startsWith("file:")
     ? ownFile(url, scope.root)
-    : onItsServer(url, scope.port));
+    : onItsServer(url, scope.origin));
 
 /**
  * A request the check lets through, from the first load to the last key:
@@ -327,8 +327,26 @@ export const pageRequestPasses = async (
 ): Promise<boolean> => {
   if (scope?.refused?.has(url) === true) return false;
   let pass = pageRequestAllowed(url, method, type, scope);
-  if (pass && scope?.root != null && url.startsWith("file:"))
-    pass = (await containedPath(scope.root, localFile(url)!)) != null;
+  if (
+    scope?.root != null &&
+    (url.startsWith("file:") || onItsServer(url, scope.origin))
+  ) {
+    let missing = false;
+    const file = url.startsWith("file:")
+      ? localFile(url)
+      : path.resolve(
+          scope.root,
+          "." + decodeURIComponent(new URL(url).pathname)
+        );
+    if (pass && file != null) {
+      const real = await containedPath(scope.root, file, scope.denied, () => {
+        missing = true;
+      });
+      pass = real != null || (missing && !url.startsWith("file:"));
+    }
+    if (!pass && !missing && (method === "GET" || method === "HEAD"))
+      scope.outside = true;
+  }
   if (!pass) scope?.refused?.add(url);
   return pass;
 };
@@ -340,17 +358,37 @@ export const pageRequestPasses = async (
  */
 export const servedScope = (url: string): PageScope => {
   let port: number | null = null;
+  let origin: string | null = null;
   try {
-    port = Number(new URL(url).port || 80);
+    const u = new URL(url);
+    port = Number(u.port || (u.protocol === "https:" ? 443 : 80));
+    origin = u.origin;
   } catch {
-    // No port: nothing of its own.
+    // Not a URL: nothing of its own.
   }
-  const served = listServed().find((s) => s.port === port);
+  // Our own servers listen on 127.0.0.1 only.
+  const served = origin?.startsWith("http://127.0.0.1:")
+    ? listServed().find((s) => s.port === port)
+    : undefined;
   return {
     root: served == null ? null : path.resolve(served.directory),
-    port,
+    origin,
     refused: new Set(),
   };
+};
+
+/**
+ * What a checked page may never do, in any session it is loaded in: ask for a
+ * permission (camera, microphone, location, notifications, devices), have one
+ * granted on a check, or start a download. Set before the first navigation.
+ */
+export const sealPermissions = (ses: Session): void => {
+  ses.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false)
+  );
+  ses.setPermissionCheckHandler(() => false);
+  ses.setDevicePermissionHandler(() => false);
+  ses.on("will-download", (event) => event.preventDefault());
 };
 
 /**
@@ -361,6 +399,8 @@ export const servedScope = (url: string): PageScope => {
  */
 export const holdToPage = (ses: Session, url: string): (() => boolean) => {
   const scope = servedScope(url);
+  // The first proof's own session: the same denials as the page look's.
+  sealPermissions(ses);
   ses.webRequest.onBeforeRequest((details, callback) => {
     void pageRequestPasses(
       details.url,
@@ -429,8 +469,7 @@ const sealedSession = (): Session => {
       });
   });
   // Offline, a name that does not resolve, a refused connection: no answer
-  // either. The page's own missing file is its own fault and still counts, as
-  // does a file on this computer outside its folder, which is refused.
+  // either. A file outside the authorized folder makes the look incomplete.
   const ownPicture = (url: string, type: string) => {
     const scope = scopes.get(ses);
     if (!ownUrl(url, scope) && !(scope?.root != null && localFile(url) != null))
@@ -459,11 +498,7 @@ const sealedSession = (): Session => {
     )
       note(details.url, details.resourceType);
   });
-  ses.setPermissionRequestHandler((_wc, _permission, callback) =>
-    callback(false)
-  );
-  ses.setPermissionCheckHandler(() => false);
-  ses.on("will-download", (event) => event.preventDefault());
+  sealPermissions(ses);
   return ses;
 };
 
@@ -502,17 +537,35 @@ const BUILD_TOOLS =
  * scripts name source files (.ts, .tsx, .jsx, /src/). Read off the main
  * thread; an unreadable file counts as none.
  */
-const builtByTool = async (file: string): Promise<boolean> => {
-  const pkg = await fs.promises
-    .readFile(path.join(path.dirname(file), "package.json"), "utf8")
-    .then((text) => JSON.parse(text) as Record<string, unknown>)
-    .catch(() => null);
-  if (pkg == null) return false;
+const builtByTool = async (
+  file: string,
+  access: PageAccess
+): Promise<boolean> => {
+  // Only a package.json really in the page's folder, and a small one: a link
+  // leading out of it is never followed.
+  const dir = path.dirname(path.resolve(file));
+  const manifest = await containedPath(
+    dir,
+    path.join(dir, "package.json"),
+    access.denied
+  );
+  const stat =
+    manifest == null
+      ? null
+      : await fs.promises.stat(manifest).catch(() => null);
+  const pkg =
+    manifest == null || !stat?.isFile() || stat.size > 256 * 1024
+      ? null
+      : await fs.promises
+          .readFile(manifest, "utf8")
+          .then((text) => JSON.parse(text) as Record<string, unknown>)
+          .catch(() => null);
+
   const names = ["dependencies", "devDependencies"].flatMap((k) =>
-    Object.keys((pkg[k] as Record<string, unknown> | undefined) ?? {})
+    Object.keys((pkg?.[k] as Record<string, unknown> | undefined) ?? {})
   );
   const scripts = Object.values(
-    (pkg.scripts as Record<string, unknown> | undefined) ?? {}
+    (pkg?.scripts as Record<string, unknown> | undefined) ?? {}
   ).join(" ");
   if (
     names.some((n) => BUILD_TOOLS.test(n)) ||
@@ -521,7 +574,11 @@ const builtByTool = async (file: string): Promise<boolean> => {
     )
   )
     return true;
-  const html = await fs.promises.readFile(file, "utf8").catch(() => "");
+  const page = await safePageFile(file, access);
+  const html =
+    page == null
+      ? ""
+      : await fs.promises.readFile(page, "utf8").catch(() => "");
   return /<script[^>]+src=["'][^"']*(\.(tsx?|jsx)|\/src\/)[^"']*["']/i.test(
     html
   );
@@ -548,7 +605,39 @@ export const checkPageLook = async (
   url: string | null,
   signal?: AbortSignal,
   /** The user's own words in this chat: a phrase they wrote is theirs. */
-  asked = ""
+  asked = "",
+  access?: PageAccess
+): Promise<PageCheck | null> => {
+  if (signal?.aborted) return null;
+  const budget = new AbortController();
+  const stop =
+    signal == null ? budget.signal : AbortSignal.any([signal, budget.signal]);
+  const timer = setTimeout(() => budget.abort(), PAGE_LOOK_BUDGET_MS);
+  try {
+    const result = await Promise.race([
+      inspectPage(file, url, stop, asked, access),
+      new Promise<null>((resolve) =>
+        stop.addEventListener("abort", () => resolve(null), { once: true })
+      ),
+    ]);
+    return budget.signal.aborted && !signal?.aborted
+      ? {
+          problems: [],
+          ms: PAGE_LOOK_BUDGET_MS,
+          unchecked: "the check ran out of time",
+        }
+      : result;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const inspectPage = async (
+  file: string,
+  url: string | null,
+  signal: AbortSignal,
+  asked: string,
+  authorized?: PageAccess
 ): Promise<PageCheck | null> => {
   const started = Date.now();
   const unchecked = (why: string): PageCheck => ({
@@ -558,24 +647,38 @@ export const checkPageLook = async (
   });
   // Shown at another program's server (a dev server): its file alone does
   // not run, and this window may not reach that server.
-  if (url != null && isLoopbackUrl(url) && !servedByUs(url))
+  if (url != null && !servedByUs(url))
     return unchecked("it is shown by another program's server");
+  const served =
+    url == null
+      ? undefined
+      : listServed().find((s) => s.url === new URL(url).origin);
+  if (url != null && served == null) return unchecked("no matching server");
+  const access = {
+    ...authorized,
+    root: path.resolve(
+      served?.directory ?? authorized?.root ?? path.dirname(file)
+    ),
+  };
+  if ((await safePageFile(file, access)) == null)
+    return unchecked(
+      "the page is not a file in its own folder on this computer"
+    );
   // A project's page built by a tool: its source file is not what runs (a
   // Vite index.html names /src/main.tsx). A plain page beside a package.json
   // that only installs a library is still looked at.
-  if (await builtByTool(file))
+  if (signal.aborted) return null;
+  if (await builtByTool(file, access))
     return unchecked("a build tool makes the page that runs");
-  const served =
-    url != null && servedByUs(url)
-      ? listServed().find((s) => s.port === Number(new URL(url).port))
-      : undefined;
+  if (signal.aborted) return null;
   const problems: PageProblem[] = [];
   const ses = freeSessions.pop() ?? sealedSession();
-  scopes.set(ses, {
-    root: path.resolve(served?.directory ?? path.dirname(file)),
-    port: served?.port ?? null,
+  const scope: PageScope = {
+    ...access,
+    origin: served == null || url == null ? null : new URL(url).origin,
     refused: new Set(),
-  });
+  };
+  scopes.set(ses, scope);
   const failed = new Map<string, string>();
   unanswered.set(ses, failed);
   const pictures = new Set<string>();
@@ -602,24 +705,26 @@ export const checkPageLook = async (
     else if (line.startsWith("Uncaught") && errors.length < 6)
       errors.push(line);
   });
+  let navigationFailed = false;
+  contents.on("did-navigate", (_event, _url, status) => {
+    if (status >= 400) navigationFailed = true;
+  });
   let finished = false;
   // What a game on the page did when played, for the hand-over.
   let played: string | undefined;
   let modules = false;
   const look = async () => {
-    await Promise.race([
-      (served != null && url != null
-        ? win.loadURL(url)
-        : win.loadFile(file)
-      ).catch(() => undefined),
-      sleep(LOAD_MS),
+    const loaded = await Promise.race([
+      (url == null ? win.loadFile(file) : win.loadURL(url)).then(() => true),
+      sleep(LOAD_MS).then(() => false),
     ]);
+    if (!loaded || navigationFailed || signal.aborted) return;
     await sleep(400);
     modules = (await contents
       .executeJavaScript(`!!document.querySelector('script[type="module"]')`)
       .catch(() => false)) as boolean;
     for (const [i, view] of WIDTHS.entries()) {
-      if (signal?.aborted) return;
+      if (signal.aborted) return;
       if (i > 0) {
         win.setContentSize(view.width, view.height);
         await sleep(400);
@@ -699,13 +804,20 @@ export const checkPageLook = async (
         (await contents.executeJavaScript(has).catch(() => false)) === true
       ) {
         const atReload = errors.length;
-        await Promise.race([
-          new Promise<void>((resolve) => {
-            contents.once("did-finish-load", () => resolve());
+        const reloaded = await Promise.race([
+          new Promise<boolean>((resolve) => {
+            contents.once("did-finish-load", () => resolve(true));
+            contents.once(
+              "did-fail-load",
+              (_event, _code, _message, _url, main) => {
+                if (main) resolve(false);
+              }
+            );
             contents.reload();
           }),
-          sleep(LOAD_MS),
+          sleep(LOAD_MS).then(() => false),
         ]);
+        if (!reloaded || navigationFailed || signal.aborted) return;
         await sleep(800);
         // The page's load errors again: already said.
         errors.length = atReload;
@@ -781,10 +893,9 @@ export const checkPageLook = async (
     if (signal?.aborted) return null;
     await Promise.race([
       // Past the budget or a Stop the window is gone under it: its end is moot.
-      look().catch(() => undefined),
-      sleep(PAGE_LOOK_BUDGET_MS),
+      look(),
       new Promise<void>((resolve) =>
-        signal?.addEventListener("abort", () => resolve(), { once: true })
+        signal.addEventListener("abort", () => resolve(), { once: true })
       ),
     ]);
   } catch {
@@ -801,6 +912,8 @@ export const checkPageLook = async (
       .then(() => freeSessions.push(ses));
   }
   const ms = Date.now() - started;
+  if (scope.outside)
+    return unchecked("a resource was outside the authorized preview folder");
   if (!finished) {
     console.info(`[page-check] ${ms}ms: not finished`);
     if (signal?.aborted) return null;

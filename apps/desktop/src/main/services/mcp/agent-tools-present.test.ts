@@ -575,19 +575,82 @@ describe("a page this chat made, looked at before it is handed over", () => {
     fs.rmSync(dir, { recursive: true });
   });
 
-  it("looks at a page that ran out of time once, and again when its stylesheet changes", async () => {
+  it("reports and retries a failed look even when the content has not changed", async () => {
     const { dir, page } = made();
     let looks = 0;
     const present = looking(async () => {
       looks++;
       return null;
     });
-    await present(page);
-    await present(page);
-    expect(looks).toBe(1);
-    fs.writeFileSync(path.join(dir, "style.css"), "h1{color:blue}");
-    await present(page);
+    expect(await present(page)).toContain("not checked before hand-over");
+    expect(await present(page)).toContain("not checked before hand-over");
     expect(looks).toBe(2);
+    fs.rmSync(dir, { recursive: true });
+  });
+
+  it("separates file, server URL and authorized root and rechecks shared CSS", async () => {
+    const { dir, page } = made();
+    const nested = path.join(dir, "pages");
+    fs.mkdirSync(nested);
+    const file = path.join(nested, "index.html");
+    fs.renameSync(page, file);
+    fs.writeFileSync(file, '<link rel="stylesheet" href="../style.css">');
+    let root = dir;
+    const look = vi.fn(async () => ({ problems: [], ms: 1 }));
+    const present = looking(look, { pageRoots: () => [root] });
+    try {
+      await present(file);
+      await present(file);
+      expect(look).toHaveBeenCalledTimes(1);
+      fs.appendFileSync(path.join(dir, "style.css"), "body{}");
+      await present(file);
+      root = nested;
+      await present(file);
+      const served = await servePreview(dir);
+      await present(served.url + "/pages/");
+      await present(served.url + "/pages/index.html");
+      expect(look).toHaveBeenCalledTimes(5);
+    } finally {
+      stopAllServed();
+      fs.rmSync(dir, { recursive: true });
+    }
+  });
+
+  it("bounds discovery and names both stalled and queued pages", async () => {
+    const host = server({ chatStartedAt: () => 1, checkPageLook: vi.fn() });
+    const pages = ["one", "two", "three"].map((label) => ({
+      label,
+      target: label + ".html",
+      isUrl: false,
+    }));
+    vi.useFakeTimers();
+    try {
+      const check = host as unknown as {
+        pageFileOf: () => Promise<null>;
+        lookAtPages: (items: typeof pages, id: string) => Promise<string[]>;
+      };
+      const discover = vi
+        .spyOn(check, "pageFileOf")
+        .mockImplementation(() => new Promise(() => {}));
+      const response = check.lookAtPages(pages, "chat");
+      await vi.advanceTimersByTimeAsync(45000);
+      const lines = (await response).join("\n");
+      expect(discover).toHaveBeenCalledTimes(2);
+      for (const { label } of pages)
+        expect(lines).toContain(
+          label + ": not checked before hand-over (the check ran out of time)"
+        );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says when the page is too large to check", async () => {
+    const { dir, page } = made();
+    fs.appendFileSync(page, "x".repeat(2 * 1024 * 1024));
+    const look = vi.fn();
+    expect(await looking(look)(page)).toContain("over 2 MB");
+    expect(look).not.toHaveBeenCalled();
     fs.rmSync(dir, { recursive: true });
   });
 

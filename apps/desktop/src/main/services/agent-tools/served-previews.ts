@@ -17,6 +17,8 @@ import { abacusBotHome } from "../../paths";
 import {
   listServed,
   serveDirectory,
+  servedPin,
+  type PinnedRoot,
   stopDirectory,
   type ServedDirectory,
 } from "./static-server";
@@ -28,6 +30,7 @@ const MAX_SERVED_PREVIEWS = 200;
 interface ServedPreview {
   directory: string;
   port: number;
+  pin?: PinnedRoot;
 }
 
 const storePath = (): string =>
@@ -77,7 +80,8 @@ const remember = (directory: string, port: number): void => {
   const others = readPreviews().filter(
     (entry) => entry.directory !== directory && entry.port !== port
   );
-  writePreviews([...others, { directory, port }]);
+  const pin = servedPin(directory);
+  if (pin != null) writePreviews([...others, { directory, port, pin }]);
 };
 
 /** Serves `directory` on the port it had before, if it had one, and remembers it. */
@@ -87,7 +91,7 @@ export const servePreview = async (
   const root = path.resolve(directory);
   const before = readPreviews().find((entry) => entry.directory === root);
   const served = await serveDirectory(root, before?.port);
-  if (before?.port !== served.port) remember(served.directory, served.port);
+  remember(served.directory, served.port);
   return served;
 };
 
@@ -119,7 +123,11 @@ export const revivePreview = async (url: string): Promise<string> => {
 
   let served: ServedDirectory;
   try {
-    served = await serveDirectory(known.directory, port);
+    // Old records have no identity to verify. Explicitly serving the
+    // folder again authorizes it and saves its identity.
+    if (known.pin == null)
+      throw new Error("Serve this folder again to confirm its identity.");
+    served = await serveDirectory(known.directory, port, known.pin);
   } catch (error) {
     console.warn(
       `[serve] could not bring a served directory back: ${(error as Error).message}`

@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath, pathToFileURL } from "url";
 
 import { containedPath } from "../../agent-tools/static-server";
 import type { PageProblem } from "./page-look";
@@ -33,40 +34,78 @@ export const startPageLookTurn = (
 const MAX_FILES = 20;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
-/**
- * The page and the stylesheets and scripts of its own that it names, hashed
- * together: a fix (or a new break) in style.css or app.js is a new page.
- * Null when the page itself cannot be read.
- */
-export const pageHash = async (file: string): Promise<string | null> => {
-  const html = await fs.promises.readFile(file).catch(() => null);
+export interface PageAccess {
+  root: string;
+  denied?: (file: string) => boolean;
+}
+
+/** Validate a path and every link from the authorized root before reading. */
+export const safePageFile = async (
+  file: string,
+  { root, denied }: PageAccess = { root: path.dirname(path.resolve(file)) }
+): Promise<string | null> => {
+  const real = await containedPath(root, file, denied);
+  if (real == null) return null;
+  const stat = await fs.promises.stat(real).catch(() => null);
+  return stat?.isFile() === true && stat.size <= MAX_FILE_BYTES ? real : null;
+};
+
+/** Resolve links as the browser does, including directory URLs and <base>. */
+export const pageHash = async (
+  file: string,
+  access: PageAccess = { root: path.dirname(path.resolve(file)) },
+  url: string | null = null,
+  signal?: AbortSignal
+): Promise<string | null> => {
+  const entry = await safePageFile(file, access);
+  if (entry == null || signal?.aborted) return null;
+  const html = await fs.promises.readFile(entry, { signal }).catch(() => null);
   if (html == null) return null;
   const hash = createHash("sha256").update(html);
-  const dir = path.dirname(file);
+  const source = html.toString("utf8");
+  const document = url == null ? pathToFileURL(file) : new URL(url);
+  const baseHref = /<base\b[^>]*?\bhref\s*=\s*["']([^"']*)["']/i.exec(
+    source
+  )?.[1];
+  const base =
+    baseHref != null && URL.canParse(baseHref, document)
+      ? new URL(baseHref, document)
+      : document;
   const refs = new Set<string>();
-  const tag =
-    /<(?:link|script)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"'#?]+)[^"']*["']/gi;
-  for (const match of html.toString("utf8").matchAll(tag)) {
+  const tag = /<(?:link|script)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"']+)["']/gi;
+  for (const match of source.matchAll(tag)) {
     const ref = match[1]!.trim();
-    // Remote, protocol-relative and inline sources are not the page's files.
-    if (ref === "" || /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(ref)) continue;
-    refs.add(ref);
+    if (!URL.canParse(ref, base)) continue;
+    const resource = new URL(ref, base);
+    if (
+      resource.origin !== document.origin ||
+      resource.protocol !== document.protocol ||
+      resource.host !== document.host
+    )
+      continue;
+    try {
+      const full =
+        url == null
+          ? fileURLToPath(resource)
+          : path.resolve(
+              access.root,
+              "." + decodeURIComponent(resource.pathname)
+            );
+      refs.add(full);
+    } catch {
+      // Malformed escapes do not name a local dependency.
+    }
     if (refs.size >= MAX_FILES) break;
   }
-  for (const ref of refs) {
-    const full = path.resolve(dir, ref.replace(/^\/+/, ""));
-    let body: Buffer | null = null;
-    // Only a file really in the page's folder is opened: one outside it, or
-    // reached through a link that leads out, is hashed as missing.
-    const real = full.startsWith(dir + path.sep)
-      ? await containedPath(dir, full)
-      : null;
-    if (real != null) {
-      const stat = await fs.promises.stat(real).catch(() => null);
-      if (stat?.isFile() && stat.size <= MAX_FILE_BYTES)
-        body = await fs.promises.readFile(real).catch(() => null);
-    }
-    hash.update(`\0${ref}\0`).update(body ?? "missing");
+  for (const full of refs) {
+    if (signal?.aborted) return null;
+    const real = await safePageFile(full, access);
+    const body =
+      real == null
+        ? null
+        : await fs.promises.readFile(real, { signal }).catch(() => null);
+    hash.update(`\0${full}\0`).update(body == null ? "absent" : "present");
+    if (body != null) hash.update(body);
   }
   return hash.digest("hex");
 };
@@ -90,7 +129,7 @@ export const pageLookLines = (
       ? []
       : [
           "",
-          `${label}: the game was played. Tell the user this line as written: "${played}"`,
+          `${label}: Game observations: ${played} Summarize the keys tried and their effects in the conversation language.`,
         ];
   if (problems.length === 0) {
     state.rounds = 0;

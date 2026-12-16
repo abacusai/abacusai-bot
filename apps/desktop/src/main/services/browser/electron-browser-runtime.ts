@@ -45,6 +45,7 @@ import {
 import { BROWSER_PARTITION } from "./connected-sites";
 import { isInsideRoot } from "./local-preview-file";
 import { checkServedPageIn, type ServedPageCheck } from "./page-errors";
+import { pageProofView } from "./page-proof-view";
 
 /** A local PDF/HTML file's view (spec 04 §12.8): real paths, checked. */
 type LocalFile = { file: string; root: string };
@@ -1254,25 +1255,19 @@ export class ElectronBrowserRuntime {
     signal: AbortSignal,
     hold?: (ses: Session) => () => boolean
   ): Promise<ServedPageCheck | null> {
-    const view = new WebContentsView({
-      webPreferences: {
-        partition: `page-check-${randomUUID()}`,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        focusOnNavigation: false,
-      },
-    });
+    const view = pageProofView();
     const contents = view.webContents;
-    contents.setWindowOpenHandler(() => ({ action: "deny" }));
     const refused = hold?.(contents.session);
     view.setBounds(PARKED_BOUNDS);
     this.park(view);
     try {
       const check = await checkServedPageIn(contents, checkedUrl(url), signal);
-      return refused?.() === true &&
-        !(check?.loaded === true && check.errors.length === 0)
-        ? null
+      // Something was held back and the page did not run cleanly: what it
+      // threw may be the page's own, or that refusal's. Kept, and said so.
+      return check != null &&
+        refused?.() === true &&
+        !(check.loaded && check.errors.length === 0)
+        ? { ...check, uncertain: true }
         : check;
     } catch (error) {
       console.warn(
