@@ -20,7 +20,7 @@ import {
   type ShareRefusal,
 } from "@abacus-ai/contract/share";
 
-import { keyLeftIn, scrubCode, scrubKeys } from "../diagnostics/scrub";
+import { keyLeftIn, scrubCode } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
 import { bundlePage, forgetsInput, withSandboxShim } from "./share-bundle";
 
@@ -55,31 +55,25 @@ const sourceKeyOf = (realPath: string): string =>
 const refusal = (value: unknown): ShareRefusal =>
   SHARE_REFUSALS.find((code) => code === value) ?? "FAILED";
 
-/** How a file's text is read for keys: a page, a script, or text. */
-const kindOf = (file: string): "markup" | "code" | "text" => {
-  const ext = path.extname(file).toLowerCase();
-  if ([".html", ".htm", ".svg"].includes(ext)) return "markup";
-  if ([".js", ".mjs", ".cjs"].includes(ext)) return "code";
-  return "text";
-};
+/** How a file's text is read for keys: a script, or a page or other text. */
+const kindOf = (file: string): "markup" | "code" =>
+  [".js", ".mjs", ".cjs"].includes(path.extname(file).toLowerCase())
+    ? "code"
+    : "markup";
 
 /**
  * Keys out (a page's scripts kept working, its text and any other file by
  * the logs' rule); home folders in the text go down to the file's own name.
  */
-export const scrubForShare = (text: string, file: string): string => {
-  const kind = kindOf(file);
-  return (kind === "text" ? scrubKeys(text) : scrubCode(text, kind)).replace(
+export const scrubForShare = (text: string, file: string): string =>
+  scrubCode(text, kindOf(file)).replace(
     /(?:file:\/+)?(?:\/(?:Users|home)\/|[A-Za-z]:[\\/]+Users[\\/]+)[^\s"'<>`)\]]+/g,
     (found) => found.split(/[\\/]/).filter(Boolean).pop() ?? ""
   );
-};
 
 /** A key the scrub could not take out, read as `scrubForShare` read the file. */
-const keyLeft = (text: string, file: string): boolean => {
-  const kind = kindOf(file);
-  return keyLeftIn(text, kind === "text" ? "markup" : kind);
-};
+const keyLeft = (text: string, file: string): boolean =>
+  keyLeftIn(text, kindOf(file));
 
 const readShareFile = async (
   filePath: string,
