@@ -123,9 +123,13 @@ const run = async (message: Exclude<Message, { type: "fetched" }>) => {
 scope.onmessage = (event: MessageEvent) => {
   const message = event.data as Message;
   if (message.type === "fetched") {
-    const resolve = fetching.get(message.id);
-    fetching.delete(message.id);
-    resolve?.(
+    // Only a fetch this worker asked for, by its own numeric id.
+    const id = message.id;
+    if (typeof id !== "number" || !fetching.has(id)) return;
+    const resolve = fetching.get(id);
+    fetching.delete(id);
+    if (typeof resolve !== "function") return;
+    resolve(
       message.data == null
         ? new Response(null, { status: message.status })
         : new Response(message.data, {

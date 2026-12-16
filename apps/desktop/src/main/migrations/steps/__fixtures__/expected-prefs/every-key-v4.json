@@ -86,6 +86,7 @@
       "theme": "legacy",
       "tour.at": "default",
       "tour.status": "default",
+      "voiceCloudHearing": "default",
       "voiceName": "default",
       "workspaceExpanded": "legacy"
     },
@@ -201,6 +202,7 @@
         "status": "unseen"
       },
       "updatedAt": "2026-09-30T12:00:00.000Z",
+      "voiceCloudHearing": false,
       "voiceName": "Kore",
       "workspaceExpanded": {
         "ws-1": true
