@@ -38,13 +38,6 @@ export const SHARE_REFUSALS = [
 ] as const;
 export type ShareRefusal = (typeof SHARE_REFUSALS)[number];
 
-/** A share refused; for a key in a page, the file and line it is on. */
-export interface ShareRefused {
-  ok: false;
-  code: ShareRefusal;
-  where?: string;
-}
-
 export interface SharedLink {
   shareId: string;
   url: string;
@@ -98,7 +91,7 @@ export type ArtifactPublished =
       /** The page's key: the same file publishes to, and stops, this link. */
       identifier: string;
     }
-  | ShareRefused;
+  | { ok: false; code: ShareRefusal };
 
 /** A web page as its live link will show it, files beside it folded in. */
 export type PagePreview =
@@ -112,7 +105,7 @@ export type PagePreview =
        */
       forgets: boolean;
     }
-  | ShareRefused;
+  | { ok: false; code: ShareRefusal };
 
 /** A page shared live, as the platform lists it. */
 export interface LivePage {

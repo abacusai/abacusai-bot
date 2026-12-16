@@ -20,10 +20,9 @@ import {
   type ShareRefusal,
 } from "@abacus-ai/contract/share";
 
-import { hasKey, scrubKeys } from "../diagnostics/scrub";
+import { scrubKeys } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
 import { bundlePage, forgetsInput, withSandboxShim } from "./share-bundle";
-import { keyIn, scrubPageText } from "./share-keys";
 
 /**
  * Public links to files the bot made. The platform renders and hosts them;
@@ -41,9 +40,9 @@ interface ShareFile {
   sourceKey: string;
 }
 
-type Refused = { ok: false; code: ShareRefusal; where?: string };
-
-type ReadFile = { ok: true; file: ShareFile } | Refused;
+type ReadFile =
+  | { ok: true; file: ShareFile }
+  | { ok: false; code: ShareRefusal };
 
 /** One key per file, from its real path: the same file finds its link again. */
 const sourceKeyOf = (realPath: string): string =>
@@ -56,39 +55,14 @@ const sourceKeyOf = (realPath: string): string =>
 const refusal = (value: unknown): ShareRefusal =>
   SHARE_REFUSALS.find((code) => code === value) ?? "FAILED";
 
-/** Home folders in a text, down to the file's own name. */
-const withoutHome = (text: string): string =>
-  text.replace(
+/** Home folders in the text go down to the file's own name. */
+export const scrubForShare = (text: string): string =>
+  scrubKeys(text).replace(
     /(?:file:\/+)?(?:\/(?:Users|home)\/|[A-Za-z]:[\\/]+Users[\\/]+)[^\s"'<>`)\]]+/g,
     (found) => found.split(/[\\/]/).filter(Boolean).pop() ?? ""
   );
 
-/** A key found in a file a page carries: the share stops there, and says where. */
-export class KeyInPage extends Error {
-  constructor(readonly where: string) {
-    super(`a key in ${where}`);
-  }
-}
-
-const isMarkup = (file: string): boolean =>
-  [".html", ".htm", ".svg"].includes(path.extname(file).toLowerCase());
-
-/**
- * One file a live page carries, as it goes out: a page's words between tags
- * by the logs' rule, its code (scripts, styles, data) as written, home
- * folders shortened; then read for keys, before it is folded in or encoded.
- */
-export const scrubForShare = (text: string, file: string): string => {
-  const out = withoutHome(isMarkup(file) ? scrubPageText(text) : text);
-  const line = keyIn(out, isMarkup(file) ? "markup" : "code");
-  if (line != null) throw new KeyInPage(`${path.basename(file)}, line ${line}`);
-  return out;
-};
-
-const readShareFile = async (
-  filePath: string,
-  maxBytes = SHARE_MAX_BYTES
-): Promise<ReadFile> => {
+const readShareFile = async (filePath: string): Promise<ReadFile> => {
   if (!isShareableFile(filePath)) return { ok: false, code: "UNSUPPORTED" };
   try {
     // The real path too: a link must not rename a key file into a report.
@@ -98,27 +72,11 @@ const readShareFile = async (
       return { ok: false, code: "SENSITIVE" };
     const stat = await fs.stat(real);
     if (!stat.isFile()) return { ok: false, code: "UNSUPPORTED" };
-    if (stat.size > maxBytes) return { ok: false, code: "TOO_LARGE" };
+    if (stat.size > SHARE_MAX_BYTES) return { ok: false, code: "TOO_LARGE" };
     const bytes = await fs.readFile(real);
-    // A live page is read as code; any other text file as before.
-    const raw = SHARE_TEXT_EXTENSIONS.includes(shareExtension(real))
-      ? bytes.toString("utf8")
-      : null;
-    let text: string | null = null;
-    if (raw != null && isLivePage(real)) {
-      try {
-        text = scrubForShare(raw, real);
-      } catch (error) {
-        if (error instanceof KeyInPage)
-          return { ok: false, code: "SENSITIVE", where: error.where };
-        throw error;
-      }
-    } else if (raw != null) {
-      text = withoutHome(scrubKeys(raw));
-      // A key the scrub could not take out keeps the file private.
-      if (hasKey(text)) return { ok: false, code: "SENSITIVE" };
-    }
-    const content = text == null ? bytes : Buffer.from(text, "utf8");
+    const content = SHARE_TEXT_EXTENSIONS.includes(shareExtension(real))
+      ? Buffer.from(scrubForShare(bytes.toString("utf8")), "utf8")
+      : bytes;
     return {
       ok: true,
       file: {
@@ -223,58 +181,32 @@ export const removeShare = async (
 const pageTitle = (html: string): string =>
   /<title>([^<]*)<\/title>/i.exec(html)?.[1]?.trim() || "Artifact";
 
-/**
- * A page as one file, with the files it loads from its folder folded in,
- * each scrubbed, then checked whole as it will leave the computer. The one
- * path for a link and for an installed app's "Send a copy".
- */
-export const packPage = async (
-  filePath: string,
-  maxBytes = SHARE_MAX_BYTES
-): Promise<{ ok: true; html: string; sourceKey: string } | Refused> => {
+/** The page as one file, with the files it loads from its folder folded in: what the link will show. */
+const bundledPage = async (
+  filePath: string
+): Promise<
+  | { ok: true; content: string; forgets: boolean; sourceKey: string }
+  | { ok: false; code: ShareRefusal }
+> => {
   if (!isLivePage(filePath)) return { ok: false, code: "UNSUPPORTED" };
-  const read = await readShareFile(filePath, maxBytes);
+  const read = await readShareFile(filePath);
   if (read.ok === false) return read;
-  let html: string;
+  let content: string;
   try {
-    html = await bundlePage(
+    content = await bundlePage(
       Buffer.from(read.file.contentBase64, "base64").toString("utf8"),
       path.dirname(await fs.realpath(filePath)),
       scrubForShare
     );
-  } catch (error) {
-    return error instanceof KeyInPage
-      ? { ok: false, code: "SENSITIVE", where: error.where }
-      : { ok: false, code: "FAILED" };
+  } catch {
+    return { ok: false, code: "FAILED" };
   }
-  // The whole page as it will leave, its parts folded in.
-  const line = keyIn(html, "markup");
-  if (line != null)
-    return {
-      ok: false,
-      code: "SENSITIVE",
-      where: `${path.basename(filePath)}, line ${line}`,
-    };
-  return { ok: true, html, sourceKey: read.file.sourceKey };
-};
-
-/** What the link will show: the packed page with the viewer's shim. */
-const bundledPage = async (
-  filePath: string
-): Promise<
-  { ok: true; content: string; forgets: boolean; sourceKey: string } | Refused
-> => {
-  const page = await packPage(filePath);
-  if (page.ok === false) return page;
-  const content = withSandboxShim(page.html);
+  const forgets = forgetsInput(content);
+  // Storage that works for the visit in the link's sandboxed frame.
+  content = withSandboxShim(content);
   if (Buffer.byteLength(content, "utf8") > SHARE_MAX_BYTES)
     return { ok: false, code: "TOO_LARGE" };
-  return {
-    ok: true,
-    content,
-    forgets: forgetsInput(page.html),
-    sourceKey: page.sourceKey,
-  };
+  return { ok: true, content, forgets, sourceKey: read.file.sourceKey };
 };
 
 export const previewPage = async (filePath: string): Promise<PagePreview> => {

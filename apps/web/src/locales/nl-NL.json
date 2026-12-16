@@ -1542,7 +1542,6 @@
       "TOO_MANY": "Je hebt 50 gedeelde links. Stop met het delen van een link om een nieuwe te maken.",
       "RATE_LIMITED": "Je hebt de limiet voor links van vandaag bereikt. Probeer het morgen opnieuw.",
       "SENSITIVE": "Dit bestand lijkt sleutels, wachtwoorden of bestandspaden van je computer te bevatten, dus het kan niet worden gedeeld.",
-      "sensitiveWhere": "Gevonden in {{where}}.",
       "UNSUPPORTED": "Dit bestand kan niet als link worden gedeeld.",
       "FAILED": "Dat is niet gelukt. Controleer je verbinding en probeer het opnieuw."
     },
@@ -5707,7 +5706,6 @@
     "installedAppCopyTitle": "Kopie opslaan (één bestand, zonder je gegevens)",
     "installedAppCopyTooBig": "Deze pagina is als één bestand groter dan 25 MB en kan daarom niet als kopie worden opgeslagen.",
     "installedAppCopyFailed": "Deze pagina kon niet tot één bestand worden gemaakt.",
-    "installedAppCopySensitive": "Deze pagina bevat een sleutel of wachtwoord ({{where}}), dus er is geen kopie gemaakt.",
     "installedAppDeleteMenu": "App wissen…",
     "installedAppDelete": "Wissen",
     "installedAppDeleteQuestion": "\"{{name}}\" wissen?",

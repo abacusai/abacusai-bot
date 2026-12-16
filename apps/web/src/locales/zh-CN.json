@@ -1542,7 +1542,6 @@
       "TOO_MANY": "你已有 50 个分享链接。停止分享其中一个才能再创建。",
       "RATE_LIMITED": "你已达到今天的链接上限。请明天再试。",
       "SENSITIVE": "此文件似乎包含你电脑上的密钥、密码或文件路径，因此无法分享。",
-      "sensitiveWhere": "位置：{{where}}",
       "UNSUPPORTED": "此文件无法以链接形式分享。",
       "FAILED": "操作失败。请检查网络后重试。"
     },
@@ -5707,7 +5706,6 @@
     "installedAppCopyTitle": "保存副本（单个文件，不含你的数据）",
     "installedAppCopyTooBig": "这个页面合成单个文件后超过 25 MB，无法保存为副本。",
     "installedAppCopyFailed": "无法把这个页面合成单个文件。",
-    "installedAppCopySensitive": "此页面包含密钥或密码（{{where}}），因此未创建副本。",
     "installedAppDeleteMenu": "删除应用…",
     "installedAppDelete": "删除",
     "installedAppDeleteQuestion": "删除“{{name}}”？",

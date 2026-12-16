@@ -13,8 +13,7 @@ import { parse, type DefaultTreeAdapterMap } from "parse5";
 
 type Element = DefaultTreeAdapterMap["element"];
 type Node = DefaultTreeAdapterMap["node"];
-/** Keys out of one file's text; `file` tells a page, a script and other text apart. */
-type Scrub = (text: string, file: string) => string;
+type Scrub = (text: string) => string;
 
 interface Edit {
   start: number;
@@ -111,7 +110,7 @@ class PageBundler {
   ): Promise<{ file: string; text: string } | null> {
     const file = await this.resolve(ref, from);
     if (file == null) return null;
-    return { file, text: this.scrub(await fs.readFile(file, "utf8"), file) };
+    return { file, text: this.scrub(await fs.readFile(file, "utf8")) };
   }
 
   private async dataUri(ref: string, from: string): Promise<string | null> {
@@ -121,7 +120,7 @@ class PageBundler {
     if (mime == null) return null;
     const bytes =
       mime === "image/svg+xml"
-        ? Buffer.from(this.scrub(await fs.readFile(file, "utf8"), file), "utf8")
+        ? Buffer.from(this.scrub(await fs.readFile(file, "utf8")), "utf8")
         : await fs.readFile(file);
     return `data:${mime};base64,${bytes.toString("base64")}`;
   }
@@ -269,47 +268,66 @@ class PageBundler {
 
 /**
  * Run first on a shared page: the link shows it in a sandboxed frame with
- * scripts but without same-origin or forms, where storage throws. Storage
- * that throws is replaced by one in memory for the visit: one Map behind a
- * Proxy, so named properties (`localStorage.todo = "milk"`), the methods,
- * `length`, `key()` and enumeration all read and write the same entries.
- * Forms are left as the frame has them: they do not submit (the dialog says
- * so), and nothing submits on their behalf.
+ * scripts but without same-origin, where browser storage throws. Storage that
+ * throws is replaced by one in memory for the visit, shaped like the
+ * browser's: the methods and `length` on its prototype, entries in one Map,
+ * and named properties (`localStorage.todo = "milk"`) reading and writing the
+ * same entries. As in the browser, any name can be stored (even "getItem" or
+ * "length"); a name the prototype has never hides it and is not enumerated.
  */
 const SANDBOX_SHIM = `<script>(function(){
-var own={getItem:1,setItem:1,removeItem:1,clear:1,key:1,length:1};
+var entries=new WeakMap();
+function MemoryStorage(){}
+MemoryStorage.prototype={
+constructor:MemoryStorage,
+getItem:function(k){var d=entries.get(this);k=String(k);return d.has(k)?d.get(k):null},
+setItem:function(k,v){entries.get(this).set(String(k),String(v))},
+removeItem:function(k){entries.get(this).delete(String(k))},
+clear:function(){entries.get(this).clear()},
+key:function(i){var k=Array.from(entries.get(this).keys())[i];return k===undefined?null:k},
+get length(){return entries.get(this).size}
+};
+var proto=MemoryStorage.prototype;
+var shown=function(d,p){return typeof p==="string"&&d.has(p)&&!(p in proto)};
 ["localStorage","sessionStorage"].forEach(function(name){
 try{window[name].getItem("");return}catch(e){}
-var data=new Map();
-var api={getItem:function(k){k=String(k);return data.has(k)?data.get(k):null},setItem:function(k,v){data.set(String(k),String(v))},removeItem:function(k){data.delete(String(k))},clear:function(){data.clear()},key:function(i){var k=Array.from(data.keys())[i];return k===undefined?null:k}};
-var store=new Proxy({},{
-get:function(t,p){if(p==="length")return data.size;if(typeof p==="string"&&own[p])return api[p];if(typeof p==="symbol")return undefined;return data.has(p)?data.get(p):undefined},
-set:function(t,p,v){if(typeof p==="string"&&!own[p])data.set(p,String(v));return true},
-deleteProperty:function(t,p){data.delete(String(p));return true},
-has:function(t,p){return (typeof p==="string"&&own[p])||data.has(String(p))},
-ownKeys:function(){return Array.from(data.keys())},
-getOwnPropertyDescriptor:function(t,p){return data.has(String(p))?{value:data.get(String(p)),writable:true,enumerable:true,configurable:true}:undefined}
+var d=new Map();
+var target=Object.create(proto);
+var store=new Proxy(target,{
+get:function(t,p,r){if(typeof p!=="string")return Reflect.get(t,p,r);if(p in proto)return Reflect.get(proto,p,r);return d.has(p)?d.get(p):undefined},
+set:function(t,p,v,r){if(typeof p!=="string")return Reflect.set(t,p,v,r);d.set(p,String(v));return true},
+deleteProperty:function(t,p){if(typeof p!=="string")return Reflect.deleteProperty(t,p);if(shown(d,p))d.delete(p);return true},
+has:function(t,p){return typeof p==="string"?p in proto||d.has(p):Reflect.has(t,p)},
+ownKeys:function(t){return Array.from(d.keys()).filter(function(k){return !(k in proto)}).concat(Reflect.ownKeys(t).filter(function(k){return typeof k!=="string"}))},
+getOwnPropertyDescriptor:function(t,p){if(typeof p!=="string")return Reflect.getOwnPropertyDescriptor(t,p);return shown(d,p)?{value:d.get(p),writable:true,enumerable:true,configurable:true}:undefined},
+defineProperty:function(t,p,desc){if(typeof p!=="string")return Reflect.defineProperty(t,p,desc);if(!("value" in desc)||desc.configurable===false)return false;d.set(p,String(desc.value));return true}
 });
+entries.set(store,d);
 try{Object.defineProperty(window,name,{value:store,configurable:true})}catch(e){}
 });
 })();</script>`;
 
 /**
  * Whether the page is interactive (a script, a form, an inline handler):
- * any of them may save or send what people enter, and a script can make a
- * form or open a store a scan would miss. The link's frame has no
+ * any of them may save or send what people enter. The link's frame has no
  * same-origin and no forms: nothing saved in the browser outlasts the visit
- * (local and session storage are kept in memory, IndexedDB gets nothing), and
- * the browser never submits a form; the page's own code still runs (Mac run:
- * a to-do list "stays here next time" lost its items).
+ * (local and session storage are kept in memory), and forms don't submit;
+ * the page's own code still runs (Mac run: a to-do list "stays here next
+ * time" lost its items).
  */
 export const forgetsInput = (html: string): boolean =>
   /<script\b|<form\b|\son[a-z]+\s*=/i.test(html);
 
-/** The page with the shim in front of its first script (after any doctype, so the mode stays). */
+/**
+ * The page with the shim before anything else of it runs: right after its
+ * doctype as the parser finds it (a comment may come first), so the page
+ * keeps its standards mode; at the start when it has none.
+ */
 export const withSandboxShim = (html: string): string => {
-  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
-  const at = doctype == null ? 0 : doctype[0].length;
+  const doctype = parse(html, { sourceCodeLocationInfo: true }).childNodes.find(
+    (node) => node.nodeName === "#documentType"
+  );
+  const at = doctype?.sourceCodeLocation?.endOffset ?? 0;
   return html.slice(0, at) + SANDBOX_SHIM + html.slice(at);
 };
 

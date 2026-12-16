@@ -148,8 +148,6 @@ const ArtifactShare = ({ path, from }: { path: string; from: ShareEntry }) => {
   const [page, setPage] = useState<LivePage | null | undefined>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ShareRefusal | null>(null);
-  // For a key in the page: the file and line it is on.
-  const [where, setWhere] = useState<string | undefined>();
   const [preview, setPreview] = useState<PagePreview | null>(null);
   useEffect(() => {
     let live = true;
@@ -162,7 +160,6 @@ const ArtifactShare = ({ path, from }: { path: string; from: ShareEntry }) => {
         setPreview(result);
         if (result.ok === false) {
           setFailure(result.code);
-          setWhere(result.where);
           reportStep(client, "share_failed", result.code);
         }
       });
@@ -190,7 +187,6 @@ const ArtifactShare = ({ path, from }: { path: string; from: ShareEntry }) => {
     setBusy(false);
     if (result.ok === false) {
       setFailure(result.code);
-      setWhere("where" in result ? result.where : undefined);
       funnel("share_failed", result.code);
       return;
     }
@@ -280,9 +276,6 @@ const ArtifactShare = ({ path, from }: { path: string; from: ShareEntry }) => {
       {failure != null && (
         <p role="alert" className="text-failed text-sm" data-slot="share-error">
           {t(`share.errors.${failure}`)}
-          {failure === "SENSITIVE" && where != null && (
-            <> {t("share.errors.sensitiveWhere", { where })}</>
-          )}
         </p>
       )}
       <DialogFooter>

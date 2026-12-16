@@ -1558,7 +1558,6 @@
       "TOO_MANY": "Masz 50 udostępnionych linków. Przestań udostępniać jeden, by utworzyć kolejny.",
       "RATE_LIMITED": "Osiągnięto dzisiejszy limit linków. Spróbuj ponownie jutro.",
       "SENSITIVE": "Ten plik wygląda, jakby zawierał klucze, hasła lub ścieżki plików z twojego komputera, więc nie można go udostępnić.",
-      "sensitiveWhere": "Znaleziono w: {{where}}.",
       "UNSUPPORTED": "Tego pliku nie można udostępnić jako linku.",
       "FAILED": "Nie udało się. Sprawdź połączenie i spróbuj ponownie."
     },
@@ -5887,7 +5886,6 @@
     "installedAppCopyTitle": "Zapisz kopię (jeden plik, bez twoich danych)",
     "installedAppCopyTooBig": "Ta strona jako jeden plik ma ponad 25 MB, więc nie można jej zapisać jako kopii.",
     "installedAppCopyFailed": "Nie udało się złożyć tej strony w jeden plik.",
-    "installedAppCopySensitive": "Ta strona zawiera klucz lub hasło ({{where}}), więc kopia nie została utworzona.",
     "installedAppDeleteMenu": "Usuń aplikację…",
     "installedAppDelete": "Usuń",
     "installedAppDeleteQuestion": "Usunąć „{{name}}”?",

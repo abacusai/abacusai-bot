@@ -1542,7 +1542,6 @@
       "TOO_MANY": "You have 50 shared links. Stop sharing one to make another.",
       "RATE_LIMITED": "You've reached today's limit for links. Try again tomorrow.",
       "SENSITIVE": "This file looks like it holds keys, passwords or file paths from your computer, so it can't be shared.",
-      "sensitiveWhere": "Found in {{where}}.",
       "UNSUPPORTED": "This file can't be shared as a link.",
       "FAILED": "Couldn't do that. Check your connection and try again."
     },
@@ -5707,7 +5706,6 @@
     "installedAppCopyTitle": "Save a copy (one file, without your data)",
     "installedAppCopyTooBig": "This page is over 25 MB as one file, so it can't be saved as a copy.",
     "installedAppCopyFailed": "This page couldn't be made into one file.",
-    "installedAppCopySensitive": "This page holds a key or password ({{where}}), so no copy was made.",
     "installedAppDeleteMenu": "Delete app…",
     "installedAppDelete": "Delete",
     "installedAppDeleteQuestion": "Delete \"{{name}}\"?",

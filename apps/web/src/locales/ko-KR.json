@@ -1542,7 +1542,6 @@
       "TOO_MANY": "공유 링크가 50개 있습니다. 새로 만들려면 하나를 중지하세요.",
       "RATE_LIMITED": "오늘의 링크 한도에 도달했습니다. 내일 다시 시도하세요.",
       "SENSITIVE": "이 파일에는 키, 비밀번호 또는 컴퓨터의 파일 경로가 있는 것 같아 공유할 수 없습니다.",
-      "sensitiveWhere": "발견된 위치: {{where}}",
       "UNSUPPORTED": "이 파일은 링크로 공유할 수 없습니다.",
       "FAILED": "실행하지 못했습니다. 연결을 확인하고 다시 시도하세요."
     },
@@ -5707,7 +5706,6 @@
     "installedAppCopyTitle": "사본 저장(파일 하나, 데이터 제외)",
     "installedAppCopyTooBig": "이 페이지는 파일 하나로 만들면 25MB가 넘어 사본으로 저장할 수 없어요.",
     "installedAppCopyFailed": "이 페이지를 파일 하나로 만들 수 없었어요.",
-    "installedAppCopySensitive": "이 페이지에 키나 비밀번호가 들어 있어({{where}}) 사본을 만들지 않았습니다.",
     "installedAppDeleteMenu": "앱 삭제…",
     "installedAppDelete": "삭제",
     "installedAppDeleteQuestion": "\"{{name}}\"을(를) 삭제할까요?",

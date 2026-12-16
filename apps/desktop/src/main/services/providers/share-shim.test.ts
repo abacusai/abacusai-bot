@@ -8,9 +8,12 @@ const SHIM = new JSDOM(withSandboxShim("")).window.document.querySelector(
   "script"
 )!.textContent!;
 
-/** A page with the shim run first, in the link's frame (storage throws) or not. */
-const page = (body: string, restricted: boolean) => {
-  const dom = new JSDOM(`<body>${body}</body>`, { runScripts: "outside-only" });
+/** A page with the shim run first: in the link's frame (storage throws) or with the browser's own. */
+const page = (restricted: boolean) => {
+  const dom = new JSDOM("<body></body>", {
+    url: "https://page.test/",
+    runScripts: "outside-only",
+  });
   const window = dom.window as unknown as Window & typeof globalThis;
   if (restricted)
     for (const name of ["localStorage", "sessionStorage"])
@@ -20,51 +23,81 @@ const page = (body: string, restricted: boolean) => {
           throw new Error("SecurityError");
         },
       });
-  let submits = 0;
-  window.document.addEventListener("submit", (e) => {
-    e.preventDefault();
-    submits += 1;
-  });
   (window as unknown as { eval: (code: string) => void }).eval(SHIM);
-  return { window, submits: () => submits };
+  return window;
 };
 
-// Review: a named property and the methods disagreed (an item set as a
-// property read back null; a clear left it readable).
-it("keeps storage for the visit, the same entries however the page reads them", () => {
-  const { window } = page("", true);
-  for (const store of [window.localStorage, window.sessionStorage]) {
-    (store as unknown as Record<string, string>).todo = "milk";
-    expect(store.getItem("todo")).toBe("milk");
-    expect(store.length).toBe(1);
-    expect(store.key(0)).toBe("todo");
-    expect(Object.keys(store)).toEqual(["todo"]);
-    store.setItem("done", "2");
-    expect((store as unknown as Record<string, string>).done).toBe("2");
-    expect("done" in store).toBe(true);
-    delete (store as unknown as Record<string, string>).done;
-    expect(store.getItem("done")).toBeNull();
-    store.clear();
-    expect((store as unknown as Record<string, string>).todo).toBeUndefined();
-    expect(store.length).toBe(0);
-    expect(store.key(0)).toBeNull();
+/** What a page sees doing the same things to a store, mixed and odd names included. */
+const trace = (store: Storage): unknown[] => {
+  const named = store as unknown as Record<string, unknown>;
+  const out: unknown[] = [];
+  named.todo = "milk";
+  out.push(
+    store.getItem("todo"),
+    store.length,
+    store.key(0),
+    Object.keys(store)
+  );
+  store.setItem("done", "2");
+  out.push(named.done, "done" in store);
+  delete named.done;
+  out.push(store.getItem("done"));
+  // Names the prototype has are stored, never shadow it, and are not listed.
+  for (const name of ["constructor", "getItem", "length", "key"]) {
+    named[name] = "v";
+    out.push(store.getItem(name));
+  }
+  store.setItem("length", "val");
+  out.push(
+    typeof store.getItem,
+    typeof store.key,
+    store.length,
+    Object.keys(store),
+    JSON.stringify(store)
+  );
+  Object.defineProperty(store, "defined", {
+    value: "d",
+    configurable: true,
+    enumerable: true,
+    writable: true,
+  });
+  out.push(store.getItem("defined"), Object.keys(store));
+  store.clear();
+  out.push(named.todo, store.length, store.key(0), Object.keys(store));
+  return out;
+};
+
+it("keeps storage for the visit, behaving as the browser's own however the page uses it", () => {
+  const native = page(false);
+  const shimmed = page(true);
+  expect(shimmed.localStorage).not.toBe(native.localStorage);
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    native[name].clear();
+    expect(trace(shimmed[name])).toEqual(trace(native[name]));
   }
 });
 
-it("submits nothing on a form's behalf, in the link's frame or out of it", async () => {
-  for (const restricted of [true, false]) {
-    const { window, submits } = page(
-      '<form><input name="a"><button>Send</button></form>',
-      restricted
-    );
-    window.HTMLFormElement.prototype.requestSubmit = function () {};
-    window.document.querySelector("form")!.requestSubmit();
-    window.document
-      .querySelector("input")!
-      .dispatchEvent(
-        new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })
-      );
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(submits()).toBe(0);
-  }
+it("never breaks enumeration, even after a definition it cannot keep", () => {
+  const store = page(true).localStorage;
+  store.setItem("a", "1");
+  expect(() =>
+    Object.defineProperty(store, "fixed", { value: "x", configurable: false })
+  ).toThrow(TypeError);
+  expect(Object.keys(store)).toEqual(["a"]);
+});
+
+// Review: a comment before the doctype put the shim in front of it, and the
+// page fell into quirks mode.
+it.each([
+  [
+    "<!-- build 42 -->\n<!doctype html><html><body>x</body></html>",
+    "CSS1Compat",
+  ],
+  ["<!DOCTYPE html>\n<html><body>x</body></html>", "CSS1Compat"],
+  ["<html><body>x</body></html>", "BackCompat"],
+])("keeps the page's document mode: %s", (html, mode) => {
+  expect(new JSDOM(html).window.document.compatMode).toBe(mode);
+  const shimmed = new JSDOM(withSandboxShim(html)).window.document;
+  expect(shimmed.compatMode).toBe(mode);
+  expect(shimmed.querySelector("script")?.textContent).toBe(SHIM);
 });

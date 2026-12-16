@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 
 /** Keys by their issuer's own shape: a match is a key wherever it sits. */
-export const KEY_SHAPES: readonly RegExp[] = [
+const KEY_SHAPES: readonly RegExp[] = [
   /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g,
   // sk-…, rk-…, xai-…: a digit tells a key from a hyphenated name (sk-folding-cube).
   /\b(?:sk|rk|xai|pplx)-(?=[A-Za-z0-9_-]{0,200}\d)[A-Za-z0-9_-]{20,}/g,
