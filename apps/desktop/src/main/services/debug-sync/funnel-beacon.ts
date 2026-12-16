@@ -57,10 +57,22 @@ const appFacts = (): { version: string; build: string } => {
   }
 };
 
+/**
+ * Steps read from the user's own messages: only ever the beacon, never the
+ * main log, which keeps lines from while diagnostics was off and syncs them
+ * with the account once it is turned on.
+ */
+const MESSAGE_STEPS: ReadonlySet<FunnelStep> = new Set([
+  "turn_sent",
+  "user_complaint",
+  "credit_question",
+]);
+
 export function reportFunnelStep(step: FunnelStep, detail?: string): void {
   const code = funnelDetail(detail);
   // Also in the main log, which syncs with the account after sign-in.
-  console.log(`[funnel] ${step}${code ? ` ${code}` : ""}`);
+  if (!MESSAGE_STEPS.has(step))
+    console.log(`[funnel] ${step}${code ? ` ${code}` : ""}`);
   if (!funnelSyncEnabled()) return;
 
   const { version, build } = appFacts();

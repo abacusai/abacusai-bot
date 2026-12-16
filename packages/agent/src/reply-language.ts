@@ -364,7 +364,7 @@ const languagesNamedIn = (text: string): string[] =>
     return code == null ? [] : [code];
   });
 
-export const textOf = (message: unknown): string => {
+const textOf = (message: unknown): string => {
   const content = (message as { content?: unknown } | undefined)?.content;
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
@@ -379,7 +379,7 @@ export const textOf = (message: unknown): string => {
     .join("\n");
 };
 
-export const roleOf = (message: unknown): string | undefined =>
+const roleOf = (message: unknown): string | undefined =>
   (message as { role?: unknown } | undefined)?.role as string | undefined;
 
 /** How many earlier messages are remembered. */

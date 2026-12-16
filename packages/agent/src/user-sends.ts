@@ -1,24 +1,23 @@
 /**
  * The messages the user sends from a desktop chat, for usage counts: the
- * model's group, whether it is the chat's first, whether it complains about
- * the result (any group's quality signal) and, once per chat, whether it
- * asks what this app spends. Read by word rules on this computer only: no
- * model call, nothing sent, nothing paid. Never the text or an id.
+ * model's group, whether it complains about the result (any group's quality
+ * signal) and whether it asks what this app spends. Each message on its own,
+ * when it is sent: nothing is remembered between messages or read back from a
+ * chat's history, so a stopped, edited or reopened chat cannot count
+ * differently. Read by word rules on this computer only: no model call,
+ * nothing sent, nothing paid. Never the text or an id.
  */
 import { isComplaint } from "./complaint.js";
 import { modelGroup, type ModelGroup } from "./model-group.js";
 import type { UserTextTags } from "./protocol.js";
-import { type RecentOwnWords, roleOf, textOf } from "./reply-language.js";
 import { asksAboutSpend } from "./usage-words.js";
 import { isSenderChat } from "./user-language.js";
 import { ownWords } from "./user-text.js";
 
-export type UsageCount =
-  | { type: "turn_sent"; group: ModelGroup; first: boolean }
-  | {
-      type: "user_complaint" | "credit_question";
-      group: ModelGroup;
-    };
+export type UsageCount = {
+  type: "turn_sent" | "user_complaint" | "credit_question";
+  group: ModelGroup;
+};
 
 /** The user is here: not a sender's chat, a routine or a run nobody is in. */
 const userPresent = (): boolean =>
@@ -27,75 +26,23 @@ const userPresent = (): boolean =>
   process.env.ABACUSAI_BOT_NOBODY_PRESENT !== "1";
 
 /**
- * The reply card's quote ahead of a message ("> You:" lines, composeReply):
- * live it is cut by the message's tags, which a resumed chat's history no
- * longer has, so it is cut here.
+ * A new message from the chat (the app's wire tells it from a retry), going
+ * to `model`. Nothing for the app's own turns (no words of theirs) or when
+ * the user is not here.
  */
-const REPLY_QUOTE = /^(?:>(?: .*)?\n)+\n/;
-
-/** A history message's own words: the reply quote, the app's notes and tags taken out. */
-const earlierOwnWords = (text: string): string =>
-  ownWords(text.replace(REPLY_QUOTE, ""));
-
-export class UserSends {
-  /** The user has written in this chat (its history, or a send since). */
-  private spoke = false;
-  /** They asked what this app spends (credit_question): in this run, or in the chat's history. */
-  private asked = false;
-
-  /**
-   * A chat opened with the user's own words in its earlier messages (none
-   * for a new or reset one): whether they wrote in it, and whether they
-   * already asked what it spends. The same word rules as a new message, so
-   * a reopened chat counts nothing twice and guesses nothing.
-   */
-  seed(earlierWords: readonly string[]): void {
-    this.spoke = earlierWords.some((words) => words.trim() !== "");
-    this.asked = earlierWords.some(asksAboutSpend);
-  }
-
-  /**
-   * A new message from the chat (the app's wire tells it from a retry),
-   * going to `model`. Nothing for the app's own turns (no words of theirs)
-   * or when the user is not here.
-   */
-  note(
-    text: string,
-    userText: UserTextTags | undefined,
-    model: string
-  ): UsageCount[] {
-    const words = ownWords(text, userText);
-    if (words.trim() === "" || !userPresent()) return [];
-    const group = modelGroup(model);
-    const first = !this.spoke;
-    this.spoke = true;
-    const asks = !this.asked && asksAboutSpend(words);
-    if (asks) this.asked = true;
-    return [
-      { type: "turn_sent", group, first },
-      ...(isComplaint(words)
-        ? [{ type: "user_complaint" as const, group }]
-        : []),
-      ...(asks ? [{ type: "credit_question" as const, group }] : []),
-    ];
-  }
-}
-
-/**
- * A chat (re)opened with `messages` (none after a reset): the words of
- * whoever writes there and the usage counts, both from its history. The one
- * place a chat's history seeds them, for app chats and bot chats alike.
- */
-export const seedChat = (
-  messages: readonly unknown[],
-  words: RecentOwnWords,
-  sends: UserSends
-): void => {
-  words.clear();
-  words.seed(messages, earlierOwnWords);
-  sends.seed(
-    messages
-      .filter((message) => roleOf(message) === "user")
-      .map((message) => earlierOwnWords(textOf(message)))
-  );
+export const usageCounts = (
+  text: string,
+  userText: UserTextTags | undefined,
+  model: string
+): UsageCount[] => {
+  const words = ownWords(text, userText);
+  if (words.trim() === "" || !userPresent()) return [];
+  const group = modelGroup(model);
+  return [
+    { type: "turn_sent", group },
+    ...(isComplaint(words) ? [{ type: "user_complaint" as const, group }] : []),
+    ...(asksAboutSpend(words)
+      ? [{ type: "credit_question" as const, group }]
+      : []),
+  ];
 };

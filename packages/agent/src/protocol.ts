@@ -948,18 +948,12 @@ export type DesktopEvent =
       group?: "router" | "opus_gpt" | "deepseek" | "other";
     }
   // A new message the user sent from the desktop chat (their own words, not
-  // a retry), the group of the model it goes to and whether it is the chat's
-  // first. Counted by the desktop; an older agent build never sends it.
+  // a retry), with the group of the model it goes to; and, for the same
+  // message, that it complains about the result or asks what this app
+  // spends. Each message on its own; counted by the desktop. An older agent
+  // build never sends them.
   | {
-      type: "turn_sent";
-      group: "router" | "opus_gpt" | "deepseek" | "other";
-      first: boolean;
-    }
-  // A message of the user's that complains about the result (each one, as
-  // turn_sent counts it); once per chat, one asking what this app spends.
-  // The group of the chat's model; counted by the desktop.
-  | {
-      type: "user_complaint" | "credit_question";
+      type: "turn_sent" | "user_complaint" | "credit_question";
       group: "router" | "opus_gpt" | "deepseek" | "other";
     }
   // A service only the desktop app can perform, requested by a tool in this

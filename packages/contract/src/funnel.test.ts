@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   chatSummarizedDetail,
   funnelDetail,
-  turnSentDetail,
   FUNNEL_STEPS,
   modelProviderDetail,
   withModelGroup,
@@ -63,10 +62,6 @@ describe("withModelGroup", () => {
       withModelGroup("good", "abacus/deepseek-ai/DeepSeek-V4.1-Flash-1017")
     ).toBe("good_deepseek");
     expect(withModelGroup("up", null)).toBe("up");
-    // The group is last everywhere, turn_sent's too.
-    expect(turnSentDetail({ group: "opus_gpt", first: true })).toBe(
-      "first_opus_gpt"
-    );
     // The longest detail it ends still keeps its group whole within funnelDetail's cut.
     for (const task of RATING_TASK_TYPES)
       expect(

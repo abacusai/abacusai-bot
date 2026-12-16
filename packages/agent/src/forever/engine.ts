@@ -240,7 +240,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "../user-language.js";
-import { seedChat, UserSends } from "../user-sends.js";
+import { usageCounts } from "../user-sends.js";
 import { isAppTurnForPerson, ownWords } from "../user-text.js";
 import webTools from "../web/tools.js";
 import { botComponentExtensions, botComponentTools } from "./components.js";
@@ -441,9 +441,6 @@ export class ForeverEngine {
   private languageRepairsThisTurn = 0;
   /** The words of whoever writes here (the user, or a sender) over recent turns. */
   private readonly userWords = new RecentOwnWords();
-  /** The usage counts' own judge call. */
-  private readonly userSends = new UserSends();
-
   /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
   noteUserSend(
     text: string,
@@ -451,7 +448,7 @@ export class ForeverEngine {
     /** The model the message goes to, when it is not the current one yet. */
     model?: string
   ): void {
-    for (const count of this.userSends.note(
+    for (const count of usageCounts(
       text,
       userText,
       model ?? this.currentModelReference()
@@ -876,7 +873,7 @@ export class ForeverEngine {
     );
     this.applyReactionRule();
     // A resumed chat: its earlier turns tell whose words the replies follow.
-    seedChat(this.session.messages, this.userWords, this.userSends);
+    this.userWords.seed(this.session.messages, (text) => ownWords(text));
     // The language model loads off the turn's path; a turn before it has is judged by script.
     void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
@@ -2502,7 +2499,7 @@ export class ForeverEngine {
 
       this.session = created.session;
       this.pi = this.loadedPi;
-      seedChat([], this.userWords, this.userSends);
+      this.userWords.clear();
       this.wordsLanguage.clear();
       endTurnOnClosedReply(this.session.agent);
       // A fresh session has only the tools it was built with.

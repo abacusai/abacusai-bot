@@ -34,11 +34,7 @@ import type {
   StopAgentSessionResult,
 } from "@abacus-ai/contract/contracts";
 import { WORKSPACE_MISSING_ERROR } from "@abacus-ai/contract/contracts";
-import {
-  chatSummarizedDetail,
-  funnelDetail,
-  turnSentDetail,
-} from "@abacus-ai/contract/funnel";
+import { chatSummarizedDetail, funnelDetail } from "@abacus-ai/contract/funnel";
 
 import { agentVendorDir } from "#main/resources";
 
@@ -1302,11 +1298,8 @@ export class AgentManagerService {
       if (desktopEvent.type === "context_summarized")
         reportFunnelStep("chat_summarized", chatSummarizedDetail(desktopEvent));
       // Counted here; the app has nothing to show.
-      if (desktopEvent.type === "turn_sent") {
-        reportFunnelStep("turn_sent", turnSentDetail(desktopEvent));
-        return;
-      }
       if (
+        desktopEvent.type === "turn_sent" ||
         desktopEvent.type === "user_complaint" ||
         desktopEvent.type === "credit_question"
       ) {

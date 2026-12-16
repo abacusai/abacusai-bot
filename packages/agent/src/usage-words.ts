@@ -1,7 +1,7 @@
 /**
  * Whether a message asks what this app spends, read without a model call:
- * the credit_question count (user-sends.ts), for a new message and a resumed
- * chat's history alike. It undercounts (a blind set found 40% recall at 100%
+ * the credit_question count (user-sends.ts), for each new message. It
+ * undercounts (a blind set found 40% recall at 100%
  * precision): nothing leaves the computer for it, and nothing is paid.
  * Read in the eight languages, after code and pasted logs are taken out.
  */
@@ -10,16 +10,28 @@ import { normalizedText, wordsPattern } from "./complaint.js";
 /** Pasted code: a fenced block (closed or not) or inline code. */
 const CODE = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
 
-/** A pasted log or stack line, not words of theirs. */
-const LOG_LINE =
-  /^\s*(?:at\s+\S|\[?\d{4}-\d\d-\d\d[T ]\d|\d\d:\d\d:\d\d[.,]\d|traceback \(most recent call last\)|file ".*", line \d|[\w.]*(?:error|exception)(?::|\s*\[)|npm (?:err|warn)!|\$ |>>> |(?:error|warn|info|debug)[:\]]|\s{4,}\S)/i;
+/**
+ * How a pasted log or stack line starts, once its indent is taken off. No
+ * leading whitespace in the pattern: two whitespace runs in a row rescanned a
+ * long one for each of its characters (seconds before the message ran).
+ */
+const LOG_START =
+  /^(?:at\s+\S|\[?\d{4}-\d\d-\d\d[T ]\d|\d\d:\d\d:\d\d[.,]\d|traceback \(most recent call last\)|file ".*", line \d|[\w.]*(?:error|exception)(?::|\s*\[)|npm (?:err|warn)!|\$ |>>> |(?:error|warn|info|debug)[:\]])/i;
+
+/** A pasted log or stack line, or indented code: not words of theirs. */
+const isLogLine = (line: string): boolean => {
+  const body = line.trimStart();
+  return (
+    (body !== "" && line.length - body.length >= 4) || LOG_START.test(body)
+  );
+};
 
 /** Their own prose: no code, no pasted log lines. */
 export const proseOf = (text: string): string =>
   text
     .replace(CODE, " ")
     .split("\n")
-    .filter((line) => !LOG_LINE.test(line))
+    .filter((line) => !isLogLine(line))
     .join("\n");
 
 const sentencesOf = (prose: string): string[] => prose.split(/[.!?¿¡\n]+/u);

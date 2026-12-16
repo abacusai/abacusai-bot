@@ -100,20 +100,18 @@ export const FUNNEL_STEPS = [
   // or other, e.g. auto_router. Never the model.
   "chat_summarized",
   // A message the user sent in a desktop chat (normal or a bot's; not a
-  // retry or the app's own turn); detail: first (the chat's first message) or
-  // next, then the model's group last as everywhere (turnSentDetail), e.g.
-  // first_opus_gpt. A
-  // queued message counts when queued, with the model of that moment.
-  // Never the text, the model or an id.
+  // retry or the app's own turn); detail: the model's group, e.g. opus_gpt.
+  // Counted when sent (a queued one when queued, with the model of that
+  // moment), each message on its own: one stopped before it ran still
+  // counts. Never the text, the model or an id.
   "turn_sent",
-  // Once per chat, on any plan: a message of the user's asking what this app
-  // spends ("why so many credits", "how much does this cost me"), by the
-  // message judge's verdict (message-judge.ts; none, no count). Detail: the
-  // group of the chat's model. Never the text.
+  // Each message turn_sent counts that asks what this app spends ("why so
+  // many credits", "how much does this cost me"), on any plan, by word rules
+  // on this computer (usage-words.ts). Detail: the model's group. Never the text.
   "credit_question",
   // Each message turn_sent counts that complains about the result ("still
-  // doesn't work", "mesmo erro"), by the message judge's verdict, on any
-  // model, top ones too. Detail: the group of the chat's model.
+  // doesn't work", "mesmo erro"), by word rules on this computer
+  // (complaint.ts), on any model. Detail: the model's group.
   "user_complaint",
   // The cost line under a top model's costly reply (router-after-upgrade.tsx),
   // once per chat; detail: the model's group (modelGroup). Then the
@@ -450,12 +448,6 @@ export const funnelId = (id: string): string =>
  */
 export const withModelGroup = (detail: string, model: string | null): string =>
   model == null ? detail : `${detail}_${modelGroup(model)}`;
-
-/** turn_sent's detail: first (the chat's first message) or next, then the model's group. */
-export const turnSentDetail = (event: {
-  group: string;
-  first: boolean;
-}): string => funnelDetail(`${event.first ? "first" : "next"}_${event.group}`);
 
 /** chat_summarized's detail: who, then the model's group when the agent says it. */
 export const chatSummarizedDetail = (event: {

@@ -126,6 +126,19 @@ describe("reportFunnelStep", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("never writes a step read from the user's messages to the log, off or on", () => {
+    const log = vi.mocked(console.log);
+    log.mockClear();
+    settings.current = { serverDebugSync: false };
+    for (const step of ["turn_sent", "user_complaint", "credit_question"])
+      reportFunnelStep(step as never, "deepseek");
+    expect(fetchMock).not.toHaveBeenCalled();
+    settings.current = { serverDebugSync: true };
+    reportFunnelStep("user_complaint", "deepseek");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it("survives a failed request", async () => {
     fetchMock.mockRejectedValueOnce(new Error("offline"));
 
