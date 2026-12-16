@@ -67,6 +67,7 @@ import {
   endFirstTaskHint,
   hasStartPrompt,
   takeStartPrompt,
+  type StartSessionDeps,
   type SubmissionEnvelope,
 } from "./start-session";
 /** Phone starter cards lead with an icon, the way native quick prompts do. */
@@ -197,7 +198,10 @@ export const SessionStartPage = ({
     if (draft.stage === "draft" && draft.workspaceId === null && workspaceId)
       startDraftStore.setState((s) => ({ ...s, workspaceId }));
   }, [workspaceId, draft.workspaceId, draft.stage]);
-  const send = (envelope?: SubmissionEnvelope, empty = false) =>
+  const send = (
+    envelope?: SubmissionEnvelope,
+    empty?: StartSessionDeps["empty"]
+  ) =>
     startSession(
       {
         db,
@@ -265,7 +269,10 @@ export const SessionStartPage = ({
     voiceOnOpen.add(draft.id);
     setPending(true);
     setError(null);
-    void send(undefined, true).catch(() => voiceOnOpen.delete(draft.id));
+    void send(undefined, {
+      mode: picked?.mode ?? null,
+      model: picked?.model ?? null,
+    }).catch(() => voiceOnOpen.delete(draft.id));
   };
   const resumeStart = useEffectEvent(() => {
     if (inFlight.has("submit")) return;

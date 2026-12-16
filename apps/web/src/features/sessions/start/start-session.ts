@@ -206,9 +206,13 @@ export const endFirstTaskHint = (draftId: string): void => {
   startDraftStore.setState(({ firstTask: _, ...draft }) => draft);
 };
 
-export const optimisticSession = (draft: StartDraft): SessionRow => {
+export const optimisticSession = (
+  draft: StartDraft,
+  /** The picks for a chat made with no first message. */
+  empty?: StartSessionDeps["empty"]
+): SessionRow => {
   const now = new Date().toISOString();
-  const picks = draft.envelope?.forwardedProps;
+  const picks = draft.envelope?.forwardedProps ?? empty;
   return {
     id: draft.id,
     workspaceId: draft.workspaceId!,
@@ -246,8 +250,11 @@ export interface StartSessionDeps {
   store?: Store<StartDraft>;
   handoff(id: string, envelope: SubmissionEnvelope): Promise<void> | void;
   navigate(id: string): Promise<unknown> | void;
-  /** Made with no first message (a new chat's voice button): nothing is handed off. */
-  empty?: boolean;
+  /**
+   * Made with no first message (a new chat's voice button): nothing is handed
+   * off, and the chat takes the mode and model picked for it from here.
+   */
+  empty?: { mode?: AgentMode | null; model?: string | null };
 }
 const sendingDrafts = new Map<string, Store<StartDraft>>();
 export const rejectStartSubmission = (id: string): void => {
@@ -358,7 +365,7 @@ const runStartSession = async (
       submittedAt: store.state.submittedAt ?? Date.now(),
     });
   let draft = store.state;
-  if (!draft.workspaceId || (!draft.envelope && deps.empty !== true))
+  if (!draft.workspaceId || (!draft.envelope && deps.empty == null))
     throw new Error("Missing workspace or submission");
   const workspaceId = draft.workspaceId;
   const sessionId = draft.id;
@@ -369,8 +376,9 @@ const runStartSession = async (
       throw new Error("Session identity belongs to another workspace");
     if (!existing) {
       try {
-        await deps.db.collections.sessions.insert(optimisticSession(draft))
-          .isPersisted.promise;
+        await deps.db.collections.sessions.insert(
+          optimisticSession(draft, deps.empty)
+        ).isPersisted.promise;
       } catch (error) {
         if (!isRpcError(error) || error.code !== "CONFLICT") throw error;
         await deps.db.collections.sessions.utils.resync();
