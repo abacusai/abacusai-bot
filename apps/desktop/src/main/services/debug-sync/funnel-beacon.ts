@@ -19,7 +19,7 @@ import {
 import { app } from "electron";
 
 import { profileBaseDir } from "../../profile-home";
-import { readSettings } from "../config/settings";
+import { readSettingsOrNull } from "../config/settings";
 import { abacusAppHost, abacusUserAgent } from "../providers/abacus-host";
 import { deviceId } from "./device-id";
 
@@ -30,7 +30,11 @@ const TIMEOUT_MS = 10_000;
 // Per install, like the device id: "once" meant once per profile before.
 const onceFile = (): string => path.join(profileBaseDir(), "funnel-once.json");
 
-/** The diagnostics toggle, as the beacon reads it (on unless turned off). */
+/**
+ * The diagnostics toggle, as the beacon reads it: on unless turned off, and
+ * off when the settings cannot be read, so a failed read never overrides an
+ * opt-out.
+ */
 export const funnelSyncEnabled = (): boolean => {
   if (
     import.meta.env.ABACUS_WEB_HOST === true &&
@@ -38,10 +42,10 @@ export const funnelSyncEnabled = (): boolean => {
   )
     return false;
   try {
-    return readSettings().serverDebugSync ?? true;
+    const settings = readSettingsOrNull();
+    return settings != null && (settings.serverDebugSync ?? true);
   } catch {
-    // Unreadable settings: report, as the log sync would.
-    return true;
+    return false;
   }
 };
 
@@ -58,20 +62,25 @@ const appFacts = (): { version: string; build: string } => {
 };
 
 /**
- * Steps read from the user's own messages: only ever the beacon, never the
+ * Steps about what the user wrote or thought of a reply (their messages'
+ * counts, a thumbs, the cost note's answer): only ever the beacon, never the
  * main log, which keeps lines from while diagnostics was off and syncs them
  * with the account once it is turned on.
  */
-const MESSAGE_STEPS: ReadonlySet<FunnelStep> = new Set([
+const UNLOGGED_STEPS: ReadonlySet<FunnelStep> = new Set([
   "turn_sent",
   "user_complaint",
   "credit_question",
+  "reply_thumbs",
+  "cost_note_shown",
+  "cost_note_switched",
+  "cost_note_stayed",
 ]);
 
 export function reportFunnelStep(step: FunnelStep, detail?: string): void {
   const code = funnelDetail(detail);
   // Also in the main log, which syncs with the account after sign-in.
-  if (!MESSAGE_STEPS.has(step))
+  if (!UNLOGGED_STEPS.has(step))
     console.log(`[funnel] ${step}${code ? ` ${code}` : ""}`);
   if (!funnelSyncEnabled()) return;
 

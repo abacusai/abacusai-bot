@@ -6,7 +6,7 @@ import type { AbacusAuthIntent } from "@abacus-ai/contract/contracts";
 import { app, shell } from "electron";
 
 import { bringToFront } from "../../bring-to-front";
-import { readSettings } from "../config/settings";
+import { readSettingsOrNull } from "../config/settings";
 import { reportFunnelStep } from "../debug-sync/funnel-beacon";
 import { abacusAppHost, abacusUserAgent } from "./abacus-host";
 import { handoffPage } from "./handoff-page";
@@ -353,12 +353,14 @@ const responsePage = (): string => {
     // No `app` outside electron (tests).
   }
   // The same opt-out as the log sync: with it off, the tab still shows the
-  // outcome but reports nothing.
-  let reportEnabled = true;
+  // outcome but reports nothing. Settings that cannot be read report nothing:
+  // a failed read never overrides an opt-out.
+  let reportEnabled = false;
   try {
-    reportEnabled = readSettings().serverDebugSync ?? true;
+    const settings = readSettingsOrNull();
+    reportEnabled = settings != null && (settings.serverDebugSync ?? true);
   } catch {
-    // Unreadable settings: report, as the log sync would.
+    // Unreadable settings: nothing reported.
   }
   // An API path: an unknown method is answered 404 and logged, which is all
   // the beacon needs.
