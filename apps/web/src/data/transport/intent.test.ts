@@ -62,6 +62,8 @@ it("holds every mutation for authorization except the host's idle clock", () => 
 const RECOVERING: Record<string, string> = {
   "features/sessions/terminal/terminal-tab.tsx":
     "terminal.output: pumpOutput reopens from its offset; the call waits for a socket",
+  "lib/voice/voice-clips.ts":
+    "voice.speak: one short line per call; a lost socket loses that clip, made again on the next warm-up or said live",
   "features/sessions/device/device-tab.tsx":
     "devices.stream.chunks: retried, then the snapshot fallback (desktop only)",
 };

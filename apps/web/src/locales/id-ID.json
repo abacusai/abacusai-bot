@@ -3403,7 +3403,21 @@
       "includedInPaid": "Termasuk dalam paket berbayar",
       "commands": "Perintah",
       "commandFailed": "Itu tidak berhasil. Coba lagi.",
-      "offline": "Ketik sekarang. Akan terkirim begitu Anda online lagi"
+      "offline": "Ketik sekarang. Akan terkirim begitu Anda online lagi",
+      "voiceMode": {
+        "start": "Obrolan suara (English)",
+        "stop": "Akhiri suara (menghentikan balasan)",
+        "starting": "Menyiapkan suara…",
+        "listening": "Mendengarkan — bicara saja",
+        "hearing": "Mendengar Anda…",
+        "thinking": "Berpikir…",
+        "speaking": "Berbicara — bicara untuk menyela",
+        "interrupt": "Hentikan",
+        "notSent": "Ucapan Anda tidak dapat dikirim. Coba lagi, atau ketikkan.",
+        "downloadFailed": "Obrolan suara tidak dapat disiapkan. Periksa koneksi Anda, lalu coba lagi.",
+        "voiceLost": "Suara aplikasi berhenti berfungsi. Balasan tetap muncul di obrolan.",
+        "downloading": "Menyiapkan suara… {{percent}}%"
+      }
     },
     "day": {
       "today": "Hari ini",
@@ -3473,7 +3487,24 @@
       "featureLimit": "Batas {{feature}} tercapai",
       "summary": "Ringkasan",
       "thinking": "Berpikir",
-      "thoughts": "Pemikiran"
+      "thoughts": "Pemikiran",
+      "voice": {
+        "started": "Obrolan suara dimulai · {{time}}",
+        "stopped": "Obrolan suara dihentikan · {{time}}",
+        "title": "Transkrip suara",
+        "turns_one": "{{count}} giliran",
+        "turns_other": "{{count}} giliran",
+        "summary": "“{{words}}”",
+        "open": "Buka",
+        "close": "Tutup",
+        "rateGood": "Obrolan suara bagus",
+        "rateBad": "Obrolan suara buruk",
+        "you": "Anda",
+        "voice": "Suara",
+        "update": "Kabar pekerjaan",
+        "notHeard": "tidak terdengar",
+        "handedOff": "Diserahkan ke agen"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "Yang baru",
       "mode-ACCEPTEDITS": "Pengeditan langsung berjalan, perintah meminta izin",
       "showLinkPreviews": "Tampilkan pratinjau tautan dalam balasan",
-      "linkPreviewsDetail": "Judul halaman, ikon situs, dan pratinjau saat diarahkan menghubungi situs tertaut dan mengungkap alamat IP Anda di desktop. Di web, host mengambilnya."
+      "linkPreviewsDetail": "Judul halaman, ikon situs, dan pratinjau saat diarahkan menghubungi situs tertaut dan mengungkap alamat IP Anda di desktop. Di web, host mengambilnya.",
+      "voiceName": "Suara obrolan suara",
+      "voiceDetail": "Suara yang menjawab Anda di obrolan suara.",
+      "voiceSample": "Putar contoh",
+      "voiceSampleFailed": "Contoh tidak dapat diputar. Periksa koneksi Anda dan coba lagi."
     },
     "modeDescriptions": {
       "AUTO": "Dalam sandbox, tanpa permintaan izin",

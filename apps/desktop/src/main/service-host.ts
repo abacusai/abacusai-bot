@@ -71,6 +71,11 @@ import type {
   PrefsRow,
 } from "@abacus-ai/contract/contract/rows";
 import type {
+  CloudSpeech,
+  VoiceTalk,
+  VoiceTalkInput,
+} from "@abacus-ai/contract/contract/voice";
+import type {
   MemoryProjectView,
   TranscriptSegment,
   TurnFeedbackInput,
@@ -263,6 +268,7 @@ import {
   TOOLSETS_BY_ID,
 } from "@abacus-ai/contract/toolsets";
 import type { DictationLanguage } from "@abacus-ai/contract/voice";
+import type { VoiceName } from "@abacus-ai/contract/voice";
 import { ORPCError } from "@orpc/server";
 import { app, net, safeStorage, session as electronSession } from "electron";
 
@@ -732,7 +738,9 @@ import { TurnStoppedError } from "./services/session/turn-stopped";
 import { StatusBoard } from "./services/status/status-board";
 import { VaultClient } from "./services/vault/vault-client";
 import { Vault } from "./services/vault/vault-tools";
-import { WhisperModelService } from "./services/voice/whisper-model-service";
+import { cloudSpeech } from "./services/voice/cloud-voice";
+import { VoiceModelService } from "./services/voice/voice-model-service";
+import { voiceTalk } from "./services/voice/voice-talk";
 import { CheckoutService } from "./services/workspace/checkout-service";
 import {
   FileSearchService,
@@ -1933,7 +1941,7 @@ export class ServiceHost {
     };
   }
   private readonly deviceService = new DeviceService();
-  readonly whisperModelService = new WhisperModelService({
+  readonly voiceModelService = new VoiceModelService({
     emitEvent: (event) => this.emitEvent(event),
   });
   private readonly deviceMirrorService = new DeviceMirrorService(
@@ -10789,6 +10797,29 @@ export class ServiceHost {
         ? { ABACUSAI_BOT_APP_FOLDERS: appFolders().join(path.delimiter) }
         : {}),
     };
+  }
+
+  /** One sentence of voice mode's reply in the cloud voice, on the user's key. */
+  cloudSpeech(
+    text: string,
+    signal?: AbortSignal,
+    voice?: VoiceName
+  ): AsyncGenerator<CloudSpeech> {
+    return cloudSpeech(
+      text,
+      credentialFor("ABACUS_API_KEY"),
+      fetch,
+      signal,
+      voice
+    );
+  }
+
+  /** One reply of voice mode's talker, on the user's key. */
+  voiceTalk(
+    input: VoiceTalkInput,
+    signal?: AbortSignal
+  ): AsyncGenerator<VoiceTalk> {
+    return voiceTalk(input, credentialFor("ABACUS_API_KEY"), fetch, signal);
   }
 
   /** The user's language for dictation: the reply-language resolver's answer and the app's tag. */

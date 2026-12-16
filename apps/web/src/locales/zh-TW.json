@@ -3403,7 +3403,21 @@
       "includedInPaid": "包含在付費方案中",
       "commands": "指令",
       "commandFailed": "操作沒有成功，請再試一次。",
-      "offline": "現在可以輸入。你重新上線後就會送出"
+      "offline": "現在可以輸入。你重新上線後就會送出",
+      "voiceMode": {
+        "start": "語音聊天（English）",
+        "stop": "結束語音（會停止回覆）",
+        "starting": "正在準備語音…",
+        "listening": "正在聽，直接說話即可",
+        "hearing": "正在聽你說…",
+        "thinking": "思考中…",
+        "speaking": "正在說話，開口即可打斷",
+        "interrupt": "停止",
+        "notSent": "無法傳送你說的話。請再試一次，或直接輸入。",
+        "downloadFailed": "無法準備語音聊天。請檢查網路連線，然後再試一次。",
+        "voiceLost": "應用程式的語音已停止運作。回覆仍會顯示在聊天中。",
+        "downloading": "正在準備語音… {{percent}}%"
+      }
     },
     "day": {
       "today": "今天",
@@ -3473,7 +3487,24 @@
       "featureLimit": "已達 {{feature}} 上限",
       "summary": "摘要",
       "thinking": "思考中",
-      "thoughts": "思考過程"
+      "thoughts": "思考過程",
+      "voice": {
+        "started": "已開始語音聊天 · {{time}}",
+        "stopped": "已結束語音聊天 · {{time}}",
+        "title": "語音紀錄",
+        "turns_one": "{{count}} 輪",
+        "turns_other": "{{count}} 輪",
+        "summary": "「{{words}}」",
+        "open": "開啟",
+        "close": "關閉",
+        "rateGood": "語音聊天不錯",
+        "rateBad": "語音聊天不好",
+        "you": "你",
+        "voice": "語音",
+        "update": "工作進度",
+        "notHeard": "未聽到",
+        "handedOff": "已交給代理"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "新功能",
       "mode-ACCEPTEDITS": "編輯直接通過，指令需詢問",
       "showLinkPreviews": "在回覆中顯示連結預覽",
-      "linkPreviewsDetail": "頁面標題、網站圖示和懸停卡片會連線到連結的網站，並在桌面版洩露你的 IP 位址。在網頁版上，則由主機擷取這些內容。"
+      "linkPreviewsDetail": "頁面標題、網站圖示和懸停卡片會連線到連結的網站，並在桌面版洩露你的 IP 位址。在網頁版上，則由主機擷取這些內容。",
+      "voiceName": "語音聊天的聲音",
+      "voiceDetail": "在語音聊天中回答你的聲音。",
+      "voiceSample": "播放範例",
+      "voiceSampleFailed": "無法播放範例。請檢查網路連線後再試一次。"
     },
     "modeDescriptions": {
       "AUTO": "在沙箱中執行，不詢問",

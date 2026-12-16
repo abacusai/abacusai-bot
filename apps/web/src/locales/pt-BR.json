@@ -3403,7 +3403,21 @@
       "includedInPaid": "Incluído nos planos pagos",
       "commands": "Comandos",
       "commandFailed": "Não funcionou. Tente de novo.",
-      "offline": "Digite agora. Envia assim que você voltar a ficar online"
+      "offline": "Digite agora. Envia assim que você voltar a ficar online",
+      "voiceMode": {
+        "start": "Chat de voz (English)",
+        "stop": "Encerrar voz (para a resposta)",
+        "starting": "Preparando a voz…",
+        "listening": "Ouvindo — é só falar",
+        "hearing": "Ouvindo você…",
+        "thinking": "Pensando…",
+        "speaking": "Falando — fale para interromper",
+        "interrupt": "Parar",
+        "notSent": "Não foi possível enviar o que você disse. Tente de novo ou digite.",
+        "downloadFailed": "Não foi possível preparar o chat por voz. Verifique sua conexão e tente de novo.",
+        "voiceLost": "A voz do app parou de funcionar. As respostas continuam aparecendo no chat.",
+        "downloading": "Preparando a voz… {{percent}}%"
+      }
     },
     "day": {
       "today": "Hoje",
@@ -3473,7 +3487,24 @@
       "featureLimit": "Limite de {{feature}} atingido",
       "summary": "Resumo",
       "thinking": "Pensando",
-      "thoughts": "Pensamentos"
+      "thoughts": "Pensamentos",
+      "voice": {
+        "started": "Chat de voz iniciado · {{time}}",
+        "stopped": "Chat de voz encerrado · {{time}}",
+        "title": "Transcrição de voz",
+        "turns_one": "{{count}} fala",
+        "turns_other": "{{count}} falas",
+        "summary": "“{{words}}”",
+        "open": "Abrir",
+        "close": "Fechar",
+        "rateGood": "Chat de voz bom",
+        "rateBad": "Chat de voz ruim",
+        "you": "Você",
+        "voice": "Voz",
+        "update": "Atualização do trabalho",
+        "notHeard": "não ouvido",
+        "handedOff": "Passado ao agente"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "Novidades",
       "mode-ACCEPTEDITS": "Edições passam, comandos perguntam",
       "showLinkPreviews": "Mostrar prévias de links nas respostas",
-      "linkPreviewsDetail": "Títulos, ícones e prévias ao passar o cursor contatam os sites vinculados e revelam seu IP no desktop. Na web, o servidor busca esses dados."
+      "linkPreviewsDetail": "Títulos, ícones e prévias ao passar o cursor contatam os sites vinculados e revelam seu IP no desktop. Na web, o servidor busca esses dados.",
+      "voiceName": "Voz do chat por voz",
+      "voiceDetail": "A voz que responde a você no chat por voz.",
+      "voiceSample": "Ouvir amostra",
+      "voiceSampleFailed": "Não foi possível tocar a amostra. Verifique sua conexão e tente novamente."
     },
     "modeDescriptions": {
       "AUTO": "Em sandbox, sem confirmações",

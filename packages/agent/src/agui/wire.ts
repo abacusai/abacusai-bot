@@ -281,6 +281,13 @@ export type ResponseRejectedReason =
 /** Every CUSTOM name and its value. Nothing else is emitted. */
 export interface CustomValues {
   "message.reactions": { messageId: string; emoji: string; selected: boolean };
+  /** A voice session's marker or card, written by main (never by the agent). */
+  "voice.session": {
+    sessionId: string;
+    phase: "started" | "ended";
+    at: number;
+    [key: string]: unknown;
+  };
   /** A failed model call's message, superseded by the run asking again. */
   "message.discarded": { messageId: string };
   "session.ready": {

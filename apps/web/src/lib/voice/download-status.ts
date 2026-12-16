@@ -4,10 +4,11 @@
  * the last clip left (`transcribe()`), so a 238 MB wait is never silent.
  */
 import {
+  isWhisperModel,
   WHISPER_BASE_MODEL_ID,
   WHISPER_MODEL_FILES,
   WHISPER_SMALL_MODEL_ID,
-  type WhisperDownloadProgress,
+  type VoiceDownloadProgress,
   type WhisperModelId,
 } from "@abacus-ai/contract/voice";
 
@@ -56,8 +57,10 @@ const weightsPercent = (bytes: Record<string, FileBytes>): number => {
 
 export const foldDownload = (
   state: DownloadState,
-  event: WhisperDownloadProgress
+  event: VoiceDownloadProgress
 ): DownloadState => {
+  // Dictation's notice follows Whisper only; voice mode shows its own.
+  if (!isWhisperModel(event.model)) return state;
   const before = state.models[event.model];
   const restarted = event.loadedBytes === 0 && !event.done;
   const bytes = {
@@ -149,3 +152,26 @@ export const subscribeDictationNote = (listener: () => void): (() => void) => {
 };
 
 export const dictationNote = (): DictationNote => note;
+
+/** Voice mode's downloads: bytes per file, keyed `model/file`. */
+export type VoiceModeDownloads = ReadonlyMap<
+  string,
+  { loaded: number; total: number; done: boolean }
+>;
+
+/**
+ * How far voice mode's model downloads are, 0..99, while one is going; null
+ * when none is (all on disk, or only files sent without a size).
+ */
+export const voiceModeDownloadPercent = (
+  files: VoiceModeDownloads
+): number | null => {
+  const sized = [...files.values()].filter((file) => file.total > 0);
+  if (!sized.some((file) => !file.done)) return null;
+  const total = sized.reduce((sum, file) => sum + file.total, 0);
+  const loaded = sized.reduce(
+    (sum, file) => sum + Math.min(file.loaded, file.total),
+    0
+  );
+  return Math.min(99, Math.floor((loaded / total) * 100));
+};

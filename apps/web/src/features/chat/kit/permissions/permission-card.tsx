@@ -36,10 +36,9 @@ import type {
 import { useChatView } from "../context";
 import {
   allowedActions,
-  askableQuestions,
+  cardQuestions,
   encodeAnswers,
   withNote,
-  type QuestionItem,
 } from "./decisions";
 import { present, type CardAction, type CardBody } from "./presenters";
 
@@ -392,11 +391,7 @@ const QuestionCard = ({
 }) => {
   const { t } = useTranslation();
   const { runtime, threadId, session } = useChatView();
-  const request = descriptor.metadata.abacus.request as Extract<
-    PermissionRequest,
-    { type: "ask_user_question" }
-  >;
-  const questions = askableQuestions(request.questions as QuestionItem[]);
+  const questions = cardQuestions(descriptor);
   const answering = useThreadStore(
     session,
     (state) => state.permissions.answering[descriptor.id]

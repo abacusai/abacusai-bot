@@ -34,6 +34,7 @@
     "./link-time-left": "./src/link-time-left.ts",
     "./look": "./src/look.ts",
     "./message-reactions": "./src/message-reactions.ts",
+    "./voice-session": "./src/voice-session.ts",
     "./messaging": "./src/messaging.ts",
     "./models": "./src/models.ts",
     "./not-found": "./src/not-found.ts",

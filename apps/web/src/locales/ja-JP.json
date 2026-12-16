@@ -3403,7 +3403,21 @@
       "includedInPaid": "有料プランに含まれます",
       "commands": "コマンド",
       "commandFailed": "うまくいきませんでした。もう一度お試しください。",
-      "offline": "今入力できます。オンラインに戻るとすぐ送信されます"
+      "offline": "今入力できます。オンラインに戻るとすぐ送信されます",
+      "voiceMode": {
+        "start": "音声チャット（English）",
+        "stop": "音声を終了（返答も止まります）",
+        "starting": "音声を準備中…",
+        "listening": "聞いています。そのまま話してください",
+        "hearing": "聞き取り中…",
+        "thinking": "考え中…",
+        "speaking": "話しています。話しかけると中断します",
+        "interrupt": "停止",
+        "notSent": "話した内容を送信できませんでした。もう一度試すか、入力してください。",
+        "downloadFailed": "音声チャットを準備できませんでした。接続を確認して、もう一度お試しください。",
+        "voiceLost": "アプリの音声が動作しなくなりました。返信は引き続きチャットに表示されます。",
+        "downloading": "音声を準備中… {{percent}}%"
+      }
     },
     "day": {
       "today": "今日",
@@ -3473,7 +3487,24 @@
       "featureLimit": "{{feature}}の上限に達しました",
       "summary": "要約",
       "thinking": "思考中",
-      "thoughts": "思考"
+      "thoughts": "思考",
+      "voice": {
+        "started": "音声チャット開始 · {{time}}",
+        "stopped": "音声チャット終了 · {{time}}",
+        "title": "音声の文字起こし",
+        "turns_one": "{{count}} 回",
+        "turns_other": "{{count}} 回",
+        "summary": "「{{words}}」",
+        "open": "開く",
+        "close": "閉じる",
+        "rateGood": "良い音声チャット",
+        "rateBad": "良くない音声チャット",
+        "you": "あなた",
+        "voice": "音声",
+        "update": "作業の進捗",
+        "notHeard": "聞こえていない部分",
+        "handedOff": "エージェントに依頼"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "新機能",
       "mode-ACCEPTEDITS": "編集は自動で実行、コマンドは確認します",
       "showLinkPreviews": "返信にリンクのプレビューを表示",
-      "linkPreviewsDetail": "ページタイトル、サイトアイコン、ホバー時のプレビューはリンク先にアクセスし、デスクトップではIPアドレスが公開されます。Webではホストが取得します。"
+      "linkPreviewsDetail": "ページタイトル、サイトアイコン、ホバー時のプレビューはリンク先にアクセスし、デスクトップではIPアドレスが公開されます。Webではホストが取得します。",
+      "voiceName": "音声チャットの声",
+      "voiceDetail": "音声チャットで応答する声です。",
+      "voiceSample": "サンプルを再生",
+      "voiceSampleFailed": "サンプルを再生できませんでした。接続を確認して、もう一度お試しください。"
     },
     "modeDescriptions": {
       "AUTO": "サンドボックス、確認なし",

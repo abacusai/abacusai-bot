@@ -53,6 +53,7 @@ import {
   RESERVED_ID_DELIMITER,
 } from "@abacus-ai/contract/transcript/native-ids";
 import type { ThreadFileV2 } from "@abacus-ai/contract/transcript/thread-file";
+import type { VoiceSessionRecord } from "@abacus-ai/contract/voice-session";
 import { ORPCError } from "@orpc/server";
 import { uiMessagesToWire, type UIMessage } from "@tanstack/ai";
 
@@ -1194,6 +1195,26 @@ export class AguiRelayService implements AguiSource {
       this.#release(threadId, runId, pending);
       this.#busyCheck();
     }
+  }
+
+  /**
+   * A voice session's marker or transcript card into the thread: applied,
+   * persisted and broadcast by main, as a reaction is. The agent is never
+   * started for it and never sees it.
+   */
+  async voiceSession(input: {
+    threadId: string;
+    record: VoiceSessionRecord;
+  }): Promise<void> {
+    this.#known(input.threadId).ingest(
+      {
+        type: "CUSTOM",
+        name: "voice.session",
+        value: input.record,
+        timestamp: Date.now(),
+      } as unknown as RelayEvent,
+      null
+    );
   }
 
   async react(input: {

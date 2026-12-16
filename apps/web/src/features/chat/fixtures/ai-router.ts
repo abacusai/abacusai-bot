@@ -6,6 +6,7 @@ import type {
   AttentionEvent,
   RunFinishedNotice,
 } from "@abacus-ai/contract/contract";
+import type { VoiceSessionRecord } from "@abacus-ai/contract/voice-session";
 /**
  * The `ai.*` procedures over an `AguiSource`, for the fixture relay (spec 02
  * §11.1): the contract implemented as main's `rpc/procedures/ai.ts` does it
@@ -46,6 +47,10 @@ export interface AguiSourceLike {
     messageId: string;
     emoji: string;
     selected: boolean;
+  }): Promise<void>;
+  voiceSession?(input: {
+    threadId: string;
+    record: VoiceSessionRecord;
   }): Promise<void>;
   send(input: AiSendInput): Promise<AiSendAck>;
   hydrate(threadId: string): Promise<AiHydration>;
@@ -165,6 +170,10 @@ export const fixtureAiRouter = impl.ai.router({
     return (async function* () {
       yield* events;
     })();
+  }),
+  voiceSession: impl.ai.voiceSession.handler(({ input, context }) => {
+    if (!context.deps.ai.voiceSession) throw new ORPCError("UNAVAILABLE");
+    return context.deps.ai.voiceSession(input);
   }),
   react: impl.ai.react.handler(({ input, context }) => {
     if (!context.deps.ai.react) throw new ORPCError("UNAVAILABLE");

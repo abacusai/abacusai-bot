@@ -101,10 +101,16 @@ export const descriptorFor = (
   );
 };
 
-export const questionPending = (state: ThreadStoreState): boolean =>
-  state.permissions.items.some(
+/** The question card waiting on the user's answer, if any. */
+export const pendingQuestion = (
+  state: ThreadStoreState
+): PermissionDescriptor | undefined =>
+  state.permissions.items.find(
     (item) => item.metadata.abacus.request.type === "ask_user_question"
   );
+
+export const questionPending = (state: ThreadStoreState): boolean =>
+  pendingQuestion(state) != null;
 
 const NO_PLAN: readonly never[] = [];
 

@@ -3403,7 +3403,21 @@
       "includedInPaid": "Inbegrepen bij betaalde abonnementen",
       "commands": "Opdrachten",
       "commandFailed": "Dat is niet gelukt. Probeer het opnieuw.",
-      "offline": "Typ nu. Het wordt verzonden zodra je weer online bent"
+      "offline": "Typ nu. Het wordt verzonden zodra je weer online bent",
+      "voiceMode": {
+        "start": "Spraakchat (English)",
+        "stop": "Spraak beëindigen (stopt het antwoord)",
+        "starting": "Spraak wordt voorbereid…",
+        "listening": "Ik luister, praat gewoon",
+        "hearing": "Ik hoor je…",
+        "thinking": "Even denken…",
+        "speaking": "Aan het praten: praat om te onderbreken",
+        "interrupt": "Stoppen",
+        "notSent": "Wat je zei kon niet worden verzonden. Probeer het opnieuw of typ het.",
+        "downloadFailed": "Spraakchat kon niet worden voorbereid. Controleer je verbinding en probeer het opnieuw.",
+        "voiceLost": "De stem van de app werkt niet meer. Antwoorden blijven in de chat staan.",
+        "downloading": "Spraak wordt voorbereid… {{percent}}%"
+      }
     },
     "day": {
       "today": "Vandaag",
@@ -3473,7 +3487,24 @@
       "featureLimit": "Limiet voor {{feature}} bereikt",
       "summary": "Samenvatting",
       "thinking": "Denkt na",
-      "thoughts": "Gedachten"
+      "thoughts": "Gedachten",
+      "voice": {
+        "started": "Spraakchat gestart · {{time}}",
+        "stopped": "Spraakchat gestopt · {{time}}",
+        "title": "Spraaktranscript",
+        "turns_one": "{{count}} beurt",
+        "turns_other": "{{count}} beurten",
+        "summary": "‘{{words}}’",
+        "open": "Openen",
+        "close": "Sluiten",
+        "rateGood": "Goede spraakchat",
+        "rateBad": "Slechte spraakchat",
+        "you": "Jij",
+        "voice": "Stem",
+        "update": "Werkupdate",
+        "notHeard": "niet gehoord",
+        "handedOff": "Doorgegeven aan de agent"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "Wat is er nieuw",
       "mode-ACCEPTEDITS": "Bewerkingen gaan door, opdrachten vragen",
       "showLinkPreviews": "Linkvoorbeelden tonen in antwoorden",
-      "linkPreviewsDetail": "Paginatitels, site-iconen en hoverkaarten maken contact met gelinkte sites en tonen je IP-adres op desktop. Op het web haalt de host ze op."
+      "linkPreviewsDetail": "Paginatitels, site-iconen en hoverkaarten maken contact met gelinkte sites en tonen je IP-adres op desktop. Op het web haalt de host ze op.",
+      "voiceName": "Stem voor spraakchat",
+      "voiceDetail": "De stem die je antwoordt in spraakchat.",
+      "voiceSample": "Voorbeeld afspelen",
+      "voiceSampleFailed": "Het voorbeeld kon niet worden afgespeeld. Controleer je verbinding en probeer het opnieuw."
     },
     "modeDescriptions": {
       "AUTO": "In sandbox, geen vragen",

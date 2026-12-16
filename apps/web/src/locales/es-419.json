@@ -3403,7 +3403,21 @@
       "includedInPaid": "Incluido en los planes de pago",
       "commands": "Comandos",
       "commandFailed": "No funcionó. Inténtalo de nuevo.",
-      "offline": "Escribe ahora. Se envía en cuanto vuelvas a estar en línea"
+      "offline": "Escribe ahora. Se envía en cuanto vuelvas a estar en línea",
+      "voiceMode": {
+        "start": "Chat de voz (English)",
+        "stop": "Terminar voz (detiene la respuesta)",
+        "starting": "Preparando la voz…",
+        "listening": "Escuchando: solo habla",
+        "hearing": "Te escucho…",
+        "thinking": "Pensando…",
+        "speaking": "Hablando: habla para interrumpir",
+        "interrupt": "Detener",
+        "notSent": "No se pudo enviar lo que dijiste. Inténtalo de nuevo o escríbelo.",
+        "downloadFailed": "No se pudo preparar el chat de voz. Revisa tu conexión e inténtalo de nuevo.",
+        "voiceLost": "La voz de la app dejó de funcionar. Las respuestas siguen apareciendo en el chat.",
+        "downloading": "Preparando la voz… {{percent}}%"
+      }
     },
     "day": {
       "today": "Hoy",
@@ -3473,7 +3487,24 @@
       "featureLimit": "Se alcanzó el límite de {{feature}}",
       "summary": "Resumen",
       "thinking": "Pensando",
-      "thoughts": "Pensamientos"
+      "thoughts": "Pensamientos",
+      "voice": {
+        "started": "Chat de voz iniciado · {{time}}",
+        "stopped": "Chat de voz finalizado · {{time}}",
+        "title": "Transcripción de voz",
+        "turns_one": "{{count}} turno",
+        "turns_other": "{{count}} turnos",
+        "summary": "“{{words}}”",
+        "open": "Abrir",
+        "close": "Cerrar",
+        "rateGood": "Buen chat de voz",
+        "rateBad": "Mal chat de voz",
+        "you": "Tú",
+        "voice": "Voz",
+        "update": "Avance del trabajo",
+        "notHeard": "no escuchado",
+        "handedOff": "Pasado al agente"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "Novedades",
       "mode-ACCEPTEDITS": "Las ediciones se aplican, los comandos preguntan",
       "showLinkPreviews": "Mostrar vistas previas de enlaces en las respuestas",
-      "linkPreviewsDetail": "Los títulos, íconos y vistas previas al pasar el cursor contactan los sitios enlazados y revelan tu IP en el escritorio. En la web los obtiene el servidor."
+      "linkPreviewsDetail": "Los títulos, íconos y vistas previas al pasar el cursor contactan los sitios enlazados y revelan tu IP en el escritorio. En la web los obtiene el servidor.",
+      "voiceName": "Voz del chat de voz",
+      "voiceDetail": "La voz que te responde en el chat de voz.",
+      "voiceSample": "Escuchar muestra",
+      "voiceSampleFailed": "No se pudo reproducir la muestra. Revisa tu conexión e inténtalo de nuevo."
     },
     "modeDescriptions": {
       "AUTO": "En entorno aislado, sin preguntas",

@@ -15,7 +15,7 @@ import type {
 } from "./conversation-scope";
 import type { BackendId, BackendStatus } from "./exec-backends";
 import type { TerminalShellId } from "./terminal-shells";
-import type { WhisperDownloadProgress } from "./voice";
+import type { VoiceDownloadProgress } from "./voice";
 
 // 'deleted' is a tombstone: the workspace was removed by the user but its
 // sessions are kept readable. It can't run an agent or accept new sessions.
@@ -775,8 +775,8 @@ export type IpcEvent =
       configured?: boolean;
     } & IpcEventBase)
   | ({
-      type: "whisper-download-progress";
-      progress: WhisperDownloadProgress;
+      type: "voice-download-progress";
+      progress: VoiceDownloadProgress;
     } & IpcEventBase)
   // A sign-out stashed every session or a sign-in restored a stash; no
   // per-session event can say so.

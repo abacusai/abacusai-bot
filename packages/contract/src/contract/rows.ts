@@ -31,6 +31,7 @@ import type { ShareOfferCard } from "../share";
 import type { SiteReadyMark } from "../site-deploy";
 import type { SuccessPitchCard, SuccessPitchMark } from "../success-pitch";
 import type { TopModelHintCard } from "../top-model-hint";
+import type { VoiceName } from "../voice";
 
 /**
  * The account as main last read it when the credit wall was met: its plan
@@ -238,6 +239,8 @@ export interface PrefsRow {
   siteReady?: Record<string, SiteReadyMark>;
   browserHomepage: string | null;
   showLinkPreviews?: boolean;
+  /** Voice mode's cloud voice (VOICE_NAMES); absent reads as Kore. */
+  voiceName?: VoiceName;
   /** Absent reads as on. */
   githubIntegration?: boolean;
   /** The "your work is waiting" reminders; absent reads as on. */

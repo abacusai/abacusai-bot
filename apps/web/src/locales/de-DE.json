@@ -3403,7 +3403,21 @@
       "includedInPaid": "In bezahlten Tarifen enthalten",
       "commands": "Befehle",
       "commandFailed": "Das hat nicht geklappt. Versuche es erneut.",
-      "offline": "Jetzt tippen. Wird gesendet, sobald du wieder online bist"
+      "offline": "Jetzt tippen. Wird gesendet, sobald du wieder online bist",
+      "voiceMode": {
+        "start": "Sprachchat (English)",
+        "stop": "Sprachmodus beenden (stoppt die Antwort)",
+        "starting": "Sprache wird vorbereitet…",
+        "listening": "Ich höre zu – sprich einfach",
+        "hearing": "Ich höre dich…",
+        "thinking": "Denke nach…",
+        "speaking": "Spreche – sprich, um zu unterbrechen",
+        "interrupt": "Stopp",
+        "notSent": "Das Gesagte konnte nicht gesendet werden. Versuche es erneut oder tippe es.",
+        "downloadFailed": "Der Sprachchat konnte nicht vorbereitet werden. Prüfe deine Verbindung und versuche es erneut.",
+        "voiceLost": "Die Stimme der App funktioniert nicht mehr. Antworten erscheinen weiterhin im Chat.",
+        "downloading": "Sprache wird vorbereitet… {{percent}}%"
+      }
     },
     "day": {
       "today": "Heute",
@@ -3473,7 +3487,24 @@
       "featureLimit": "Limit für {{feature}} erreicht",
       "summary": "Zusammenfassung",
       "thinking": "Denkt nach",
-      "thoughts": "Gedanken"
+      "thoughts": "Gedanken",
+      "voice": {
+        "started": "Sprachchat gestartet · {{time}}",
+        "stopped": "Sprachchat beendet · {{time}}",
+        "title": "Sprachprotokoll",
+        "turns_one": "{{count}} Beitrag",
+        "turns_other": "{{count}} Beiträge",
+        "summary": "„{{words}}“",
+        "open": "Öffnen",
+        "close": "Schließen",
+        "rateGood": "Guter Sprachchat",
+        "rateBad": "Schlechter Sprachchat",
+        "you": "Du",
+        "voice": "Stimme",
+        "update": "Arbeitsstand",
+        "notHeard": "nicht gehört",
+        "handedOff": "An den Agenten übergeben"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "Was ist neu",
       "mode-ACCEPTEDITS": "Änderungen werden übernommen, Befehle fragen nach",
       "showLinkPreviews": "Linkvorschauen in Antworten anzeigen",
-      "linkPreviewsDetail": "Seitentitel, Website-Symbole und Vorschaukarten kontaktieren verlinkte Websites und geben auf dem Desktop deine IP-Adresse preis. Im Web ruft der Host sie ab."
+      "linkPreviewsDetail": "Seitentitel, Website-Symbole und Vorschaukarten kontaktieren verlinkte Websites und geben auf dem Desktop deine IP-Adresse preis. Im Web ruft der Host sie ab.",
+      "voiceName": "Stimme im Sprachchat",
+      "voiceDetail": "Die Stimme, die dir im Sprachchat antwortet.",
+      "voiceSample": "Probe anhören",
+      "voiceSampleFailed": "Die Probe konnte nicht abgespielt werden. Prüfe deine Verbindung und versuche es erneut."
     },
     "modeDescriptions": {
       "AUTO": "Sandbox, keine Rückfragen",

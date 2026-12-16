@@ -5,9 +5,10 @@
  * disk, and silence after a failure.
  */
 import {
+  MOONSHINE_MODEL_ID,
   WHISPER_BASE_MODEL_ID,
   WHISPER_SMALL_MODEL_ID,
-  type WhisperDownloadProgress,
+  type VoiceDownloadProgress,
   type WhisperModelId,
 } from "@abacus-ai/contract/voice";
 import { describe, expect, it } from "vitest";
@@ -17,6 +18,7 @@ import {
   downloadView,
   EMPTY_DOWNLOAD,
   foldDownload,
+  voiceModeDownloadPercent,
 } from "./download-status";
 
 const event = (
@@ -24,8 +26,8 @@ const event = (
   file: string,
   loadedBytes: number,
   totalBytes: number,
-  extra: Partial<WhisperDownloadProgress> = {}
-): WhisperDownloadProgress => ({
+  extra: Partial<VoiceDownloadProgress> = {}
+): VoiceDownloadProgress => ({
   model,
   file,
   loadedBytes,
@@ -35,7 +37,7 @@ const event = (
   ...extra,
 });
 
-const fold = (...events: WhisperDownloadProgress[]): DownloadState =>
+const fold = (...events: VoiceDownloadProgress[]): DownloadState =>
   events.reduce(foldDownload, EMPTY_DOWNLOAD);
 
 const FRENCH_QUICK = { language: "fr", quick: true };
@@ -192,5 +194,31 @@ describe("dictation download notice", () => {
     );
     expect(downloadView(failed, FRENCH_QUICK)).toBeNull();
     expect(downloadView(EMPTY_DOWNLOAD, FRENCH_QUICK)).toBeNull();
+  });
+});
+
+describe("voice mode's downloads", () => {
+  it("never move the dictation notice", () => {
+    const event: VoiceDownloadProgress = {
+      model: MOONSHINE_MODEL_ID,
+      file: "onnx/encoder_model.onnx",
+      loadedBytes: 10,
+      totalBytes: 100,
+      done: false,
+      modelReady: false,
+    };
+    expect(foldDownload(EMPTY_DOWNLOAD, event)).toBe(EMPTY_DOWNLOAD);
+  });
+
+  it("show how far their sized files are while one is going, and nothing after", () => {
+    const files = new Map([
+      ["a/x.onnx", { loaded: 30, total: 100, done: false }],
+      ["a/config.json", { loaded: 5, total: 0, done: true }],
+      ["b/y.onnx", { loaded: 100, total: 100, done: true }],
+    ]);
+    expect(voiceModeDownloadPercent(files)).toBe(65);
+    files.set("a/x.onnx", { loaded: 100, total: 100, done: true });
+    expect(voiceModeDownloadPercent(files)).toBeNull();
+    expect(voiceModeDownloadPercent(new Map())).toBeNull();
   });
 });

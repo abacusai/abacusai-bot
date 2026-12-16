@@ -3449,7 +3449,21 @@
       "includedInPaid": "W ramach płatnych planów",
       "commands": "Polecenia",
       "commandFailed": "Nie udało się. Spróbuj ponownie.",
-      "offline": "Pisz teraz. Wyśle się, gdy tylko wrócisz online"
+      "offline": "Pisz teraz. Wyśle się, gdy tylko wrócisz online",
+      "voiceMode": {
+        "start": "Czat głosowy (English)",
+        "stop": "Zakończ rozmowę głosową (zatrzymuje odpowiedź)",
+        "starting": "Przygotowuję głos…",
+        "listening": "Słucham — po prostu mów",
+        "hearing": "Słyszę cię…",
+        "thinking": "Myślę…",
+        "speaking": "Mówię — zacznij mówić, aby przerwać",
+        "interrupt": "Zatrzymaj",
+        "notSent": "Nie udało się wysłać tego, co powiedziałeś. Spróbuj ponownie lub wpisz to.",
+        "downloadFailed": "Nie udało się przygotować czatu głosowego. Sprawdź połączenie i spróbuj ponownie.",
+        "voiceLost": "Głos aplikacji przestał działać. Odpowiedzi nadal pojawiają się na czacie.",
+        "downloading": "Przygotowuję głos… {{percent}}%"
+      }
     },
     "day": {
       "today": "Dzisiaj",
@@ -3529,7 +3543,26 @@
       "featureLimit": "Osiągnięto limit: {{feature}}",
       "summary": "Podsumowanie",
       "thinking": "Myślę",
-      "thoughts": "Przemyślenia"
+      "thoughts": "Przemyślenia",
+      "voice": {
+        "started": "Rozpoczęto czat głosowy · {{time}}",
+        "stopped": "Zakończono czat głosowy · {{time}}",
+        "title": "Transkrypcja głosowa",
+        "turns_one": "{{count}} wypowiedź",
+        "turns_other": "{{count}} wypowiedzi",
+        "turns_few": "{{count}} wypowiedzi",
+        "turns_many": "{{count}} wypowiedzi",
+        "summary": "„{{words}}”",
+        "open": "Otwórz",
+        "close": "Zamknij",
+        "rateGood": "Dobry czat głosowy",
+        "rateBad": "Słaby czat głosowy",
+        "you": "Ty",
+        "voice": "Głos",
+        "update": "Postęp pracy",
+        "notHeard": "nieusłyszane",
+        "handedOff": "Przekazano agentowi"
+      }
     },
     "permission": {
       "action": {
@@ -4464,7 +4497,11 @@
       "changelog": "Co nowego",
       "mode-ACCEPTEDITS": "Edycje bez pytań, polecenia z pytaniem",
       "showLinkPreviews": "Pokazuj podglądy linków w odpowiedziach",
-      "linkPreviewsDetail": "Tytuły stron, ikony witryn i karty podglądu łączą się z linkowanymi stronami i ujawniają twój adres IP na komputerze. W wersji webowej pobiera je host."
+      "linkPreviewsDetail": "Tytuły stron, ikony witryn i karty podglądu łączą się z linkowanymi stronami i ujawniają twój adres IP na komputerze. W wersji webowej pobiera je host.",
+      "voiceName": "Głos czatu głosowego",
+      "voiceDetail": "Głos, który odpowiada Ci w czacie głosowym.",
+      "voiceSample": "Odtwórz próbkę",
+      "voiceSampleFailed": "Nie udało się odtworzyć próbki. Sprawdź połączenie i spróbuj ponownie."
     },
     "modeDescriptions": {
       "AUTO": "W piaskownicy, bez pytań",

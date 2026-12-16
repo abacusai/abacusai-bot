@@ -15,6 +15,10 @@ import {
   discardedMessageId,
   withoutMessage,
 } from "@abacus-ai/contract/transcript/discarded-messages";
+import {
+  applyVoiceSession,
+  type VoiceSessionRecord,
+} from "@abacus-ai/contract/voice-session";
 /**
  * `ThreadSession` (spec 02 §3.1-§3.3): one per thread per document. It owns
  * the generations (each: a hydrate snapshot, a fresh receive-only
@@ -440,6 +444,26 @@ export class ThreadSession {
     ).result;
   }
 
+  /**
+   * `submit`, with the user message's id and the run's id, so a caller can
+   * follow its own turn (voice mode): its reply comes after that message,
+   * and ends with that run's outcome.
+   */
+  submitTracked(
+    text: string,
+    forwardedProps?: Record<string, unknown>,
+    userText?: UserTextTags
+  ): { messageId: string; runId: string; result: Promise<AdmissionResult> } {
+    const { entry, result } = submitAdmission(
+      this.#admission,
+      text,
+      forwardedProps,
+      undefined,
+      userText
+    );
+    return { messageId: entry.id, runId: entry.runId, result };
+  }
+
   async admitEnvelope(envelope: SubmissionEnvelope): Promise<AdmissionResult> {
     await this.load();
     return admitEnvelope(this.#admission, envelope);
@@ -476,12 +500,15 @@ export class ThreadSession {
       .join("");
     if (this.hostStore.state.outbox.length > 0)
       return { kind: "rejected", reason: "busy" };
+    // Retry is a click, not voice mode's turn: its reply is not spoken back.
+    const { voice: _voice, ...tags } = (last.metadata?.abacus?.userText ??
+      {}) as UserTextTags;
     return submitAdmission(
       this.#admission,
       text,
       forwardedProps,
       last.id,
-      last.metadata?.abacus?.userText as UserTextTags | undefined
+      Object.keys(tags).length > 0 ? tags : undefined
     ).result;
   }
 
@@ -491,6 +518,15 @@ export class ThreadSession {
       this.store.state.runs.active?.runId ??
       this.hostStore.state.outbox.at(-1)?.runId
     );
+  }
+
+  /**
+   * Cancels one run by its id, whatever else is being cancelled: voice mode
+   * ends its own turn's run when the user takes the floor.
+   */
+  async cancelRun(runId: string): Promise<void> {
+    if (this.#retired) return;
+    await this.#ai.cancel({ threadId: this.threadId, runId });
   }
 
   async cancel(): Promise<void> {
@@ -629,6 +665,15 @@ export class ThreadSession {
         );
       throw error;
     }
+  }
+
+  /** A voice session's marker or card into the chat (main keeps it; the model never sees it). */
+  async voiceSession(record: VoiceSessionRecord): Promise<void> {
+    const client = this.#live?.client ?? null;
+    client?.setMessagesManually(
+      applyVoiceSession(client.getMessages(), record)
+    );
+    await this.#ai.voiceSession({ threadId: this.threadId, record });
   }
 
   async enqueue(text: string, userText?: UserTextTags): Promise<void> {
@@ -1052,6 +1097,12 @@ export class ThreadSession {
     if (gen.g !== this.#gen || gen.abort.signal.aborted || this.#retired)
       return;
     gen.appliedSeq = seq;
+    if (customName(event) === "voice.session" && gen.client) {
+      const record = (event as unknown as { value: VoiceSessionRecord }).value;
+      gen.client.setMessagesManually(
+        applyVoiceSession(gen.client.getMessages(), record)
+      );
+    }
     if (customName(event) === "message.reactions" && gen.client) {
       const change = (event as unknown as { value: MessageReactionChange })
         .value;

@@ -14,6 +14,40 @@ export const WHISPER_MODEL_IDS = [
 ] as const;
 export type WhisperModelId = (typeof WHISPER_MODEL_IDS)[number];
 export const WHISPER_REMOTE_HOST = "https://huggingface.co/";
+
+/** Voice mode's turn detector: Silero VAD, one 2 MB file. */
+export const SILERO_VAD_MODEL_ID = "onnx-community/silero-vad";
+export const SILERO_VAD_FILE = "onnx/model.onnx";
+/**
+ * Voice mode's end of turn: Pipecat's Smart Turn v3.2 (BSD-2), one 8.7 MB
+ * file. It hears from the intonation whether the user has finished.
+ */
+export const SMART_TURN_MODEL_ID = "pipecat-ai/smart-turn-v3";
+export const SMART_TURN_FILE = "smart-turn-v3.2-cpu.onnx";
+/**
+ * Voice mode's speech to text for English: Moonshine encodes only the audio
+ * it is given, where Whisper always encodes a 30 s window (about 5 s on one
+ * CPU thread, however short the turn).
+ */
+export const MOONSHINE_MODEL_ID = "onnx-community/moonshine-base-ONNX";
+/** Voice mode's in-app English voice (MMS VITS). */
+export const SPEECH_VOICE_MODEL_ID = "Xenova/mms-tts-eng";
+/** Voice mode's models: the turn detector, the end of turn, speech to text, the voice. */
+export const VOICE_MODE_MODEL_IDS = [
+  SILERO_VAD_MODEL_ID,
+  SMART_TURN_MODEL_ID,
+  MOONSHINE_MODEL_ID,
+  SPEECH_VOICE_MODEL_ID,
+] as const;
+/** Every repo the renderer may fetch voice files from, through main. */
+export const VOICE_MODEL_IDS = [
+  ...WHISPER_MODEL_IDS,
+  ...VOICE_MODE_MODEL_IDS,
+] as const;
+export type VoiceModelId = (typeof VOICE_MODEL_IDS)[number];
+
+export const isWhisperModel = (model: string): model is WhisperModelId =>
+  (WHISPER_MODEL_IDS as readonly string[]).includes(model);
 /** The files the transcriber loads (q8); a model is ready when all are on disk. */
 export const WHISPER_MODEL_FILES = [
   "config.json",
@@ -41,8 +75,9 @@ export interface WhisperFileResult {
   error?: string;
 }
 
-export interface WhisperDownloadProgress {
-  model: WhisperModelId;
+/** A voice model file's download, as main fetches it. */
+export interface VoiceDownloadProgress {
+  model: VoiceModelId;
   /** Path inside the model repo, e.g. `onnx/encoder_model_quantized.onnx`. */
   file: string;
   loadedBytes: number;
@@ -56,3 +91,22 @@ export interface WhisperDownloadProgress {
 
 /** Sample rate Whisper's feature extractor expects. */
 export const WHISPER_SAMPLE_RATE = 16_000;
+
+/**
+ * The cloud voice's voices the user picks from (voice mode's settings): a
+ * few of Gemini TTS's, with Kore the default.
+ */
+export const VOICE_NAMES = [
+  "Kore",
+  "Aoede",
+  "Sulafat",
+  "Puck",
+  "Charon",
+  "Orus",
+] as const;
+export type VoiceName = (typeof VOICE_NAMES)[number];
+export const DEFAULT_VOICE_NAME: VoiceName = "Kore";
+export const voiceNameOf = (value: unknown): VoiceName =>
+  VOICE_NAMES.includes(value as VoiceName)
+    ? (value as VoiceName)
+    : DEFAULT_VOICE_NAME;

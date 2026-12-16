@@ -115,6 +115,10 @@ export const aiRouter = impl.ai.router({
       yield* events;
     })();
   }),
+  voiceSession: impl.ai.voiceSession.handler(({ input, context }) => {
+    if (!context.deps.ai.voiceSession) throw new ORPCError("UNAVAILABLE");
+    return context.deps.ai.voiceSession(input);
+  }),
   react: impl.ai.react.handler(({ input, context }) => {
     if (!context.deps.ai.react) throw new ORPCError("UNAVAILABLE");
     return context.deps.ai.react(input);

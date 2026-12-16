@@ -66,7 +66,7 @@ const READS: Record<string, string> = {
     "artifactApps.list artifactApps.status events info loginItem.get quitGuard",
   terminal: "busy busyIn events output shell.get",
   update: "events status",
-  voice: "language whisper.progress",
+  voice: "converse language speak whisper.progress",
   window: "chrome events state",
   workspaces: "checkPath sessionHomePath",
 };

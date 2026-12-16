@@ -33,7 +33,7 @@ const main = async () => {
     lease,
     (workspaceId, sessionId) =>
       composition.serviceHost.hostUploadFolder(workspaceId, sessionId),
-    composition.serviceHost.whisperModelService,
+    composition.serviceHost.voiceModelService,
     composition.serviceHost.hostedMcp
   );
   const transport = await startWebSocketTransport({

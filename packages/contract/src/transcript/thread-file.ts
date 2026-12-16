@@ -548,6 +548,7 @@ const MessageAbacus = v.strictObject({
       ),
       routineFire: v.optional(v.literal(true)),
       systemReminder: v.optional(v.literal(true)),
+      voice: v.optional(v.literal(true)),
       attachments: v.optional(
         v.array(v.strictObject({ path: Str, name: Str, mimeType: OptStr }))
       ),

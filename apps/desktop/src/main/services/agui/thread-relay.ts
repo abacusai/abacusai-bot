@@ -31,6 +31,10 @@ import {
   discardedMessageId,
   withoutMessage,
 } from "@abacus-ai/contract/transcript/discarded-messages";
+import {
+  applyVoiceSession,
+  type VoiceSessionRecord,
+} from "@abacus-ai/contract/voice-session";
 /**
  * One thread's side of main's AG-UI relay (agent spec §5.2-§5.3, spec 02
  * §14). Every AG-UI line an agui runtime writes for the thread is applied
@@ -1053,6 +1057,14 @@ export class ThreadRelay {
       );
       this.#transcript = applyMessageReaction(this.#transcript, change);
       this.#save({ messages: this.#transcript, runs: this.#runs }, "reactions");
+    }
+    if (event.type === "CUSTOM" && event.name === "voice.session") {
+      const record = event.value as VoiceSessionRecord;
+      this.#processor.setMessages(
+        applyVoiceSession(this.#processor.getMessages(), record)
+      );
+      this.#transcript = applyVoiceSession(this.#transcript, record);
+      this.#save({ messages: this.#transcript, runs: this.#runs }, "voice");
     }
     this.#applySessionState(event, chunk.seq);
     this.#checkPending(event);

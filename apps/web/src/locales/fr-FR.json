@@ -3403,7 +3403,21 @@
       "includedInPaid": "Inclus dans les offres payantes",
       "commands": "Commandes",
       "commandFailed": "Cela n'a pas fonctionné. Réessayez.",
-      "offline": "Écrivez maintenant. Le message s’envoie dès que vous êtes de nouveau en ligne"
+      "offline": "Écrivez maintenant. Le message s’envoie dès que vous êtes de nouveau en ligne",
+      "voiceMode": {
+        "start": "Chat vocal (English)",
+        "stop": "Quitter la voix (arrête la réponse)",
+        "starting": "Préparation de la voix…",
+        "listening": "J’écoute, parlez simplement",
+        "hearing": "Je vous entends…",
+        "thinking": "Réflexion…",
+        "speaking": "Je parle : parlez pour m’interrompre",
+        "interrupt": "Arrêter",
+        "notSent": "Impossible d’envoyer ce que vous avez dit. Réessayez ou tapez-le.",
+        "downloadFailed": "Impossible de préparer le chat vocal. Vérifiez votre connexion, puis réessayez.",
+        "voiceLost": "La voix de l'app ne fonctionne plus. Les réponses restent affichées dans le chat.",
+        "downloading": "Préparation de la voix… {{percent}} %"
+      }
     },
     "day": {
       "today": "Aujourd'hui",
@@ -3473,7 +3487,24 @@
       "featureLimit": "Limite de {{feature}} atteinte",
       "summary": "Résumé",
       "thinking": "Réflexion",
-      "thoughts": "Pensées"
+      "thoughts": "Pensées",
+      "voice": {
+        "started": "Chat vocal démarré · {{time}}",
+        "stopped": "Chat vocal arrêté · {{time}}",
+        "title": "Transcription vocale",
+        "turns_one": "{{count}} tour",
+        "turns_other": "{{count}} tours",
+        "summary": "« {{words}} »",
+        "open": "Ouvrir",
+        "close": "Fermer",
+        "rateGood": "Bon chat vocal",
+        "rateBad": "Mauvais chat vocal",
+        "you": "Vous",
+        "voice": "Voix",
+        "update": "Point sur le travail",
+        "notHeard": "non entendu",
+        "handedOff": "Confié à l’agent"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "Nouveautés",
       "mode-ACCEPTEDITS": "Modifications acceptées, commandes soumises à confirmation",
       "showLinkPreviews": "Afficher les aperçus des liens dans les réponses",
-      "linkPreviewsDetail": "Les titres, icônes et aperçus au survol contactent les sites liés et révèlent votre adresse IP sur ordinateur. Sur le Web, le serveur les récupère."
+      "linkPreviewsDetail": "Les titres, icônes et aperçus au survol contactent les sites liés et révèlent votre adresse IP sur ordinateur. Sur le Web, le serveur les récupère.",
+      "voiceName": "Voix du chat vocal",
+      "voiceDetail": "La voix qui vous répond dans le chat vocal.",
+      "voiceSample": "Écouter un extrait",
+      "voiceSampleFailed": "Impossible de lire l'extrait. Vérifiez votre connexion et réessayez."
     },
     "modeDescriptions": {
       "AUTO": "Isolé, sans confirmation",

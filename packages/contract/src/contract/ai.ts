@@ -3,6 +3,7 @@ import * as v from "valibot";
 
 import type { SessionOwner } from "../contracts";
 import { MESSAGE_REACTION_EMOJIS } from "../message-reactions";
+import { VoiceSessionRecordSchema } from "../voice-session";
 import type { ChatHydrationResult, StreamChunk } from "./agui";
 import type { AiThreadSnapshot } from "./ai-thread";
 import { mutation, query, subscription } from "./base";
@@ -246,6 +247,14 @@ export const ai = {
         selected: v.boolean(),
       })
     )
+    .output(type<void>()),
+  /**
+   * A voice session's marker or transcript card into the thread (main writes
+   * it, as it does a reaction; the agent never sees it). A record with the
+   * same session and phase replaces the one before (a rating).
+   */
+  voiceSession: mutation
+    .input(v.object({ threadId: SessionId, record: VoiceSessionRecordSchema }))
     .output(type<void>()),
   send: mutation.input(AiSendInputSchema).output(type<AiSendAck>()),
   /**

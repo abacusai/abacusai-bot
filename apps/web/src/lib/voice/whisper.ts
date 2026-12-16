@@ -51,7 +51,7 @@ const SILENCE_RMS = 0.003;
 const MIN_DOWNLOAD_CLIP_S = 2;
 
 /** Model downloads use authenticated HTTP in the browser and RPC on Electron. */
-export const fetchWhisperModel = async (
+export const fetchVoiceModel = async (
   input: string | URL,
   _init?: unknown
 ): Promise<Response> => {
@@ -85,7 +85,7 @@ const configure = (
   env.useCustomCache = false;
   // Main keeps the files on disk; a second cache here would double them.
   env.useWasmCache = false;
-  env.fetch = fetchWhisperModel as typeof env.fetch;
+  env.fetch = fetchVoiceModel as typeof env.fetch;
   const wasm = env.backends.onnx.wasm;
   if (wasm != null) {
     // The runtime's default build carries its own loader; only the binary

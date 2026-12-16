@@ -11,6 +11,7 @@ import type {
 } from "@abacus-ai/contract/contracts";
 import { isQuietNow } from "@abacus-ai/contract/quiet-hours";
 import { EMPTY_RATING_PROMPT_CARD } from "@abacus-ai/contract/rating-prompt";
+import { VOICE_NAMES, voiceNameOf } from "@abacus-ai/contract/voice";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useRef } from "react";
@@ -47,6 +48,11 @@ import type { Cue } from "#renderer/lib/sound";
 import { showError, showFailure } from "#renderer/lib/toast";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { useNow } from "#renderer/lib/use-now";
+import {
+  sayVoiceSample,
+  VOICE_SAMPLE,
+  warmVoiceLines,
+} from "#renderer/lib/voice/voice-clips";
 import { Button } from "#renderer/ui/button";
 import {
   Collapsible,
@@ -68,6 +74,8 @@ export const GeneralPage = () => {
   const cache = useQueryClient();
   const prefs = usePrefs();
   const update = useUpdatePrefs();
+  const voice = voiceNameOf(prefs.voiceName);
+  const [sampling, setSampling] = useState(false);
   const c = useCollections();
   const workspaces = useLiveQuery(c.workspaces).data ?? [];
   const info = useQuery(transport.orpc.system.info.queryOptions({ input: {} }));
@@ -135,6 +143,42 @@ export const GeneralPage = () => {
             }
           />
         </SettingRow>
+        {IS_ELECTRON && (
+          <SettingRow
+            id="voiceName"
+            title={t("phase5.settings.voiceName")}
+            detail={t("phase5.settings.voiceDetail")}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={sampling}
+              onClick={() => {
+                setSampling(true);
+                void sayVoiceSample(transport, voice, VOICE_SAMPLE)
+                  .catch(() =>
+                    showError(t("phase5.settings.voiceSampleFailed"))
+                  )
+                  .finally(() => setSampling(false));
+              }}
+            >
+              {t("phase5.settings.voiceSample")}
+            </Button>
+            <Choice
+              id="voiceName"
+              value={voice}
+              options={VOICE_NAMES.map((name) => ({
+                value: name,
+                label: name,
+              }))}
+              onChange={(name) => {
+                const next = voiceNameOf(name);
+                void update({ voiceName: next }).catch(fail);
+                warmVoiceLines(transport, next);
+              }}
+            />
+          </SettingRow>
+        )}
       </GroupCard>
       <GroupCard>
         <SettingRow

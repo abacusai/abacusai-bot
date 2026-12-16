@@ -3403,7 +3403,21 @@
       "includedInPaid": "Incluso nei piani a pagamento",
       "commands": "Comandi",
       "commandFailed": "Non ha funzionato. Riprova.",
-      "offline": "Scrivi ora. Verrà inviato appena torni online"
+      "offline": "Scrivi ora. Verrà inviato appena torni online",
+      "voiceMode": {
+        "start": "Chat vocale (English)",
+        "stop": "Termina la voce (ferma la risposta)",
+        "starting": "Preparazione della voce…",
+        "listening": "In ascolto: parla pure",
+        "hearing": "Ti sento…",
+        "thinking": "Sto pensando…",
+        "speaking": "Sto parlando: parla per interrompere",
+        "interrupt": "Interrompi",
+        "notSent": "Impossibile inviare ciò che hai detto. Riprova o scrivilo.",
+        "downloadFailed": "Impossibile preparare la chat vocale. Controlla la connessione e riprova.",
+        "voiceLost": "La voce dell'app ha smesso di funzionare. Le risposte restano visibili nella chat.",
+        "downloading": "Preparazione della voce… {{percent}}%"
+      }
     },
     "day": {
       "today": "Oggi",
@@ -3473,7 +3487,24 @@
       "featureLimit": "Limite di {{feature}} raggiunto",
       "summary": "Riepilogo",
       "thinking": "Ragionamento in corso",
-      "thoughts": "Pensieri"
+      "thoughts": "Pensieri",
+      "voice": {
+        "started": "Chat vocale avviata · {{time}}",
+        "stopped": "Chat vocale terminata · {{time}}",
+        "title": "Trascrizione vocale",
+        "turns_one": "{{count}} turno",
+        "turns_other": "{{count}} turni",
+        "summary": "«{{words}}»",
+        "open": "Apri",
+        "close": "Chiudi",
+        "rateGood": "Buona chat vocale",
+        "rateBad": "Chat vocale non riuscita",
+        "you": "Tu",
+        "voice": "Voce",
+        "update": "Aggiornamento sul lavoro",
+        "notHeard": "non sentito",
+        "handedOff": "Passato all’agente"
+      }
     },
     "permission": {
       "action": {
@@ -4320,7 +4351,11 @@
       "changelog": "Novità",
       "mode-ACCEPTEDITS": "Le modifiche passano, i comandi chiedono",
       "showLinkPreviews": "Mostra le anteprime dei link nelle risposte",
-      "linkPreviewsDetail": "Titoli, icone e anteprime al passaggio del cursore contattano i siti collegati e rivelano il tuo IP sul desktop. Sul web li recupera il server."
+      "linkPreviewsDetail": "Titoli, icone e anteprime al passaggio del cursore contattano i siti collegati e rivelano il tuo IP sul desktop. Sul web li recupera il server.",
+      "voiceName": "Voce della chat vocale",
+      "voiceDetail": "La voce che ti risponde nella chat vocale.",
+      "voiceSample": "Ascolta un esempio",
+      "voiceSampleFailed": "Impossibile riprodurre l'esempio. Controlla la connessione e riprova."
     },
     "modeDescriptions": {
       "AUTO": "In sandbox, senza richieste",

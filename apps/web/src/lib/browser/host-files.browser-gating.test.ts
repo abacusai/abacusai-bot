@@ -13,7 +13,7 @@ import {
 import { openArtifact } from "#renderer/features/artifacts/data";
 import { resolveBrowserHost } from "#renderer/features/shell/connect/services";
 import { initI18n } from "#renderer/lib/i18n";
-import { configureVoice, fetchWhisperModel } from "#renderer/lib/voice/whisper";
+import { configureVoice, fetchVoiceModel } from "#renderer/lib/voice/whisper";
 
 import { viewHostFile } from "./files";
 import { hostFiles } from "./host-files";
@@ -232,7 +232,7 @@ it("Whisper downloads model files through HTTP without calling the denied proced
   configureVoice(host);
   const url =
     "https://huggingface.co/onnx-community/whisper-base/resolve/main/onnx/model.onnx";
-  const result = await fetchWhisperModel(url);
+  const result = await fetchVoiceModel(url);
   expect((await result.arrayBuffer()).byteLength).toBe(2 * 1024 * 1024);
   expect(requests[0]!.query.get("whisperUrl")).toBe(url);
   host.close();

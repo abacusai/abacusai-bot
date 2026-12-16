@@ -1,5 +1,6 @@
 /**
- * The Whisper model files the renderer's transcriber asks for. The renderer
+ * The voice model files the renderer asks for: dictation's Whisper, and voice
+ * mode's turn detector, speech to text and voice. The renderer
  * cannot reach the network (its CSP allows only itself), so its model fetches
  * come here: a file is served from the app home when it is there, and
  * downloaded from Hugging Face with progress events when it is not.
@@ -13,9 +14,11 @@ import path from "path";
 
 import type { IpcEvent } from "@abacus-ai/contract/contracts";
 import {
+  isWhisperModel,
+  VOICE_MODEL_IDS,
   WHISPER_MODEL_FILES,
-  WHISPER_MODEL_IDS,
   WHISPER_REMOTE_HOST,
+  type VoiceModelId,
   type WhisperFileResult,
   type WhisperModelId,
 } from "@abacus-ai/contract/voice";
@@ -25,7 +28,7 @@ import { abacusBotHome } from "../../paths";
 /** `https://huggingface.co/<repo>/resolve/main/<file>` → its model and file, or null. */
 export const modelFileFor = (
   url: string
-): { model: WhisperModelId; file: string } | null => {
+): { model: VoiceModelId; file: string } | null => {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -33,7 +36,7 @@ export const modelFileFor = (
     return null;
   }
   const href = `${parsed.origin}${parsed.pathname}`;
-  const model = WHISPER_MODEL_IDS.find((id) =>
+  const model = VOICE_MODEL_IDS.find((id) =>
     href.startsWith(`${WHISPER_REMOTE_HOST}${id}/resolve/main/`)
   );
   if (model == null) return null;
@@ -55,13 +58,13 @@ export const modelFileFor = (
 };
 
 /** The Hugging Face URL of a validated model file: fixed origin, path only. */
-const remoteUrl = (model: WhisperModelId, file: string): URL => {
+const remoteUrl = (model: VoiceModelId, file: string): URL => {
   const url = new URL(WHISPER_REMOTE_HOST);
   url.pathname = `${model}/resolve/main/${file}`;
   return url;
 };
 
-export class WhisperModelService {
+export class VoiceModelService {
   private readonly downloads = new Map<
     string,
     Promise<WhisperFileResult & { path?: string }>
@@ -70,15 +73,17 @@ export class WhisperModelService {
   constructor(
     private readonly options: {
       emitEvent: (event: IpcEvent) => void;
-      /** Holds one directory per model id. */
+      /** Holds `whisper/` and `voice/`, one directory per model id in each. */
       modelsDir?: string;
       fetch?: typeof fetch;
     } = { emitEvent: () => {} }
   ) {}
 
-  modelDir(model: WhisperModelId): string {
+  modelDir(model: VoiceModelId): string {
     return path.join(
-      this.options.modelsDir ?? path.join(abacusBotHome(), "models", "whisper"),
+      this.options.modelsDir ?? path.join(abacusBotHome(), "models"),
+      // Dictation's models keep the folder they always had.
+      isWhisperModel(model) ? "whisper" : "voice",
       model
     );
   }
@@ -113,13 +118,13 @@ export class WhisperModelService {
   ): Promise<WhisperFileResult & { path?: string }> {
     const match = modelFileFor(url);
     if (match == null) {
-      return { status: 403, error: "Not a Whisper model file." };
+      return { status: 403, error: "Not a voice model file." };
     }
     const { model, file } = match;
     const root = path.resolve(this.modelDir(model));
     const target = path.resolve(root, file);
     if (!target.startsWith(`${root}${path.sep}`)) {
-      return { status: 403, error: "Not a Whisper model file." };
+      return { status: 403, error: "Not a voice model file." };
     }
     if (
       await stat(target).then(
@@ -143,7 +148,7 @@ export class WhisperModelService {
   }
 
   private async download(
-    model: WhisperModelId,
+    model: VoiceModelId,
     file: string,
     target: string
   ): Promise<WhisperFileResult & { path?: string }> {
@@ -154,7 +159,7 @@ export class WhisperModelService {
       failed = false
     ): void => {
       this.options.emitEvent({
-        type: "whisper-download-progress",
+        type: "voice-download-progress",
         progress: {
           model,
           file,
@@ -162,7 +167,8 @@ export class WhisperModelService {
           totalBytes: total,
           done,
           ...(failed ? { failed } : {}),
-          modelReady: done && !failed && this.isCached(model),
+          modelReady:
+            done && !failed && isWhisperModel(model) && this.isCached(model),
         },
         emittedAt: new Date().toISOString(),
       });

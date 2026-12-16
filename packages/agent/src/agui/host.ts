@@ -733,6 +733,11 @@ export class AguiHost {
       await this.core.runHeld(text, "run", {
         token,
         ...(continueCut && { continueCut }),
+        // A spoken turn (voice mode): the session answers in its voice prompt.
+        // Only this tag for now: the run path has never passed the others.
+        ...(newest?.userText?.voice === true && {
+          userText: { voice: true },
+        }),
       });
     } catch (error) {
       // Something other than the session's own reporting threw before the

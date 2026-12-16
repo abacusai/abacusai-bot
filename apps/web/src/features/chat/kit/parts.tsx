@@ -32,6 +32,7 @@ import { ZoomableImage } from "./image-lightbox";
 import { MessageMenu, MessageReactionPills } from "./message-actions";
 import { useMessageScope } from "./message-scope";
 import { NoticeRow } from "./status/status";
+import { VoiceSessionPart } from "./voice-session-part";
 
 export const FeatureLimitNotice = ({
   feature,
@@ -235,6 +236,8 @@ export const TextPartDispatch = ({ part }: PartProps<unknown, "text">) => {
           host={runtime.host}
         />
       );
+    case "voice_session":
+      return <VoiceSessionPart part={part} />;
     case "compaction":
       return (
         <div className="flex flex-col gap-1">
