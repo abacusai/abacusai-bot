@@ -456,7 +456,7 @@
       "pause": "자동 답장 일시중지",
       "resume": "다시 시작",
       "paused": "체크인이 일시중지되었습니다.",
-      "senderReadOnly": "자동 답장 대화입니다. {{bot}}이(가) 여기서 회원님 대신 {{sender}}에게 답장합니다. 볼 수는 있지만 입력할 수 없습니다. 답장 방식을 바꾸려면 {{bot}}의 채팅에서 말해 주세요.",
+      "senderReadOnly": "여기서 {{bot}}이(가) {{sender}}에게 답장합니다.",
       "openError": "봇의 채팅을 열지 못했습니다.",
       "senderReadOnlyFallback": "{{bot}}이(가) 이 대화에서 답장합니다.",
       "sessionOfferHeading": "세션에서 만들기",

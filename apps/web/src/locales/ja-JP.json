@@ -456,7 +456,7 @@
       "pause": "自動返信を一時停止",
       "resume": "再開",
       "paused": "チェックインを一時停止しました。",
-      "senderReadOnly": "自動返信の会話です。{{bot}} がここであなたに代わって {{sender}} に返信します。閲覧はできますが入力はできません。返信の仕方を変えるには、{{bot}} 自身のチャットで伝えてください。",
+      "senderReadOnly": "ここでは {{bot}} が {{sender}} に返信します。",
       "openError": "ボットのチャットを開けませんでした。",
       "senderReadOnlyFallback": "{{bot}} はこの会話で返信します。",
       "sessionOfferHeading": "セッションで作る",
@@ -2938,7 +2938,7 @@
       "viewTranscript": "このサブエージェントの完全なトランスクリプトを表示する",
       "working": "働いている"
     },
-    "switchModel": "スイッチモデル",
+    "switchModel": "モデルを切り替える",
     "terminal": {
       "closeTab": "ターミナルタブを閉じる",
       "hide": "ターミナルを非表示",

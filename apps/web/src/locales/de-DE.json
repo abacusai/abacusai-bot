@@ -456,7 +456,7 @@
       "pause": "Auto-Antwort pausieren",
       "resume": "Fortsetzen",
       "paused": "Check-ins pausiert.",
-      "senderReadOnly": "Auto-Antwort-Unterhaltung: {{bot}} antwortet {{sender}} hier in Ihrem Namen. Sie können mitlesen, aber nicht schreiben; Anweisungen geben Sie {{bot}} im eigenen Chat.",
+      "senderReadOnly": "{{bot}} antwortet hier {{sender}}.",
       "openError": "Der Chat des Bots konnte nicht geöffnet werden.",
       "senderReadOnlyFallback": "{{bot}} antwortet in dieser Unterhaltung.",
       "sessionOfferHeading": "In einer Sitzung bauen",
@@ -3305,7 +3305,7 @@
       "newMessages_other": "{{count}} neue Nachrichten"
     },
     "busy": {
-      "agents_one": "Warte auf {{count}} Agent",
+      "agents_one": "Warte auf {{count}} Agenten",
       "agents_other": "Warten auf {{count}} Agenten",
       "needsYou": "Braucht dich",
       "retrying": "Neuer Versuch, {{attempt}} von {{max}}",

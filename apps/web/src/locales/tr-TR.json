@@ -3894,7 +3894,7 @@
       "copy": "Son yanıtı kopyala",
       "help": "Tüm komutları göster",
       "busy": "Bu yanıtın bitmesini bekleyin, sonra tekrar deneyin",
-      "notRunning": "Önce bir mesaj gönderin, sonra tekrar deneyin",
+      "notRunning": "Önce bir mesaj gönder, sonra tekrar dene",
       "invalid": "Bu değer burada kullanılamıyor",
       "contextUnknown": "Henüz ölçülmedi. Önce bir mesaj gönderin.",
       "contextPercent": "Bu sohbet %{{percent}} dolu",
