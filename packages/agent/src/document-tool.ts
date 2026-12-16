@@ -21,6 +21,9 @@ import { resolveInWorkspace } from "./workspace-path.js";
 
 /** Off with its toolset, like every other tool the panel can withhold. */
 /** Turns whose brief was sent back for its language (once a turn). */
+/** Paper sizes the printers know (apps/desktop paper.ts). */
+const PAPERS = ["A4", "Letter", "Legal", "A3", "A5"] as const;
+
 const languageSent = new Set<string>();
 
 export function documentToolEnabled(): boolean {
@@ -119,6 +122,15 @@ export function buildDocumentTool(
             "A look the user asked for by name: ledger, signal, press, slate or atlas. Leave it out unless they named one.",
         })
       ),
+      paper: Type.Optional(
+        Type.Union(
+          PAPERS.map((p) => Type.Literal(p)),
+          {
+            description:
+              'Only when the user\'s own words name a paper size, in any language ("A4", "tamaño carta", "Letter boyutunda", "A5サイズ"): the newest one they named. Never infer it from their language or country: the app knows their region and picks its paper. Left out, it prints on that, or on the size it printed on before when it is a change.',
+          }
+        )
+      ),
     }),
     execute: async (toolCallId, params, signal) => {
       // Stop can land before the tool starts; a sub-session would outlive the
@@ -132,6 +144,7 @@ export function buildDocumentTool(
       }
 
       const given = typeof params.brief === "string" ? params.brief.trim() : "";
+      const paper = PAPERS.find((p) => p === params.paper) ?? null;
       const requestedPath =
         typeof params.output_path === "string" ? params.output_path.trim() : "";
       // Resolved here: the host's cwd is `/` in a packaged app.
@@ -236,6 +249,7 @@ export function buildDocumentTool(
             kind: "doc",
             word: params.word === true || /\.docx$/i.test(outputPath),
             howTo: params.how_to === true,
+            ...(paper != null ? { paper } : {}),
           },
           { emit, childEmit, subtaskId, signal }
         );
@@ -249,7 +263,8 @@ export function buildDocumentTool(
           outputPath,
           childEmit,
           signal,
-          look ?? undefined
+          look ?? undefined,
+          paper ?? undefined
         );
         // Printing is the deliverable, whether or not the run ran out of turns.
         // Stop is the exception: whatever was printed is a fragment.

@@ -4,6 +4,9 @@
  * user's machine does not, so the PDF depends on where it was printed.
  */
 
+import { type Paper, SHEETS } from "../paper";
+
+
 /** Font names (as a PDF records them) the app ships with the design system. */
 const BUNDLED_FONTS = [
   "Inter",
@@ -150,5 +153,11 @@ export function bundledOnly(doc: Document): number {
  * Margins and the page number for a document, drawn by the page itself (a CSS
  * margin box) in the bundled Inter: the same margins Chromium's footer used.
  */
-export const PAGE_NUMBERS_CSS =
-  '@page { size: A4; margin: 0.7in 0.75in 0.6in; @bottom-right { content: counter(page) "/" counter(pages); font-family: "Inter"; font-size: 9px; color: #8b9099; } }';
+export const pageNumbersCss = (paper: Paper): string =>
+  `@page { size: ${SHEETS[paper].css}; margin: 0.7in 0.75in 0.6in; @bottom-right { content: counter(page) "/" counter(pages); font-family: "Inter"; font-size: 9px; color: #8b9099; } }`;
+
+/** A poster's and a certificate's sheet, to the edge of the user's paper. */
+export const sheetCss = (paper: Paper): string => {
+  const { width, height } = SHEETS[paper].inches;
+  return `body.bleed .poster { width: ${width}in; height: ${height}in; } body.bleed.landscape .certificate { width: ${height}in; height: ${width}in; }`;
+};

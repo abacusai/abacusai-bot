@@ -2034,6 +2034,7 @@ export class McpAgentToolsServer extends McpHttpServer {
 
         const printed = await reprintPdf({
           htmlPath: this.resolveOutputPath(source, callerSession),
+          ...(str("paper").length > 0 ? { paper: str("paper") } : {}),
           ...(str("output_path").length > 0
             ? {
                 outputPath: this.resolveOutputPath(
