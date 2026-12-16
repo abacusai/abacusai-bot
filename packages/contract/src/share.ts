@@ -99,8 +99,9 @@ export type PagePreview =
       ok: true;
       document: string;
       /**
-       * The page keeps what people type (browser storage) or sends a form:
-       * on the link neither outlasts the visit, and no form reaches anyone.
+       * The page keeps what people type (browser storage) or has a form: on
+       * the link what is typed lasts only the visit, and a form cannot submit
+       * as on a normal website (its own script may still send it).
        */
       forgets: boolean;
     }

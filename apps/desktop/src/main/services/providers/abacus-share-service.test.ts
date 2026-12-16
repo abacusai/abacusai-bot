@@ -35,7 +35,8 @@ afterAll(() => rm(dir, { recursive: true, force: true }));
 
 it("uploads a page and its script with every key taken out and its code kept", async () => {
   const preview = await previewPage(path.join(dir, "index.html"));
-  if (!preview.ok) throw new Error(preview.code);
+  if (!preview.ok)
+    throw new Error(`refused: ${preview.ok === false ? preview.code : ""}`);
   for (const n of [1, 2, 3, 4])
     expect(preview.document).not.toContain(marker(n));
   expect(preview.document).not.toContain("abcdefghijklmnopqrstuv");
