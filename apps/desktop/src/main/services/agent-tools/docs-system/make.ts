@@ -56,7 +56,7 @@ import {
 } from "./layout";
 import { pageFor } from "./page";
 import { readBack } from "./readback";
-import { applySums, type SumsReport } from "./sums";
+import { applySums, dropPriceNotes, type SumsReport } from "./sums";
 import { correctWeekdays } from "./weekdays";
 
 export type MakeResult = {
@@ -507,12 +507,20 @@ const prepare = async (
       o.today != null
         ? await run<string[]>(correctWeekdays as never, o.today)
         : [];
+    // Price tags before the drop: only a page that had some can be left without.
+    const priceTagsBefore = (await win.webContents.executeJavaScript(
+      "document.querySelectorAll('.price').length"
+    )) as number;
     const dropped =
       o.drop.length > 0
         ? ((await win.webContents.executeJavaScript(
             `(${dropNumbers.toString()})(document, ${JSON.stringify(o.drop)}, ${JSON.stringify(o.words)}, ${takeOutNumber.toString()})`
           )) as string[])
         : [];
+    // Made-up prices just went: a line about them goes too (live: "Sample
+    // prices — replace with your own" under a menu left with none).
+    if (dropped.length > 0 && priceTagsBefore > 0)
+      await run<number>(dropPriceNotes as never, true);
     // The last attempt: a diagram that still contradicts its own lines is left
     // out (round 3: an equilibrium marked off the supply line, twice).
     if (o.dropFailedCharts)

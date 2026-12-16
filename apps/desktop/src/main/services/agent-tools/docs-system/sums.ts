@@ -27,6 +27,39 @@ export type SumsReport = {
   problems: string[];
 };
 
+/**
+ * A menu or offer grid left with no price at all: a line outside it about
+ * prices ("Prices shown are sample prices", "inclusive of taxes") describes
+ * prices the poster does not have, and goes. Only short lines with no figure.
+ * Run by applySums, and again after the page check drops made-up prices.
+ * Self-contained: serialised with Function.prototype.toString.
+ */
+export function dropPriceNotes(doc: Document, hadPrices: boolean): number {
+  if (
+    (doc.querySelector(".menu") == null && !hadPrices) ||
+    doc.querySelector(".price") != null
+  )
+    return 0;
+  const aboutPrices =
+    /\b(prices?|pricing|taxes|GST|VAT)\b|\bprix\b|\bprecios?\b|\bpreise?\b|\bprezz[io]\b|\bpreços?\b|\bfiyat/i;
+  let gone = 0;
+  for (const el of Array.from(
+    doc.querySelectorAll("p, small, li, figcaption, .note, footer span")
+  )) {
+    const t = (el.textContent || "").trim();
+    if (
+      !el.closest(".menu, .item") &&
+      t.length < 160 &&
+      !/\d/.test(t) &&
+      aboutPrices.test(t)
+    ) {
+      el.remove();
+      gone++;
+    }
+  }
+  return gone;
+}
+
 export function applySums(
   doc: Document,
   ask: { totalMarks: number | null; briefNumbers?: number[] }
@@ -42,30 +75,7 @@ export function applySums(
     if (/^[\p{Sc}\s_.…\-–—]*$/u.test(t) || /^\[[^\]]*\]$/.test(t))
       price.remove();
   }
-  // A menu left with no price at all: a line outside it about prices ("Prices
-  // shown are sample prices", "inclusive of taxes") describes prices the
-  // poster does not have, and goes. Only short lines with no figure.
-  // Whether in a .menu or the model's own offer grid (live: empty
-  // <span class="price"> beside each name, and "Prices include all taxes").
-  if (
-    (doc.querySelector(".menu") != null || priceTags.length > 0) &&
-    doc.querySelector(".price") == null
-  ) {
-    const aboutPrices =
-      /\b(prices?|pricing|taxes|GST|VAT)\b|\bprix\b|\bprecios?\b|\bpreise?\b|\bprezz[io]\b|\bpreços?\b|\bfiyat/i;
-    for (const el of Array.from(
-      doc.querySelectorAll("p, small, li, figcaption, .note, footer span")
-    )) {
-      const t = (el.textContent || "").trim();
-      if (
-        !el.closest(".menu, .item") &&
-        t.length < 160 &&
-        !/\d/.test(t) &&
-        aboutPrices.test(t)
-      )
-        el.remove();
-    }
-  }
+  dropPriceNotes(doc, priceTags.length > 0);
   const lang = doc.documentElement.getAttribute("lang") || "en-GB";
   const round2 = (n: number): number => Math.round(n * 100) / 100;
   const num = (v: string | null): number => {

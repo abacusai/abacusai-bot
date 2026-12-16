@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 
 import { unsupportedNumbers } from "./faithful";
-import { applySums } from "./sums";
+import { applySums, dropPriceNotes } from "./sums";
 
 // Live invoice (16 Dec): an 18% GST split into CGST and SGST, as the guide
 // shows it. The page check dropped the 9% rows, the summary printed the
@@ -137,4 +137,19 @@ it("a tax row in a table of its own goes back instead of printing empty", () => 
   const sums = applySums(document, { totalMarks: null });
   expect(sums.problems).toHaveLength(1);
   expect(sums.problems[0]).toMatch(/same table as the lines/);
+});
+
+it("after made-up prices are dropped, the menu's price line goes; an invoice's GST lines never", () => {
+  document.body.innerHTML = `<div class="menu"><section><h2>Hot</h2>
+    <div class="item"><span class="name">Coffee</span></div></section></div>
+    <div class="foot"><p class="small">Sample prices — replace with your own.</p><p>Come in, sit down.</p></div>`;
+  expect(dropPriceNotes(document, true)).toBe(1);
+  expect(
+    Array.from(document.querySelectorAll("p")).map((p) => p.textContent)
+  ).toEqual(["Come in, sit down."]);
+  document.body.innerHTML = `<table data-currency="INR"><tr><td>Chair</td></tr></table><p>CGST and SGST as applicable</p>`;
+  expect(dropPriceNotes(document, false)).toBe(0);
+  expect(document.querySelector("p")?.textContent).toBe(
+    "CGST and SGST as applicable"
+  );
 });
