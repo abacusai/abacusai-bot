@@ -213,7 +213,7 @@ export interface AppOperations {
     installKept(id: string): Promise<boolean>;
     uninstall(id: string): Promise<boolean>;
     remove(id: string): Promise<boolean>;
-    sendCopy(target: string): Promise<boolean>;
+    sendCopy(target: string | { id: string }): Promise<boolean>;
     open(id: string): void;
   };
 }

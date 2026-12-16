@@ -1,14 +1,9 @@
 import fs from "fs";
-import path from "path";
 
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
 import { canonicalPath } from "./canonical-path";
-import {
-  extractArtifacts,
-  isDocumentTool,
-  wasShown,
-} from "./session-artifacts.utils";
+import { extractArtifacts, wasShown } from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
 
 const ARTIFACTS_STORAGE_KEY = "localCode.sessionArtifacts";
@@ -21,62 +16,18 @@ const MAX_ARTIFACTS = 2000;
 // times.
 const COALESCE_MS = 250;
 
-/** A file a tool wrote is stamped at most this long before its row is. */
-const SETTLE_MS = 120_000;
+/** Files asked about at once whether they are still there: a drive that does
+ * not answer holds a file-system thread until it does, so few at a time. */
+const PRESENCE_CHECKS_AT_ONCE = 2;
 
-const REPAIR_KEY = "localCode.sessionArtifactsRepaired";
-/** The document-row repair's version: a later repair bumps it to run once more. */
-const REPAIR_VERSION = 1;
-/** How long one file may take to answer (an offline network drive can take many seconds). */
-const FILE_CHECK_MS = 1_500;
-
-/** `promise`'s value, or undefined when it takes longer than FILE_CHECK_MS. */
-const inTime = async <T>(promise: Promise<T>): Promise<T | undefined> => {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<undefined>((done) => {
-        timer = setTimeout(() => done(undefined), FILE_CHECK_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
-/** A file's mtime (ms); null: not there; undefined: it did not answer. */
-const mtimeOf = (file: string): Promise<number | null | undefined> =>
-  inTime(
-    fs.promises.stat(file).then(
-      (stat) => stat.mtimeMs,
-      () => null
-    )
+/** "gone" only when the file system says so; a file that cannot be read for
+ * another reason (a permission wall, a dead mount) is not called deleted. */
+const presenceOf = (file: string): Promise<"there" | "gone" | "unknown"> =>
+  fs.promises.stat(file).then(
+    () => "there" as const,
+    (error: NodeJS.ErrnoException) =>
+      error.code === "ENOENT" || error.code === "ENOTDIR" ? "gone" : "unknown"
   );
-
-/**
- * The `<name>-N.pdf` beside `file` written closest before `made` (within
- * SETTLE_MS); null: none; undefined: the folder did not answer.
- */
-const printedBeside = async (
-  file: string,
-  made: number
-): Promise<string | null | undefined> => {
-  const { dir, name, ext } = path.parse(file);
-  const names = await inTime(fs.promises.readdir(dir).catch(() => []));
-  if (names === undefined) return undefined;
-  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const twin = new RegExp(`^${escape(name)}-\\d+${escape(ext)}$`, "i");
-  let best: { other: string; at: number } | null = null;
-  for (const other of names.filter((n) => twin.test(n))) {
-    const at = await mtimeOf(path.join(dir, other));
-    if (at === undefined) return undefined;
-    if (at == null || at < made - SETTLE_MS || at > made + 5_000) continue;
-    if (best == null || at > best.at)
-      best = { other: path.join(dir, other), at };
-  }
-  return best?.other ?? null;
-};
 
 /**
  * The session -> artifacts ledger behind the Artifacts view. Fed off the
@@ -110,79 +61,6 @@ export class SessionArtifactsService {
               entry != null && allowed.has(entry.workspaceId)
           )
       : [];
-    this.repaired = this.repairDocumentRowsOnce();
-  }
-
-  /** The one-time repair's run (tests await it). */
-  repaired: Promise<void> = Promise.resolve();
-
-  /**
-   * Document rows recorded before rows named the file written: when a file of
-   * the asked-for name was there, `document` printed `<name>-N.pdf` beside it
-   * and the row named the older file. A row moves to that twin only when the
-   * twin proves it: the row's own file is older than the row, and a
-   * `<name>-N.pdf` beside it was written just before the row was made. A file
-   * that is only old (a restore, a sync that keeps times, a share's clock) is
-   * left as it is. Run once per ledger, off the main thread, a few files at a
-   * time; a file that does not answer in time leaves the repair for the next
-   * start.
-   */
-  private async repairDocumentRowsOnce(): Promise<void> {
-    if ((this.store.get(REPAIR_KEY) ?? 0) >= REPAIR_VERSION) return;
-    const rows = this.artifacts.filter(
-      (row) =>
-        row.kind === "file" &&
-        isDocumentTool(row.toolName) &&
-        !Number.isNaN(Date.parse(row.createdAt))
-    );
-    let unanswered = false;
-    const moves = new Map<string, string>();
-    const claimed = (file: string, sessionId: string) =>
-      this.artifacts.some(
-        (other) => other.location === file && other.sessionId !== sessionId
-      );
-    let next = 0;
-    const worker = async () => {
-      while (next < rows.length) {
-        const row = rows[next++]!;
-        const made = Date.parse(row.createdAt);
-        const own = await mtimeOf(row.location);
-        if (own === undefined) unanswered = true;
-        if (own == null || own >= made - SETTLE_MS) continue;
-        const twin = await printedBeside(row.location, made);
-        if (twin === undefined) unanswered = true;
-        // A twin another chat has a row for is that chat's (two chats
-        // printing the same name): no proof for this one.
-        else if (twin != null && !claimed(twin, row.sessionId))
-          moves.set(row.id, twin);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(4, rows.length) }, worker));
-    if (moves.size > 0) {
-      const ids = new Set(this.artifacts.map((artifact) => artifact.id));
-      const next: SessionArtifact[] = [];
-      for (const row of this.artifacts) {
-        const written = moves.get(row.id);
-        if (written == null) {
-          next.push(row);
-          continue;
-        }
-        const id = `${row.sessionId}::${written}`;
-        // The chat's row of the file it wrote is there already: this one goes.
-        if (ids.has(id)) continue;
-        ids.add(id);
-        next.push({
-          ...row,
-          id,
-          location: written,
-          title: path.basename(written),
-        });
-      }
-      this.artifacts = next;
-      this.persist();
-      this.deps.onChanged();
-    }
-    if (!unanswered) this.store.set(REPAIR_KEY, REPAIR_VERSION);
   }
 
   /** Every file a chat's rows name, deleted since or not. */
@@ -193,24 +71,69 @@ export class SessionArtifactsService {
   }
 
   /**
-   * The artifacts that still exist, newest first. One `existsSync` per file
-   * is fine here: `list` runs on an IPC request, not the event path.
+   * The artifacts that still exist, newest first: what the ledger holds less
+   * the files known deleted. No file is asked about here (this answers the
+   * renderer's table feed on the main thread); each call starts a check in the
+   * background, and a file found deleted or back again updates the list.
    */
   list(): SessionArtifact[] {
+    this.checkPresence();
     return this.artifacts
       .filter(
-        (artifact) => artifact.kind === "link" || this.exists(artifact.location)
+        (artifact) =>
+          artifact.kind === "link" || !this.missing.has(artifact.location)
       )
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   }
 
-  private exists(location: string): boolean {
-    try {
-      return fs.existsSync(location);
-    } catch {
-      // A path we cannot stat (permission wall, dead mount) is not worth a row.
-      return false;
+  /** Files a check found deleted; a file not answered yet is listed. */
+  private missing = new Set<string>();
+  /** The running check (tests await it); one at a time, one more queued. */
+  presenceChecked: Promise<void> = Promise.resolve();
+  private checking = false;
+  private checkAgain = false;
+
+  private checkPresence(): void {
+    if (this.checking) {
+      this.checkAgain = true;
+      return;
     }
+    this.checking = true;
+    this.presenceChecked = (async () => {
+      do {
+        this.checkAgain = false;
+        const files = [
+          ...new Set(
+            this.artifacts
+              .filter((artifact) => artifact.kind !== "link")
+              .map((artifact) => artifact.location)
+          ),
+        ];
+        const gone = new Set<string>();
+        let next = 0;
+        const checker = async () => {
+          while (next < files.length) {
+            const file = files[next++]!;
+            const state = await presenceOf(file);
+            // No answer keeps the last one.
+            if (
+              state === "gone" ||
+              (state === "unknown" && this.missing.has(file))
+            )
+              gone.add(file);
+          }
+        };
+        await Promise.all(
+          Array.from({ length: PRESENCE_CHECKS_AT_ONCE }, checker)
+        );
+        const changed =
+          gone.size !== this.missing.size ||
+          [...gone].some((file) => !this.missing.has(file));
+        this.missing = gone;
+        if (changed) this.scheduleChanged();
+      } while (this.checkAgain);
+      this.checking = false;
+    })();
   }
 
   removeForSession(sessionId: string): void {

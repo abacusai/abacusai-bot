@@ -247,7 +247,8 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       .sort((a, b) => (b.path?.length ?? 0) - (a.path?.length ?? 0))[0]?.id ??
     "";
   // A deleted file has no card: a kept app whose page was deleted is listed
-  // only if the user installed it, drawn from its kept copy.
+  // only if the user installed it. Its card is its kept copy, drawn, named and
+  // sent from there: its old path may hold another page now.
   const keptRows: ListedRow[] = kept
     .filter((app) => !shownByChat.has(app.id) && (app.installed || !app.gone))
     .map((app) => ({
@@ -257,11 +258,11 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       sessionId: app.sessionId ?? "",
       kind: "file" as const,
       title: app.title,
-      location: app.page,
+      location: app.copy,
       toolName: "present_deliverable",
       createdAt: app.installedAt,
       updatedAt: app.updatedAt,
-      ...(app.gone && { page: app.copy }),
+      page: app.copy,
     }));
   // A file deleted since, or an address served here whose page was, has
   // nothing to open or draw.

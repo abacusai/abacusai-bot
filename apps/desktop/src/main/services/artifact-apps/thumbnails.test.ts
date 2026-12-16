@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -89,13 +90,12 @@ describe("what is drawn for a card", () => {
 const { drawRequestAllowed } = await import("./thumbnails");
 describe("what a page being drawn may load", () => {
   it("its own folder, inline data and a few font and library hosts only", async () => {
-    const root = "/w/tip";
-    expect(await drawRequestAllowed(root, "file:///w/tip/index.html")).toBe(
-      true
-    );
-    expect(await drawRequestAllowed(root, "file:///w/tip/css/app.css")).toBe(
-      true
-    );
+    const root = await fs.realpath(await folder(["index.html", "css/app.css"]));
+    const url = (file: string) => pathToFileURL(path.join(root, file)).href;
+    expect(await drawRequestAllowed(root, url("index.html"))).toBe(true);
+    expect(await drawRequestAllowed(root, url("css/app.css"))).toBe(true);
+    // Not there: its real path cannot be read, so it is not loaded.
+    expect(await drawRequestAllowed(root, url("missing.js"))).toBe(false);
     expect(await drawRequestAllowed(root, "data:image/png;base64,AA")).toBe(
       true
     );
@@ -235,6 +235,11 @@ describe("a document's source found by name", () => {
     const elsewhere = await folder(["report.html"]);
     await fs.symlink(elsewhere, path.join(dir, "report-source"));
     expect(await pageToDraw(path.join(dir, "report.pdf"))).toBeNull();
+    // A form prints from <name>-source/document.html.
+    const form = await folder(["invoice.pdf", "invoice-source/document.html"]);
+    expect(await pageToDraw(path.join(form, "invoice.pdf"))).toMatchObject({
+      page: path.join(form, "invoice-source", "document.html"),
+    });
     // A real source folder beside it is drawn.
     const own = await folder(["report.pdf", "report-source/report.html"]);
     expect(await pageToDraw(path.join(own, "report.pdf"))).toMatchObject({

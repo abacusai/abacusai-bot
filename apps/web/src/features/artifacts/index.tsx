@@ -307,7 +307,9 @@ export const ArtifactsPage = ({
               label: t("artifacts.gallery.share"),
               run: () =>
                 void artifactApps
-                  .sendCopy({ target: a.location })
+                  .sendCopy(
+                    a.keptId != null ? { id: a.keptId } : { target: a.location }
+                  )
                   .then(({ saved }) => {
                     if (saved) showInfo(t("phase5.copySaved"));
                   })
@@ -401,7 +403,12 @@ export const ArtifactsPage = ({
       })),
       ...appActions(a),
       // A public link to the file (the share dialog), or a link's address.
-      ...(canShare && a.kind !== "link" && isShareableFile(a.location)
+      // A kept app's own card is its kept copy: no file of the user's to
+      // publish, save or show.
+      ...(canShare &&
+      a.kind !== "link" &&
+      a.keptId == null &&
+      isShareableFile(a.location)
         ? [
             {
               label: t("share.action"),
@@ -421,7 +428,7 @@ export const ArtifactsPage = ({
             },
           ]
         : []),
-      ...(!IS_ELECTRON || a.kind === "link"
+      ...(!IS_ELECTRON || a.kind === "link" || a.keptId != null
         ? []
         : [
             {

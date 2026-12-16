@@ -39,7 +39,7 @@ import {
   writeFileSync,
   type FSWatcher,
 } from "node:fs";
-import { access } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -552,25 +552,65 @@ interface Source {
 
 const HTML = /\.html?$/i;
 
+/**
+ * The file an address this app served names in its folder, judged before any
+ * file-system call: null for another server's address, a bad escape, or a
+ * path that names anything but a file below that folder (absolute, a drive,
+ * a network share, a backslash, `..`). A refused address stays refused.
+ */
+export const servedPathOf = (
+  target: string
+): { dir: string; entry: string; full: string } | null => {
+  const dir = previewDirectory(target);
+  if (dir == null) return null;
+  let entry: string;
+  try {
+    entry = decodeURIComponent(new URL(target).pathname).replace(/^\/+/, "");
+  } catch {
+    return null;
+  }
+  if (
+    /[\0\\]/.test(entry) ||
+    entry.split("/").some((part) => part === ".." || /^[a-z]:/i.test(part))
+  )
+    return null;
+  const full = resolve(dir, entry);
+  if (full !== dir && !full.startsWith(`${dir}${sep}`)) return null;
+  return { dir, entry, full };
+};
+
+/** Whether `path` is a folder: null when it is not there or does not answer in time. */
+const folderAnswer = async (path: string): Promise<boolean | null> => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      stat(path).then(
+        (found) => found.isDirectory(),
+        () => null
+      ),
+      new Promise<null>((done) => {
+        timer = setTimeout(() => done(null), PATH_CHECK_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 const sourceOf = async (target: string): Promise<Source | null> => {
   if (isLoopbackUrl(target)) {
-    const dir = previewDirectory(target);
-    if (dir == null || !existsSync(dir)) return null;
-    let entry = decodeURIComponent(new URL(target).pathname).replace(
-      /^\/+/,
-      ""
-    );
-    const full = resolve(dir, entry);
-    if (full !== dir && !full.startsWith(`${dir}${sep}`)) return null;
-    if (
-      entry === "" ||
-      statSync(full, { throwIfNoEntry: false })?.isDirectory()
-    ) {
+    const served = servedPathOf(target);
+    if (served == null) return null;
+    const { dir, full } = served;
+    let { entry } = served;
+    if ((await folderAnswer(dir)) !== true) return null;
+    if (entry === "" || (await folderAnswer(full)) === true) {
       const page = (await htmlPagesIn(full))[0];
       if (page == null) return null;
       entry = relative(dir, join(full, page));
     }
-    if (!HTML.test(entry) || !existsSync(join(dir, entry))) return null;
+    if (!HTML.test(entry) || (await pathState(join(dir, entry))) !== "there")
+      return null;
     // One identity per page: the file it serves, as if presented by path, so
     // its folder (never the served root above it) is what an app copies.
     const page = join(dir, entry);
@@ -582,12 +622,13 @@ const sourceOf = async (target: string): Promise<Source | null> => {
     };
   }
   const path = target.startsWith("file:") ? fileURLToPath(target) : target;
-  if (!HTML.test(path) || !existsSync(path)) return null;
+  if (!HTML.test(path) || (await pathState(path)) !== "there") return null;
   return {
     dir: dirname(path),
     entry: basename(path),
     artifact:
-      isArtifactPage(path) && existsSync(join(dirname(path), "versions")),
+      isArtifactPage(path) &&
+      (await pathState(join(dirname(path), "versions"))) === "there",
     url: null,
   };
 };
@@ -1144,15 +1185,8 @@ const targetGone = async (target: string): Promise<boolean> => {
   const local = localPathOf(target);
   if (local != null) return (await pathState(local)) === "gone";
   if (target.startsWith("file:")) return false;
-  const dir = previewDirectory(target);
-  if (dir == null) return false;
-  let path: string;
-  try {
-    path = decodeURIComponent(new URL(target).pathname).replace(/^\/+/, "");
-  } catch {
-    return false;
-  }
-  return (await pathState(resolve(dir, path))) === "gone";
+  const served = servedPathOf(target);
+  return served != null && (await pathState(served.full)) === "gone";
 };
 
 /**

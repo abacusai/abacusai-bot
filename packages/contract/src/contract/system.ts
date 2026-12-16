@@ -336,7 +336,14 @@ export const system = {
       .output(type<boolean>()),
     /** Saves the page as one html file, without its data, where the user picks. */
     sendCopy: mutation
-      .input(v.object({ target: v.pipe(v.string(), v.nonEmpty()) }))
+      // A page by its path, or a kept app by its id (its kept copy, never
+      // whatever its old path holds now).
+      .input(
+        v.union([
+          v.object({ target: v.pipe(v.string(), v.nonEmpty()) }),
+          v.object({ id: v.pipe(v.string(), v.regex(/^[a-f0-9]{16}$/)) }),
+        ])
+      )
       .output(type<{ saved: boolean }>()),
     open: mutation
       .input(v.object({ id: v.pipe(v.string(), v.regex(/^[a-f0-9]{16}$/)) }))

@@ -1868,7 +1868,8 @@ const appOperations: AppOperations = {
     installKept: (id) => installKeptApp(id),
     uninstall: (id) => uninstallApp(id),
     remove: (id) => deleteApp(id),
-    sendCopy: (target) => sendCopy({ page: target }),
+    sendCopy: (target) =>
+      sendCopy(typeof target === "string" ? { page: target } : target),
     open: (id) => void openInstalledAppWindow(id, "chat"),
   },
 

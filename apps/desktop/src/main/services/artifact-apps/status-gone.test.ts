@@ -16,7 +16,8 @@ vi.mock("electron", () => ({
 
 const { servePreview } = await import("../agent-tools/served-previews");
 const { stopAllServed } = await import("../agent-tools/static-server");
-const { appStatus, chatPageFor } = await import("./artifact-apps");
+const { appStatus, chatPageFor, servedPathOf } =
+  await import("./artifact-apps");
 
 let home: string;
 const savedHome = process.env.ABACUSAI_BOT_HOME;
@@ -51,6 +52,32 @@ describe("a served page's status", () => {
     expect(
       (await appStatus("http://127.0.0.1:5173/index.html")).gone
     ).toBeUndefined();
+  });
+});
+
+describe("an address this app served that names a path out of its folder", () => {
+  it("is refused before any file is asked about, and stays refused", async () => {
+    const site = path.join(home, "site");
+    fs.mkdirSync(site);
+    fs.writeFileSync(path.join(site, "index.html"), "<title>x</title>");
+    const { url } = await servePreview(site);
+    expect(servedPathOf(`${url}/index.html`)).toMatchObject({
+      full: path.join(site, "index.html"),
+    });
+    const stat = vi.spyOn(fs.promises, "stat");
+    for (const escape of [
+      "/..%2F..%2Fsecret.html",
+      "/%5C%5Cserver%5Cshare%5Cpage.html",
+      "/C:%5Cpage.html",
+      "/c:/page.html",
+      "/a%00.html",
+    ]) {
+      expect(servedPathOf(`${url}${escape}`)).toBeNull();
+      const status = await appStatus(`${url}${escape}`);
+      expect(status.installable).toBe(false);
+      expect(status.gone).toBeUndefined();
+    }
+    expect(stat).not.toHaveBeenCalled();
   });
 });
 

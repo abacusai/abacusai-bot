@@ -114,7 +114,8 @@ export const pageToDraw = async (realFile: string): Promise<Target | null> => {
   };
   const deck = await inside(path.join(dir, `${base}-deck`, "deck.html"));
   if (deck != null) return { page: deck, width: 1280, height: 800 };
-  for (const name of [`${base}.print.html`, `${base}.html`]) {
+  // A form (pdf-agent) prints from <name>-source/document.html.
+  for (const name of [`${base}.print.html`, `${base}.html`, "document.html"]) {
     const source = await inside(path.join(dir, `${base}-source`, name));
     // An A4 page is about 794 px wide: its top, at the card's 16:10.
     if (source != null) return { page: source, width: 800, height: 500 };
@@ -164,7 +165,11 @@ export const drawRequestAllowed = async (
   }
   if (file.startsWith("\\\\")) return false;
   // Not there: judged by the path as written.
-  file = await fs.realpath(file).catch(() => file);
+  // A file whose real path cannot be read (not there, a link that leads
+  // nowhere) is not loaded at all.
+  const real = await fs.realpath(file).catch(() => null);
+  if (real == null) return false;
+  file = real;
   return isInsideRoot(root, file);
 };
 
@@ -277,6 +282,8 @@ const DECODED = /\.(png|jpe?g)$/i;
 const DECODE_MAX_BYTES = 12 * 1024 * 1024;
 /** Nor one of more pixels than this (a 6000 x 4000 photo). */
 const DECODE_MAX_PIXELS = 24_000_000;
+/** An image of a kind whose pixels are not read from its header: this many bytes at most. */
+const UNKNOWN_SIZE_MAX_BYTES = 2 * 1024 * 1024;
 
 /** A PNG's or JPEG's width times height from its header, or null. */
 export const pixelsOf = (bytes: Buffer): number | null => {
@@ -310,7 +317,13 @@ const decodedImage = async (file: string): Promise<Drawn | undefined> => {
   if (size === 0 || size > DECODE_MAX_BYTES) return "blank";
   const bytes = await fs.readFile(file);
   // A small file can still be a huge picture: its size is read first.
-  if ((pixelsOf(bytes) ?? 0) > DECODE_MAX_PIXELS) return "blank";
+  // A format whose size its header does not tell (WebP, GIF, ...) is drawn
+  // only when small.
+  const pixels = pixelsOf(bytes);
+  if (
+    pixels == null ? size > UNKNOWN_SIZE_MAX_BYTES : pixels > DECODE_MAX_PIXELS
+  )
+    return "blank";
   const image = nativeImage.createFromBuffer(bytes);
   if (image.isEmpty()) return "blank";
   const { width } = image.getSize();

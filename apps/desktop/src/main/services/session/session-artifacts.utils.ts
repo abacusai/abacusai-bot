@@ -196,10 +196,6 @@ function componentToolBase(name: string): ComponentToolBase | null {
     : null;
 }
 
-/** Whether a (possibly server-prefixed) tool name is the `document` tool. */
-export const isDocumentTool = (name: string): boolean =>
-  componentToolBase(name) === "document";
-
 /** The document tool's line naming the file it printed (documentResultText). */
 const DOCUMENT_WROTE = /^Wrote \S+ pages?: (.+)$/m;
 

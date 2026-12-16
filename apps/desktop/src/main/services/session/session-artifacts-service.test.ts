@@ -123,25 +123,8 @@ describe("a ledger from before rows were marked", () => {
   });
 });
 
-describe("a document row from before rows named the file written", () => {
-  it("moves to the <name>-N.pdf printed when it was made, only when that twin proves it, and only once", async () => {
-    const made = Date.parse("2026-12-16T05:00:00.000Z");
-    const at = (file: string, ms: number) => {
-      fs.writeFileSync(file, "%PDF-1.4");
-      fs.utimesSync(file, ms / 1000, ms / 1000);
-    };
-    // The older flyer was there; the chat printed flyer-2.pdf beside it.
-    const flyer = path.join(dir, "yard-sale-flyer.pdf");
-    const printed = path.join(dir, "yard-sale-flyer-2.pdf");
-    at(flyer, made - 3_600_000);
-    at(printed, made - 4_000);
-    // A menu that is only older than its row (restored, synced, a share's
-    // clock): kept as it is.
-    const menu = path.join(dir, "menu.pdf");
-    at(menu, made - 3_600_000);
-    // A report the chat did print: as it was.
-    const report = path.join(dir, "report.pdf");
-    at(report, made - 2_000);
+describe("a ledger on a later start", () => {
+  it("keeps every stored row as it was, and drops a deleted file only once a check says so", async () => {
     const row = (location: string, sessionId: string) => ({
       id: `${sessionId}::${location}`,
       workspaceId: "w",
@@ -151,80 +134,48 @@ describe("a document row from before rows named the file written", () => {
       location,
       toolName: "document",
       handedOver: true,
-      createdAt: new Date(made).toISOString(),
-      updatedAt: new Date(made).toISOString(),
+      createdAt: "2026-12-16T05:00:00.000Z",
+      updatedAt: "2026-12-16T05:00:00.000Z",
     });
-    stored.set("localCode.sessionArtifacts", [
-      row(flyer, "a5"),
-      row(menu, "a5"),
-      row(report, "a6"),
-    ]);
-    const open = async () => {
-      const ledger = new SessionArtifactsService({
-        resolveWorkspacePath: () => dir,
-        isWorkspaceRemote: () => false,
-        onChanged: () => undefined,
-      });
-      ledger.initialize(["w"]);
-      await ledger.repaired;
-      return ledger
-        .list()
-        .map((a) => [a.sessionId, a.title, a.location])
-        .toSorted();
-    };
-    const repaired = [
-      ["a5", "menu.pdf", menu],
-      ["a5", "yard-sale-flyer-2.pdf", printed],
-      ["a6", "report.pdf", report],
-    ];
-    expect(await open()).toEqual(repaired);
-    // Stored repaired and marked done: a later start changes nothing, even
-    // with a twin that would have moved a row.
-    expect(stored.get("localCode.sessionArtifactsRepaired")).toBe(1);
-    at(path.join(dir, "menu-2.pdf"), made - 3_000);
-    expect(await open()).toEqual(repaired);
-  });
-});
-
-describe("a document row whose twin another chat printed", () => {
-  it("stays as it is: the twin is that chat's, no proof for this one", async () => {
-    const made = Date.parse("2026-12-16T05:00:00.000Z");
-    const at = (file: string, ms: number) => {
-      fs.writeFileSync(file, "%PDF-1.4");
-      fs.utimesSync(file, ms / 1000, ms / 1000);
-    };
-    const menu = path.join(dir, "menu.pdf");
-    const twin = path.join(dir, "menu-2.pdf");
-    at(menu, made - 3_600_000);
-    at(twin, made - 3_000);
-    const row = (location: string, sessionId: string) => ({
-      id: `${sessionId}::${location}`,
-      workspaceId: "w",
-      sessionId,
-      kind: "file",
-      title: path.basename(location),
-      location,
-      toolName: "document",
-      handedOver: true,
-      createdAt: new Date(made).toISOString(),
-      updatedAt: new Date(made).toISOString(),
-    });
-    stored.set("localCode.sessionArtifacts", [row(menu, "a"), row(twin, "b")]);
+    // Two chats naming the same PDF, a numbered one beside it, and a file
+    // deleted since: no row moves, merges or goes.
+    const flyer = path.join(dir, "flyer.pdf");
+    const twin = path.join(dir, "flyer-2.pdf");
+    const gone = path.join(dir, "gone.pdf");
+    fs.writeFileSync(flyer, "%PDF-1.4");
+    fs.writeFileSync(twin, "%PDF-1.4");
+    const rows = [row(flyer, "a"), row(flyer, "b"), row(gone, "c")];
+    stored.set("localCode.sessionArtifacts", rows);
+    let changed = 0;
     const ledger = new SessionArtifactsService({
       resolveWorkspacePath: () => dir,
       isWorkspaceRemote: () => false,
-      onChanged: () => undefined,
+      onChanged: () => changed++,
     });
     ledger.initialize(["w"]);
-    await ledger.repaired;
-    expect(
+    const shown = () =>
       ledger
         .list()
         .map((a) => [a.sessionId, a.location])
-        .toSorted()
-    ).toEqual([
-      ["a", menu],
-      ["b", twin],
+        .toSorted();
+    // Nothing is asked of the disk to answer: the deleted file is listed
+    // until the check comes back.
+    expect(shown()).toEqual([
+      ["a", flyer],
+      ["b", flyer],
+      ["c", gone],
     ]);
+    await ledger.presenceChecked;
+    await vi.waitFor(() => expect(changed).toBeGreaterThan(0));
+    expect(shown()).toEqual([
+      ["a", flyer],
+      ["b", flyer],
+    ]);
+    // Back again: listed again.
+    fs.writeFileSync(gone, "%PDF-1.4");
+    ledger.list();
+    await ledger.presenceChecked;
+    expect(shown()).toContainEqual(["c", gone]);
+    expect(ledger.filesOf("c")).toEqual([gone]);
   });
 });
