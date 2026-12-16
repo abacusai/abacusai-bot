@@ -368,3 +368,25 @@ describe("checkGame says nothing", () => {
     ).toEqual([]);
   });
 });
+
+describe("the hand-over of a played game", () => {
+  it("says it was played even when nothing was found, and beside what was", async () => {
+    const { pageLookLines } = await import("./page-rounds");
+    const played =
+      "Played it for a few seconds as a person would: clicked the game; it answered the controls.";
+    const state = { hash: "", sent: new Set<string>(), rounds: 0 };
+    expect(pageLookLines("Snake", [], state, played)).toEqual([
+      "",
+      `Snake: ${played} You may tell the user it was played and with which keys.`,
+    ]);
+    const lines = pageLookLines(
+      "Snake",
+      [{ kind: "dead", text: 'Pressing "Pause" may do nothing.' }],
+      state,
+      played
+    );
+    expect(lines[1]).toContain("Snake: Played it");
+    expect(lines).toContain('- Pressing "Pause" may do nothing.');
+    expect(pageLookLines("Snake", [], state)).toEqual([]);
+  });
+});
