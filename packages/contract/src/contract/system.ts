@@ -134,6 +134,27 @@ const SaveCopyItemSchema = v.object({
   hostRoot: v.pipe(v.string(), v.nonEmpty()),
 });
 
+/** Whether a presented page can be installed, and its app when kept or installed. */
+export type ArtifactAppStatus = {
+  installable: boolean;
+  appId: string | null;
+  /** It has launchers (not only kept). */
+  installed: boolean;
+  /** "app": a tool or game (keeps data, draws, animates); "site": a page to read. */
+  kind: "app" | "site";
+  /**
+   * Whether `kind` was said (when the page was presented or kept).
+   * False: a page from before kinds were recorded, "site" by default.
+   */
+  kindSaid?: boolean;
+  /** Not installable: why, in one plain line for the user. */
+  why?: string;
+  /** The page file it is: a served address's own page, so one page is one card. */
+  page?: string;
+  /** An address this app served whose file is gone: nothing to open or draw. */
+  gone?: boolean;
+};
+
 export const system = {
   activity: mutation.input(NoInput).output(type<void>()),
   openPrivacyPane: mutation
@@ -269,6 +290,22 @@ export const system = {
           why?: string;
         }>()
       ),
+    /** `status` for many pages at once (a page of cards), in order. */
+    statuses: query
+      .input(
+        v.object({
+          items: v.pipe(
+            v.array(
+              v.object({
+                target: v.pipe(v.string(), v.nonEmpty()),
+                sessionId: v.optional(v.nullable(v.string())),
+              })
+            ),
+            v.maxLength(5000)
+          ),
+        })
+      )
+      .output(type<Array<ArtifactAppStatus>>()),
     /** Installs it, or returns the app it already is. */
     install: mutation
       .input(

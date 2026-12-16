@@ -6,7 +6,7 @@ import type {
 } from "@abacus-ai/contract/contract/rows";
 import { describe, it, expect } from "vitest";
 
-import { filterArtifacts, sourceFor, artifactTarget } from "./data";
+import { sourceFor, artifactTarget, viewArtifacts } from "./data";
 const artifact = {
   id: "a",
   sessionId: "s",
@@ -25,7 +25,7 @@ const session = {
 } as SessionRow;
 const routine = { id: "r", name: "Briefing", botId: "b" } as RoutineRow;
 describe("artifact provenance and bounded cards", () => {
-  it("R5-T14 separates routine display from bot provenance and searches session labels", () => {
+  it("R5-T14 names a routine's artifact by the routine and searches session labels", () => {
     const source = sourceFor(
       artifact,
       [session],
@@ -34,23 +34,13 @@ describe("artifact provenance and bounded cards", () => {
       []
     );
     expect(source.label).toBe("Briefing");
-    expect(source.botIds).toEqual(["b"]);
     const sources = new Map([["a", source]]);
-    expect(
-      filterArtifacts([artifact], sources, {
-        from: "bot:b",
-        q: "daily dispatch",
-      })
-    ).toEqual([artifact]);
-    expect(filterArtifacts([artifact], sources, { q: "resume" })).toEqual([
-      artifact,
-    ]);
-    expect(filterArtifacts([artifact], sources, { from: "routines" })).toEqual([
-      artifact,
-    ]);
-    expect(filterArtifacts([artifact], sources, { from: "bot:other" })).toEqual(
-      []
+    expect(viewArtifacts([artifact], sources, { q: "daily dispatch" })).toEqual(
+      [artifact]
     );
+    expect(viewArtifacts([artifact], sources, { q: "resume" })).toEqual([
+      artifact,
+    ]);
   });
   it("R5-T14 routes routine artifacts to the report", () => {
     expect(
@@ -62,22 +52,4 @@ describe("artifact provenance and bounded cards", () => {
     });
     expect(artifactTarget(sourceFor(artifact, [], [], [], []), "s")).toBeNull();
   });
-});
-
-it("R5-T14 list headings use local calendar days and disappear for name sorting", async () => {
-  const { artifactListEntries } = await import("./data");
-  const date = new Date(2026, 9, 1, 0, 1);
-  const rows = [0, 120000].map(
-    (offset, i) =>
-      ({
-        id: String(i),
-        updatedAt: new Date(date.getTime() - offset).toISOString(),
-      }) as import("@abacus-ai/contract/contract/rows").ArtifactRow
-  );
-  expect(
-    artifactListEntries(rows, true).filter((row) => "day" in row)
-  ).toHaveLength(2);
-  expect(artifactListEntries(rows, false)).toEqual(
-    rows.map((artifact) => ({ artifact }))
-  );
 });

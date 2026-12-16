@@ -43,7 +43,7 @@ const READS: Record<string, string> = {
     .join(" "),
   devices: "events list projectInfo simulatorWindowSource status stream.chunks",
   files:
-    "designs events listDirectory pendingPreview readImageAsDataUrl readPptx readText search treeChildren treeRoot",
+    "designs events listDirectory pendingPreview readImageAsDataUrl readPptx readText search thumbnail titles treeChildren treeRoot",
   git: "branches checkoutStatus currentBranch diff prInfo watch worktrees.list",
   github: "pr prDiff status watch",
   links: "preview",
@@ -63,7 +63,7 @@ const READS: Record<string, string> = {
   status: "connectivity events list",
   skills: "listInstalled search",
   system:
-    "artifactApps.list artifactApps.status events info loginItem.get quitGuard",
+    "artifactApps.list artifactApps.status artifactApps.statuses events info loginItem.get quitGuard",
   terminal: "busy busyIn events output shell.get",
   update: "events status",
   voice: "converse language speak whisper.progress",

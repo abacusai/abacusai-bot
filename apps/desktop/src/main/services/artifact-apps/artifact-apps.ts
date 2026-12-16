@@ -88,6 +88,7 @@ import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
 import { scrubForShare } from "../providers/abacus-share-service";
 import { bundlePage } from "../providers/share-bundle";
+import { canonicalPath } from "../session/canonical-path";
 import { editingTurn, onTurnEnding } from "./agent-runs";
 import { serveDialogs, showBox } from "./app-dialogs";
 import {
@@ -1007,6 +1008,10 @@ export interface AppStatus {
   kindSaid: boolean;
   /** Not installable: why, in one plain line for the user (the install's own refusal). */
   why?: string;
+  /** The page file it is (a served address's own page), so one page is one card. */
+  page?: string;
+  /** An address this app served whose file is gone: nothing to open or draw. */
+  gone?: boolean;
 }
 
 /** A row asks on every change; the checks walk the page's files. */
@@ -1042,9 +1047,28 @@ const keepRefusal = (
       return error.message;
     }
   );
-  if (keepChecks.size > 200) keepChecks.clear();
+  // As many as the ledger holds, the oldest dropped first: a page of cards
+  // asked again finds every answer still here.
+  if (keepChecks.size >= 2000)
+    keepChecks.delete(keepChecks.keys().next().value!);
   keepChecks.set(key, { at: Date.now(), why });
   return why;
+};
+
+/**
+ * Whether `target` is an address this app served whose file is gone: the
+ * folder it served, and the file the address names in it (any kind of file).
+ */
+const servedFileGone = (target: string): boolean => {
+  const dir = previewDirectory(target);
+  if (dir == null) return false;
+  let path: string;
+  try {
+    path = decodeURIComponent(new URL(target).pathname).replace(/^\/+/, "");
+  } catch {
+    return false;
+  }
+  return !existsSync(resolve(dir, path));
 };
 
 export const appStatus = async (
@@ -1060,7 +1084,12 @@ export const appStatus = async (
       installed: false,
       kind: "site",
       kindSaid: false,
+      // Served here once, its file since deleted; another server's address
+      // (a dev server) is not ours to judge.
+      ...(servedFileGone(target) && { gone: true }),
     };
+  // The ledger's own spelling of the file, so its rows and this answer match.
+  const page = canonicalPath(join(source.dir, source.entry));
   // The app this row's chat knows at this page: the live one, or the chat's
   // own older app a newer one replaced (it opens its own last version).
   const entry = knownAppAt(source, sessionId);
@@ -1071,6 +1100,7 @@ export const appStatus = async (
       installed: false,
       kind: "site",
       kindSaid: false,
+      page,
     };
   const said = entry ? null : asAppKind(readPresented()[pageKey(source)]?.kind);
   // Not kept yet: Install is offered only where it would work, the same
@@ -1087,6 +1117,7 @@ export const appStatus = async (
       kind: said ?? "site",
       kindSaid: said != null,
       why,
+      page,
     };
   return {
     installable: true,
@@ -1094,6 +1125,7 @@ export const appStatus = async (
     installed: entry != null && hasLauncher(entry),
     kind: entry ? kindOfApp(entry) : (said ?? "site"),
     kindSaid: entry != null || said != null,
+    page,
   };
 };
 

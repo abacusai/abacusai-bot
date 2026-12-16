@@ -141,6 +141,19 @@ export interface AppOperations {
     sizeBytes?: number;
     error?: string;
   }>;
+  /** A card picture (services/artifact-apps/thumbnails.ts); null for no page to draw. */
+  artifactThumbnail(
+    args: HostFileArgs,
+    signal?: AbortSignal
+  ): Promise<{
+    success: boolean;
+    url?: string | null;
+    error?: string;
+  }>;
+  /** What each file's page calls itself (thumbnails.ts), in order. */
+  artifactTitles(
+    files: Array<{ filePath: string; hostRoot: string }>
+  ): Promise<Array<string | null>>;
   readFileAsText(args: HostFileArgs & { maxBytes?: number }): Promise<{
     success: boolean;
     content?: string;

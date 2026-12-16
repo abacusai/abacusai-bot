@@ -103,22 +103,11 @@ export const RoutineSearch = v.object({
   run: optionalField(SessionId),
 });
 
-export const ARTIFACT_TYPES = ["file", "image", "link"] as const;
 export const ArtifactsSearch = v.object({
-  type: optionalField(v.picklist(ARTIFACT_TYPES)),
-  from: optionalField(
-    v.union([
-      v.literal("routines"),
-      v.pipe(v.string(), v.regex(/^(bot|workspace):[A-Za-z0-9._-]{1,120}$/)),
-    ])
-  ),
+  /** A chat's id: what that chat made. */
+  from: optionalField(v.pipe(v.string(), v.regex(/^[A-Za-z0-9._-]{1,120}$/))),
   q: optionalField(v.pipe(v.string(), v.maxLength(200))),
   item: optionalField(v.pipe(v.string(), v.maxLength(4200))),
-  view: v.optional(v.fallback(v.picklist(["grid", "list"]), "grid"), "grid"),
-  sort: v.optional(
-    v.fallback(v.picklist(["newest", "oldest", "name"]), "newest"),
-    "newest"
-  ),
 });
 
 export const CONNECTOR_CATEGORY_TABS = [

@@ -89,11 +89,17 @@ const PATH_ARG_KEYS = [
 ];
 const URL_ARG_KEYS = ["url", "uri", "href"];
 
-export interface ArtifactDraft {
+/** What a tool call made or reached, before it is a ledger row. */
+type Found = {
   kind: SessionArtifactKind;
   title: string;
   location: string;
   toolName: string;
+};
+
+export interface ArtifactDraft extends Found {
+  /** Handed over to the user, not work along the way (isAlongTheWay). */
+  handedOver: boolean;
 }
 
 interface ToolCallLike {
@@ -223,10 +229,10 @@ function componentArtifacts(
   name: string,
   args: Record<string, unknown>,
   resolve: (raw: string) => string | null
-): ArtifactDraft[] {
+): Found[] {
   const action = typeof args.action === "string" ? args.action : null;
 
-  const dirArtifact = (raw: string | null): ArtifactDraft[] => {
+  const dirArtifact = (raw: string | null): Found[] => {
     if (raw == null) return [];
     const absolute = resolve(raw);
     if (absolute == null) return [];
@@ -322,8 +328,8 @@ function presentedArtifacts(
   args: Record<string, unknown>,
   output: string,
   resolve: (raw: string) => string | null
-): ArtifactDraft[] {
-  const drafts: ArtifactDraft[] = [];
+): Found[] {
+  const drafts: Found[] = [];
 
   for (const item of presentedDeliverables(args, output)) {
     if (item.isUrl) {
@@ -353,10 +359,10 @@ function presentedArtifacts(
  * Absolute paths a builtin tool declared in its result text. Only builtin
  * media tools are mined, so a `bash` call printing the marker cannot file one.
  */
-function declaredArtifacts(name: string, output: string): ArtifactDraft[] {
+function declaredArtifacts(name: string, output: string): Found[] {
   if (!MEDIA_TOOLS.has(builtinToolName(name))) return [];
 
-  const drafts: ArtifactDraft[] = [];
+  const drafts: Found[] = [];
   for (const location of declaredArtifactTargets(output)) {
     if (!path.isAbsolute(location)) continue;
     drafts.push({
@@ -374,10 +380,7 @@ function declaredArtifacts(name: string, output: string): ArtifactDraft[] {
  * `workspacePath` resolves relative tool arguments; a relative path with no
  * workspace is dropped rather than recorded as an unopenable location.
  */
-export function extractArtifacts(
-  payload: unknown,
-  workspacePath: string | null
-): ArtifactDraft[] {
+function foundIn(payload: unknown, workspacePath: string | null): Found[] {
   const message = payload as { type?: unknown; event?: unknown } | null;
   if (message == null || message.type !== "event") return [];
   const event = message.event;
@@ -441,6 +444,42 @@ export function extractArtifacts(
   return [];
 }
 
+/** A file written or edited, an address visited: a chat's work, not a hand-over. */
+export const isAlongTheWay = (toolName: string): boolean =>
+  FILE_MUTATION_TOOLS.has(toolName) || LINK_TOOLS.has(toolName);
+
+/** A script, config or style file: the work behind a thing, not the thing. */
+const CODE_FILE =
+  /\.(py|[mc]?js|tsx?|jsx|sh|bash|zsh|ps1|bat|cmd|rb|go|rs|java|kt|c|cc|cpp|h|hpp|cs|php|swift|json|ya?ml|toml|ini|cfg|conf|css|scss|less|lock|log|env|sql|map)$/i;
+
+/**
+ * A row saved before rows were marked: an older ledger kept one row per file
+ * and overwrote its tool with the last one (a document presented, then
+ * edited, reads "edit"). Such a row shows as it did before the update,
+ * unless it is a file of code the chat only wrote or an address it only
+ * visited.
+ */
+export const wasShown = (
+  kind: SessionArtifactKind,
+  location: string,
+  toolName: string
+): boolean =>
+  !isAlongTheWay(toolName) || (kind !== "link" && !CODE_FILE.test(location));
+
+/**
+ * What one settled tool call made or reached, each marked as handed over or
+ * not. Only the tools named here yield anything, so a new tool is neither.
+ */
+export function extractArtifacts(
+  payload: unknown,
+  workspacePath: string | null
+): ArtifactDraft[] {
+  return foundIn(payload, workspacePath).map((found) => ({
+    ...found,
+    handedOver: !isAlongTheWay(found.toolName),
+  }));
+}
+
 /**
  * What one settled tool call handed over to the user: a presented
  * deliverable, a component's output, generated media. File edits and the
@@ -451,8 +490,6 @@ export function handedOverArtifacts(
   workspacePath: string | null
 ): ArtifactDraft[] {
   return extractArtifacts(payload, workspacePath).filter(
-    (draft) =>
-      !FILE_MUTATION_TOOLS.has(draft.toolName) &&
-      !LINK_TOOLS.has(draft.toolName)
+    (draft) => draft.handedOver
   );
 }

@@ -25,22 +25,11 @@
     "title": "Modelli"
   },
   "artifacts": {
-    "columns": {
-      "location": "Posizione",
-      "session": "Sessione",
-      "title": "Titolo / Nome"
-    },
     "copied": "Copiato",
     "copyPath": "Copia percorso",
     "copyUrl": "Copia l'URL",
     "emptyDescription": "I file scritti dall’agente e le pagine che apre vengono raccolti qui.",
     "emptyTitle": "Ancora nessun artefatto",
-    "filters": {
-      "all": "Tutti",
-      "files": "File",
-      "images": "Immagini",
-      "links": "Link"
-    },
     "itemCount_one": "{{count}} elemento",
     "itemCount_other": "{{count}} elementi",
     "missingFile": "Questo file non è più sul disco.",
@@ -53,23 +42,38 @@
     "unknownSession": "Sessione eliminata",
     "page": {
       "emptyTitle": "Ancora nulla di creato",
-      "emptyDescription": "Qui si raccolgono i documenti, le presentazioni, le immagini e il codice creati dall'agente."
+      "emptyDescription": "Qui si raccolgono le pagine, i documenti, le presentazioni e le immagini creati dall’agente."
     },
     "sidebar": {
-      "label": "Artefatti",
-      "type": "Tipo",
-      "source": "Origine",
-      "all": "Tutti",
-      "types": {
-        "document": "Documenti",
-        "deck": "Presentazioni",
-        "image": "Immagini",
-        "code": "Codice",
-        "other": "Altro"
+      "label": "Artefatti"
+    },
+    "gallery": {
+      "search": "Cerca per nome o chat",
+      "everything": "Tutto",
+      "byChat": "Per chat",
+      "open": "Apri",
+      "openAs": "Apri come {{format}}",
+      "goChat": "Vai alla sua chat",
+      "share": "Condividi una copia",
+      "save": "Salva una copia…",
+      "showInFolder": "Mostra nella cartella",
+      "more": "Altro per {{title}}",
+      "opened": "Aperto {{when}}",
+      "found_one": "{{count}} risultato per «{{q}}»",
+      "found_other": "{{count}} risultati per «{{q}}»",
+      "sections": {
+        "today": "Oggi",
+        "yesterday": "Ieri",
+        "thisWeek": "All’inizio di questa settimana",
+        "lastWeek": "La settimana scorsa"
       },
-      "sources": {
-        "bots": "Dai bot",
-        "sessions": "Dalle sessioni"
+      "kinds": {
+        "page": "Pagina",
+        "app": "App",
+        "document": "Documento",
+        "image": "Immagine",
+        "link": "Link",
+        "file": "File"
       }
     }
   },
@@ -4433,7 +4437,6 @@
     "approve": "Approva",
     "artifactGone": "Questo file non è più sul disco.",
     "artifactPreview": "Anteprima dell'artefatto",
-    "artifactView": "Vista dell'artefatto",
     "auto": "Auto",
     "category": "Categoria",
     "closePreview": "Chiudi anteprima",
@@ -4466,18 +4469,13 @@
     "followWorkspace": "Segui l'area di lavoro",
     "fullAccess": "Accesso completo",
     "global": "Globale",
-    "goSession": "Apri come sessione",
-    "grid": "Griglia",
-    "items": "{{count}} elementi",
     "linkQr": "Codice QR per collegare il tuo account",
-    "list": "Elenco",
     "marketplace": "Marketplace",
     "messagingDescription": "Scegli dove i tuoi bot ricevono e inviano messaggi.",
     "messagingEnabled": "Messaggistica attiva",
     "noBot": "Nessun bot",
     "nothingMatches": "Nessun risultato",
     "openBrowser": "Apri browser",
-    "openFile": "Apri file",
     "planned": "Pianificata",
     "poweredSkills": "Esplora skills.sh",
     "reject": "Rifiuta",
@@ -4503,7 +4501,6 @@
     "autoReplyConfirmDescription": "Il tuo bot risponderà a queste chat al posto tuo. Ogni risposta sembrerà scritta da te.",
     "autoReplyTurnOn": "Attiva",
     "restartSkills": "Riavvia l'app per caricare le competenze aggiornate.",
-    "reveal": "Mostra",
     "installApp": "Installa come app",
     "uninstallApp": "Disinstalla app",
     "installedApp": "Installata. Ora è nel tuo menu delle app.",
@@ -4514,14 +4511,11 @@
     "copySaved": "Copia salvata",
     "deleteApp": "Elimina app",
     "yourApps": "Le tue app",
-    "olderApps": "Meno recenti ({{count}})",
     "appInstalled": "Installata",
-    "searchArtifacts": "Cerca artefatti",
     "searchConnectors": "Cerca connettori",
     "searchSkills": "Cerca skill",
     "searchTools": "Cerca strumenti",
     "skillsDescription": "Installa istruzioni riutilizzabili per il tuo agente, globalmente o per un'area di lavoro.",
-    "sort": "Ordina",
     "toolsDescription": "Scegli quali strumenti può usare l'agente.",
     "uninstall": "Disinstalla",
     "uninstallSkill": "Disinstalla skill",
@@ -4581,20 +4575,16 @@
       "pdf": "PDF",
       "word": "Word",
       "spreadsheet": "Foglio di calcolo",
-      "slides": "Presentazione",
+      "slides": "Diapositive",
       "markdown": "Markdown",
       "text": "Testo",
       "archive": "Archivio",
       "audio": "Audio",
       "video": "Video",
-      "code": "Codice",
       "image": "Immagine",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Prima i più recenti",
-      "oldest": "Prima i meno recenti",
-      "name": "Nome"
+      "web": "Web",
+      "file": "File",
+      "page": "Pagina web"
     },
     "skillImport": {
       "folder": "Importa cartella",

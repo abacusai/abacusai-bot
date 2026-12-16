@@ -27,23 +27,32 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-it("rendered grid eviction preserves full-row anchors including the 10px gap", async () => {
+const gridRow = (list: HTMLElement) =>
+  list.querySelector<HTMLElement>(
+    ":scope > div[style*='grid-template-columns']"
+  )!;
+it("rendered grid eviction keeps whole rows of cards under their date heading", async () => {
   const seed = defaultSeed();
   seed.artifacts = artifactStressRows;
   app = await renderApp("/artifacts", { seed });
-  const grid = await screen.findByRole("list");
+  const list = await screen.findByRole("list");
   // The grid sits in the wide content column; the viewport scrolls above it.
-  const viewport = grid.parentElement!.parentElement!;
+  const viewport = list.parentElement!.parentElement!;
+  const row = gridRow(list);
   const columns = Number(
-    grid.style.gridTemplateColumns.match(/repeat\((\d+)/)![1]
+    row.style.gridTemplateColumns.match(/repeat\((\d+)/)![1]
   );
-  fireEvent.scroll(viewport, { target: { scrollTop: 190 * 11 } });
-  const first = grid.querySelector<HTMLElement>("[data-artifact-card]")!;
-  expect(first.textContent).toContain(
-    `Artifact ${String(7 * columns).padStart(4, "0")}`
-  );
-  expect((grid.previousElementSibling as HTMLElement).style.height).toBe(
-    `${190 * 7}px`
+  const rowHeight = Number.parseFloat(row.style.height);
+  // One date heading (44 px), then rows of cards.
+  fireEvent.scroll(viewport, { target: { scrollTop: 44 + rowHeight * 11 } });
+  await waitFor(() => {
+    const first = list.querySelector<HTMLElement>("[data-artifact-card]")!;
+    expect(first.textContent).toContain(
+      `Artifact ${String(7 * columns).padStart(4, "0")}`
+    );
+  });
+  expect((list.previousElementSibling as HTMLElement).style.height).toBe(
+    `${44 + rowHeight * 7}px`
   );
 });
 it("a grid appearing after an empty snapshot observes later viewport resizes", async () => {
@@ -77,22 +86,26 @@ it("a grid appearing after an empty snapshot observes later viewport resizes", a
   app = await renderApp("/artifacts", { seed });
   await screen.findByText("Nothing made yet");
   await act(async () => app!.db.artifacts.upsert(artifactStressRows[400]!));
-  const grid = await screen.findByRole("list");
+  const list = await screen.findByRole("list");
   const observers = observations.filter(
-    (entry) => entry.element === grid.parentElement!.parentElement
+    (entry) => entry.element === list.parentElement!.parentElement
   );
   expect(observers.length).toBeGreaterThan(0);
   await act(async () => {
     for (const observer of observers) observer.resize(450);
   });
   await waitFor(() =>
-    expect(grid.style.gridTemplateColumns).toBe("repeat(2,minmax(0,1fr))")
+    expect(gridRow(list).style.gridTemplateColumns).toBe(
+      "repeat(2,minmax(0,1fr))"
+    )
   );
   await act(async () => {
     for (const observer of observers) observer.resize(1100);
   });
   await waitFor(() =>
-    expect(grid.style.gridTemplateColumns).toBe("repeat(5,minmax(0,1fr))")
+    expect(gridRow(list).style.gridTemplateColumns).toBe(
+      "repeat(5,minmax(0,1fr))"
+    )
   );
 });
 
