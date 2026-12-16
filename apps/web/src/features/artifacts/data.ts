@@ -60,9 +60,18 @@ export const sourceFor = (
     ...(session ? { session } : {}),
   };
 };
+/**
+ * A file's folder. A drive's or a network share's root keeps its separator
+ * (`C:\`, `\\server\share\`): `C:` alone names the drive's current folder.
+ */
 export const dirname = (path: string): string => {
   const index = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-  return index <= 0 ? path.slice(0, 1) : path.slice(0, index);
+  if (index <= 0) return path.slice(0, 1);
+  const folder = path.slice(0, index);
+  return /^[a-z]:$/i.test(folder) ||
+    /^(\\\\|\/\/)[^\\/]+[\\/][^\\/]+$/.test(folder)
+    ? path.slice(0, index + 1)
+    : folder;
 };
 /** A page served on this computer: 127.0.0.1, localhost or [::1]. */
 export const LOOPBACK =

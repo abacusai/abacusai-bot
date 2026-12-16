@@ -117,6 +117,41 @@ describe("document", () => {
     ]);
   });
 
+  // As docsSystemResultText (packages/agent docs-system-task.ts) writes it.
+  const made = (pdf: string, word?: string, edited = false) =>
+    [
+      `${edited ? "Changed and printed again" : "Made"}: 2 pages.`,
+      `PDF: ${pdf}`,
+      ...(word ? [`Word: ${word}`] : []),
+      "Marks, added up by the app: 40.",
+    ].join("\n");
+
+  it("files the PDF and the Word copy the design-system pipeline made, new or changed", () => {
+    const pdf = `${WORKSPACE}/report.pdf`;
+    const word = `${WORKSPACE}/report.docx`;
+    for (const edited of [false, true])
+      expect(
+        extractArtifacts(documentCall(made(pdf, word, edited)), WORKSPACE).map(
+          (draft) => [draft.title, draft.location]
+        )
+      ).toEqual([
+        ["report.pdf", pdf],
+        ["report.docx", word],
+      ]);
+  });
+
+  it("files the renamed file when the asked-for name was another chat's", () => {
+    const pdf = `${WORKSPACE}/yard-sale-flyer-2.pdf`;
+    expect(
+      extractArtifacts(
+        documentCall(
+          `yard-sale-flyer.pdf already belongs to another chat and was not changed: this is a new file, yard-sale-flyer-2.pdf.\n${made(pdf)}`
+        ),
+        WORKSPACE
+      ).map((draft) => draft.location)
+    ).toEqual([pdf]);
+  });
+
   it("files nothing when the document was not printed", () => {
     expect(
       extractArtifacts(

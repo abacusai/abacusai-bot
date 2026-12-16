@@ -6,7 +6,13 @@ import type {
 } from "@abacus-ai/contract/contract/rows";
 import { describe, it, expect } from "vitest";
 
-import { sourceFor, artifactTarget, typeOf, viewArtifacts } from "./data";
+import {
+  sourceFor,
+  artifactTarget,
+  dirname,
+  typeOf,
+  viewArtifacts,
+} from "./data";
 const artifact = {
   id: "a",
   sessionId: "s",
@@ -92,5 +98,22 @@ describe("the sidebar's By type", () => {
     expect(ids({ type: "apps", from: "s" })).toEqual(["game"]);
     expect(ids({ type: "pages", q: "cafe" })).toEqual(["page"]);
     expect(ids({ type: "pages", q: "flyer" })).toEqual([]);
+  });
+});
+
+describe("a file's folder", () => {
+  it("keeps a drive's or a share's root separator, either slash", () => {
+    expect(dirname("C:\\report.pdf")).toBe("C:\\");
+    expect(dirname("C:/report.pdf")).toBe("C:/");
+    expect(dirname("\\\\server\\share\\report.pdf")).toBe(
+      "\\\\server\\share\\"
+    );
+    expect(dirname("//server/share/report.pdf")).toBe("//server/share/");
+    expect(dirname("C:\\work\\report.pdf")).toBe("C:\\work");
+    expect(dirname("\\\\server\\share\\docs\\report.pdf")).toBe(
+      "\\\\server\\share\\docs"
+    );
+    expect(dirname("/home/me/report.pdf")).toBe("/home/me");
+    expect(dirname("/report.pdf")).toBe("/");
   });
 });

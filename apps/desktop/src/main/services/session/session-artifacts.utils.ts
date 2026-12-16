@@ -196,8 +196,14 @@ function componentToolBase(name: string): ComponentToolBase | null {
     : null;
 }
 
-/** The document tool's line naming the file it printed (documentResultText). */
-const DOCUMENT_WROTE = /^Wrote \S+ pages?: (.+)$/m;
+/**
+ * The document tool's lines naming each file it printed: the design-system
+ * pipeline's (docsSystemResultText) "PDF: <path>", "Word: <path>" and
+ * "PowerPoint (editable): <path>", and the older "Wrote N pages: <path>"
+ * (documentResultText).
+ */
+const DOCUMENT_FILES =
+  /^(?:Wrote \S+ pages?|PDF|Word|PowerPoint \(editable\)): (.+)$/gm;
 
 // The pdf and ppt components normalize the output path to `.pdf` before
 // writing (createPdf / createDeck); the raw argument may name a file that
@@ -250,25 +256,29 @@ function componentArtifacts(
     ];
   };
 
-  // `document` has no actions: one file, named by its result ("Wrote N pages:
-  // <path>"), which is not `output_path` when a file of that name was there
-  // (it writes `<name>-2.pdf` beside it). A result without that line wrote
-  // nothing; with no result text at all, `output_path` normalized to `.pdf`.
+  // `document` has no actions: the files its result names (a PDF, and its
+  // Word copy), which are not `output_path` when a file of that name was there
+  // (it writes `<name>-2.pdf` beside it). A result naming none wrote nothing;
+  // with no result text at all, `output_path` normalized to `.pdf`.
   if (base === "document") {
-    const written = DOCUMENT_WROTE.exec(output)?.[1]?.trim();
-    if (written == null && output.trim() !== "") return [];
-    const raw = written ?? firstString(args, ["output_path"]);
-    if (raw == null) return [];
-    const absolute = resolve(ensurePdfSuffix(raw));
-    if (absolute == null) return [];
-    return [
-      {
+    const written = [...output.matchAll(DOCUMENT_FILES)].map((match) =>
+      match[1]!.trim()
+    );
+    if (written.length === 0 && output.trim() !== "") return [];
+    const raws =
+      written.length > 0
+        ? written
+        : [firstString(args, ["output_path"])].flatMap((raw) =>
+            raw == null ? [] : [ensurePdfSuffix(raw)]
+          );
+    return [...new Set(raws.flatMap((raw) => resolve(raw) ?? []))].map(
+      (absolute) => ({
         kind: "file",
         title: path.basename(absolute),
         location: absolute,
         toolName: name,
-      },
-    ];
+      })
+    );
   }
 
   if (base === "pdf" || base === "ppt" || base === "deck_export_pdf") {

@@ -19,6 +19,11 @@ const COALESCE_MS = 250;
 /** Files asked about at once whether they are still there: a drive that does
  * not answer holds a file-system thread until it does, so few at a time. */
 const PRESENCE_CHECKS_AT_ONCE = 2;
+/** How long a check waits on one file before going on without its answer. */
+const PRESENCE_WAIT_MS = 1_500;
+/** Files asked about at most, answered or not: a drive that does not answer
+ * holds a file-system thread each. */
+const PRESENCE_QUESTIONS_OPEN = 8;
 
 /** "gone" only when the file system says so; a file that cannot be read for
  * another reason (a permission wall, a dead mount) is not called deleted. */
@@ -63,13 +68,6 @@ export class SessionArtifactsService {
       : [];
   }
 
-  /** Every file a chat's rows name, deleted since or not. */
-  filesOf(sessionId: string): string[] {
-    return this.artifacts
-      .filter((a) => a.sessionId === sessionId && a.kind === "file")
-      .map((a) => a.location);
-  }
-
   /**
    * The artifacts that still exist, newest first: what the ledger holds less
    * the files known deleted. No file is asked about here (this answers the
@@ -88,6 +86,8 @@ export class SessionArtifactsService {
 
   /** Files a check found deleted; a file not answered yet is listed. */
   private missing = new Set<string>();
+  /** Files asked about and not answered yet (a drive that does not answer keeps its own here). */
+  private asking = new Set<string>();
   /** The running check (tests await it); one at a time, one more queued. */
   presenceChecked: Promise<void> = Promise.resolve();
   private checking = false;
@@ -102,37 +102,55 @@ export class SessionArtifactsService {
     this.presenceChecked = (async () => {
       do {
         this.checkAgain = false;
-        const files = [
-          ...new Set(
-            this.artifacts
-              .filter((artifact) => artifact.kind !== "link")
-              .map((artifact) => artifact.location)
-          ),
-        ];
-        // Each answer is published as it comes (a drive that does not
-        // answer holds back only its own files); no answer keeps the last.
+        const listed = new Set(
+          this.artifacts
+            .filter((artifact) => artifact.kind !== "link")
+            .map((artifact) => artifact.location)
+        );
+        // Rows removed since are not remembered.
+        for (const file of this.missing)
+          if (!listed.has(file)) this.missing.delete(file);
+        // A file still being asked about is not asked again: a later check
+        // never waits on a drive that has not answered an earlier one.
+        const files = [...listed].filter((file) => !this.asking.has(file));
         let next = 0;
         const checker = async () => {
-          while (next < files.length) {
+          while (
+            next < files.length &&
+            this.asking.size < PRESENCE_QUESTIONS_OPEN
+          ) {
             const file = files[next++]!;
-            const state = await presenceOf(file);
-            const was = this.missing.has(file);
-            if (state === "gone" && !was) this.missing.add(file);
-            else if (state === "there" && was) this.missing.delete(file);
-            else continue;
-            this.scheduleChanged();
+            this.asking.add(file);
+            const answered = presenceOf(file).then((state) => {
+              this.asking.delete(file);
+              this.answer(file, state);
+            });
+            // One that takes long is left to answer when it does.
+            let timer: NodeJS.Timeout | undefined;
+            await Promise.race([
+              answered,
+              new Promise<void>((done) => {
+                timer = setTimeout(done, PRESENCE_WAIT_MS);
+              }),
+            ]);
+            clearTimeout(timer);
           }
         };
         await Promise.all(
           Array.from({ length: PRESENCE_CHECKS_AT_ONCE }, checker)
         );
-        // Rows removed since are not remembered.
-        const listed = new Set(files);
-        for (const file of this.missing)
-          if (!listed.has(file)) this.missing.delete(file);
       } while (this.checkAgain);
       this.checking = false;
     })();
+  }
+
+  /** A file's answer, listed as it comes; no answer keeps the last one. */
+  private answer(file: string, state: "there" | "gone" | "unknown"): void {
+    const was = this.missing.has(file);
+    if (state === "gone" && !was) this.missing.add(file);
+    else if (state === "there" && was) this.missing.delete(file);
+    else return;
+    this.scheduleChanged();
   }
 
   removeForSession(sessionId: string): void {

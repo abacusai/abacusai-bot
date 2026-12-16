@@ -50,7 +50,7 @@ import {
   type ListedRow,
 } from "./data";
 import { artifactStressRows } from "./gallery";
-import { rowKey, useListedArtifacts, type KeptApp } from "./listed";
+import { useListedArtifacts, type KeptApp } from "./listed";
 import { ArtifactBadge, ArtifactThumbnail } from "./thumbnail";
 import {
   useArtifactWindow,
@@ -162,17 +162,8 @@ export const ArtifactsPage = ({
 }: { fixtureRows?: readonly ArtifactRow[] } = {}) => {
   const { t, i18n } = useTranslation();
   const { transport } = useAppContext();
-  const {
-    rows,
-    twins,
-    kept,
-    apps,
-    installable,
-    appOf,
-    typeOfRow,
-    refresh,
-    sources,
-  } = useListedArtifacts(fixtureRows);
+  const { rows, twins, kept, appOf, typeOfRow, refresh, sources } =
+    useListedArtifacts(fixtureRows);
   const search = useSearch({ strict: false }) as Search;
   const type = artifactType(search.type);
   const navigate = useAppNavigate();
@@ -296,46 +287,22 @@ export const ArtifactsPage = ({
   const appActions = (a: ListedRow): MenuItem[] => {
     const own =
       a.keptId != null ? kept.find((k) => k.id === a.keptId) : undefined;
-    const app =
-      own != null
-        ? { id: own.id, installed: own.installed }
-        : apps.get(rowKey(a));
-    const share =
-      app != null || installable.has(rowKey(a))
-        ? [
-            {
-              label: t("artifacts.gallery.share"),
-              run: () =>
-                void artifactApps
-                  .sendCopy(
-                    a.keptId != null ? { id: a.keptId } : { target: a.location }
-                  )
-                  .then(({ saved }) => {
-                    if (saved) showInfo(t("phase5.copySaved"));
-                  })
-                  .catch(failed),
-            },
-          ]
-        : [];
-    if (app == null)
-      return [
-        ...(installable.has(rowKey(a))
-          ? [
-              {
-                label: t("phase5.installApp"),
-                run: () =>
-                  void artifactApps
-                    .install({ target: a.location, sessionId: a.sessionId })
-                    .then(() => {
-                      refresh();
-                      showInfo(t("phase5.installedApp"));
-                    })
-                    .catch(failed),
-              },
-            ]
-          : []),
-        ...share,
-      ];
+    // Only a kept app's own card has app actions (a chat's page is
+    // installed from its preview).
+    if (own == null) return [];
+    const app = { id: own.id, installed: own.installed };
+    const share = [
+      {
+        label: t("artifacts.gallery.share"),
+        run: () =>
+          void artifactApps
+            .sendCopy({ id: own.id })
+            .then(({ saved }) => {
+              if (saved) showInfo(t("phase5.copySaved"));
+            })
+            .catch(failed),
+      },
+    ];
     return [
       app.installed
         ? {
@@ -369,18 +336,10 @@ export const ArtifactsPage = ({
     ];
   };
   /** Opening the thing itself: a kept app in its window, a file, a link. */
-  const openItem = (a: ListedRow): MenuItem => {
-    const app = appOf(a);
-    return {
-      label: t("artifacts.gallery.open"),
-      run: () =>
-        app != null && a.keptId == null
-          ? void artifactApps
-              .open({ id: app.id })
-              .catch(() => showError(t("phase5.failed")))
-          : void open(a),
-    };
-  };
+  const openItem = (a: ListedRow): MenuItem => ({
+    label: t("artifacts.gallery.open"),
+    run: () => void open(a),
+  });
   /** The ⋯ menu: its chat, the app's actions, a copy, its folder. */
   const menuItems = (a: ListedRow): MenuItem[] => {
     const target = artifactTarget(sources.get(a.id)!, a.sessionId);

@@ -176,7 +176,6 @@ describe("a ledger on a later start", () => {
     ledger.list();
     await ledger.presenceChecked;
     expect(shown()).toContainEqual(["c", gone]);
-    expect(ledger.filesOf("c")).toEqual([gone]);
   });
 });
 
@@ -215,6 +214,20 @@ describe("a file that does not answer", () => {
     ledger.list();
     await vi.waitFor(() =>
       expect(ledger.list().map((a) => a.location)).toEqual([slow])
+    );
+    // Back again while the slow one still has not answered: a later check
+    // does not wait on it.
+    await ledger.presenceChecked;
+    fs.writeFileSync(gone, "%PDF-1.4");
+    ledger.list();
+    await ledger.presenceChecked;
+    await vi.waitFor(() =>
+      expect(
+        ledger
+          .list()
+          .map((a) => a.location)
+          .toSorted()
+      ).toEqual([gone, slow].toSorted())
     );
     release();
     await ledger.presenceChecked;

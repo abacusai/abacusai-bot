@@ -138,7 +138,6 @@ import {
   installApp,
   installKeptApp,
   sendCopy,
-  cardStatus,
   isPagePreviewUrl,
   openInstalledAppWindow,
   relabelAppWindows,
@@ -1865,7 +1864,6 @@ const appOperations: AppOperations = {
   artifactApps: {
     list: () => appsList(),
     status: (target, sessionId) => appStatus(target, sessionId),
-    cardStatus: (target, sessionId) => cardStatus(target, sessionId),
     install: (target, sessionId) => installApp(target, sessionId),
     installKept: (id) => installKeptApp(id),
     uninstall: (id) => uninstallApp(id),
@@ -2095,7 +2093,6 @@ function startApps(): void {
       workspaceServiceHost.workspaceOfSession(sessionId),
     chatMade: (sessionId, page) =>
       workspaceServiceHost.chatMade(sessionId, page),
-    chatFiles: (sessionId) => workspaceServiceHost.chatFiles(sessionId),
     funnel: (step, detail) => {
       if (isFunnelStep(step)) reportFunnelStep(step, funnelDetail(detail));
     },

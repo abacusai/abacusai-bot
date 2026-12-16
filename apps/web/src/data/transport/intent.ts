@@ -63,7 +63,7 @@ const READS: Record<string, string> = {
   status: "connectivity events list",
   skills: "listInstalled search",
   system:
-    "artifactApps.list artifactApps.status artifactApps.statuses events info loginItem.get quitGuard",
+    "artifactApps.list artifactApps.status events info loginItem.get quitGuard",
   terminal: "busy busyIn events output shell.get",
   update: "events status",
   voice: "language whisper.progress",
