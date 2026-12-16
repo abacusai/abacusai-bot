@@ -2,8 +2,7 @@
  * The game checks inside the page check, run in a real Electron hidden
  * window on real files (pictures as painted, keys and clicks as the
  * browser's own input): each broken game gets its problem, and clean games,
- * a landing page with a moving canvas and a form page get none. The same
- * fixtures are played in Chrome by bot-work/tools/page-game-proof.mjs.
+ * a landing page with a moving canvas and a form page get none.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -29,7 +28,7 @@ const availability = harnessAvailability();
 /** The fixtures' tiny game kit: a canvas, a player, an enemy, a score. */
 const KIT =
   '// Shared tiny game kit for the fixtures: a canvas, a player square, a score.\nwindow.kit = (opts = {}) => {\n  const c = document.querySelector("canvas"), g = c.getContext("2d");\n  const s = { x: 40, y: 60, ex: 0, score: 0, started: !opts.waits };\n  s.draw = () => {\n    g.fillStyle = "#123"; g.fillRect(0, 0, c.width, c.height);\n    if (opts.blank) return;\n    g.fillStyle = "#fc3"; g.fillRect(s.x, s.y, 20, 20);\n    g.fillStyle = "#e44"; g.fillRect(200 + Math.round(Math.sin(s.ex) * 60), 120, 16, 16);\n    g.fillStyle = "#fff"; g.font = "16px sans-serif"; g.fillText((s.started ? "Score: " + s.score : "Press Space to start"), 10, 20);\n  };\n  return s;\n};\n';
-/** bot-work/page-game-fixtures, inlined: broken-* (named here without the prefix), clean-* and miss-*. */
+/** The game fixtures, inlined: broken-* (named here without the prefix), clean-* and miss-*. */
 const PAGES: Record<string, string> = {
   blank:
     '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas width="480" height="320"></canvas><script src="_game.js"></script><title>Space Game</title><script>const s=kit({blank:true});addEventListener(\'keydown\',e=>{if(e.key===\'ArrowRight\')s.x+=10;});(function loop(){s.draw();requestAnimationFrame(loop)})()</script>',

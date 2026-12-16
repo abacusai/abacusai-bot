@@ -1,8 +1,8 @@
 /**
  * The game checks' judgement, with a page faked behind the driver: what is
  * drawn, what keys do, whether the loop runs, what fails. The page functions
- * themselves run in page-game.dom.test.ts and, in a real browser, in the
- * side-by-side driver (bot-work/tools/page-game-proof.mjs).
+ * themselves run in page-game.dom.test.ts and, in a real window, in
+ * page-game.electron.test.ts.
  */
 import { describe, expect, it } from "vitest";
 

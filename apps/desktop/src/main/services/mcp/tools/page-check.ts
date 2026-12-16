@@ -529,7 +529,7 @@ export const checkPageLook = async (
         kind: "dead",
         text: `Pressing ${dead.map((d) => `"${d}"`).join(", ")} may do nothing: nothing listens to it, and the page did not change, scroll or open anything. Wire it up, or remove it if it is not needed.`,
       });
-    // Of its own files that failed, only those it needed (E, 15 Dec).
+    // Of its own files that failed, only those it needed.
     if (ownMissing.size > 0) {
       const need = (await contents
         .executeJavaScript(

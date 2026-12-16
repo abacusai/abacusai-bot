@@ -128,7 +128,7 @@ const PAGES: Record<string, string> = {
     `<h1>Campus network</h1><p>Find classmates who share your interests.</p><button id="go">Sign in</button>`,
     `<base href="/"><link rel="stylesheet" href="page-check-missing-9f3.css"><script src="page-check-missing-9f3.js"></script>`
   ),
-  // Needed with no <script> or <link> of their own (E, round 2): a module's
+  // Needed with no <script> or <link> of their own: a module's
   // static import, a sheet's @import, a sheet for phones only.
   moduleImport: page(
     `<h1>Notes</h1><p>Write down what you need to remember today.</p><button id="s">Save</button><script type="module">import "./page-check-missing-utils.js"; document.getElementById("s").onclick = () => {};</script>`
