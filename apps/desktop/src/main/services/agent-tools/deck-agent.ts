@@ -12,6 +12,7 @@ import { modelPath } from "@abacus-ai/agent/model-path";
 import { resourcePath } from "#main/resources";
 
 import { exportDeckPdf } from "./deck-pdf";
+import { requestWords, takeOutNumber } from "./docs-system/drop";
 import { unsupportedNumbers } from "./docs-system/faithful";
 
 const MAX_SLIDES = 20;
@@ -749,6 +750,7 @@ const checkNumbers = (
   const dropped: string[] = [];
   if (request.facts == null)
     return { slides: request.slides, unsupported, dropped };
+  let words: string[] | undefined;
   const slides = request.slides.map((slide) => {
     // slide.index counts from 1, as everywhere else (fill uses index - 1):
     // read as 0-based, each slide was checked against the next one's slots,
@@ -771,8 +773,20 @@ const checkNumbers = (
       });
       if (bad.length === 0) continue;
       if (request.dropUnsupported === true) {
-        values[slot.id] = REMOVE_SLOT;
-        dropped.push(text.length > 60 ? `${text.slice(0, 57)}…` : text);
+        // The numbers go; the slot keeps what is left if that is the
+        // request's own words (drop.ts), else it goes whole.
+        words ??= requestWords(request.facts);
+        let rest = text;
+        let own = true;
+        for (const n of bad) {
+          const out = takeOutNumber(rest, n, words);
+          rest = out.rest;
+          own &&= out.own;
+        }
+        const line = text.length > 60 ? `${text.slice(0, 57)}…` : text;
+        const kept = own && rest !== "";
+        values[slot.id] = kept ? rest : REMOVE_SLOT;
+        dropped.push(kept ? `${bad.join(", ")} (from "${line}")` : line);
       } else
         unsupported.push(
           `slide ${slide.index}, slot ${slot.id}: "${text.length > 60 ? `${text.slice(0, 57)}…` : text}" has ${bad.join(", ")}`
