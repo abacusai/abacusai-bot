@@ -64,6 +64,7 @@ vi.mock("#renderer/lib/voice/mic-frames", () => ({
     mocked.onFrame = onFrame;
     return {
       echoCancelled: mocked.echoCancelled,
+      state: () => "live",
       stop: () => (mocked.onFrame = null),
     };
   },

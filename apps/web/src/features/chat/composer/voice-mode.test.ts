@@ -16,6 +16,7 @@ const mocked = vi.hoisted(() => {
     },
     startMicFrames: vi.fn(async () => ({
       echoCancelled: true,
+      state: () => "live",
       stop: vi.fn(),
     })),
   };

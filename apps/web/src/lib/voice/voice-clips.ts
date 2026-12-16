@@ -19,6 +19,19 @@ export const CLIPS = new Map<string, Clip>();
 export const clipKey = (voice: VoiceName, text: string): string =>
   `${voice}:${text}`;
 
+/** Letters that take about as long to say as a short word (CJK, kana, Hangul). */
+const WIDE =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
+
+/**
+ * True when a sentence's sound runs well past what its text takes to say:
+ * the voice said words that are not in the text (an instruction sent along
+ * with it, 16 Dec). About 15 letters a second; plain text measured at most
+ * 0.7 s past that, a spoken instruction about 3 s.
+ */
+export const soundTooLong = (text: string, seconds: number): boolean =>
+  seconds - (text.length + 1.5 * (text.match(WIDE)?.length ?? 0)) / 15 > 1.5;
+
 /** A sentence's whole sound in a cloud voice, or null when none came. */
 const cloudClip = async (
   transport: Transport,
@@ -38,7 +51,11 @@ const cloudClip = async (
       });
     } else if (event.type === "failed") return null;
   }
-  return made.length > 0 ? made : null;
+  const seconds = made.reduce(
+    (sum, chunk) => sum + chunk.audio.length / chunk.rate,
+    0
+  );
+  return made.length > 0 && !soundTooLong(text, seconds) ? made : null;
 };
 
 /**

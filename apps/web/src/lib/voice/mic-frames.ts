@@ -1,8 +1,11 @@
 /**
  * The microphone as 16 kHz mono frames of FRAME_SAMPLES samples, for voice
- * mode's turn-taking and speech to text. Echo cancellation, noise suppression and
- * gain control on: the reply plays from the same page, so the browser can
- * take it out of what the microphone hears.
+ * mode's turn-taking and speech to text. Echo cancellation on: the reply plays
+ * from the same page, so the browser can take it out of what the microphone
+ * hears. Noise suppression and gain control off: under the reply they took
+ * the user's words out with it (16 Dec rig, cut-ins heard 1 in 4, against 3
+ * in 4 without; on a Mac only "The" of a question), and the gain control
+ * moves the computer's own microphone level.
  */
 import { WHISPER_SAMPLE_RATE } from "@abacus-ai/contract/voice";
 
@@ -12,6 +15,8 @@ import { FRAME_SAMPLES } from "./turn-taking";
 export interface MicFrames {
   /** The browser takes the page's own sound out of what the microphone hears. */
   echoCancelled: boolean;
+  /** The track and the context, when not plainly running: "muted", "ended", "suspended". */
+  state(): string;
   stop(): void;
 }
 
@@ -23,8 +28,8 @@ export const startMicFrames = async (
     stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
+        noiseSuppression: false,
+        autoGainControl: false,
         channelCount: 1,
       },
     });
@@ -64,6 +69,17 @@ export const startMicFrames = async (
     echoCancelled: stream
       .getAudioTracks()
       .some((track) => track.getSettings().echoCancellation === true),
+    state: () =>
+      [
+        ...stream
+          .getAudioTracks()
+          .flatMap((track) => [
+            ...(track.readyState === "ended" ? ["ended"] : []),
+            ...(track.muted ? ["muted"] : []),
+            ...(track.enabled ? [] : ["disabled"]),
+          ]),
+        ...(context.state === "running" ? [] : [context.state]),
+      ].join(" ") || "live",
     stop() {
       processor.onaudioprocess = null;
       source.disconnect();
