@@ -30,19 +30,26 @@ const LOOK: Record<string, { Icon: ComponentType; tint: string }> = {
 const lookOf = (format: string) =>
   LOOK[format] ?? { Icon: File, tint: "oklch(0.55 0.02 260)" };
 
+/**
+ * The file a card's picture is drawn from: the row's own, or for an address
+ * served here the page it serves (its server running or not); null: none.
+ */
+const drawnFile = (artifact: ArtifactRow & { page?: string }): string | null =>
+  artifact.kind === "file" || artifact.kind === "image"
+    ? artifact.location
+    : (artifact.page ?? null);
+
 /** The picture main draws for a file (files.thumbnail), by URL; null: none. */
 const pictureQuery = (
   transport: ReturnType<typeof useAppContext>["transport"],
-  artifact: ArtifactRow
+  artifact: ArtifactRow,
+  file: string
 ) => ({
   ...transport.orpc.files.thumbnail.queryOptions({
-    input: {
-      filePath: artifact.location,
-      hostRoot: dirname(artifact.location),
-    },
+    input: { filePath: file, hostRoot: dirname(file) },
   }),
   // A changed file is a new picture: its time is in the key.
-  queryKey: ["artifact-thumbnail", artifact.location, artifact.updatedAt],
+  queryKey: ["artifact-thumbnail", file, artifact.updatedAt],
 });
 
 /**
@@ -86,7 +93,7 @@ export const ArtifactThumbnail = ({
   twins,
   className = "aspect-[16/10] w-full",
 }: {
-  artifact: ArtifactRow;
+  artifact: ArtifactRow & { page?: string };
   /** Its other formats: the glyph, like the badge, is what the item is. */
   twins?: readonly ArtifactRow[];
   className?: string;
@@ -95,8 +102,8 @@ export const ArtifactThumbnail = ({
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   // On the desktop main draws every picture and says which files have one.
-  const drawn =
-    IS_ELECTRON && (artifact.kind === "file" || artifact.kind === "image");
+  const file = drawnFile(artifact);
+  const drawn = IS_ELECTRON && file != null;
   // In a browser an image is read as it is.
   const isImage = !IS_ELECTRON && artifact.kind === "image";
   useEffect(() => {
@@ -125,7 +132,7 @@ export const ArtifactThumbnail = ({
     retry: false,
   });
   const picture = useQuery({
-    ...pictureQuery(transport, artifact),
+    ...pictureQuery(transport, artifact, file ?? artifact.location),
     enabled: near && drawn,
     // Main keeps the picture by the file and its source; a look changed
     // under the same file comes in on the next ask.

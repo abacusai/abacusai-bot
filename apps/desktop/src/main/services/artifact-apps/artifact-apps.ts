@@ -42,6 +42,7 @@ import {
 import {
   basename,
   dirname,
+  isAbsolute,
   join,
   parse,
   relative,
@@ -1056,10 +1057,20 @@ const keepRefusal = (
 };
 
 /**
- * Whether `target` is an address this app served whose file is gone: the
- * folder it served, and the file the address names in it (any kind of file).
+ * Whether `target`'s file is gone from this computer: a file named by its
+ * path (or file: URL) that is not there, or an address this app served whose
+ * folder or the file the address names in it is not (any kind of file).
+ * Another server's address is not ours to judge, nor a bad escape.
  */
-const servedFileGone = (target: string): boolean => {
+const targetGone = (target: string): boolean => {
+  if (target.startsWith("file:")) {
+    try {
+      return !existsSync(fileURLToPath(target));
+    } catch {
+      return false;
+    }
+  }
+  if (isAbsolute(target)) return !existsSync(target);
   const dir = previewDirectory(target);
   if (dir == null) return false;
   let path: string;
@@ -1084,9 +1095,9 @@ export const appStatus = async (
       installed: false,
       kind: "site",
       kindSaid: false,
-      // Served here once, its file since deleted; another server's address
-      // (a dev server) is not ours to judge.
-      ...(servedFileGone(target) && { gone: true }),
+      // Its file deleted since (a page's, or the one an address served here
+      // names); another server's address (a dev server) is not ours to judge.
+      ...(targetGone(target) && { gone: true }),
     };
   // The ledger's own spelling of the file, so its rows and this answer match.
   const page = canonicalPath(join(source.dir, source.entry));

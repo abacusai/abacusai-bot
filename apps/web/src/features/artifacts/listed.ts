@@ -141,8 +141,10 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   // What is shown; which of its pages are apps, the host decides.
   const shown = shownRows(chatRows);
   const pageRows = shown.filter(isPage);
+  // Pages for what they are, and every file for whether it is still there.
+  const statusRows = shown.filter((a) => isPage(a) || a.kind === "file");
   const statusInput = {
-    items: pageRows.map((a) => ({
+    items: statusRows.map((a) => ({
       target: a.location,
       sessionId: a.sessionId || null,
     })),
@@ -156,9 +158,9 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
         statusInput,
         { signal }
       );
-      return new Map(pageRows.map((row, i) => [rowKey(row), answers[i]!]));
+      return new Map(statusRows.map((row, i) => [rowKey(row), answers[i]!]));
     },
-    enabled: IS_ELECTRON && pageRows.length > 0,
+    enabled: IS_ELECTRON && statusRows.length > 0,
     placeholderData: keepPreviousData,
   }).data;
   // An install or uninstall here or elsewhere (the app's own window).
@@ -204,18 +206,23 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       createdAt: app.installedAt,
       updatedAt: app.updatedAt,
     }));
-  // An address served here whose page was deleted since has nothing to show.
+  // A file deleted since, or an address served here whose page was, has
+  // nothing to open or draw.
   const all: ListedRow[] = [
     ...oneCardEach(
       shown.filter((a) => !statuses?.get(rowKey(a))?.gone),
       (a) => statuses?.get(rowKey(a))?.page
-    ),
+    ).map((a) => {
+      const page = statuses?.get(rowKey(a))?.page;
+      return a.kind === "link" && page != null ? { ...a, page } : a;
+    }),
     ...keptRows,
   ];
+  /** The file a row's card draws and is named by. */
+  const fileOf = (a: ListedRow): string | null =>
+    a.kind === "file" ? a.location : (a.page ?? null);
   // What each page or document calls itself, read by main in one call.
-  const files = [
-    ...new Set(all.filter((a) => a.kind === "file").map((a) => a.location)),
-  ];
+  const files = [...new Set(all.flatMap((a) => fileOf(a) ?? []))];
   const titleInput = {
     files: files.map((filePath) => ({ filePath, hostRoot: dirname(filePath) })),
   };
@@ -238,7 +245,7 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const appOf = (row: ListedRow): KeptApp | undefined =>
     keptById.get(row.keptId ?? apps.get(rowKey(row))?.id ?? "");
   const named = withNames(all, (row) => [
-    titleOf.get(row.location),
+    titleOf.get(fileOf(row) ?? row.location),
     appOf(row)?.title,
   ]);
   const { rows, twins } = mergeFormats(named);
