@@ -1554,7 +1554,7 @@
       "publicHint": "サインインしなくても利用できます。",
       "publish": "リンクを作成",
       "update": "リンクを更新",
-      "forgets": "リンク先では、入力した内容はページを離れるまでしか残らず、フォームも通常のウェブサイトのようには送信できません。"
+      "forgets": "リンク上では、このページがブラウザに保存した内容は閲覧後に残らず、フォームも通常のウェブサイトのようには送信されません。ページ自体のコードは引き続き動作します。"
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "コピーを保存（1ファイル、データは含まれません）",
     "installedAppCopyTooBig": "このページは1ファイルにすると25 MBを超えるため、コピーとして保存できません。",
     "installedAppCopyFailed": "このページを1つのファイルにまとめられませんでした。",
+    "installedAppCopySensitive": "このページにはキーまたはパスワードが含まれているため、コピーは作成されませんでした。",
     "installedAppDeleteMenu": "アプリを削除…",
     "installedAppDelete": "削除",
     "installedAppDeleteQuestion": "「{{name}}」を削除しますか？",

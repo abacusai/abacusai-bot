@@ -23,14 +23,11 @@ describe("withSandboxShim", () => {
 });
 
 // Mac run: a shared to-do list lost its items on reload; the dialog says so.
-it("tells a page that keeps what people type, or sends a form, from one that does neither", () => {
+it("calls a page interactive when a script, a form or an inline handler could save or send", () => {
   expect(forgetsInput('<script>localStorage.setItem("todo", x)</script>')).toBe(
     true
   );
   expect(forgetsInput('<form id="contact"><input></form>')).toBe(true);
-  expect(forgetsInput('<script>document.createElement("form")</script>')).toBe(
-    true
-  );
-  expect(forgetsInput('<button onclick="count++">+</button>')).toBe(false);
-  expect(forgetsInput(withSandboxShim("<p>hi</p>"))).toBe(true);
+  expect(forgetsInput('<button onclick="count++">+</button>')).toBe(true);
+  expect(forgetsInput("<p>hi</p><style>p{color:red}</style>")).toBe(false);
 });

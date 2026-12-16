@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { previewPage } from "./abacus-share-service";
+import { packPage, previewPage } from "./abacus-share-service";
 
 // The bytes a live link uploads, page and folded-in script together: keys
 // out in every form a page writes them, the page's own code intact.
@@ -43,4 +43,20 @@ it("uploads a page and its script with every key taken out and its code kept", a
   expect(preview.document).toContain("const password = form.password.value;");
   expect(preview.document).toContain('<input type="password" name="password">');
   expect(preview.forgets).toBe(true);
+});
+
+// An installed app's "Send a copy" packs through the same path: the entry
+// page's own text is scrubbed and the whole file checked.
+it("packs a copy with the entry page's keys taken out, and refuses one it can't clean", async () => {
+  const clean = path.join(dir, "copy.html");
+  await writeFile(
+    clean,
+    `<html><body><a href="/r?access_token=abcDEF.12345678">r</a><p>Authorization: Bearer ${"Zq".repeat(10)}9</p><script>const password="VioletOrchid";</script></body></html>`
+  );
+  const packed = await packPage(clean, 25 * 1024 * 1024);
+  if (!packed.ok) throw new Error("refused");
+  expect(packed.html).not.toMatch(/abcDEF|ZqZq|VioletOrchid/);
+  const stuck = path.join(dir, "stuck.html");
+  await writeFile(stuck, "<script>const password = 98765432;</script>");
+  expect(await packPage(stuck)).toEqual({ ok: false, code: "SENSITIVE" });
 });

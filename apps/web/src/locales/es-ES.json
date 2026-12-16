@@ -1554,7 +1554,7 @@
       "publicHint": "Funciona sin iniciar sesión.",
       "publish": "Crear enlace",
       "update": "Actualizar enlace",
-      "forgets": "En el enlace, lo que la gente introduce solo se guarda hasta que sale de la página, y sus formularios no se pueden enviar como en una web normal."
+      "forgets": "En el enlace, nada de lo que esta página guarda en el navegador dura más allá de la visita, y sus formularios no se envían como en una web normal. El código propio de la página sigue funcionando."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "Guardar una copia (un archivo, sin tus datos)",
     "installedAppCopyTooBig": "Esta página ocupa más de 25 MB como un solo archivo, así que no se puede guardar como copia.",
     "installedAppCopyFailed": "No se ha podido convertir esta página en un solo archivo.",
+    "installedAppCopySensitive": "Esta página contiene una clave o contraseña, así que no se ha hecho ninguna copia.",
     "installedAppDeleteMenu": "Borrar app…",
     "installedAppDelete": "Borrar",
     "installedAppDeleteQuestion": "¿Borrar \"{{name}}\"?",

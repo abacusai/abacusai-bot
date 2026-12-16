@@ -1570,7 +1570,7 @@
       "publicHint": "Działa bez logowania.",
       "publish": "Utwórz link",
       "update": "Zaktualizuj link",
-      "forgets": "Pod linkiem to, co ktoś wpisze, zostaje tylko do opuszczenia strony, a jej formularzy nie da się wysłać jak na zwykłej stronie internetowej."
+      "forgets": "Przez link nic, co ta strona zapisze w przeglądarce, nie zostaje po wizycie, a jej formularze nie wysyłają się tak jak na zwykłej stronie. Własny kod strony nadal działa."
     }
   },
   "routines": {
@@ -5886,6 +5886,7 @@
     "installedAppCopyTitle": "Zapisz kopię (jeden plik, bez twoich danych)",
     "installedAppCopyTooBig": "Ta strona jako jeden plik ma ponad 25 MB, więc nie można jej zapisać jako kopii.",
     "installedAppCopyFailed": "Nie udało się złożyć tej strony w jeden plik.",
+    "installedAppCopySensitive": "Ta strona zawiera klucz lub hasło, więc kopia nie została utworzona.",
     "installedAppDeleteMenu": "Usuń aplikację…",
     "installedAppDelete": "Usuń",
     "installedAppDeleteQuestion": "Usunąć „{{name}}”?",

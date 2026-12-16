@@ -1554,7 +1554,7 @@
       "publicHint": "Funktioniert ohne Anmeldung.",
       "publish": "Link erstellen",
       "update": "Link aktualisieren",
-      "forgets": "Über den Link bleibt, was andere eingeben, nur erhalten, bis sie die Seite verlassen, und ihre Formulare können nicht wie auf einer normalen Website abgeschickt werden."
+      "forgets": "Über den Link bleibt nichts, was diese Seite im Browser speichert, nach dem Besuch erhalten, und ihre Formulare senden nicht wie auf einer normalen Website. Der eigene Code der Seite läuft weiterhin."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "Kopie speichern (eine Datei, ohne deine Daten)",
     "installedAppCopyTooBig": "Diese Seite ist als eine Datei größer als 25 MB und kann daher nicht als Kopie gespeichert werden.",
     "installedAppCopyFailed": "Diese Seite ließ sich nicht in eine Datei packen.",
+    "installedAppCopySensitive": "Diese Seite enthält einen Schlüssel oder ein Passwort, deshalb wurde keine Kopie erstellt.",
     "installedAppDeleteMenu": "App löschen…",
     "installedAppDelete": "Löschen",
     "installedAppDeleteQuestion": "„{{name}}“ löschen?",

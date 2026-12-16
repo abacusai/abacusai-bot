@@ -99,9 +99,9 @@ export type PagePreview =
       ok: true;
       document: string;
       /**
-       * The page keeps what people type (browser storage) or has a form: on
-       * the link what is typed lasts only the visit, and a form cannot submit
-       * as on a normal website (its own script may still send it).
+       * The page is interactive (a script, a form): on the link nothing it
+       * saves in the browser outlasts the visit, and forms don't submit
+       * natively (the page's own code still runs).
        */
       forgets: boolean;
     }

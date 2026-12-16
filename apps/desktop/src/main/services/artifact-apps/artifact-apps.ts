@@ -86,8 +86,7 @@ import {
 import { htmlPagesIn } from "../agent-tools/static-server";
 import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
-import { scrubForShare } from "../providers/abacus-share-service";
-import { bundlePage } from "../providers/share-bundle";
+import { packPage } from "../providers/abacus-share-service";
 import { editingTurn, onTurnEnding } from "./agent-runs";
 import { serveDialogs, showBox } from "./app-dialogs";
 import {
@@ -1799,17 +1798,20 @@ const saveCopy = async (
   title: string,
   parent: BaseWindow | undefined
 ): Promise<boolean> => {
-  const page = join(dir, entry);
-  let html: string;
-  try {
-    html = await bundlePage(
-      readFileSync(page, "utf8"),
-      realDir(dirname(page)),
-      scrubForShare
+  // The same scrub and final check as a link: the page and every file it
+  // loads, then the whole file as it will be saved.
+  const packed = await packPage(join(dir, entry), COPY_MAX_BYTES);
+  if (packed.ok === false)
+    throw new AppInstallError(
+      nativeT(
+        packed.code === "SENSITIVE"
+          ? "installedAppCopySensitive"
+          : packed.code === "TOO_LARGE"
+            ? "installedAppCopyTooBig"
+            : "installedAppCopyFailed"
+      )
     );
-  } catch {
-    throw new AppInstallError(nativeT("installedAppCopyFailed"));
-  }
+  const { html } = packed;
   if (Buffer.byteLength(html, "utf8") > COPY_MAX_BYTES)
     throw new AppInstallError(nativeT("installedAppCopyTooBig"));
   const options: Electron.SaveDialogOptions = {

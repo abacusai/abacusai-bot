@@ -1706,6 +1706,7 @@
       "installedAppCopyTitle",
       "installedAppCopyTooBig",
       "installedAppCopyFailed",
+      "installedAppCopySensitive",
       "installedAppDeleteMenu",
       "installedAppDelete",
       "installedAppDeleteQuestion",

@@ -1554,7 +1554,7 @@
       "publicHint": "로그인 없이 열 수 있어요.",
       "publish": "링크 만들기",
       "update": "링크 업데이트",
-      "forgets": "링크에서는 입력한 내용이 페이지를 떠날 때까지만 유지되며, 양식은 일반 웹사이트처럼 제출되지 않습니다."
+      "forgets": "링크에서는 이 페이지가 브라우저에 저장한 내용이 방문이 끝나면 남지 않으며, 양식도 일반 웹사이트처럼 전송되지 않습니다. 페이지 자체 코드는 계속 실행됩니다."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "사본 저장(파일 하나, 데이터 제외)",
     "installedAppCopyTooBig": "이 페이지는 파일 하나로 만들면 25MB가 넘어 사본으로 저장할 수 없어요.",
     "installedAppCopyFailed": "이 페이지를 파일 하나로 만들 수 없었어요.",
+    "installedAppCopySensitive": "이 페이지에 키나 비밀번호가 들어 있어 사본을 만들지 않았습니다.",
     "installedAppDeleteMenu": "앱 삭제…",
     "installedAppDelete": "삭제",
     "installedAppDeleteQuestion": "\"{{name}}\"을(를) 삭제할까요?",

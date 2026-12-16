@@ -1554,7 +1554,7 @@
       "publicHint": "Works without signing in.",
       "publish": "Create link",
       "update": "Update link",
-      "forgets": "On the link, what people enter is kept only until they leave the page, and its forms can't submit the way they do on a normal website."
+      "forgets": "On the link, nothing this page saves in the browser lasts after the visit, and its forms don't send the way they would on a normal website. The page's own code still runs."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "Save a copy (one file, without your data)",
     "installedAppCopyTooBig": "This page is over 25 MB as one file, so it can't be saved as a copy.",
     "installedAppCopyFailed": "This page couldn't be made into one file.",
+    "installedAppCopySensitive": "This page holds a key or password, so no copy was made.",
     "installedAppDeleteMenu": "Delete app…",
     "installedAppDelete": "Delete",
     "installedAppDeleteQuestion": "Delete \"{{name}}\"?",

@@ -1554,7 +1554,7 @@
       "publicHint": "Werkt zonder in te loggen.",
       "publish": "Link maken",
       "update": "Link bijwerken",
-      "forgets": "Via de link blijft wat mensen invullen alleen bewaard tot ze de pagina verlaten, en de formulieren kunnen niet worden verstuurd zoals op een gewone website."
+      "forgets": "Via de link blijft niets wat deze pagina in de browser opslaat na het bezoek bewaard, en de formulieren worden niet verzonden zoals op een gewone website. De eigen code van de pagina blijft werken."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "Kopie opslaan (één bestand, zonder je gegevens)",
     "installedAppCopyTooBig": "Deze pagina is als één bestand groter dan 25 MB en kan daarom niet als kopie worden opgeslagen.",
     "installedAppCopyFailed": "Deze pagina kon niet tot één bestand worden gemaakt.",
+    "installedAppCopySensitive": "Deze pagina bevat een sleutel of wachtwoord, dus er is geen kopie gemaakt.",
     "installedAppDeleteMenu": "App wissen…",
     "installedAppDelete": "Wissen",
     "installedAppDeleteQuestion": "\"{{name}}\" wissen?",

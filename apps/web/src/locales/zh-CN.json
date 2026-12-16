@@ -1554,7 +1554,7 @@
       "publicHint": "无需登录即可查看。",
       "publish": "创建链接",
       "update": "更新链接",
-      "forgets": "通过链接打开时，用户输入的内容只保留到离开页面为止，页面上的表单也无法像普通网站那样提交。"
+      "forgets": "通过链接打开时，此页面在浏览器中保存的内容在访问结束后不会保留，其表单也不会像普通网站那样提交。页面自身的代码仍会运行。"
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "保存副本（单个文件，不含你的数据）",
     "installedAppCopyTooBig": "这个页面合成单个文件后超过 25 MB，无法保存为副本。",
     "installedAppCopyFailed": "无法把这个页面合成单个文件。",
+    "installedAppCopySensitive": "此页面包含密钥或密码，因此未创建副本。",
     "installedAppDeleteMenu": "删除应用…",
     "installedAppDelete": "删除",
     "installedAppDeleteQuestion": "删除“{{name}}”？",

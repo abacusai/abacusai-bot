@@ -1554,7 +1554,7 @@
       "publicHint": "Funziona senza accedere.",
       "publish": "Crea link",
       "update": "Aggiorna link",
-      "forgets": "Sul link, ciò che le persone inseriscono resta solo finché non lasciano la pagina, e i suoi moduli non si possono inviare come su un normale sito web."
+      "forgets": "Sul link, nulla di ciò che questa pagina salva nel browser dura oltre la visita, e i suoi moduli non vengono inviati come su un normale sito web. Il codice della pagina continua a funzionare."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "Salva una copia (un file, senza i tuoi dati)",
     "installedAppCopyTooBig": "Questa pagina supera i 25 MB come file unico, quindi non si può salvare come copia.",
     "installedAppCopyFailed": "Non è stato possibile riunire questa pagina in un solo file.",
+    "installedAppCopySensitive": "Questa pagina contiene una chiave o una password, quindi non è stata fatta nessuna copia.",
     "installedAppDeleteMenu": "Elimina app…",
     "installedAppDelete": "Elimina",
     "installedAppDeleteQuestion": "Eliminare \"{{name}}\"?",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasKey, scrubCode, scrubKeys } from "./scrub";
+import { hasKey, keyLeftIn, scrubCode, scrubKeys } from "./scrub";
 
 // Built at run time, so no scanner reads these as real keys.
 const body = (length: number) => "aB3dE6gH9k".repeat(8).slice(0, length);
@@ -106,8 +106,17 @@ describe("scrubCode", () => {
       "a method named for a secret",
       "o.prototype.computeSecret=function(e,t,n){return e}",
     ],
-  ])("leaves %s alone", (_name, code) => {
-    expect(scrubCode(code)).toBe(code);
+    ["an expression after a secret's name", "const token = result2 + suffix;"],
+    [
+      "a header built from a variable",
+      "headers: { Authorization: `Bearer ${token}` }",
+    ],
+  ])("leaves %s alone, and lets it go out", (_name, code) => {
+    expect(scrubCode(code, "code")).toBe(code);
+    expect(scrubCode(`<script>${code}</script>`)).toBe(
+      `<script>${code}</script>`
+    );
+    expect(keyLeftIn(code, "code")).toBe(false);
   });
 
   it.each([
@@ -117,9 +126,27 @@ describe("scrubCode", () => {
     ],
     ["a literal password", `login({ password: "${"hunter"}2x9" })`],
     ["a Google key", `src="maps?key=${["AIza", body(35)].join("")}"`],
+    // What the logs' rule took and the earlier share scrub let through.
+    ["a short all-letter password", 'const password="VioletOrchid";'],
+    ["a token in a link", 'fetch("/api?access_token=abcDEF.12345678")'],
   ])("takes %s out", (_name, code) => {
-    const scrubbed = scrubCode(code);
-    expect(scrubbed).toContain("<redacted");
-    expect(hasKey(scrubbed)).toBe(false);
+    const scrubbed = scrubCode(code, "code");
+    expect(scrubbed).toMatch(/<redacted|=redacted/);
+    expect(keyLeftIn(scrubbed, "code")).toBe(false);
+  });
+
+  it("keeps private what it can't take out without changing the code", () => {
+    for (const code of [
+      "const password = 12345678;",
+      'login({ password: "correct horse" })',
+    ])
+      expect(keyLeftIn(scrubCode(code, "code"), "code")).toBe(true);
+    // A page's text and comments go by the logs' rule.
+    const page = scrubCode(
+      "<pre>PASSWORD=VioletOrchid\ntoken: ZQX4abcdef</pre><script>// secret: hunter22x\nlet a = 1;</script>"
+    );
+    expect(page).not.toMatch(/VioletOrchid|ZQX4|hunter22x/);
+    expect(page).toContain("let a = 1;");
+    expect(keyLeftIn(page)).toBe(false);
   });
 });

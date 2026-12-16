@@ -1554,7 +1554,7 @@
       "publicHint": "Funciona sem fazer login.",
       "publish": "Criar link",
       "update": "Atualizar link",
-      "forgets": "No link, o que as pessoas digitam fica salvo só até saírem da página, e os formulários dela não podem ser enviados como em um site comum."
+      "forgets": "No link, nada que esta página salva no navegador dura além da visita, e os formulários dela não são enviados como em um site normal. O código da própria página continua funcionando."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "Salvar uma cópia (um arquivo, sem os seus dados)",
     "installedAppCopyTooBig": "Esta página passa de 25 MB como um só arquivo, então não pode ser salva como cópia.",
     "installedAppCopyFailed": "Não foi possível juntar esta página em um só arquivo.",
+    "installedAppCopySensitive": "Esta página contém uma chave ou senha, então nenhuma cópia foi feita.",
     "installedAppDeleteMenu": "Apagar app…",
     "installedAppDelete": "Apagar",
     "installedAppDeleteQuestion": "Apagar \"{{name}}\"?",

@@ -13,7 +13,8 @@ import { parse, type DefaultTreeAdapterMap } from "parse5";
 
 type Element = DefaultTreeAdapterMap["element"];
 type Node = DefaultTreeAdapterMap["node"];
-type Scrub = (text: string) => string;
+/** Keys out of one file's text; `file` tells a page, a script and other text apart. */
+type Scrub = (text: string, file: string) => string;
 
 interface Edit {
   start: number;
@@ -110,7 +111,7 @@ class PageBundler {
   ): Promise<{ file: string; text: string } | null> {
     const file = await this.resolve(ref, from);
     if (file == null) return null;
-    return { file, text: this.scrub(await fs.readFile(file, "utf8")) };
+    return { file, text: this.scrub(await fs.readFile(file, "utf8"), file) };
   }
 
   private async dataUri(ref: string, from: string): Promise<string | null> {
@@ -120,7 +121,7 @@ class PageBundler {
     if (mime == null) return null;
     const bytes =
       mime === "image/svg+xml"
-        ? Buffer.from(this.scrub(await fs.readFile(file, "utf8")), "utf8")
+        ? Buffer.from(this.scrub(await fs.readFile(file, "utf8"), file), "utf8")
         : await fs.readFile(file);
     return `data:${mime};base64,${bytes.toString("base64")}`;
   }
@@ -270,11 +271,12 @@ class PageBundler {
  * Run first on a shared page: the link shows it in a sandboxed frame with
  * scripts but without same-origin or forms, where storage throws and a form
  * never submits. Storage that throws is replaced by one in memory, kept for
- * the visit. Only there (storage threw): a submit the frame blocked (no
- * submit event followed the click, an Enter that submits in a browser, or
- * requestSubmit) is dispatched by hand, so the page's own handler runs; the
+ * the visit. Only in that frame (an opaque origin, storage throwing): a
+ * submit the frame blocked (a submit button's click, an Enter the browser
+ * would submit by, following its default-button rules, or requestSubmit) is
+ * dispatched by hand with its submitter, so the page's own handler runs; the
  * wait is armed before the browser's own submit, so one that happens is not
- * doubled. `form.submit()` is left alone: it fires no event by design, and
+ * doubled, and invalid fields stop it as the browser would. `form.submit()` is left alone: it fires no event by design, and
  * the navigation it wants cannot happen in the frame.
  */
 const SANDBOX_SHIM = `<script>(function(){
@@ -286,43 +288,51 @@ var store={getItem:function(k){k=String(k);return data.has(k)?data.get(k):null},
 Object.defineProperty(store,"length",{get:function(){return data.size}});
 try{Object.defineProperty(window,name,{value:store,configurable:true})}catch(e){}
 });
-if(!restricted)return;
-var submitted=new WeakSet(),waiting=new WeakSet();
+var opaque=false;try{opaque=self.origin==="null"}catch(e){}
+if(!restricted||!opaque)return;
+var submitted=new WeakSet(),pending=new WeakMap();
 addEventListener("submit",function(e){submitted.add(e.target)},true);
 function check(form,submitter){
-if(!form||waiting.has(form))return;
-submitted.delete(form);waiting.add(form);
+if(!form)return;
+if(pending.has(form)){if(submitter)pending.set(form,submitter);return}
+submitted.delete(form);pending.set(form,submitter||null);
 setTimeout(function(){
-waiting.delete(form);
+var s=pending.get(form);pending.delete(form);
 if(submitted.has(form))return;
-if(!form.noValidate&&!(submitter&&submitter.formNoValidate)&&!form.reportValidity())return;
-var e;try{e=new SubmitEvent("submit",{bubbles:true,cancelable:true,submitter:submitter||null})}catch(x){e=new Event("submit",{bubbles:true,cancelable:true})}
+try{if(!form.noValidate&&!(s&&s.formNoValidate)&&!form.reportValidity())return}catch(x){return}
+var e;try{e=new SubmitEvent("submit",{bubbles:true,cancelable:true,submitter:s})}catch(x){e=new Event("submit",{bubbles:true,cancelable:true})}
 form.dispatchEvent(e);
 },0);
 }
+function isSubmit(el){return (el.tagName==="BUTTON"&&el.type==="submit")||(el.tagName==="INPUT"&&(el.type==="submit"||el.type==="image"))}
 addEventListener("click",function(e){
 var b=e.target&&e.target.closest&&e.target.closest("button,input[type=submit],input[type=image]");
-if(!e.defaultPrevented&&b&&b.form&&b.type!=="button"&&b.type!=="reset")check(b.form,b);
+if(!e.defaultPrevented&&b&&b.form&&isSubmit(b)&&!b.disabled)check(b.form,b);
 });
-function implicit(form){return !!form.querySelector("button:not([type=button]):not([type=reset]),input[type=submit],input[type=image]")||form.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=file]):not([type=image])").length===1}
+var TEXTLIKE=/^(text|search|url|tel|email|password|date|month|week|time|datetime-local|number)$/;
 addEventListener("keydown",function(e){
 var t=e.target;
-if(e.key==="Enter"&&!e.defaultPrevented&&t&&t.form&&t.tagName==="INPUT"&&implicit(t.form))check(t.form,null);
+if(e.key!=="Enter"||e.isComposing||e.defaultPrevented||!t||t.tagName!=="INPUT"||!t.form||!TEXTLIKE.test(t.type))return;
+var form=t.form,fields=Array.prototype.slice.call(form.elements);
+var d=fields.find(isSubmit);
+if(d){if(!d.disabled)check(form,d);return}
+if(fields.filter(function(el){return el.tagName==="INPUT"&&TEXTLIKE.test(el.type)}).length===1)check(form,null);
 });
 var request=HTMLFormElement.prototype.requestSubmit;
 if(request)HTMLFormElement.prototype.requestSubmit=function(s){check(this,s||null);request.call(this,s)};
 })();</script>`;
 
 /**
- * Whether the page keeps what people enter or has a form (in its markup or
- * made by its script). The link's frame has no same-origin and no forms:
- * the shim keeps local and session storage in memory for the visit (IndexedDB
- * gets nothing), and a form's own script handler runs but the browser never
- * submits it (Mac run: a to-do list "stays here next time" lost its items).
+ * Whether the page is interactive (a script, a form, an inline handler):
+ * any of them may save or send what people enter, and a script can make a
+ * form or open a store a scan would miss. The link's frame has no
+ * same-origin and no forms: nothing saved in the browser outlasts the visit
+ * (local and session storage are kept in memory, IndexedDB gets nothing), and
+ * the browser never submits a form; the page's own code still runs (Mac run:
+ * a to-do list "stays here next time" lost its items).
  */
 export const forgetsInput = (html: string): boolean =>
-  /\b(?:localStorage|sessionStorage|indexedDB)\b/.test(html) ||
-  /<form\b|createElement\(\s*["'`]form["'`]/i.test(html);
+  /<script\b|<form\b|\son[a-z]+\s*=/i.test(html);
 
 /** The page with the shim in front of its first script (after any doctype, so the mode stays). */
 export const withSandboxShim = (html: string): string => {

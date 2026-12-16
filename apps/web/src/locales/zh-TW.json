@@ -1554,7 +1554,7 @@
       "publicHint": "無需登入即可檢視。",
       "publish": "建立連結",
       "update": "更新連結",
-      "forgets": "透過連結開啟時，使用者輸入的內容只保留到離開頁面為止，頁面上的表單也無法像一般網站那樣送出。"
+      "forgets": "透過連結開啟時，此頁面在瀏覽器中儲存的內容在造訪結束後不會保留，其表單也不會像一般網站那樣送出。頁面本身的程式碼仍會執行。"
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "儲存副本（單一檔案，不含你的資料）",
     "installedAppCopyTooBig": "這個頁面合成單一檔案後超過 25 MB，無法儲存為副本。",
     "installedAppCopyFailed": "無法將這個頁面合成單一檔案。",
+    "installedAppCopySensitive": "此頁面包含金鑰或密碼，因此未建立副本。",
     "installedAppDeleteMenu": "刪除應用程式…",
     "installedAppDelete": "刪除",
     "installedAppDeleteQuestion": "刪除「{{name}}」？",

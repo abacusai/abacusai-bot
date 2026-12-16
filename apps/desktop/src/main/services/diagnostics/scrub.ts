@@ -112,34 +112,161 @@ const redactValues = (text: string, { pattern, literal }: KeyAssignment) =>
     return literal(value) ? match.replace(value, "<redacted>") : match;
   });
 
-/** A secret named, then a value without quotes (a config line, a header). */
-const NAMED_UNQUOTED = new RegExp(
+/**
+ * A value that spells a secret's name is a label or a token's name
+ * ("Password", "current-password"), not a secret.
+ */
+const names = (value: string): boolean =>
+  new RegExp(KEY_WORDS, "i").test(value);
+
+/** In text, any word for a secret, then a value up to the next tag. */
+const TEXT_NAMED = new RegExp(
   `((?:${KEY_WORDS}|authorization)["'\\s]*[:=]["'\\s]*)([^\\s"',}<]{6,})`,
   "gi"
 );
 
-/** A value written out, not code reading one: no member, call, index or template. */
-const LITERAL = /^[A-Za-z0-9_+/=~!@#%^&*-]{6,}$/;
+/** The logs' rule for a named secret: whatever follows the name. */
+const NAMED =
+  /((?:api[_-]?key|secret[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|secret|password|authorization)["'\s]*[:=]["'\s]*)([^\s"',}]{6,})/gi;
+
+/** A secret named in a link's query: ?access_token=…, &api_key=…, &sig=… */
+const URL_PARAM = new RegExp(
+  `([?&](?:${KEY_WORDS}|key|apikey|sig|signature)=)([^&#\\s"'<>\`]{4,})`,
+  "gi"
+);
+
+/** A quoted value after a secret's name, short or all letters too: in code a quote holds a literal. */
+const QUOTED_IN_CODE: KeyAssignment = {
+  pattern: new RegExp(
+    `(?:${KEY_WORDS})["'\`]?\\s*(?:=>|:=|[:=])\\s*(?<quote>["'\`])(?<value>[^"'\`\\s]{6,})\\k<quote>`,
+    "gi"
+  ),
+  literal: (value) => isValue(value) && !names(value),
+};
+
+const SHORT_KEY = /\b(?:sk|rk)-(?=[A-Za-z0-9_-]{0,200}\d)[A-Za-z0-9_-]{8,}/g;
+const BEARER = /(\bbearer\s+)(?!<redacted>)[A-Za-z0-9._~+/-]{12,}=*/gi;
+
+/** Comments in code: text, so the logs' rule applies there. */
+const COMMENT = /\/\*[\s\S]*?\*\/|(?<![:\\"'`\w])\/\/[^\n]*/g;
+
+/** Code, its comments read by the logs' rule. */
+const codeParts = (
+  code: string,
+  onCode: (part: string) => string,
+  onText: (part: string) => string
+): string => {
+  let out = "";
+  let at = 0;
+  for (const found of code.matchAll(COMMENT)) {
+    out += onCode(code.slice(at, found.index)) + onText(found[0]);
+    at = found.index! + found[0].length;
+  }
+  return out + onCode(code.slice(at));
+};
+
+/** A page's scripts are code, the rest (markup, text, styles) is text. */
+const SCRIPT = /(<script\b[^>]*>)([\s\S]*?)(<\/script\b[^>]*>|$)/gi;
+const pageParts = (
+  html: string,
+  onCode: (part: string) => string,
+  onText: (part: string) => string
+): string => {
+  let out = "";
+  let at = 0;
+  for (const found of html.matchAll(SCRIPT)) {
+    out +=
+      onText(html.slice(at, found.index) + found[1]) +
+      codeParts(found[2]!, onCode, onText) +
+      onText(found[3]!);
+    at = found.index! + found[0].length;
+  }
+  return out + onText(html.slice(at));
+};
+
+/** Code redacted where that keeps it as it was: shapes, bearers, quoted values, link queries. */
+const scrubCodeOnly = (code: string): string => {
+  let out = code
+    .replace(BEARER, "$1<redacted>")
+    .replace(SHORT_KEY, "<redacted-key>");
+  for (const shape of KEY_SHAPES) out = out.replace(shape, "<redacted-key>");
+  out = out.replace(URL_PARAM, (match: string, head: string, value: string) =>
+    isValue(value) ? `${head}redacted` : match
+  );
+  return redactValues(out, QUOTED_IN_CODE);
+};
 
 /**
- * Keys in code that leaves the machine (a shared page): what the logs' rule
- * takes, but a named secret only when its value is written out. The logs'
- * rule rewrote `password = form.password.value` and broke the page; a config
- * line's bare token or a spelled-out bearer still goes.
+ * Keys out of what a shared page carries, by kind: a page (`markup`), a
+ * script file (`code`) or anything else (text). Text and comments go by the
+ * logs' rule; code only where redacting keeps it as it was (a bare value
+ * after a name is code, `token = result2 + suffix`, and stays). What could
+ * not be taken out is found by `keyLeftIn`, which keeps the page private.
  */
-export function scrubCode(text: string): string {
-  let out = text.replace(
-    /(\bbearer\s+)[A-Za-z0-9._~+/-]{12,}=*/gi,
-    "$1<redacted>"
-  );
-  for (const shape of KEY_SHAPES) out = out.replace(shape, "<redacted-key>");
-  out = out.replace(
-    NAMED_UNQUOTED,
-    (match: string, head: string, value: string) =>
-      LITERAL.test(value) && isSourceValue(value) ? `${head}<redacted>` : match
-  );
-  for (const assignment of KEY_ASSIGNMENTS) out = redactValues(out, assignment);
-  return out;
+export function scrubCode(
+  text: string,
+  kind: "markup" | "code" = "markup"
+): string {
+  const asText = (part: string): string =>
+    scrubKeys(part)
+      .replace(TEXT_NAMED, (match: string, head: string, value: string) =>
+        isValue(value) && !names(value) ? `${head}<redacted>` : match
+      )
+      .replace(URL_PARAM, (match: string, head: string, value: string) =>
+        isValue(value) ? `${head}redacted` : match
+      );
+  return kind === "code"
+    ? codeParts(text, scrubCodeOnly, asText)
+    : pageParts(text, scrubCodeOnly, asText);
+}
+
+/** A value the logs' rule takes, read in code: a literal (quoted, a number), never a name. */
+const valueInCode = (head: string, value: string): boolean =>
+  isValue(value) &&
+  !names(value) &&
+  (/["']\s*$/.test(head)
+    ? !/^(?:bearer|basic|token)$/i.test(value)
+    : /^\d/.test(value));
+
+const namedIn = (
+  part: string,
+  read: (head: string, value: string) => boolean
+): boolean =>
+  [...part.matchAll(NAMED)].some((found) => read(found[1]!, found[2]!));
+
+/**
+ * Whether a page going out still holds a key: one `hasKey` sees, or a value
+ * the logs' rule takes (in text, any; in code, a literal). Together with the
+ * scrub: nothing the logs' rule catches goes out unredacted.
+ */
+export function keyLeftIn(
+  text: string,
+  kind: "markup" | "code" = "markup"
+): boolean {
+  if (hasKey(text)) return true;
+  let found = false;
+  const common = (part: string): boolean =>
+    new RegExp(SHORT_KEY.source).test(part) ||
+    new RegExp(BEARER.source, "i").test(part) ||
+    [...part.matchAll(URL_PARAM)].some((m) => isValue(m[2]!));
+  const onCode = (part: string): string => {
+    if (common(part) || namedIn(part, valueInCode)) found = true;
+    return part;
+  };
+  const onText = (part: string): string => {
+    const inText = (_head: string, value: string): boolean =>
+      isValue(value) && !names(value);
+    if (
+      common(part) ||
+      namedIn(part, inText) ||
+      [...part.matchAll(TEXT_NAMED)].some((m) => inText(m[1]!, m[2]!))
+    )
+      found = true;
+    return part;
+  };
+  if (kind === "code") codeParts(text, onCode, onText);
+  else pageParts(text, onCode, onText);
+  return found;
 }
 
 /** Scrub one text: key shapes, named secrets, and the user's own name. */

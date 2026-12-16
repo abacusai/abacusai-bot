@@ -1554,7 +1554,7 @@
       "publicHint": "Berfungsi tanpa perlu masuk.",
       "publish": "Buat tautan",
       "update": "Perbarui tautan",
-      "forgets": "Di tautan, yang dimasukkan orang hanya tersimpan sampai mereka meninggalkan halaman, dan formulirnya tidak bisa dikirim seperti di situs web biasa."
+      "forgets": "Di tautan, apa pun yang disimpan halaman ini di browser tidak bertahan setelah kunjungan, dan formulirnya tidak terkirim seperti di situs web biasa. Kode halaman itu sendiri tetap berjalan."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "Simpan salinan (satu file, tanpa datamu)",
     "installedAppCopyTooBig": "Halaman ini lebih dari 25 MB sebagai satu file, jadi tidak bisa disimpan sebagai salinan.",
     "installedAppCopyFailed": "Halaman ini tidak bisa dijadikan satu file.",
+    "installedAppCopySensitive": "Halaman ini berisi kunci atau kata sandi, jadi salinan tidak dibuat.",
     "installedAppDeleteMenu": "Hapus aplikasi…",
     "installedAppDelete": "Hapus",
     "installedAppDeleteQuestion": "Hapus \"{{name}}\"?",

@@ -1554,7 +1554,7 @@
       "publicHint": "Giriş yapmadan çalışır.",
       "publish": "Bağlantı oluştur",
       "update": "Bağlantıyı güncelle",
-      "forgets": "Bağlantıda, kişilerin girdikleri yalnızca sayfadan çıkana kadar saklanır ve formları normal bir web sitesindeki gibi gönderilemez."
+      "forgets": "Bağlantıda bu sayfanın tarayıcıya kaydettiği hiçbir şey ziyaretten sonra kalmaz ve formları normal bir web sitesindeki gibi gönderilmez. Sayfanın kendi kodu çalışmaya devam eder."
     }
   },
   "routines": {
@@ -5706,6 +5706,7 @@
     "installedAppCopyTitle": "Kopya kaydet (tek dosya, verilerin olmadan)",
     "installedAppCopyTooBig": "Bu sayfa tek dosya olarak 25 MB'tan büyük, bu yüzden kopya olarak kaydedilemiyor.",
     "installedAppCopyFailed": "Bu sayfa tek bir dosyaya dönüştürülemedi.",
+    "installedAppCopySensitive": "Bu sayfada bir anahtar veya parola var, bu yüzden kopya oluşturulmadı.",
     "installedAppDeleteMenu": "Uygulamayı sil…",
     "installedAppDelete": "Sil",
     "installedAppDeleteQuestion": "\"{{name}}\" silinsin mi?",
