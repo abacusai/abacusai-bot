@@ -225,6 +225,31 @@ beforeAll(async () => {
     files[name] = path.join(site, "index.html");
   }
   fs.symlinkSync(outside, path.join(dir, "outOfFolder", "linked"), "junction");
+  if (process.platform !== "win32") {
+    // The server must use the requested extensions for both aliases. The
+    // module emits a known finding only if Chromium also applied the sheet.
+    const aliases = path.join(dir, "aliases");
+    fs.mkdirSync(aliases);
+    fs.writeFileSync(
+      path.join(aliases, "index.html"),
+      page(
+        "<h1>Opening hours</h1>",
+        '<link rel="stylesheet" href="theme.css"><script type="module" src="app.js"></script>'
+      )
+    );
+    fs.writeFileSync(path.join(aliases, "sheet"), "body{--alias-test:ready}");
+    fs.writeFileSync(
+      path.join(aliases, "module"),
+      'if (getComputedStyle(document.body).getPropertyValue("--alias-test").trim() === "ready") throw new Error("alias module saw stylesheet");'
+    );
+    fs.symlinkSync("sheet", path.join(aliases, "theme.css"));
+    fs.symlinkSync("module", path.join(aliases, "app.js"));
+    // A neighboring build manifest must never classify this plain page.
+    fs.symlinkSync(
+      "../viteProject/package.json",
+      path.join(aliases, "package.json")
+    );
+  }
   const input = path.join(dir, "input.json");
   fs.writeFileSync(input, JSON.stringify({ bundle, files }));
   const entry = path.join(dir, "entry.cjs");
@@ -277,6 +302,8 @@ app.whenReady().then(async () => {
   out.shared = await checkPageLook(files.outOfFolder, null, undefined, "", {root});
   const served = await serveDirectory(root);
   out.served = await checkPageLook(files.outOfFolder, served.url + "/outOfFolder/");
+  if (process.platform !== "win32")
+    out.aliases = await checkPageLook(require("path").join(root, "aliases", "index.html"), served.url + "/aliases/");
   out.failed = await checkPageLook(files.clean, served.url + "/no-page.html");
   fs.writeFileSync(input + ".out.json", JSON.stringify(out));
   app.exit(0);
@@ -409,6 +436,16 @@ describe.skipIf(!availability.usable)(
         expect(kinds(name)).toEqual([]);
       }
     });
+
+    it.skipIf(process.platform === "win32")(
+      "loads module and stylesheet aliases and ignores a linked build manifest",
+      () => {
+        expect(found.aliases?.unchecked).toBeUndefined();
+        expect(said("aliases", "script")).toContain(
+          "alias module saw stylesheet"
+        );
+      }
+    );
 
     it("reports a failed navigation", () => {
       expect(found.failed?.unchecked).toBeTruthy();
