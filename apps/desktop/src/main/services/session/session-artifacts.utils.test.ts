@@ -91,3 +91,46 @@ describe("present_deliverable", () => {
     expect(drafts).toEqual([]);
   });
 });
+
+describe("document", () => {
+  const FLYER = `${WORKSPACE}/yard-sale-flyer.pdf`;
+  const documentCall = (output: string): unknown => ({
+    type: "event",
+    event: {
+      type: "tool_result",
+      toolCall: { name: "document", args: { output_path: FLYER } },
+      result: { output },
+    },
+  });
+
+  it("files the file it wrote, not the name it was asked for (a file of that name was there)", () => {
+    const written = `${WORKSPACE}/yard-sale-flyer-2.pdf`;
+    const drafts = extractArtifacts(
+      documentCall(
+        `Wrote 1 pages: ${written}\n\nHand it over: present_deliverable with ${written}`
+      ),
+      WORKSPACE
+    );
+
+    expect(drafts.map((draft) => [draft.title, draft.location])).toEqual([
+      ["yard-sale-flyer-2.pdf", written],
+    ]);
+  });
+
+  it("files nothing when the document was not printed", () => {
+    expect(
+      extractArtifacts(
+        documentCall("The document could not be printed."),
+        WORKSPACE
+      )
+    ).toEqual([]);
+  });
+
+  it("files output_path when the result carries no text", () => {
+    expect(
+      extractArtifacts(documentCall(""), WORKSPACE).map(
+        (draft) => draft.location
+      )
+    ).toEqual([FLYER]);
+  });
+});

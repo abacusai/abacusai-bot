@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -89,5 +90,25 @@ describe("the page a served address names", () => {
     expect((await appStatus(`${url}/index.html`)).page).toBe(
       canonicalPath(path.join(site, "index.html"))
     );
+  });
+});
+
+describe("a file's status", () => {
+  it("is gone once the file is deleted, a page or any other file, by path or file: URL", async () => {
+    const dir = fs.mkdtempSync(path.join(home, "made-"));
+    const page = path.join(dir, "price-list.html");
+    const pdf = path.join(dir, "flyer.pdf");
+    fs.writeFileSync(page, "<!doctype html><title>Price List</title>");
+    fs.writeFileSync(pdf, "%PDF-1.4");
+    expect((await appStatus(page)).gone).toBeUndefined();
+    expect((await appStatus(pdf)).gone).toBeUndefined();
+
+    fs.rmSync(page);
+    fs.rmSync(pdf);
+    expect(await appStatus(page)).toMatchObject({ gone: true });
+    expect(await appStatus(pdf)).toMatchObject({ gone: true });
+    expect(await appStatus(pathToFileURL(page).href)).toMatchObject({
+      gone: true,
+    });
   });
 });
