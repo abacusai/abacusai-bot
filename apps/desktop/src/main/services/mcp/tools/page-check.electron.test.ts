@@ -40,6 +40,17 @@ const BESIDE: Record<string, Record<string, string>> = {
 };
 
 const PAGES: Record<string, string> = {
+  // A bakery's sticky header the page scrolls under (smooth scrolling on),
+  // and an order bar fixed at the bottom over the text there: covered, not
+  // text over text (Mac run, 16 Dec).
+  stickyBars: page(
+    `<header style="position:sticky;top:0;background:#fff;padding:12px 0;border-bottom:1px solid #ddd"><b>Rosa Bakery</b> <a href="#menu">Menu</a> <a href="#visit">Visit us</a></header>${Array.from({ length: 40 }, (_, i) => `<p id="${i === 20 ? "menu" : i === 35 ? "visit" : "p" + i}">Our sourdough number ${i + 1} rises slowly overnight and bakes at dawn.</p>`).join("")}<div style="position:fixed;left:0;right:0;bottom:0;background:#7a3e1d;color:#fff;padding:14px 16px">Order fresh bread for tomorrow</div>`,
+    "<style>html{scroll-behavior:smooth}</style>"
+  ),
+  // A badge laid over a heading's words: still named.
+  badgeOver: page(
+    `<div style="position:relative"><h2 style="margin:0">Seasonal cakes</h2><span style="position:absolute;left:30px;top:4px;font-size:18px">New this week</span></div><p>Order by Friday.</p>`
+  ),
   clean: page(
     `<h1>Rosa Bakery</h1><p>Fresh bread every morning from seven.</p><img src="ok.png" alt="Loaf" width="40" height="40"><button id="b">Order</button><script>document.getElementById("b").onclick=()=>{document.body.append("Ordered")}</script>`
   ),
@@ -241,6 +252,18 @@ const said = (name: string, kind: string) =>
 describe.skipIf(!availability.usable)(
   "the page check, in a real window",
   () => {
+    it("takes a sticky header and a fixed bar over the page's text as covering it", () => {
+      expect(
+        kinds("stickyBars")?.filter((k) => k.startsWith("overlap"))
+      ).toEqual([]);
+    });
+
+    it("still names words drawn over other words", () => {
+      expect(kinds("badgeOver")?.some((k) => k.startsWith("overlap@"))).toBe(
+        true
+      );
+    });
+
     it("says nothing about a clean page", () => {
       expect(kinds("clean")).toEqual([]);
     });
