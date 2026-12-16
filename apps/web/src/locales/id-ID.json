@@ -4581,9 +4581,9 @@
       "archive": "Arsip",
       "audio": "Audio",
       "video": "Video",
+      "file": "File",
       "image": "Gambar",
       "web": "Web",
-      "file": "File",
       "page": "Halaman web"
     },
     "skillImport": {

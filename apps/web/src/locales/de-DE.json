@@ -4581,9 +4581,9 @@
       "archive": "Archiv",
       "audio": "Audio",
       "video": "Video",
+      "file": "Datei",
       "image": "Bild",
       "web": "Web",
-      "file": "Datei",
       "page": "Webseite"
     },
     "skillImport": {
