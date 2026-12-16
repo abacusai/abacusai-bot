@@ -2720,7 +2720,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         if (this.pageLooks.size > 200)
           this.pageLooks.delete(this.pageLooks.keys().next().value!);
         if (check == null) return [];
-        return pageLookLines(item.label, check.problems, state);
+        return pageLookLines(item.label, check.problems, state, check.played);
       });
     }
     const out: string[] = [];

@@ -425,6 +425,21 @@ const NO_PLAY: GamePlay = {
   doubleDialogs: [],
 };
 
+/**
+ * What the play did, for the hand-over: a game the user is handed was played,
+ * and the reply can say so and with which keys. Null: not played (not a game,
+ * not watched, or cut short).
+ */
+export const gamePlayedLine = (play: GamePlay): string | null => {
+  if (!play.game || !play.seen) return null;
+  const did = play.answered
+    ? "it answered the controls"
+    : play.animating
+      ? "it moved on its own"
+      : "nothing on screen changed";
+  return `Played it for a few seconds as a person would: clicked the game, then pressed Enter, Space, the arrow keys and W, A, S and D, each briefly; ${did}.`;
+};
+
 /** What a play means for a person, in the checker's "may…" words. */
 export const gameProblems = (play: GamePlay): PageProblem[] => {
   const out: PageProblem[] = [];
@@ -774,7 +789,9 @@ export const checkGameIn = async (
    * nothing said about the game, so the rest of the check still counts. */
   deadline = Infinity,
   /** Script failures the page check has already reported: not said again. */
-  reported: readonly string[] = []
+  reported: readonly string[] = [],
+  /** Told what a whole play did (gamePlayedLine), for the hand-over. */
+  onPlayed?: (line: string) => void
 ): Promise<PageProblem[]> => {
   if (deadline - Date.now() < DIALOGS_MIN_MS || signal?.aborted) return [];
   const stop = new AbortController();
@@ -837,6 +854,8 @@ export const checkGameIn = async (
     console.info(`[page-game] ${Date.now() - started}ms: ${outcome}`);
     // Cut short, half a play proves nothing either way.
     const played = play == null || stop.signal.aborted ? NO_PLAY : play;
+    const line = gamePlayedLine(played);
+    if (line != null) onPlayed?.(line);
     // One finding per failure: what the page check said already is not repeated.
     const fresh = played.playErrors.filter((e) => !reported.includes(e));
     return gameProblems({
