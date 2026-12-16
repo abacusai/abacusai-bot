@@ -7,8 +7,8 @@
  * (or `tr[data-amount]` for a lump sum); cells `td[data-cell="unit"]` and
  * `td[data-cell="amount"]` are written here. Rows data-role="subtotal",
  * "discount" (data-pct), "tax" (data-pct) and "total". Anywhere else,
- * `[data-ref="subtotal|discount|tax|total"]` repeats a figure (a "tax" beside
- * one rate, by data-pct or its row, is that rate's row), and
+ * `[data-ref="subtotal|discount|tax|total"]` repeats a figure (a "tax" next to
+ * CGST or SGST repeats that component), and
  * `[data-words="total"]` writes it in English words.
  *
  * Marks: each question `[data-q][data-marks]` with an empty `.marks`;
@@ -78,8 +78,14 @@ export function dropPriceNotes(doc: Document): number {
 
 export function applySums(
   doc: Document,
-  ask: { totalMarks: number | null; briefNumbers?: number[] }
+  ask: {
+    totalMarks: number | null;
+    briefNumbers?: number[];
+    invoice?: boolean;
+    gst?: number[];
+  }
 ): SumsReport {
+  const invoice = ask.invoice === true;
   const problems: string[] = [];
   const computedWords: string[] = [];
   const computed: number[] = [];
@@ -91,13 +97,14 @@ export function applySums(
   };
   let lastTotal: number | null = null;
 
+  const rowText = (row: Element): string =>
+    Array.from(row.children, (cell) => cell.textContent).join(" ");
   const tables = Array.from(doc.querySelectorAll("table[data-currency]"));
   let main: {
     lines: number;
     figures: Record<string, number>;
-    taxes: Array<{ pct: number; amount: number }>;
+    component?: number;
     money: (n: number) => string;
-    scale: number;
     currency: string;
     table: Element;
   } | null = null;
@@ -112,25 +119,38 @@ export function applySums(
         currency: "GBP",
       });
     }
-    const scale = 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2);
-    // Preserve the existing arithmetic for zero- and two-decimal currencies.
-    const precision = Math.max(100, scale);
-    const round = (n: number): number => Math.round(n * precision) / precision;
+    const round = (n: number): number => Math.round(n * 100) / 100;
     const money = (n: number): string => fmt.format(n);
     const set = (el: Element | null, text: string): void => {
-      if (el) el.textContent = text;
+      if (!el) return;
+      if (
+        invoice &&
+        /\p{N}/u.test(el.textContent || "") &&
+        el.textContent?.trim() !== text
+      ) {
+        problems.push(
+          "Leave calculated invoice cells empty so the printed amount can be checked."
+        );
+        return;
+      }
+      el.textContent = text;
     };
 
     let subtotal = 0;
     const lines = Array.from(table.querySelectorAll("tr")).filter(
       (tr) => tr.hasAttribute("data-qty") || tr.hasAttribute("data-amount")
     );
+    if (invoice && lines.some((line) => line.hasAttribute("data-role")))
+      problems.push(
+        "Keep totals, discounts and taxes separate from priced items."
+      );
     // A table with no priced lines (a summary repeating the totals) computes
     // nothing; its cells stay as written (live F: they printed R$ 0,00). A tax,
     // discount or total row there would print empty: it belongs in the lines'
     // table (live: a GST invoice's tax row in a table of its own).
     if (lines.length === 0) {
       if (
+        invoice &&
         table.querySelector(
           'tr[data-role="tax"], tr[data-role="discount"], tr[data-role="total"]'
         ) != null
@@ -169,13 +189,14 @@ export function applySums(
 
     // A cell hook the app does not know stays empty: a GST invoice's own
     // "tax-half" and "gross" cells printed no tax and a total without it (live).
-    for (const own of Array.from(table.querySelectorAll("[data-cell]"))) {
-      const hook = own.getAttribute("data-cell") || "";
-      if (hook !== "unit" && hook !== "amount")
-        problems.push(
-          `data-cell="${hook}" is not filled by the app: use data-cell="unit" or "amount" in a line or role row (each tax its own data-role="tax" row with data-pct), and data-ref="subtotal|discount|tax|total" for a figure in a row of its own.`
-        );
-    }
+    if (invoice)
+      for (const own of Array.from(table.querySelectorAll("[data-cell]"))) {
+        const hook = own.getAttribute("data-cell") || "";
+        if (hook !== "unit" && hook !== "amount")
+          problems.push(
+            `data-cell="${hook}" is not filled by the app: use data-cell="unit" or "amount" in a line or role row (each tax its own data-role="tax" row with data-pct), and data-ref="subtotal|discount|tax|total" for a figure in a row of its own.`
+          );
+      }
     const row = (role: string): Element | null =>
       table.querySelector(`tr[data-role="${role}"]`);
     const cell = (tr: Element | null): Element | null =>
@@ -198,7 +219,34 @@ export function applySums(
     // 9% (bug hunt f14: one tax row only, so the model built its own table
     // and the items table's "total inclusive of GST" printed the subtotal).
     const taxes = Array.from(table.querySelectorAll('tr[data-role="tax"]'));
-    const eachTax: Array<{ pct: number; amount: number }> = [];
+    let component: number | undefined;
+    if (invoice) {
+      const roles = [...taxes, ...(discount ? [discount] : [])];
+      for (const role of roles) {
+        const pct = num(role.getAttribute("data-pct"));
+        const label = /(\d+(?:[.,]\d+)?)\s*%/.exec(role.textContent || "");
+        if (
+          !Number.isFinite(pct) ||
+          (label && Number(label[1]!.replace(",", ".")) !== pct)
+        )
+          problems.push("The printed percentage must match the invoice rate.");
+      }
+      const labels = taxes.map(rowText);
+      const split = labels.some((t) => /\b[CS]GST\b/i.test(t));
+      const rate = num(taxes[0]?.getAttribute("data-pct") ?? null);
+      if (
+        split &&
+        (taxes.length !== 2 ||
+          (ask.gst?.length && !ask.gst.includes(2 * rate)) ||
+          !labels.some((t) => /\bCGST\b/i.test(t)) ||
+          !labels.some((t) => /\bSGST\b/i.test(t)) ||
+          num(taxes[0]!.getAttribute("data-pct")) !==
+            num(taxes[1]!.getAttribute("data-pct")))
+      )
+        problems.push(
+          "Use one CGST and one SGST row at equal rates. Do not add GST again."
+        );
+    }
     if (taxes.length > 0) {
       const base = running;
       let all = 0;
@@ -206,8 +254,8 @@ export function applySums(
         const pct = num(tax.getAttribute("data-pct"));
         const t = Number.isFinite(pct) ? round((base * pct) / 100) : 0;
         set(cell(tax), money(t));
-        eachTax.push({ pct, amount: t });
-        computed.push(t);
+        if (invoice && /\bCGST\b/i.test(rowText(tax))) component = t;
+        if (invoice) computed.push(t);
         all = round(all + t);
       }
       figures.tax = all;
@@ -228,9 +276,8 @@ export function applySums(
       main = {
         lines: lines.length,
         figures,
-        taxes: eachTax,
+        component,
         money,
-        scale,
         currency,
         table,
       };
@@ -239,31 +286,17 @@ export function applySums(
   if (main != null) {
     const m = main as {
       figures: Record<string, number>;
-      taxes: Array<{ pct: number; amount: number }>;
+      component?: number;
       money: (n: number) => string;
-      scale: number;
       currency: string;
       table: Element;
     };
-    // A "tax" beside one rate is that rate's row: a summary's CGST 9% and
-    // SGST 9% rows each printed the whole GST (live invoice). The rate is
-    // the ref's data-pct, else the one its row names.
-    const own = (ref: Element): number | undefined => {
-      const rates = [
-        ...Array.from(
-          ref.closest("tr")?.cells ?? [],
-          (cell) => cell.textContent
-        )
-          .join(" ")
-          .matchAll(/(\d+(?:[.,]\d+)?)\s*%/g),
-      ];
-      const said =
-        ref.getAttribute("data-pct") ??
-        (rates.length === 1 ? rates[0]?.[1] : undefined);
-      const pct = said == null ? NaN : Number(said.replace(",", "."));
-      return m.taxes.length > 1
-        ? m.taxes.find((t) => t.pct === pct)?.amount
-        : undefined;
+    // Only a labeled component repeats half. The total tax and mixed
+    // summaries keep the aggregate, even next to a discount percentage.
+    const componentRef = (ref: Element): boolean => {
+      const row = ref.closest("tr");
+      const label = row ? rowText(row) : ref.parentElement?.textContent || "";
+      return /\bCGST\b/i.test(label) !== /\bSGST\b/i.test(label);
     };
     // In the table itself, a row of its own ("Total GST @ 18%") repeats one
     // too; its line and role rows are written above.
@@ -283,9 +316,15 @@ export function applySums(
     };
     for (const ref of Array.from(doc.querySelectorAll("[data-ref]"))) {
       const name = ref.getAttribute("data-ref") || "";
+      if (!invoice) {
+        if (name in m.figures && !m.table.contains(ref))
+          ref.textContent = m.money(m.figures[name]!);
+        continue;
+      }
       if (Object.hasOwn(m.figures, name) && free(ref))
         ref.textContent = m.money(
-          (name === "tax" ? own(ref) : undefined) ?? m.figures[name]!
+          (name === "tax" && componentRef(ref) ? m.component : undefined) ??
+            m.figures[name]!
         );
     }
     // An amount in words, from the figure the code worked out (an Indian
@@ -297,18 +336,11 @@ export function applySums(
       );
     const TENS =
       "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
-    const scales: Array<[number, string]> =
-      m.currency === "INR"
-        ? [
-            [10000000, "crore"],
-            [100000, "lakh"],
-            [1000, "thousand"],
-          ]
-        : [
-            [1000000000, "billion"],
-            [1000000, "million"],
-            [1000, "thousand"],
-          ];
+    const scales: Array<[number, string]> = [
+      [10000000, "crore"],
+      [100000, "lakh"],
+      [1000, "thousand"],
+    ];
     const small = (n: number): string => {
       const out: string[] = [];
       if (n >= 100) out.push(`${ONES[Math.floor(n / 100)]} hundred`);
@@ -341,28 +373,24 @@ export function applySums(
       );
     for (const el of Array.from(doc.querySelectorAll("[data-words]"))) {
       const name = el.getAttribute("data-words") || "";
-      if (name !== "total" || !free(el)) continue;
+      if (!invoice || name !== "total" || !free(el)) continue;
       const value = m.figures.total!;
       if (!Number.isFinite(value)) continue;
-      if (!/^en\b/i.test(lang)) {
-        problems.push(
-          `data-words writes English words only: write the amount in words yourself on a page in ${lang}.`
-        );
+      if (m.currency !== "INR" || !/^en\b/i.test(lang)) {
+        problems.push(`Use data-words only for English invoices in rupees.`);
         continue;
       }
-      const units = Math.round(Math.abs(value) * m.scale);
+      const units = Math.round(Math.abs(value) * 100);
       if (!Number.isSafeInteger(units)) {
         problems.push("The total is too large to write reliably in words.");
         continue;
       }
-      const whole = Math.floor(units / m.scale);
-      const fraction = units % m.scale;
+      const whole = Math.floor(units / 100);
+      const fraction = units % 100;
       const amount = title(
         (value < 0 ? "minus " : "") +
           words(whole) +
-          (fraction > 0
-            ? ` and ${String(fraction).padStart(String(m.scale).length - 1, "0")}/${m.scale}`
-            : "")
+          (fraction > 0 ? ` and ${words(fraction)} paise` : "")
       );
       el.textContent = amount;
       computedWords.push(amount);

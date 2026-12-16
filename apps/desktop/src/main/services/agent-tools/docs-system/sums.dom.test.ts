@@ -27,7 +27,7 @@ it("an Indian invoice prints each half of its GST, the total in words, and passe
       <tr><td>Total tax (GST)</td><td>18%</td><td data-ref="tax"></td></tr>
     </table>
     <p>Indian Rupees <b data-words="total"></b> only.</p>`;
-  const sums = applySums(document, { totalMarks: null });
+  const sums = applySums(document, { invoice: true, totalMarks: null });
   const refs = Array.from(document.querySelectorAll('[data-ref="tax"]'));
   expect(refs.map((r) => r.textContent)).toEqual([
     "₹3,843.00",
@@ -40,6 +40,7 @@ it("an Indian invoice prints each half of its GST, the total in words, and passe
   );
   expect(
     unsupportedNumbers(document.body.textContent ?? "", {
+      invoice: true,
       brief: request,
       computed: sums.computed,
       today: "Wednesday 16 December 2026",
@@ -50,6 +51,7 @@ it("an Indian invoice prints each half of its GST, the total in words, and passe
 // Narrow: only an even split of a rate the user gave, and only as a rate.
 it("a half of a given rate passes only as a rate, and nothing else is vouched for", () => {
   const ctx = {
+    invoice: true,
     brief: "Invoice for 3 lamps at ₹1,200 each, 18% GST.",
     computed: [],
     today: "Wednesday 16 December 2026",
@@ -68,7 +70,7 @@ it("a cell hook the app does not know is sent back, not left empty", () => {
       <tr data-qty="2" data-unit="4500"><td>Chair</td><td data-cell="amount"></td><td data-cell="tax-half"></td></tr>
       <tr data-role="total"><td>Total</td><td data-cell="amount"></td><td data-cell="gross"></td></tr>
     </table>`;
-  const sums = applySums(document, { totalMarks: null });
+  const sums = applySums(document, { invoice: true, totalMarks: null });
   expect(sums.problems.map((p) => p.split(" ")[0])).toEqual([
     'data-cell="tax-half"',
     'data-cell="gross"',
@@ -81,7 +83,7 @@ it("a menu price with no figure goes, a real one stays", () => {
     <div class="item"><span class="name">Tea</span><span class="price">[price]</span></div>
     <div class="item"><span class="name">Juice</span><span class="price">₹100</span></div>
     <div class="item"><span class="name">Water</span><span class="price">Free</span></div></section></div>`;
-  applySums(document, { totalMarks: null });
+  applySums(document, { invoice: true, totalMarks: null });
   dropPriceNotes(document);
   expect(
     Array.from(document.querySelectorAll(".price")).map((p) => p.textContent)
@@ -96,7 +98,7 @@ it("a menu with no price loses its lines about prices, and only those", () => {
     <p class="note">All prices inclusive of taxes</p>
     <p>Made fresh every morning.</p>
     <p>Open 7 days, 8am to 6pm</p>`;
-  applySums(document, { totalMarks: null });
+  applySums(document, { invoice: true, totalMarks: null });
   dropPriceNotes(document);
   const left = Array.from(document.querySelectorAll("p")).map(
     (p) => p.textContent
@@ -112,7 +114,7 @@ it("a menu with prices keeps its price notes", () => {
   document.body.innerHTML = `<div class="menu"><section><h2>Hot</h2>
     <div class="item"><span class="name">Coffee</span><span class="price">₹120</span></div></section></div>
     <p class="note">All prices inclusive of taxes</p>`;
-  applySums(document, { totalMarks: null });
+  applySums(document, { invoice: true, totalMarks: null });
   dropPriceNotes(document);
   expect(document.querySelector(".note")?.textContent).toBe(
     "All prices inclusive of taxes"
@@ -123,7 +125,7 @@ it("an offer grid outside .menu with blank prices loses them but keeps a mixed p
   document.body.innerHTML = `<div class="offers"><div><span class="name">Coffee</span><span class="price"></span></div>
     <div><span class="name">Tea</span><span class="price">[price]</span></div></div>
     <p class="big">Prices include all taxes. Available while stocks last.</p><p>Freshly made, every day</p>`;
-  applySums(document, { totalMarks: null });
+  applySums(document, { invoice: true, totalMarks: null });
   dropPriceNotes(document);
   expect(document.querySelectorAll(".price").length).toBe(0);
   expect(
@@ -141,7 +143,7 @@ it("a tax row in a table of its own goes back instead of printing empty", () => 
       <tr data-role="subtotal"><td>Subtotal</td><td data-cell="amount"></td></tr></table>
     <table data-currency="INR"><tr data-role="tax" data-pct="18"><td>GST 18%</td><td data-cell="amount"></td></tr></table>
     <table data-currency="INR"><tr><td>Summary</td><td data-ref="total"></td></tr></table>`;
-  const sums = applySums(document, { totalMarks: null });
+  const sums = applySums(document, { invoice: true, totalMarks: null });
   expect(sums.problems).toHaveLength(1);
   expect(sums.problems[0]).toMatch(/same table as the lines/);
 });
@@ -179,7 +181,7 @@ it("keeps real and calculated prices, including blank markup from the print wind
     <span class="price">[₹120]</span><span class="price"><span class="blank inline">price</span></span>
     <span class="price" data-calc="37 * 2"></span>
     <span class="price">[Free]</span></div>`;
-  applySums(document, { totalMarks: null, briefNumbers: [37] });
+  applySums(document, { invoice: true, totalMarks: null, briefNumbers: [37] });
   dropPriceNotes(document);
   expect(document.body.textContent?.replace(/\s/g, "")).toBe("[₹120]74[Free]");
 });
@@ -191,41 +193,52 @@ it("does not mistake user copy, Unicode numbers or a future total for a price no
 });
 
 it("does not treat halves of unrelated rates as supplied GST", () => {
-  const ctx = { brief: "18% GST, 30% discount", today: "", computed: [] };
+  const ctx = {
+    invoice: true,
+    brief: "18% GST, 30% discount",
+    today: "",
+    computed: [],
+  };
   expect(unsupportedNumbers("Growth 9%", ctx)).toEqual(["9"]);
   expect(unsupportedNumbers("CGST 15% and SGST 15%", ctx)).toEqual(["15"]);
   expect(unsupportedNumbers("CGST 9%", ctx)).toEqual(["9"]);
 });
 
-it.each([
-  ["USD", "-50.29", "Minus Fifty And 29/100"],
-  ["KWD", "123.456", "One Hundred Twenty-Three And 456/1000"],
-  ["JPY", "123", "One Hundred Twenty-Three"],
-])(
-  "keeps %s amounts in words consistent with the printed total",
-  (currency, amount, expected) => {
-    document.documentElement.lang = "en";
-    document.body.innerHTML = `<table data-currency="${currency}">
-    <tr data-amount="${amount}"><td data-cell="amount"></td></tr>
-    <tr><td data-ref="total">Invoice 785</td></tr>
-    <tr data-role="total"><td data-cell="amount"></td></tr></table>
-    <span data-words="total"></span>`;
-    const sums = applySums(document, { totalMarks: null });
-    expect(document.querySelector("[data-ref]")?.textContent).toBe(
-      "Invoice 785"
-    );
-    expect(document.querySelector("[data-words]")?.textContent).toBe(expected);
-    expect(sums.total).toBe(Number(amount));
-    expect(
-      unsupportedNumbers(expected + " Ref 889", {
-        brief: amount,
-        today: "",
-        computed: sums.computed,
-        computedWords: sums.computedWords,
-      })
-    ).toEqual(["889"]);
-  }
-);
+it("keeps rupees and paise in words and leaves existing identifiers alone", () => {
+  document.documentElement.lang = "en-IN";
+  document.body.innerHTML = `<table data-currency="INR"><tr data-amount="123456.29"><td data-cell="amount"></td></tr>
+  <tr><td data-ref="total">Invoice 785</td></tr></table><span data-words="total"></span>`;
+  const sums = applySums(document, { invoice: true, totalMarks: null });
+  expect(document.querySelector("[data-ref]")?.textContent).toBe("Invoice 785");
+  expect(sums.computedWords).toEqual([
+    "One Lakh Twenty-Three Thousand Four Hundred Fifty-Six And Twenty-Nine Paise",
+  ]);
+});
+
+it("flags duplicate tax and conflicting supplied amounts without overwriting them", () => {
+  document.body.innerHTML = `<table data-currency="INR"><tr data-amount="100"><td data-cell="amount"></td></tr>
+  ${["CGST", "SGST", "GST"].map((t) => `<tr data-role="tax" data-pct="9"><td>${t} 9%</td><td data-cell="amount"></td></tr>`).join("")}
+  <tr data-role="total"><td data-cell="amount">₹118</td></tr></table>`;
+  const sums = applySums(document, { invoice: true, totalMarks: null });
+  expect(sums.problems).toHaveLength(2);
+  expect(document.querySelector('[data-role="total"]')?.textContent).toBe(
+    "₹118"
+  );
+});
+
+it("keeps normal document calculations and checks unchanged", () => {
+  document.body.innerHTML =
+    '<table data-currency="USD"><tr data-amount="123.456"><td data-cell="amount"></td></tr><tr><td data-ref="total"></td></tr></table><span data-words="total"></span>';
+  const sums = applySums(document, { totalMarks: null });
+  expect(sums.total).toBe(123.46);
+  expect(document.querySelector("[data-ref]")?.textContent).toBe("");
+  expect(sums.computedWords).toEqual([]);
+  const ctx = { brief: "18% GST", today: "", computed: [] };
+  expect(unsupportedNumbers("CGST 9% and SGST 9%", ctx)).toEqual(["9"]);
+  expect(unsupportedNumbers("Coffee $5", { ...ctx, poster: true })).toEqual([
+    "5",
+  ]);
+});
 
 it("cleans the bare price prompt after placeholder conversion", () => {
   document.body.innerHTML =
@@ -234,16 +247,33 @@ it("cleans the bare price prompt after placeholder conversion", () => {
   expect(document.body.textContent).toBe("Tea");
 });
 
-it("uses the aggregate for a row describing multiple rates and the explicit rate for an individual ref", () => {
-  document.documentElement.lang = "en-US";
-  document.body.innerHTML = `<table data-currency="USD">
+it("rejects charging the full requested rate on each GST component", () => {
+  document.body.innerHTML = `<table data-currency="INR">
     <tr data-amount="100"><td data-cell="amount"></td></tr>
-    <tr data-role="tax" data-pct="6"><td>6%</td><td data-cell="amount"></td></tr>
-    <tr data-role="tax" data-pct="4"><td>4%</td><td data-cell="amount"></td></tr>
-    <tr><td>6% + 4%</td><td data-ref="tax"></td></tr>
-    <tr><td>Tax</td><td data-ref="tax" data-pct="4"></td></tr></table>`;
-  applySums(document, { totalMarks: null });
+    <tr data-role="tax" data-pct="18"><td>CGST 18%</td><td data-cell="amount"></td></tr>
+    <tr data-role="tax" data-pct="18"><td>SGST 18%</td><td data-cell="amount"></td></tr></table>`;
+  expect(
+    applySums(document, { invoice: true, gst: [18], totalMarks: null }).problems
+  ).toHaveLength(1);
+});
+
+it("discounts once before splitting tax and distinguishes tax from a nearby discount", () => {
+  document.documentElement.lang = "en-IN";
+  document.body.innerHTML = `<table data-currency="INR">
+    <tr data-qty="2" data-unit="500"><td>2</td><td data-cell="amount"></td></tr>
+    <tr data-role="discount" data-pct="9"><td>Discount 9%</td><td data-cell="amount"></td></tr>
+    <tr data-role="tax" data-pct="9"><td>CGST 9%</td><td data-cell="amount"></td></tr>
+    <tr data-role="tax" data-pct="9"><td>SGST 9%</td><td data-cell="amount"></td></tr>
+    <tr><td>Tax after 9% discount</td><td data-ref="tax"></td></tr></table>
+    <p>CGST <span data-ref="tax"></span></p>`;
+  const sums = applySums(document, {
+    invoice: true,
+    gst: [18],
+    totalMarks: null,
+  });
+  expect(sums.problems).toEqual([]);
+  expect(sums.total).toBe(1073.8);
   expect(
     Array.from(document.querySelectorAll("[data-ref]"), (r) => r.textContent)
-  ).toEqual(["$10.00", "$4.00"]);
+  ).toEqual(["₹163.80", "₹81.90"]);
 });

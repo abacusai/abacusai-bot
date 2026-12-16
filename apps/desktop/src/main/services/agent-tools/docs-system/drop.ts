@@ -7,7 +7,7 @@
 export function dropNumbers(
   doc: Document,
   numbers: string[],
-  computedWords: string[] = []
+  poster = false
 ): string[] {
   const dropped: string[] = [];
   const squash = (s: string): string => s.replace(/[  ]/g, " ");
@@ -24,11 +24,6 @@ export function dropNumbers(
     for (const node of hits) {
       const el = node.parentElement;
       if (!el || !el.isConnected) continue;
-      if (
-        el.matches('[data-words="total"]') &&
-        computedWords.includes(node.data)
-      )
-        continue;
       const block =
         el.closest(".tile, li, tr, p, figcaption, .card, h3, h2, td, div") ??
         el;
@@ -37,12 +32,21 @@ export function dropNumbers(
       // its own node, never rewrite a surrounding date, phone or identifier.
       const price = el.closest(".price");
       const offer = el.closest(".offers > *, .menu .item");
-      if (offer) {
+      if (poster) {
+        if (!offer || el.closest("[data-calc], [data-cell], [data-ref]"))
+          continue;
         const amount = new RegExp(
           `(?:\\p{Sc}|\\b(?:Rs|INR|USD|EUR|GBP)\\.?)\\s*${escaped}(?![\\d]|[.,]\\d)(?:\\s*\\/-)?|(?<![\\d.,])${escaped}\\s*\\p{Sc}(?!\\s*\\d)`,
           "gu"
         );
         const text = node.data;
+        // A space may separate thousands. Never strip a fragment of a price.
+        if (
+          new RegExp(escaped + "\\s\\d{3}\\b|\\d\\s" + escaped + "\\b").test(
+            text
+          )
+        )
+          continue;
         const rest = text.replace(amount, "");
         const bare = price && text.trim() === n;
         if (rest !== text || bare) {
@@ -50,8 +54,8 @@ export function dropNumbers(
           node.data = bare ? "" : rest.replace(/\s+[–—|·•-]?\s*$/u, "");
           if (price && !price.textContent?.trim()) price.remove();
           dropped.push(`${n} (from "${line}")`);
-          continue;
         }
+        continue;
       }
       dropped.push(
         (block.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80)
@@ -61,7 +65,7 @@ export function dropNumbers(
   }
   // A heading left with nothing under it goes too: a CV printed "Profile"
   // over an empty space once its only paragraph was dropped.
-  if (dropped.length > 0)
+  if (!poster && dropped.length > 0)
     for (const h of Array.from(doc.body.querySelectorAll("h2, h3"))) {
       let next = h.nextElementSibling;
       while (

@@ -444,12 +444,14 @@ body.bleed.landscape .certificate { width: 297mm; height: 210mm; padding: 12mm; 
 .menu { columns: 2; column-gap: 12mm; }
 /* A section may run on into the next column (one section left the right half
    empty); its heading stays with its first item. */
-.menu > section { margin: 0 0 7mm; }
-.menu > section > h2 { margin: 0 0 3mm !important; border-bottom: 1.5pt solid var(--accent); padding-bottom: 1.5mm; break-after: avoid; }
+.menu > section { break-inside: avoid; margin: 0 0 7mm; }
+body.bleed .poster .menu > section { break-inside: auto; }
+.menu > section > h2 { margin: 0 0 3mm !important; border-bottom: 1.5pt solid var(--accent); padding-bottom: 1.5mm; }
+body.bleed .poster .menu > section > h2 { break-after: avoid; }
 .menu .item { display: grid; grid-template-columns: auto 1fr auto; column-gap: 2mm; margin: 0 0 3mm; break-inside: avoid; }
 .menu .item::before { content: ""; grid-column: 2; grid-row: 1; border-bottom: 1.5pt dotted #b9bec6; align-self: end; margin-bottom: 1.4mm; }
 /* No price, no leader: a price the request did not give is left out. */
-.menu .item:not(:has(.price:not(:empty)))::before { content: none; }
+body.bleed .poster .menu .item:not(:has(.price:not(:empty)))::before { content: none; }
 .menu .item .name { grid-column: 1; grid-row: 1; font-weight: 700; }
 .menu .item .price { grid-column: 3; grid-row: 1; font-weight: 700; color: var(--accent); white-space: nowrap; }
 .menu .item .desc { grid-column: 1 / -1; color: var(--muted); font-size: 0.88em; margin: 0.5mm 0 0; }
@@ -751,7 +753,7 @@ body.doc.plain .cover .meta-grid { margin: 2mm 0; }
 /* A placeholder inside a sentence: the bracketed words, highlighted, for the user to replace. */
 .blank.inline { display: inline; vertical-align: baseline; font-size: inherit !important; font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; line-height: inherit; color: var(--accent); opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 2px; padding: 0 0.15em; }
 /* A footer can have an accent background. Use its contrasting text colour. */
-.poster .foot .blank.inline { color: inherit; background: color-mix(in srgb, currentColor 12%, transparent); }
+body.bleed .poster .foot .blank.inline { color: inherit; background: color-mix(in srgb, currentColor 12%, transparent); }
 .blank.inline::before { content: "["; min-width: 0; height: auto; border: 0; margin: 0; align-self: auto; }
 .blank.inline::after { content: "]"; }
 /* A blank with no label, inside a sentence or a tile: a short line, not an empty box. */

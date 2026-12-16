@@ -24,6 +24,7 @@ import { buildDocx, collectBlocks, type Block } from "./docx-export";
 import { dropNumbers } from "./drop";
 import {
   briefFigures,
+  gstRates,
   READ_MARK,
   briefValues,
   rowDerivations,
@@ -250,6 +251,9 @@ const prepare = async (
   o: {
     fit: number;
     wantBlocks: boolean;
+    invoice: boolean;
+    gst: number[];
+    poster: boolean;
     briefNumbers: number[];
     drop: string[];
     dropFailedCharts: boolean;
@@ -499,6 +503,8 @@ const prepare = async (
     const sums = await run<SumsReport>(applySums as never, {
       totalMarks: ask.totalMarks,
       briefNumbers: o.briefNumbers,
+      invoice: o.invoice,
+      gst: o.gst,
     });
     const charts = await run<ChartsReport>(drawCharts as never);
     const weekdaysFixed =
@@ -507,9 +513,9 @@ const prepare = async (
         : [];
     const dropped =
       o.drop.length > 0
-        ? await run<string[]>(dropNumbers as never, o.drop, sums.computedWords)
+        ? await run<string[]>(dropNumbers as never, o.drop, o.poster)
         : [];
-    await run<number>(dropPriceNotes as never);
+    if (o.poster) await run<number>(dropPriceNotes as never);
     // The last attempt: a diagram that still contradicts its own lines is left
     // out (round 3: an equilibrium marked off the supply line, twice).
     if (o.dropFailedCharts)
@@ -685,6 +691,12 @@ export const makeDocument = async (opts: {
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);
+  const pdfOnly = opts.kind === "doc" && !wantDocx;
+  const invoice =
+    pdfOnly &&
+    pageType === "invoice" &&
+    /<table\b[^>]*\bdata-currency\s*=/i.test(source);
+  const poster = pdfOnly && pageType === "flyer";
   // A certificate or invitation always prints in a design: the plain layout
   // looked unfinished beside main's (comparison, 17 Nov).
   const fallbackDesign =
@@ -726,6 +738,9 @@ export const makeDocument = async (opts: {
     prepare(opts.htmlPath, printPath, opts.kind, opts.ask, {
       fit,
       wantBlocks: wantDocx,
+      gst: invoice ? gstRates(opts.facts ?? opts.brief) : [],
+      invoice,
+      poster,
       briefNumbers,
       drop,
       dropFailedCharts: opts.dropUnsupported === true,
@@ -747,6 +762,8 @@ export const makeDocument = async (opts: {
   if (opts.dropUnsupported === true && checkFacts) {
     drop = unsupportedNumbers(prepared.text, {
       brief: opts.facts ?? opts.brief,
+      invoice,
+      poster,
       computedWords: prepared.sums.computedWords,
       computed: [
         ...prepared.sums.computed,
@@ -755,7 +772,9 @@ export const makeDocument = async (opts: {
       ],
       today: opts.today,
     });
-    if (drop.length > 0) prepared = await again();
+    // Never delete a priced line, invoice identifier or contact field.
+    // Leave ambiguous figures for correction instead of removing a block.
+    if (drop.length > 0 && !invoice) prepared = await again();
   }
   let pptxPath: string | null = null;
   let pages: string[] = [];
@@ -862,6 +881,8 @@ export const makeDocument = async (opts: {
   const unsupported = checkFacts
     ? unsupportedNumbers(prepared.text, {
         brief: opts.facts ?? opts.brief,
+        invoice,
+        poster,
         computedWords: prepared.sums.computedWords,
         computed: [
           ...prepared.sums.computed,
@@ -964,7 +985,14 @@ export const makeDocument = async (opts: {
   // broken image the bot would call embedded.
   const failed =
     opts.dropUnsupported === true
-      ? [...prepared.images, ...prepared.layout]
+      ? [
+          ...prepared.images,
+          ...prepared.layout,
+          ...(invoice ? prepared.sums.problems : []),
+          ...(invoice || poster
+            ? unsupported.map((n) => `Could not verify the figure ${n}.`)
+            : []),
+        ]
       : [];
   if (failed.length > 0) {
     for (const f of [wantPdf ? pdfPath : null, pptxPath, docxPath])
