@@ -56,7 +56,7 @@ const pictureQuery = (
 
 /**
  * The small badge: a tinted glyph for its format and one word for what the
- * item is (Page, App, Document, Image, Link); its formats are in its menu.
+ * item is (Page, App, Document, Slides, Image, Link); its formats are in its menu.
  */
 export const ArtifactBadge = ({
   artifact,

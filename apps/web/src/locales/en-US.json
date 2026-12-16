@@ -80,6 +80,7 @@
         "page": "Page",
         "app": "App",
         "document": "Document",
+        "slides": "Slides",
         "image": "Image",
         "link": "Link",
         "file": "File"

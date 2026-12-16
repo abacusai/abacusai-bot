@@ -175,13 +175,18 @@ describe("itemFormat", () => {
 });
 
 describe("a card's badge", () => {
-  it("names what the item is: page, app, document, image, link, else file", () => {
+  it("names what the item is: page, app, document, slides, image, link, else file", () => {
     const kind = (location: string, app = false) =>
       kindOf(itemFormat(row(location)), app);
     expect(kind("/w/menu/index.html")).toBe("page");
     expect(kind("/w/tip/index.html", true)).toBe("app");
-    for (const file of ["n.docx", "r.pdf", "d.pptx", "s.xlsx", "n.md"])
+    for (const file of ["n.docx", "r.pdf", "s.xlsx", "n.md"])
       expect(kind(`/w/${file}`)).toBe("document");
+    expect(kind("/w/d.pptx")).toBe("slides");
+    // A deck's card opens its PDF; the badge still says what it was made as.
+    expect(kindOf(itemFormat(row("/w/d.pdf"), [row("/w/d.pptx")]))).toBe(
+      "slides"
+    );
     expect(kind("/w/logo.png")).toBe("image");
     expect(kind("https://example.com/")).toBe("link");
     expect(kind("http://127.0.0.1:4000/")).toBe("page");

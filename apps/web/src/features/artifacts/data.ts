@@ -114,23 +114,28 @@ export const itemFormat = (
   );
 };
 /** The kinds a card's badge names: one word for what the item is. */
-export type ItemKind = "page" | "app" | "document" | "image" | "link" | "file";
+export type ItemKind =
+  | "page"
+  | "app"
+  | "document"
+  | "slides"
+  | "image"
+  | "link"
+  | "file";
 
 /** A card's kind, from its format (itemFormat); a kept tool or game is an app. */
 export const kindOf = (format: string, app = false): ItemKind => {
   if (format === "page") return app ? "app" : "page";
   if (format === "image") return "image";
   if (format === "web") return "link";
-  return ["pdf", "word", "spreadsheet", "slides", "markdown", "text"].includes(
-    format
-  )
+  if (format === "slides") return "slides";
+  return ["pdf", "word", "spreadsheet", "markdown", "text"].includes(format)
     ? "document"
     : "file";
 };
 
 /**
- * The sidebar's types, in its order: a card's kind (its badge), slides apart
- * from other documents, and any other file (an archive, a recording) with the
+ * The sidebar's types, in its order: a card's kind (its badge), and any other file (an archive, a recording) with the
  * documents, so no type is a tiny one-off.
  */
 export const ARTIFACT_TYPES = [
@@ -153,9 +158,8 @@ export const typeOf = (
   twins: readonly Pick<ArtifactRow, "kind" | "location">[] = [],
   app = false
 ): ArtifactType => {
-  const format = itemFormat(a, twins);
-  if (format === "slides") return "slides";
-  const kind = kindOf(format, app);
+  const kind = kindOf(itemFormat(a, twins), app);
+  if (kind === "slides") return "slides";
   if (kind === "page") return "pages";
   if (kind === "app") return "apps";
   if (kind === "image") return "images";

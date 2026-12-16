@@ -1267,6 +1267,7 @@
   ],
   "pt-BR": [
     "artifacts.gallery.kinds.link",
+    "artifacts.gallery.kinds.slides",
     "artifacts.gallery.types.slides",
     "artifacts.gallery.types.links",
     "bots.sidebar.title",
