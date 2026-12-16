@@ -13,7 +13,11 @@ import { resourcePath } from "#main/resources";
 
 import { exportDeckPdf } from "./deck-pdf";
 import { requestWords, takeOutNumber } from "./docs-system/drop";
-import { unsupportedNumbers } from "./docs-system/faithful";
+import {
+  READ_MARK,
+  unsupportedNumbers,
+  workedFrom,
+} from "./docs-system/faithful";
 
 const MAX_SLIDES = 20;
 
@@ -750,6 +754,7 @@ const checkNumbers = (
   const dropped: string[] = [];
   if (request.facts == null)
     return { slides: request.slides, unsupported, dropped };
+  const worked = workedFrom(request.facts.split(READ_MARK)[0] ?? "");
   let words: string[] | undefined;
   const slides = request.slides.map((slide) => {
     // slide.index counts from 1, as everywhere else (fill uses index - 1):
@@ -765,6 +770,8 @@ const checkNumbers = (
       const bad = unsupportedNumbers(text, {
         brief: request.facts,
         computed: [],
+        // What the request's figures work out to, as the brief check reads it.
+        worked,
         today: request.today ?? "",
         // A slot drawn as a big figure takes a figure from the request, small
         // ones too: an Arabic deck's three figures all read "2" (hard asks).
