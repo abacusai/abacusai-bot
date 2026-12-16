@@ -138,6 +138,18 @@ describe("withUpgradeReturn", () => {
     );
   });
 
+  it("tags the page with a trailing slash, keeping its query and fragment", () => {
+    expect(
+      withUpgradeReturn(
+        "https://apps.abacus.ai/bot/link/upgrade/?r=abc&ui_lang=fr#plans",
+        host,
+        "de"
+      )
+    ).toBe(
+      "https://apps.abacus.ai/bot/link/upgrade/?r=abc&ui_lang=de&back=desktop#plans"
+    );
+  });
+
   it("tags a link once, however many openers it passes", () => {
     const once = withUpgradeReturn(
       "https://apps.abacus.ai/bot/link/upgrade?r=abc",
@@ -160,6 +172,8 @@ describe("withUpgradeReturn", () => {
       "https://apps.abacus.ai/chatllm/admin/billing",
       "https://evil.example/bot/link/upgrade",
       "https://apps.abacus.ai.evil.example/bot/link/upgrade",
+      "https://apps.abacus.ai/other-product/bot/link/upgrade",
+      "https://apps.abacus.ai/bot/link/upgrade-faq",
       "mailto:someone@abacus.ai",
       "not a url",
     ])
