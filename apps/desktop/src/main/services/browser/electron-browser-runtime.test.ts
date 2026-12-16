@@ -803,6 +803,28 @@ describe("Electron browser runtime", () => {
       ).toMatch(/^page-check-/);
     });
 
+    it("holds the view to its request rules before the page's first request, and says nothing of a failure a refusal may explain", async () => {
+      const runtime = new ElectronBrowserRuntime(() => owner as never);
+      mocks.page.errors = ["Uncaught TypeError: Failed to fetch"];
+      const loadedWhenHeld: number[] = [];
+      const hold = vi.fn(() => {
+        loadedWhenHeld.push(
+          mocks.views[0]!.webContents.debugger.sendCommand.mock.calls.length
+        );
+        return () => true;
+      });
+
+      expect(await runtime.checkServedPage(APP, unlimited(), hold)).toBeNull();
+      expect(hold).toHaveBeenCalledTimes(1);
+      // Held before it was driven at all, so its first load is under the rules.
+      expect(loadedWhenHeld).toEqual([0]);
+
+      mocks.page.errors = [];
+      expect(
+        await runtime.checkServedPage(APP, unlimited(), () => () => true)
+      ).toEqual({ loaded: true, errors: [] });
+    });
+
     it("says a page that did not load did not", async () => {
       const runtime = new ElectronBrowserRuntime(() => owner as never);
       mocks.refusedUrls.add(APP);

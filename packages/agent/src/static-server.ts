@@ -70,6 +70,50 @@ const resolveRequest = (root: string, rawUrl: string): string | null => {
   return target;
 };
 
+/** `rel` (from path.relative) names the folder itself or a path inside it. */
+const insideRel = (rel: string): boolean =>
+  rel === "" ||
+  (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+
+/**
+ * Where `target` really is on disk, when it stays inside `root`; null when it
+ * is not there, or when it or a link on the way leads out of the folder (to
+ * another folder, drive or network share). Each link is read and judged
+ * before it is followed, so a link to a share is never opened: Windows would
+ * hand that share the user's sign-in.
+ */
+export const containedPath = async (
+  root: string,
+  target: string
+): Promise<string | null> => {
+  const realRoot = await fs.realpath(root).catch(() => null);
+  if (realRoot == null) return null;
+  const full = path.resolve(target);
+  const rel = [path.resolve(root), realRoot]
+    .map((base) => path.relative(base, full))
+    .find(insideRel);
+  if (rel == null) return null;
+  const parts = rel === "" ? [] : rel.split(path.sep);
+  let at = realRoot;
+  let links = 0;
+  while (parts.length > 0) {
+    const next = path.join(at, parts.shift()!);
+    const stat = await fs.lstat(next).catch(() => null);
+    if (stat == null) return null;
+    if (!stat.isSymbolicLink()) {
+      at = next;
+      continue;
+    }
+    const link = await fs.readlink(next).catch(() => null);
+    if (link == null || ++links > 40 || /^(\\\\|\/\/)/.test(link)) return null;
+    const back = path.relative(realRoot, path.resolve(at, link));
+    if (!insideRel(back)) return null;
+    parts.unshift(...(back === "" ? [] : back.split(path.sep)));
+    at = realRoot;
+  }
+  return at;
+};
+
 const send = (
   response: http.ServerResponse,
   status: number,
@@ -136,18 +180,27 @@ const handle = async (
   if (resolved == null)
     return send(response, 403, "Forbidden", "text/plain; charset=utf-8");
 
+  // Where it really is: a link in the folder may lead out of it, and is not
+  // followed there.
+  const real = await containedPath(root, resolved);
+  if (real == null)
+    return send(response, 404, "Not found", "text/plain; charset=utf-8");
+
   // A directory serves its index, else the one page it has: a folder the agent
   // wrote holds `love.html` far more often than `index.html`.
-  const stat = await fs.stat(resolved).catch(() => null);
-  const file =
+  const stat = await fs.stat(real).catch(() => null);
+  const entry =
     stat?.isDirectory() === true
-      ? await directoryEntry(resolved, request.url ?? "/")
-      : resolved;
-  if (typeof file !== "string")
-    return send(response, 200, file.listing, "text/html; charset=utf-8");
-  const contents = await fs.readFile(file).catch(() => null);
+      ? await directoryEntry(real, request.url ?? "/")
+      : real;
+  if (typeof entry !== "string")
+    return send(response, 200, entry.listing, "text/html; charset=utf-8");
+  // The page a folder opens on is held to the folder the same way.
+  const file = entry === real ? real : await containedPath(root, entry);
+  const contents =
+    file == null ? null : await fs.readFile(file).catch(() => null);
 
-  if (contents == null)
+  if (file == null || contents == null)
     return send(response, 404, "Not found", "text/plain; charset=utf-8");
 
   send(

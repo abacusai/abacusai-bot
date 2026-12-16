@@ -29,6 +29,7 @@ import {
   WebContentsView,
   type BrowserWindow,
   type Rectangle,
+  type Session,
   type WebContents,
 } from "electron";
 
@@ -1242,10 +1243,16 @@ export class ElectronBrowserRuntime {
    * Null when that could not be found out (the page went to another origin,
    * the view could not be driven, `signal` aborted): the HTTP answer is all
    * that is known then. The view is closed either way.
+   *
+   * `hold` limits what the view may request before it loads anything, the
+   * page's first request included, and says afterwards whether it refused
+   * any: then a failure or an error may be that refusal's, so only a clean
+   * load is said.
    */
   async checkServedPage(
     url: string,
-    signal: AbortSignal
+    signal: AbortSignal,
+    hold?: (ses: Session) => () => boolean
   ): Promise<ServedPageCheck | null> {
     const view = new WebContentsView({
       webPreferences: {
@@ -1258,10 +1265,15 @@ export class ElectronBrowserRuntime {
     });
     const contents = view.webContents;
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
+    const refused = hold?.(contents.session);
     view.setBounds(PARKED_BOUNDS);
     this.park(view);
     try {
-      return await checkServedPageIn(contents, checkedUrl(url), signal);
+      const check = await checkServedPageIn(contents, checkedUrl(url), signal);
+      return refused?.() === true &&
+        !(check?.loaded === true && check.errors.length === 0)
+        ? null
+        : check;
     } catch (error) {
       console.warn(
         `[browser-runtime] could not check a served page: ${(error as Error).message}`

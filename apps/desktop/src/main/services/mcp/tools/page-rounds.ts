@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 
+import { containedPath } from "../../agent-tools/static-server";
 import type { PageProblem } from "./page-look";
 
 /**
@@ -55,10 +56,15 @@ export const pageHash = async (file: string): Promise<string | null> => {
   for (const ref of refs) {
     const full = path.resolve(dir, ref.replace(/^\/+/, ""));
     let body: Buffer | null = null;
-    if (full.startsWith(dir + path.sep)) {
-      const stat = await fs.promises.stat(full).catch(() => null);
+    // Only a file really in the page's folder is opened: one outside it, or
+    // reached through a link that leads out, is hashed as missing.
+    const real = full.startsWith(dir + path.sep)
+      ? await containedPath(dir, full)
+      : null;
+    if (real != null) {
+      const stat = await fs.promises.stat(real).catch(() => null);
       if (stat?.isFile() && stat.size <= MAX_FILE_BYTES)
-        body = await fs.promises.readFile(full).catch(() => null);
+        body = await fs.promises.readFile(real).catch(() => null);
     }
     hash.update(`\0${ref}\0`).update(body ?? "missing");
   }

@@ -572,7 +572,7 @@ import {
   signInToMcpServer,
 } from "./services/mcp/mcp-oauth-service";
 import { retirePlaywrightEntries } from "./services/mcp/playwright-migration";
-import { checkPageLook } from "./services/mcp/tools/page-check";
+import { checkPageLook, holdToPage } from "./services/mcp/tools/page-check";
 import { readTranscriptTail } from "./services/mcp/transcript-tail";
 import { watchPort } from "./services/mcp/unattended-browser";
 import { handOverMemory } from "./services/memory/handover-memory";
@@ -2236,10 +2236,14 @@ export class ServiceHost {
     // A presented local app is loaded once to prove it runs: in a hidden
     // view of the app's own (never a tab in the user's Chrome), or on the
     // hosted computer in its Chromium, in the session's browser queue.
+    // In the app's view it is held, from its first request, to what the page
+    // check allows (its own server, static CDN files, reads only).
     checkServedPage: async (url, sessionId, signal) =>
       this.platform === "web-host"
         ? await this.mcpBrowserServer.checkServedPage(url, sessionId, signal)
-        : ((await this.browserRuntime?.checkServedPage(url, signal)) ?? null),
+        : ((await this.browserRuntime?.checkServedPage(url, signal, (ses) =>
+            holdToPage(ses, url)
+          )) ?? null),
     // Every page the chat made is looked at as a person meets it before it
     // is called done (this app's own hidden window; not on a hosted computer).
     checkPageLook: async (file, url, signal, sessionId) =>

@@ -6,7 +6,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ BrowserWindow: class {}, session: {} }));
-vi.mock("../../agent-tools/static-server", () => ({ listServed: () => [] }));
+vi.mock("../../agent-tools/static-server", async (actual) => ({
+  ...(await actual<typeof import("../../agent-tools/static-server")>()),
+  listServed: () => [],
+}));
 
 const { heldBack } = await import("./page-check");
 
@@ -88,10 +91,13 @@ describe("what a page check may request", () => {
     expect(pageRequestAllowed(file("../secrets.txt"), "GET", "xhr", own)).toBe(
       false
     );
-    // What its markup loads may sit beside the folder (a shared theme), never on a share.
+    // Nothing beside the folder, not even what its markup names, nor on a share.
     expect(
       pageRequestAllowed(file("../theme.css"), "GET", "stylesheet", own)
-    ).toBe(true);
+    ).toBe(false);
+    expect(
+      pageRequestAllowed(file("../site2/a.png"), "GET", "image", own)
+    ).toBe(false);
     expect(
       pageRequestAllowed(
         "file://server/share/theme.css",
@@ -126,3 +132,61 @@ describe("what a page check may request", () => {
     );
   });
 });
+
+describe.skipIf(process.platform === "win32")(
+  "a file the page check may read, where it really is",
+  () => {
+    it("refuses a link in the folder that leads out of it, and keeps refusing it", async () => {
+      const fs = await import("node:fs");
+      const os = await import("node:os");
+      const path = await import("node:path");
+      const { pathToFileURL } = await import("node:url");
+      const { pageRequestPasses } = await import("./page-check");
+      const top = fs.mkdtempSync(path.join(os.tmpdir(), "page-scope-"));
+      try {
+        const site = path.join(top, "site");
+        const other = path.join(top, "other");
+        fs.mkdirSync(path.join(site, "img"), { recursive: true });
+        fs.mkdirSync(other);
+        fs.writeFileSync(path.join(site, "app.js"), "1");
+        fs.writeFileSync(path.join(other, "secret.png"), "x");
+        fs.symlinkSync(other, path.join(site, "linked"));
+        fs.symlinkSync(
+          path.join(site, "app.js"),
+          path.join(site, "img", "a.js")
+        );
+        const scope = { root: site, port: null, refused: new Set<string>() };
+        const at = (p: string) => pathToFileURL(path.join(site, p)).href;
+        expect(
+          await pageRequestPasses(at("app.js"), "GET", "script", scope)
+        ).toBe(true);
+        // A link that stays in the folder is followed.
+        expect(
+          await pageRequestPasses(at("img/a.js"), "GET", "script", scope)
+        ).toBe(true);
+        expect(
+          await pageRequestPasses(
+            at("linked/secret.png"),
+            "GET",
+            "image",
+            scope
+          )
+        ).toBe(false);
+        // Made to stay in the folder afterwards, still refused.
+        fs.rmSync(path.join(site, "linked"));
+        fs.mkdirSync(path.join(site, "linked"));
+        fs.writeFileSync(path.join(site, "linked", "secret.png"), "x");
+        expect(
+          await pageRequestPasses(
+            at("linked/secret.png"),
+            "GET",
+            "image",
+            scope
+          )
+        ).toBe(false);
+      } finally {
+        fs.rmSync(top, { recursive: true, force: true });
+      }
+    });
+  }
+);

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { isLoopbackUrl } from "@abacus-ai/agent/deliverable-url";
 import { BrowserWindow, session, type Session } from "electron";
 
-import { listServed } from "../../agent-tools/static-server";
+import { containedPath, listServed } from "../../agent-tools/static-server";
 import { checkGameIn, GAME_NEEDS_NETWORK } from "./page-game";
 import {
   addEntries,
@@ -189,7 +189,7 @@ export const missingProblem = (
       fromTop && base != null
         ? `Its own files do not load: ${list}. Its <base href="${base}"> sends every relative path there, and opened as a file that is the top of the computer. Remove the <base> element, or hand over the address of the server that serves the page instead of the file.`
         : fromTop
-          ? `Its own files do not load: ${list}. Opened as a file, a path that starts with / means the top of the computer. Write each path relative to the page (styles.css, not /styles.css), or hand over the address of the server that serves the page instead of the file.`
+          ? `Its own files do not load: ${list}. They are outside the page's folder: opened as a file, a path that starts with / means the top of the computer, and served, nothing outside the folder is reachable. Write each path relative to the page, to a file in its folder (styles.css, not /styles.css or ../styles.css), or hand over the address of the server that serves the page instead of the file.`
           : `Its own files do not load: ${list}. Check each path (relative to the page) and that the file is there.`,
   };
 };
@@ -228,34 +228,44 @@ const ASSET_HOSTS = new Set([
   "fonts.googleapis.com",
   "fonts.gstatic.com",
 ]);
-/** What one check may reach: its page's folder, and the one server showing it (null for a file page). */
+/**
+ * What one check may reach: its page's folder (null for a page another
+ * program's server shows), and the one server showing it (null for a file
+ * page). `refused`: what it was refused, which stays refused.
+ */
 export interface PageScope {
-  root: string;
+  root: string | null;
   port: number | null;
+  refused?: Set<string>;
 }
 /** Per session: the scope of the check running in it. */
 const scopes = new WeakMap<Session, PageScope>();
 
-/** What a page's markup loads (not its code's fetch): may come from beside its folder. */
-const MARKUP_TYPES = new Set([...STATIC_TYPES, "mainFrame", "subFrame"]);
-/**
- * A file URL the page may read: on this computer (never a network share),
- * inside its folder; or, for what its markup loads (a `../theme.css`, a
- * `/style.css` the check reports missing), beside it. A script's own reads
- * of files stay in the folder.
- */
-const ownFile = (url: string, root: string, type: string): boolean => {
+/** The path a file URL names on this computer; null for a network share. */
+const localFile = (url: string): string | null => {
   try {
     const u = new URL(url);
-    if (u.host !== "") return false;
+    if (u.protocol !== "file:" || u.host !== "") return null;
     const file = fileURLToPath(u);
-    if (/^(\\\\|\/\/)/.test(file)) return false;
-    if (MARKUP_TYPES.has(type)) return true;
-    const rel = path.relative(root, path.resolve(file));
-    return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+    return /^(\\\\|\/\/)/.test(file) ? null : path.resolve(file);
   } catch {
-    return false;
+    return null;
   }
+};
+/**
+ * A file URL the page may read: on this computer (never a network share),
+ * inside its folder, judged on the path alone (no `..`, no other drive). What
+ * its markup names beside the folder (a `../theme.css`, a `/style.css`) is
+ * refused like any other, and said to be missing (ownPicture).
+ */
+const ownFile = (url: string, root: string | null): boolean => {
+  const file = localFile(url);
+  if (file == null || root == null) return false;
+  const rel = path.relative(root, file);
+  return (
+    rel === "" ||
+    (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
+  );
 };
 /** A URL on the one server showing the page (loopback, its port). */
 const onItsServer = (url: string, port: number | null): boolean => {
@@ -265,21 +275,17 @@ const onItsServer = (url: string, port: number | null): boolean => {
     return (
       u.protocol === "http:" &&
       /^(127\.0\.0\.1|localhost)$/.test(u.hostname) &&
-      Number(u.port) === port
+      Number(u.port || 80) === port
     );
   } catch {
     return false;
   }
 };
 /** The page's own: a file it may read (ownFile), or its server. */
-const ownUrl = (
-  url: string,
-  scope: PageScope | undefined,
-  type: string
-): boolean =>
+const ownUrl = (url: string, scope: PageScope | undefined): boolean =>
   scope != null &&
   (url.startsWith("file:")
-    ? ownFile(url, scope.root, type)
+    ? ownFile(url, scope.root)
     : onItsServer(url, scope.port));
 
 /**
@@ -298,7 +304,7 @@ export const pageRequestAllowed = (
 ): boolean => {
   if (/^(data|blob|devtools):/.test(url)) return true;
   if (!/^(GET|HEAD)$/.test(method)) return false;
-  if (ownUrl(url, scope, type)) return true;
+  if (ownUrl(url, scope)) return true;
   if (!url.startsWith("https:")) return false;
   try {
     return STATIC_TYPES.has(type) && ASSET_HOSTS.has(new URL(url).hostname);
@@ -308,7 +314,69 @@ export const pageRequestAllowed = (
 };
 
 /**
- * In-memory sessions, sealed: only the requests pageRequestAllowed lets
+ * pageRequestAllowed, then for a file where it really is: a link in the
+ * folder that leads out of it (to another folder, a drive, a share) is
+ * refused before it is followed (containedPath). Whatever was refused stays
+ * refused for the rest of the check.
+ */
+export const pageRequestPasses = async (
+  url: string,
+  method: string,
+  type: string,
+  scope: PageScope | undefined
+): Promise<boolean> => {
+  if (scope?.refused?.has(url) === true) return false;
+  let pass = pageRequestAllowed(url, method, type, scope);
+  if (pass && scope?.root != null && url.startsWith("file:"))
+    pass = (await containedPath(scope.root, localFile(url)!)) != null;
+  if (!pass) scope?.refused?.add(url);
+  return pass;
+};
+
+/**
+ * What one page loaded from `url` may reach (pageRequestPasses): the folder a
+ * chat's server serves it from, or nothing on disk for another program's
+ * server; that server's port either way.
+ */
+export const servedScope = (url: string): PageScope => {
+  let port: number | null = null;
+  try {
+    port = Number(new URL(url).port || 80);
+  } catch {
+    // No port: nothing of its own.
+  }
+  const served = listServed().find((s) => s.port === port);
+  return {
+    root: served == null ? null : path.resolve(served.directory),
+    port,
+    refused: new Set(),
+  };
+};
+
+/**
+ * Holds `ses` to what the page at `url` may reach (pageRequestPasses), before
+ * anything loads in it: the proof that a served page runs loads it before the
+ * page check does, under the same rules. Says whether it refused anything:
+ * an error the page threw may then be that refusal's.
+ */
+export const holdToPage = (ses: Session, url: string): (() => boolean) => {
+  const scope = servedScope(url);
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    void pageRequestPasses(
+      details.url,
+      details.method,
+      details.resourceType,
+      scope
+    ).then(
+      (pass) => callback({ cancel: !pass }),
+      () => callback({ cancel: true })
+    );
+  });
+  return () => (scope.refused?.size ?? 0) > 0;
+};
+
+/**
+ * In-memory sessions, sealed: only the requests pageRequestPasses lets
  * through, no permissions, no downloads. Each
  * records the requests it refused or that failed, for the check running in
  * it. One per check running at once; kept for reuse, since Electron never
@@ -347,20 +415,26 @@ const sealedSession = (): Session => {
     if (list != null && list.size < 20) list.set(url.slice(0, 120), type);
   };
   ses.webRequest.onBeforeRequest((details, callback) => {
-    const allowed = pageRequestAllowed(
+    void pageRequestPasses(
       details.url,
       details.method,
       details.resourceType,
       scopes.get(ses)
-    );
-    if (!allowed && WAITED_ON.has(details.resourceType))
-      note(details.url, details.resourceType);
-    callback({ cancel: !allowed });
+    )
+      .catch(() => false)
+      .then((allowed) => {
+        if (!allowed && WAITED_ON.has(details.resourceType))
+          note(details.url, details.resourceType);
+        callback({ cancel: !allowed });
+      });
   });
   // Offline, a name that does not resolve, a refused connection: no answer
-  // either. The page's own missing file is its own fault and still counts.
+  // either. The page's own missing file is its own fault and still counts, as
+  // does a file on this computer outside its folder, which is refused.
   const ownPicture = (url: string, type: string) => {
-    if (!ownUrl(url, scopes.get(ses), type)) return;
+    const scope = scopes.get(ses);
+    if (!ownUrl(url, scope) && !(scope?.root != null && localFile(url) != null))
+      return;
     if (type === "script" || type === "stylesheet") {
       const files = missingFiles.get(ses);
       if (files != null && files.size < 20) files.set(url, type);
@@ -381,7 +455,7 @@ const sealedSession = (): Session => {
       WAITED_ON.has(details.resourceType) &&
       !NOT_UNANSWERED.test(details.error) &&
       !/^(data|blob|devtools):/.test(details.url) &&
-      !ownUrl(details.url, scopes.get(ses), details.resourceType)
+      !ownUrl(details.url, scopes.get(ses))
     )
       note(details.url, details.resourceType);
   });
@@ -500,6 +574,7 @@ export const checkPageLook = async (
   scopes.set(ses, {
     root: path.resolve(served?.directory ?? path.dirname(file)),
     port: served?.port ?? null,
+    refused: new Set(),
   });
   const failed = new Map<string, string>();
   unanswered.set(ses, failed);

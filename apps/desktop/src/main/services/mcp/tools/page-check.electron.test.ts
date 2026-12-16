@@ -173,6 +173,12 @@ const PAGES: Record<string, string> = {
   npmPlain: page(
     `<input id="t" placeholder="Task"><button id="a">Add</button><ul id="l"></ul><script>document.getElementById("a").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("t").value;document.getElementById("l").append(li)}</script>`
   ),
+  // Files beside its folder: a sibling's picture, a sheet through a link
+  // (a junction on Windows) to another folder. Neither is read.
+  outOfFolder: page(
+    `<h1>Opening hours</h1><p>We are open every day from nine until six.</p><img src="../outside/badge.png" alt="Badge" width="40" height="40">`,
+    `<link rel="stylesheet" href="linked/theme.css">`
+  ),
   keeps: page(
     `<input id="t" placeholder="Task"><button id="a">Add</button><ul id="l"></ul><script>const items=JSON.parse(localStorage.getItem("items")||"[]");const draw=()=>{document.getElementById("l").innerHTML="";for(const i of items){const li=document.createElement("li");li.textContent=i;document.getElementById("l").append(li)}};draw();document.getElementById("a").onclick=()=>{items.push(document.getElementById("t").value);localStorage.setItem("items",JSON.stringify(items));draw()}</script>`
   ),
@@ -182,6 +188,7 @@ let dir = "";
 let found: Found = {};
 let frames = 0;
 let saved: string[] = [];
+let hits = { counter: [] as string[], own: [] as string[], refused: false };
 
 beforeAll(async () => {
   if (!availability.usable) return;
@@ -198,6 +205,11 @@ beforeAll(async () => {
     outfile: bundle,
     logLevel: "silent",
   });
+  // The folder beside the pages: a picture and a sheet the check must not read.
+  const outside = path.join(dir, "outside");
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, "badge.png"), PNG);
+  fs.writeFileSync(path.join(outside, "theme.css"), "body{color:#123}");
   const files: Record<string, string> = {};
   for (const [name, html] of Object.entries(PAGES)) {
     const site = path.join(dir, name);
@@ -208,6 +220,7 @@ beforeAll(async () => {
       fs.writeFileSync(path.join(site, file), text);
     files[name] = path.join(site, "index.html");
   }
+  fs.symlinkSync(outside, path.join(dir, "outOfFolder", "linked"), "junction");
   const input = path.join(dir, "input.json");
   fs.writeFileSync(input, JSON.stringify({ bundle, files }));
   const entry = path.join(dir, "entry.cjs");
@@ -228,6 +241,29 @@ app.whenReady().then(async () => {
   const frames = await win.webContents.executeJavaScript("new Promise((r)=>{let n=0;const t=performance.now();const f=()=>{n++;performance.now()-t<1000?requestAnimationFrame(f):r(n)};requestAnimationFrame(f)})");
   fs.writeFileSync(input + ".frames", String(frames));
   win.destroy();
+  // The first load of a served page, held as the proof holds it: an inert
+  // counter on another port must hear nothing, its own server a read.
+  const http = require("http");
+  const hits = { counter: [], own: [] };
+  const counter = http.createServer((q, r) => { hits.counter.push(q.method + " " + q.url); r.end("x"); });
+  await new Promise((r) => counter.listen(0, "127.0.0.1", r));
+  const c = "http://127.0.0.1:" + counter.address().port;
+  const own = http.createServer((q, r) => {
+    hits.own.push(q.method + " " + q.url);
+    r.setHeader("Content-Type", "text/html");
+    r.end(q.url === "/" ? '<img src="' + c + '/pixel.gif"><script>fetch("/data.json");fetch("' + c + '/hook",{method:"POST",mode:"no-cors"}).catch(()=>{});navigator.sendBeacon("' + c + '/beacon","x");</script>' : "{}");
+  });
+  await new Promise((r) => own.listen(0, "127.0.0.1", r));
+  const pageUrl = "http://127.0.0.1:" + own.address().port + "/";
+  const { holdToPage } = require(bundle);
+  const ses = require("electron").session.fromPartition("held");
+  const refused = holdToPage(ses, pageUrl);
+  const held = checkWindow(ses);
+  await held.loadURL(pageUrl).catch(() => undefined);
+  await new Promise((r) => setTimeout(r, 1500));
+  held.destroy();
+  hits.refused = refused();
+  fs.writeFileSync(input + ".hits", JSON.stringify(hits));
   const out = {};
   for (const [name, file] of Object.entries(files))
     out[name] = await checkPageLook(file, null, undefined, "");
@@ -254,6 +290,7 @@ app.whenReady().then(async () => {
   );
   found = JSON.parse(fs.readFileSync(`${input}.out.json`, "utf8")) as Found;
   frames = Number(fs.readFileSync(`${input}.frames`, "utf8"));
+  hits = JSON.parse(fs.readFileSync(`${input}.hits`, "utf8")) as typeof hits;
   const downloads = path.join(dir, "downloads");
   saved = fs.existsSync(downloads) ? fs.readdirSync(downloads) : [];
 }, 300_000);
@@ -374,6 +411,20 @@ describe.skipIf(!availability.usable)(
       expect(said("sheetImport", "missing")).toContain(
         "page-check-missing-theme2.css"
       );
+    });
+
+    it("reads nothing beside the page's folder or through a link out of it, and says so", () => {
+      expect(kinds("outOfFolder")?.sort()).toEqual(["missing", "picture"]);
+      expect(said("outOfFolder", "missing")).toContain("linked/theme.css");
+      expect(said("outOfFolder", "picture")).toContain('"Badge"');
+    });
+
+    it("holds a served page's first load to its own server: nothing else hears from it", () => {
+      expect(hits.counter).toEqual([]);
+      expect(hits.own).toEqual(
+        expect.arrayContaining(["GET /", "GET /data.json"])
+      );
+      expect(hits.refused).toBe(true);
     });
 
     it("presses an Export button without saving anything to the user's Downloads", () => {

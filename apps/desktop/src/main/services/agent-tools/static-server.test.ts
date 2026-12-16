@@ -125,6 +125,27 @@ describe("serving a directory", () => {
     expect([403, 404]).toContain(response.status);
   });
 
+  it.skipIf(process.platform === "win32")(
+    "does not follow a link in the folder out of it, and follows one that stays in",
+    async () => {
+      const outside = await workspace({ "secret.txt": "secret" });
+      const root = await workspace({ "index.html": "x", "app.js": "ok" });
+      await fs.symlink(outside, path.join(root, "linked"));
+      await fs.symlink(
+        path.join(outside, "secret.txt"),
+        path.join(root, "leak.txt")
+      );
+      await fs.symlink(path.join(root, "app.js"), path.join(root, "same.js"));
+      const served = await serveDirectory(root);
+
+      expect((await fetch(`${served.url}/linked/secret.txt`)).status).toBe(404);
+      expect((await fetch(`${served.url}/leak.txt`)).status).toBe(404);
+      const same = await fetch(`${served.url}/same.js`);
+      expect(same.status).toBe(200);
+      expect(await same.text()).toBe("ok");
+    }
+  );
+
   it("returns the same URL when asked to serve the same directory twice", async () => {
     const root = await workspace({ "index.html": "x" });
 
