@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasKey, scrubKeys } from "./scrub";
+import { hasKey, scrubCode, scrubKeys } from "./scrub";
 
 // Built at run time, so no scanner reads these as real keys.
 const body = (length: number) => "aB3dE6gH9k".repeat(8).slice(0, length);
@@ -92,5 +92,34 @@ describe("scrubKeys", () => {
     expect(scrubKeys(`before\n${pem("")}\nafter`)).toBe(
       "before\n<redacted-key>\nafter"
     );
+  });
+});
+
+describe("scrubCode", () => {
+  it.each([
+    ["a read of a password field", "const password = form.password.value;"],
+    [
+      "an autocomplete value",
+      "autocomplete=\"${a ? 'new-password' : 'current-password'}\"",
+    ],
+    [
+      "a method named for a secret",
+      "o.prototype.computeSecret=function(e,t,n){return e}",
+    ],
+  ])("leaves %s alone", (_name, code) => {
+    expect(scrubCode(code)).toBe(code);
+  });
+
+  it.each([
+    [
+      "a key in an object",
+      `const c = { apiKey: "${["sk", "-proj-", body(30)].join("")}" };`,
+    ],
+    ["a literal password", `login({ password: "${"hunter"}2x9" })`],
+    ["a Google key", `src="maps?key=${["AIza", body(35)].join("")}"`],
+  ])("takes %s out", (_name, code) => {
+    const scrubbed = scrubCode(code);
+    expect(scrubbed).toContain("<redacted");
+    expect(hasKey(scrubbed)).toBe(false);
   });
 });

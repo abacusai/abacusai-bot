@@ -20,9 +20,9 @@ import {
   type ShareRefusal,
 } from "@abacus-ai/contract/share";
 
-import { scrubKeys } from "../diagnostics/scrub";
+import { scrubCode } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
-import { bundlePage } from "./share-bundle";
+import { bundlePage, withSandboxShim } from "./share-bundle";
 
 /**
  * Public links to files the bot made. The platform renders and hosts them;
@@ -55,9 +55,9 @@ const sourceKeyOf = (realPath: string): string =>
 const refusal = (value: unknown): ShareRefusal =>
   SHARE_REFUSALS.find((code) => code === value) ?? "FAILED";
 
-/** Home folders in the text go down to the file's own name. */
+/** Keys out, code intact; home folders in the text go down to the file's own name. */
 export const scrubForShare = (text: string): string =>
-  scrubKeys(text).replace(
+  scrubCode(text).replace(
     /(?:file:\/+)?(?:\/(?:Users|home)\/|[A-Za-z]:[\\/]+Users[\\/]+)[^\s"'<>`)\]]+/g,
     (found) => found.split(/[\\/]/).filter(Boolean).pop() ?? ""
   );
@@ -193,10 +193,12 @@ const bundledPage = async (
   if (read.ok === false) return read;
   let content: string;
   try {
-    content = await bundlePage(
-      Buffer.from(read.file.contentBase64, "base64").toString("utf8"),
-      path.dirname(await fs.realpath(filePath)),
-      scrubForShare
+    content = withSandboxShim(
+      await bundlePage(
+        Buffer.from(read.file.contentBase64, "base64").toString("utf8"),
+        path.dirname(await fs.realpath(filePath)),
+        scrubForShare
+      )
     );
   } catch {
     return { ok: false, code: "FAILED" };
