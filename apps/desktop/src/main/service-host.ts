@@ -210,7 +210,7 @@ import type {
   BackendId,
   BackendStatus,
 } from "@abacus-ai/contract/exec-backends";
-import { funnelId } from "@abacus-ai/contract/funnel";
+import { funnelId, withModelGroup } from "@abacus-ai/contract/funnel";
 import {
   githubEventLine,
   type GithubWatchWords,
@@ -1698,7 +1698,11 @@ export class ServiceHost {
     },
     tellInChat: (sessionId) =>
       this.messagingGatewayService.tellSuccessPitch(sessionId),
-    funnel: (step, detail) => reportFunnelStep(step, detail),
+    funnel: (step, detail, sessionId) =>
+      reportFunnelStep(
+        step,
+        sessionId == null ? detail : this.chatFunnelDetail(sessionId, detail)
+      ),
     nextStep: nextStepOn,
     // Another person writing to the user's bot is not the user coming back,
     // and a bot's turn in a channel answers the channel, which the user left.
@@ -6181,10 +6185,30 @@ export class ServiceHost {
       []) as TranscriptSegment[];
   }
 
+  /**
+   * A funnel detail, then the group of the chat's model (withModelGroup): the
+   * one its agent runs on, else, with no agent running, the one it is set to
+   * (its own, the app's default, the plan's router), so a step keeps one form.
+   */
+  chatFunnelDetail(sessionId: string, detail: string): string {
+    return withModelGroup(
+      detail,
+      this.agentManagerService.getSessionModel(sessionId) ??
+        this.agentSessionManagerService.get(sessionId)?.model ??
+        readSettings().defaultModel ??
+        OPENLLM_ID
+    );
+  }
+
   async submitTurnFeedback(
     feedback: TurnFeedbackInput
   ): Promise<TurnFeedbackOutcome> {
     const outcome = await this.feedbackService.submit(feedback);
+    if (outcome.ok && feedback.rating !== "clear")
+      reportFunnelStep(
+        "reply_thumbs",
+        this.chatFunnelDetail(feedback.sessionId, feedback.rating)
+      );
     // A thumbs-up on a reply is praise for the success pitch.
     if (outcome.ok && feedback.rating === "up")
       void this.successPitch.reacted(feedback.sessionId);

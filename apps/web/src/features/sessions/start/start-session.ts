@@ -146,10 +146,19 @@ export const openStartDraft = (id?: string, workspaceId?: string): string => {
 };
 
 /** A prompt the start page sends once it can, for one draft: taken once. */
-let queuedPrompt: { threadId: string; text: string } | null = null;
-export const queueStartPrompt = (draftId: string, text: string): void => {
-  queuedPrompt = { threadId: `draft:${draftId}`, text };
+let queuedPrompt: { threadId: string; text: string; resend: boolean } | null =
+  null;
+/** `resend`: the user's earlier message, sent again (a retry in a new chat). */
+export const queueStartPrompt = (
+  draftId: string,
+  text: string,
+  { resend = false }: { resend?: boolean } = {}
+): void => {
+  queuedPrompt = { threadId: `draft:${draftId}`, text, resend };
 };
+/** The waiting prompt is the user's earlier message sent again. */
+export const startPromptResends = (threadId: string): boolean =>
+  queuedPrompt?.threadId === threadId && queuedPrompt.resend;
 /** Whether a prompt waits to be sent for this draft, without taking it. */
 export const hasStartPrompt = (threadId: string): boolean =>
   queuedPrompt?.threadId === threadId;

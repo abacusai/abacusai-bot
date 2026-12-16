@@ -126,6 +126,7 @@ import {
   MEMORY_CONTEXT_TYPE,
   MEMORY_SAVE_CHECK_TYPE,
 } from "./memory/chat.js";
+import { judgeMessage, lastAssistantText } from "./message-judge.js";
 import { MidRunMessages } from "./mid-run-message.js";
 import { refreshLiveModelIds } from "./model-catalog.js";
 import { modelGroup } from "./model-group.js";
@@ -273,6 +274,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "./user-language.js";
+import { seedChat, UserSends } from "./user-sends.js";
 import { isAppTurnForPerson, ownWords } from "./user-text.js";
 import {
   VOICE_ENDED_NOTE,
@@ -1245,6 +1247,7 @@ export class AbacusBotSession {
             {
               name: "abacusai-bot-stuck-guard",
               // Its verdict on the opening message rides the turn's outcome.
+              // Its verdict on the opening message rides the turn's outcome.
               factory: createStuckGuard(judgeComplaint, (complained) =>
                 this.ownedTurn?.noteComplaint(complained)
               ) as unknown as (pi: ExtensionAPI) => void,
@@ -1441,7 +1444,7 @@ export class AbacusBotSession {
       new Set(this.session.getAllTools().map((tool) => tool.name))
     );
     // A resumed chat: its earlier turns tell whose words the replies follow.
-    this.userWords.seed(this.session.messages, (text) => ownWords(text));
+    seedChat(this.session.messages, this.userWords, this.userSends);
     // The language model loads off the turn's path; a turn before it has is judged by script.
     void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
@@ -3022,6 +3025,26 @@ export class AbacusBotSession {
     await this.session?.waitForIdle();
   }
 
+  /** The usage counts' own judge call; the stuck guard keeps its own. */
+  private readonly userSends = new UserSends((words) =>
+    judgeMessage(words, lastAssistantText(this.session?.messages ?? []))
+  );
+
+  /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
+  noteUserSend(text: string, userText?: UserTextTags): void {
+    const { now, later } = this.userSends.note(
+      text,
+      userText,
+      this.currentModelReference()
+    );
+    for (const count of now) this.options.emit(count);
+    later
+      .then((counts) => {
+        for (const count of counts) this.options.emit(count);
+      })
+      .catch(() => {});
+  }
+
   /**
    * Mid-turn input. pi keeps its own steering queue; the text is remembered
    * here so its arrival (a user message_start) can be reported to the desktop.
@@ -3527,7 +3550,7 @@ export class AbacusBotSession {
 
       this.session = created.session;
       this.pi = this.loadedPi;
-      this.userWords.clear();
+      seedChat([], this.userWords, this.userSends);
       userSaid.clear();
       this.wordsLanguage.clear();
       endTurnOnClosedReply(this.session.agent);

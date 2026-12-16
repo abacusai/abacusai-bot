@@ -1244,3 +1244,79 @@ describe("one idle per turn", () => {
     });
   }
 });
+
+describe("turn_sent: each message the user sends counts once", () => {
+  const runWith = (
+    runId: string,
+    id: string,
+    text: string,
+    forwardedProps: Record<string, unknown> = {}
+  ) => ({
+    type: "run",
+    input: {
+      threadId: "t-1",
+      runId,
+      messages: [{ id, role: "user", content: text }],
+      tools: [],
+      context: [],
+      state: {},
+      forwardedProps,
+    },
+  });
+
+  it("a message queued while busy, then retried with its id, counts once; a resend or a regenerate not at all", async () => {
+    let api: Parameters<Parameters<typeof scripted>[0]>[0] | undefined;
+    const s = await scripted(async (turn) => {
+      if (turn.index === 1) {
+        api = turn;
+        await turn.gate("release");
+      }
+      turn.settled();
+    });
+    try {
+      s.send(runWith("r1", "m1", "first"));
+      await s.waitFor(() => api != null, "first turn held");
+      s.send(runWith("r2", "m2", "queued"));
+      await s.waitFor(() => s.session.counted.length === 2, "queued counted");
+      s.session.open("release");
+      await s.waitFor(() => !s.session.isRunning(), "idle");
+      // Retry of the queued message: the same id.
+      s.send(runWith("r3", "m2", "queued"));
+      // The app sending the user's last message again in a new chat.
+      s.send(runWith("r4", "m4", "first", { intent: "resend" }));
+      // The newest message answered again.
+      s.send(runWith("r5", "m5", "first", { intent: "regenerate" }));
+      await s.waitFor(() => s.session.sent.length >= 4, "all ran");
+      expect(s.session.counted).toEqual(["first", "queued"]);
+    } finally {
+      s.session.open("release");
+      await s.close();
+    }
+  });
+
+  it("a run cancelled before its prompt, then retried with its id, counts once", async () => {
+    const s = await scripted(async (turn) => turn.settled());
+    let hold: (() => void) | undefined;
+    (s.session as { setModel: () => Promise<void> }).setModel = () =>
+      new Promise<void>((resolve) => (hold = resolve));
+    try {
+      s.send(runWith("r1", "m1", "hello", { model: "fake/other" }));
+      await s.waitFor(() => hold != null, "preparing");
+      s.send({ type: "cancel", runId: "r1" });
+      hold!();
+      await s.waitFor(
+        () => s.events().some((event) => event.type === "RUN_FINISHED"),
+        "cancelled"
+      );
+      expect(s.session.counted).toEqual([]);
+      (s.session as { setModel: () => Promise<void> }).setModel =
+        async () => {};
+      s.send(runWith("r2", "m1", "hello", { model: "fake/other" }));
+      await s.waitFor(() => s.session.sent.length === 1, "retried");
+      expect(s.session.counted).toEqual(["hello"]);
+    } finally {
+      hold?.();
+      await s.close();
+    }
+  });
+});

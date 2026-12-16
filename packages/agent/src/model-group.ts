@@ -3,7 +3,7 @@
  * the model itself. Opus and GPT are the same group the context cap uses
  * (spend-policy's large-context rule).
  */
-import { isOpenLlmReference } from "./openllm.js";
+import { isOpenLlmReference } from "./openllm-id.js";
 import { isLargeContextModel } from "./spend-policy.js";
 
 export type ModelGroup = "router" | "opus_gpt" | "deepseek" | "other";

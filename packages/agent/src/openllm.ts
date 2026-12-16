@@ -7,15 +7,11 @@
  */
 import { listedModelRank, sourceRank } from "./free-sources.js";
 import type { CooldownStore } from "./openllm-cooldowns.js";
+import { isOpenLlmReference, OPENLLM_ID } from "./openllm-id.js";
 import { openRouterTakesTools } from "./openrouter-live.js";
 import type { ModelChoice } from "./providers.js";
 
-/** Must match the `openllm/auto` entry in the desktop catalog. */
-export const OPENLLM_ID = "openllm/auto";
-
-export const isOpenLlmReference = (
-  reference: string | null | undefined
-): boolean => reference?.trim() === OPENLLM_ID;
+export { isOpenLlmReference, OPENLLM_ID };
 
 /**
  * How long a failed model sits out. Free-tier 429s are quota resets measured in
