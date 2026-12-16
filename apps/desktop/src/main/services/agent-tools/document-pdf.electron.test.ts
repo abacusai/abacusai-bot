@@ -42,12 +42,18 @@ it("prints a certificate to the edges of a Letter sheet, and keeps a page's own 
       entryPoints: [
         "src/main/services/agent-tools/document-pdf.ts",
         "src/main/services/agent-tools/document-forms.ts",
+        "src/main/services/agent-tools/docs-system/fonts.ts",
+        "src/main/services/agent-tools/pdf-agent.ts",
       ],
       bundle: true,
       platform: "node",
       format: "cjs",
       external: ["electron"],
-      define: { "import.meta.env.ABACUS_WEB_HOST": "false" },
+      define: {
+        "import.meta.env.ABACUS_WEB_HOST": "false",
+        // The reprint tool finds its resources from its own folder.
+        "import.meta.dirname": JSON.stringify(join(desktop, "src/main")),
+      },
       outdir: scratch,
       outExtension: { ".js": ".cjs" },
       logLevel: "silent",
@@ -81,6 +87,37 @@ app.whenReady().then(async () => {
     const earlier = page("earlier", '<meta name="paper" content="A5">', "<h1>Printed before</h1>");
     await exportDocumentPdf({ htmlPath: earlier, outputPath: path.join(dir, "earlier.pdf") });
     await exportDocumentPdf({ htmlPath: earlier, outputPath: path.join(dir, "earlier-named.pdf"), pageSize: "A3" });
+    // A size in an imported stylesheet, the imports in a cycle: A5.
+    fs.writeFileSync(path.join(dir, "a.css"), '@import url("b.css");');
+    fs.writeFileSync(path.join(dir, "b.css"), '@import url("a.css"); @media print { @page { size: A5; margin: 1cm } }');
+    await exportDocumentPdf({ htmlPath: page("imported", '<link rel="stylesheet" href="a.css">', "<h1>Imported size</h1>"), outputPath: path.join(dir, "imported.pdf"), pageSize: "Letter" });
+    // The document tool's way: the page-number rule is added after the author's unnamed A5 rule, the page saved and printed: A5.
+    const { BrowserWindow } = require("electron");
+    const { hasOwnPageSize } = require(path.join(dir, "document-pdf.cjs"));
+    const { pageNumbersCss } = require(path.join(dir, "docs-system", "fonts.cjs"));
+    const made = new BrowserWindow({ show: false });
+    await made.loadFile(page("made-in", "<style>@page { size: A5 }</style>", "<p>Made</p>"));
+    const own = await hasOwnPageSize(made.webContents);
+    await made.webContents.executeJavaScript("document.head.insertAdjacentHTML('beforeend', " + JSON.stringify('<style id="page-numbers">' + pageNumbersCss("Letter", own) + "</style>") + ")");
+    fs.writeFileSync(path.join(dir, "made.html"), await made.webContents.executeJavaScript("'<!doctype html>\\\\n' + document.documentElement.outerHTML"));
+    made.destroy();
+    await exportDocumentPdf({ htmlPath: path.join(dir, "made.html"), outputPath: path.join(dir, "made.pdf"), pageSize: "Letter", cssPageNumbers: true });
+    // Reprints (this machine's region is Letter: TZ and LANG below).
+    const { reprintPdf } = require(path.join(dir, "pdf-agent.cjs"));
+    const note = '<!-- Edit this file and reprint it (pdf action "reprint") to change the document. -->';
+    const source = (name, head, body) => { const d = path.join(dir, name + "-source"); fs.mkdirSync(d); const p = path.join(d, "document.html"); fs.writeFileSync(p, "<!doctype html><html>" + note + "<head><meta charset=utf-8>" + head + "</head><body>" + body + "</body></html>"); return p; };
+    const mine = (name, body) => { const p = path.join(dir, name + ".html"); fs.writeFileSync(p, "<!doctype html><html><head><meta charset=utf-8></head><body>" + body + "</body></html>"); return p; };
+    // One of ours from before sheets were recorded: A4, not the region's; someone else's page: the region's.
+    await reprintPdf({ htmlPath: source("legacy", "", "<h1>Old</h1>") });
+    await reprintPdf({ htmlPath: mine("theirs", "<h1>Theirs</h1>") });
+    // A5, reprinted on Legal, then with no size: Legal again; a copy on A3 elsewhere does not change it.
+    const tagged = source("tagged", '<meta name="paper" content="A5">', "<h1>Tagged</h1>");
+    await reprintPdf({ htmlPath: tagged, paper: "Legal" });
+    fs.copyFileSync(path.join(dir, "tagged.pdf"), path.join(dir, "tagged-1.pdf"));
+    await reprintPdf({ htmlPath: tagged, outputPath: path.join(dir, "tagged-copy.pdf"), paper: "A3" });
+    await reprintPdf({ htmlPath: tagged });
+    // A certificate reprinted with no size: still sideways.
+    await reprintPdf({ htmlPath: source("certificate", '<meta name="paper" content="A4">' + style, cert) });
     app.exit(0);
   } catch (error) { fs.writeFileSync(path.join(dir, "error.txt"), String(error && error.stack || error)); app.exit(1); }
 });
@@ -92,7 +129,16 @@ app.whenReady().then(async () => {
     const run = spawnSync(
       electron,
       [join(scratch, "entry.cjs"), "--no-sandbox", "--disable-gpu"],
-      { timeout: 120_000, encoding: "utf8" }
+      {
+        timeout: 120_000,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          TZ: "America/New_York",
+          LANG: "en_US.UTF-8",
+          LC_ALL: "en_US.UTF-8",
+        },
+      }
     );
     if (run.status !== 0)
       throw new Error(readFileSync(join(scratch, "error.txt"), "utf8"));
@@ -114,6 +160,14 @@ app.whenReady().then(async () => {
     await sized("nested.pdf", 420, 595);
     await sized("earlier.pdf", 420, 595);
     await sized("earlier-named.pdf", 842, 1191);
+    await sized("imported.pdf", 420, 595);
+    await sized("made.pdf", 420, 595);
+    await sized("legacy.pdf", 595, 842);
+    await sized("theirs.pdf", 612, 792);
+    await sized("tagged-1.pdf", 612, 1008);
+    await sized("tagged-copy.pdf", 842, 1191);
+    await sized("tagged.pdf", 612, 1008);
+    await sized("certificate.pdf", 842, 595);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

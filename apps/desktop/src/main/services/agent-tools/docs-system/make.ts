@@ -16,7 +16,7 @@ import { resourcePath } from "#main/resources";
 
 import { exportDeckPdf } from "../deck-pdf";
 import { shootRegion } from "../deck-pptx-export";
-import { exportDocumentPdf } from "../document-pdf";
+import { exportDocumentPdf, hasOwnPageSize } from "../document-pdf";
 import { type Paper, paperMeta } from "../paper";
 import { documentPaper } from "../paper-here";
 import type { Ask } from "./ask";
@@ -506,11 +506,14 @@ const prepare = async (
     await run<number>(spaceGluedWords as never);
     // An agenda's numbers as text, for the .pptx (overnight).
     await run<number>(numberAgenda as never);
-    // A document draws its own page numbers, in Inter (not Chromium's footer).
-    if (kind === "doc")
+    // A document draws its own page numbers, in Inter (not Chromium's footer);
+    // a page with its own sheet size keeps it.
+    if (kind === "doc") {
+      const ownSize = await hasOwnPageSize(win.webContents);
       await win.webContents.executeJavaScript(
-        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(o.paper)}<style id="sheet">${sheetCss(o.paper)}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${pageNumbersCss(o.paper)}</style>`)})`
+        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(o.paper)}<style id="sheet">${sheetCss(o.paper)}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${pageNumbersCss(o.paper, ownSize)}</style>`)})`
       );
+    }
     const sums = await run<SumsReport>(applySums as never, {
       totalMarks: ask.totalMarks,
       briefNumbers: o.briefNumbers,

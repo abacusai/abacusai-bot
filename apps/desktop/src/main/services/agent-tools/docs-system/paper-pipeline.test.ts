@@ -49,6 +49,8 @@ describe("a document prints on the user's paper", () => {
       window: { width: 1056, height: 816 },
     });
     expect(pageNumbersCss("Letter")).toContain("size: letter");
+    // A page with its own size keeps it: the later rule names none.
+    expect(pageNumbersCss("Letter", true)).not.toMatch(/[{;]\s*size:/);
   });
 
   it("a poster and a certificate fill the Letter sheet to its edge", () => {

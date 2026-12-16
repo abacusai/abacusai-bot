@@ -7,7 +7,7 @@ import fs from "fs/promises";
 import path from "path";
 
 import { modelPath } from "@abacus-ai/agent/model-path";
-import { BrowserWindow } from "electron";
+import { BrowserWindow, type WebContents } from "electron";
 
 import { fillPage } from "./document-fill";
 import { type Paper, paperOfPage, SHEETS } from "./paper";
@@ -58,12 +58,26 @@ const EXPORT_TIMEOUT_MS = 120_000;
 
 /**
  * Whether the page's own stylesheets set a sheet size (`@page { size: … }`),
- * at the top or inside a print rule (`@media print`, `@supports`).
+ * at the top, inside a print rule (`@media print`, `@supports`) or in a
+ * stylesheet it imports (each sheet read once, so an import cycle ends).
  */
 const OWN_PAGE_SIZE = `(() => {
+  const seen = new Set()
+  const printed = (media) => media.mediaText.trim() === "" || /\\b(print|all)\\b/i.test(media.mediaText)
+  const inSheet = (sheet) => {
+    if (sheet == null || seen.has(sheet)) return false
+    seen.add(sheet)
+    let rules
+    try { rules = sheet.cssRules } catch { return false }
+    return sets(rules)
+  }
   const sets = (rules) => {
     for (const rule of rules) {
       if (rule instanceof CSSPageRule && rule.style.getPropertyValue("size").trim() !== "") return true
+      if (rule instanceof CSSImportRule) {
+        if (printed(rule.media) && inSheet(rule.styleSheet)) return true
+        continue
+      }
       if (rule instanceof CSSMediaRule && !/\\b(print|all)\\b/i.test(rule.media.mediaText)) continue
       if (rule.cssRules && sets(rule.cssRules)) return true
     }
@@ -71,12 +85,18 @@ const OWN_PAGE_SIZE = `(() => {
   }
   for (const sheet of document.styleSheets) {
     if (sheet.ownerNode && sheet.ownerNode.id === "page-numbers") continue
-    let rules
-    try { rules = sheet.cssRules } catch { continue }
-    if (sets(rules)) return true
+    if (inSheet(sheet)) return true
   }
   return false
 })()`;
+
+/**
+ * Whether the loaded page sets its own sheet size. The document tool asks
+ * before it adds its page-number rule, which then names no size: a later
+ * rule's size would win over the author's in the cascade.
+ */
+export const hasOwnPageSize = async (contents: WebContents): Promise<boolean> =>
+  (await contents.executeJavaScript(OWN_PAGE_SIZE)) === true;
 
 /** Wait for webfonts and images, which otherwise silently ruin a capture. */
 const AWAIT_READY = `(async () => {
@@ -173,9 +193,7 @@ export const exportDocumentPdf = async (
       `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="sheet-size">:root { --sheet-short: ${short}in; --sheet-long: ${long}in; }</style>`)})`
     );
     // A page that sets its own size (its author's @page) keeps it.
-    const ownSize = (await win.webContents.executeJavaScript(
-      OWN_PAGE_SIZE
-    )) as boolean;
+    const ownSize = await hasOwnPageSize(win.webContents);
     // A one-page form grows to use its page, measured for its margins; a page
     // with its own size (an A5 form on a Letter machine) is not fitted to ours.
     if (!bleed && !ownSize)

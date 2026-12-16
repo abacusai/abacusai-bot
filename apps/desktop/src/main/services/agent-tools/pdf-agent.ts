@@ -26,7 +26,7 @@ import {
 import { localiseImages, rewriteImageSources } from "./document-images";
 import { labelsFor, languageOf } from "./document-labels";
 import { exportDocumentPdf } from "./document-pdf";
-import { isPaper, paperMeta } from "./paper";
+import { isPaper, paperMeta, paperOfPage, withPaperMeta } from "./paper";
 import { paperHereSettled } from "./paper-here";
 
 /** More than this is a book, not a brief. */
@@ -190,6 +190,16 @@ const bodyClasses = (
  */
 const wantsFullBleed = (html: string): boolean =>
   /<body[^>]*\bclass\s*=\s*("|')[^"']*\bbleed\b/i.test(html);
+
+/** A certificate this tool made (formArticle's class): one landscape sheet to its edges. */
+const isCertificate = (html: string): boolean =>
+  /<article[^>]*\bclass\s*=\s*("|')[^"']*\bform-certificate\b/i.test(html);
+
+/**
+ * A page this tool wrote: it carries its sheet, or (written before sheets were
+ * recorded, which was always A4) the note at the top of its source.
+ */
+const OWN_PAGE_NOTE = 'Edit this file and reprint it (pdf action "reprint")';
 
 // ---------------------------------------------------------------------------
 // Resources
@@ -622,14 +632,27 @@ export const reprintPdf = async (request: {
         "Same output_path for a document made in this chat; for an earlier chat's document, make a new one unless the user asked to change that file."
     );
 
+  // The sheet: the one named now, else the one it printed on before (one of
+  // our pages from before sheets were recorded was A4); anyone else's page
+  // without a size takes the region's (exportDocumentPdf).
+  const source = await fs.readFile(htmlPath, "utf8");
+  const before = paperOfPage(source);
+  const ours = before != null || source.includes(OWN_PAGE_NOTE);
+  const paper = isPaper(request.paper)
+    ? request.paper
+    : (before ?? (ours ? "A4" : undefined));
   const exported = await exportDocumentPdf({
     htmlPath,
     outputPath: pdfPath,
-    ...(isPaper(request.paper) ? { pageSize: request.paper } : {}),
-    ...(wantsFullBleed(await fs.readFile(htmlPath, "utf8"))
-      ? { fullBleed: true }
-      : {}),
+    ...(paper != null ? { pageSize: paper } : {}),
+    ...(isCertificate(source) ? formPage("certificate") : {}),
+    ...(wantsFullBleed(source) ? { fullBleed: true } : {}),
   });
+  // Our page printed to its own PDF keeps the sheet it printed on, so the next
+  // reprint does not go back; a copy to another path, or anyone else's page,
+  // changes nothing.
+  if (ours && paper != null && paper !== before && pdfPath === fallback)
+    await fs.writeFile(htmlPath, withPaperMeta(source, paper), "utf8");
 
   return {
     pdfPath: exported.pdfPath,

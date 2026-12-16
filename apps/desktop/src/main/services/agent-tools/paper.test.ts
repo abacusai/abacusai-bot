@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { paperMeta, paperOfPage, regionPaper, SHEETS } from "./paper";
+import {
+  paperMeta,
+  paperOfPage,
+  regionPaper,
+  SHEETS,
+  withPaperMeta,
+} from "./paper";
 
 describe("the region's paper", () => {
   it("is Letter where CLDR says it is the everyday paper, A4 elsewhere", () => {
@@ -65,5 +71,17 @@ describe("the region's paper", () => {
     expect(SHEETS.A5.css).toBe("A5");
     expect(paperOfPage(`<head>${paperMeta("Legal")}</head>`)).toBe("Legal");
     expect(paperOfPage("<head></head>")).toBeNull();
+  });
+
+  it("writes the sheet a page printed on back into it, once", () => {
+    const tagged = withPaperMeta(`<head>${paperMeta("A5")}</head>`, "Legal");
+    expect(paperOfPage(tagged)).toBe("Legal");
+    expect(tagged.match(/name="paper"/g)).toHaveLength(1);
+    const untagged = withPaperMeta(
+      '<head lang="en"><title>x</title></head>',
+      "A4"
+    );
+    expect(paperOfPage(untagged)).toBe("A4");
+    expect(untagged.startsWith('<head lang="en">')).toBe(true);
   });
 });

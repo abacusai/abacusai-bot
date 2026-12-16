@@ -241,3 +241,12 @@ export const paperOfPage = (html: string): Paper | null => {
 /** The tag a printed page carries, so a reprint or a change keeps its sheet. */
 export const paperMeta = (paper: Paper): string =>
   `<meta name="paper" content="${paper}">`;
+
+/** The page with its tag saying `paper`: replaced where it has one, else first in its head. */
+export const withPaperMeta = (html: string, paper: Paper): string =>
+  paperOfPage(html) != null
+    ? html.replace(
+        /(<meta\s+name="paper"\s+content=")[A-Za-z0-9]+"/i,
+        `$1${paper}"`
+      )
+    : html.replace(/<head\b[^>]*>/i, (head) => `${head}\n${paperMeta(paper)}`);
