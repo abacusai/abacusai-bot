@@ -168,16 +168,26 @@ describe("ChatView over scenarios", () => {
     );
   });
 
-  it("sessions: under the tray the composer stays mounted (voice mode lives in it), and in view while voice is on", async () => {
-    current = await renderScenario("perm-two-pending");
-    await screen.findAllByRole("button", { pressed: false });
+  it("sessions keep a visible voice composer through tray arrival and unmount it when voice ends", async () => {
+    const relay = new FakeRelay();
+    relay.emitAll(b.sessionReady());
+    const rendered = await renderRelay(relay, "session");
+    cleanups.push(() => rendered.cleanup());
     const composer = () => document.querySelector('[data-slot="composer"]');
-    expect(composer()).not.toBeNull();
-    expect(composer()?.closest("[hidden]")).not.toBeNull();
-    const threadId = current.fixture.threadId;
-    act(() => voiceThreads.setState(() => new Set([threadId])));
+    await waitFor(() => expect(composer()).not.toBeNull());
+    const mounted = composer();
+    const card = b.descriptor({
+      type: "run_terminal",
+      command: "pwd",
+      cwd: "/work",
+    } as Parameters<typeof b.descriptor>[0]);
+    act(() => voiceThreads.setState(() => new Set([relay.threadId])));
+    act(() => relay.emitAll(b.permissionEvents([card], card)));
+    await screen.findByRole("button", { name: /^Allow( once)?$/ });
+    expect(composer()).toBe(mounted);
     expect(composer()?.closest("[hidden]")).toBeNull();
     act(() => voiceThreads.setState(() => new Set<string>()));
+    expect(composer()).toBeNull();
   });
 
   it("R2-T22 bots: the inline card at the tool's position answers", async () => {
