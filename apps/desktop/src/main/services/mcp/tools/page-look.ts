@@ -229,6 +229,40 @@ export function lookAtPage(): PageLook {
   // Words drawn over other words (neither inside the other): a badge over a
   // label, two lines of a header on top of each other.
   const overlap: string[] = [];
+  // The fixed or sticky box an element rides in (null: it moves with the page).
+  const layer = (el: Element): Element | null => {
+    for (let p: Element | null = el; p != null; p = p.parentElement)
+      if (/fixed|sticky/.test(getComputedStyle(p).position)) return p;
+    return null;
+  };
+  // A box painted solid: a background colour nearly opaque, or a picture.
+  const solid = (el: Element): boolean => {
+    const cs = getComputedStyle(el);
+    if (cs.backgroundImage !== "none") return true;
+    const alpha = /rgba?\(([^)]*)\)/
+      .exec(cs.backgroundColor)?.[1]
+      ?.split(/[\s,/]+/)
+      .filter(Boolean)[3];
+    if (!/rgb/.test(cs.backgroundColor)) return false;
+    const a =
+      alpha == null
+        ? 1
+        : alpha.endsWith("%")
+          ? Number(alpha.slice(0, -1)) / 100
+          : Number(alpha);
+    return a >= 0.85 || cs.backdropFilter.includes("blur");
+  };
+  // `top`'s words sit in a fixed or sticky layer, `under`'s do not share it,
+  // and the layer is painted solid between the words and the page.
+  const covers = (top: Element, under: Element): boolean => {
+    const bar = layer(top);
+    if (bar == null || bar.contains(under)) return false;
+    for (let p: Element | null = top; p != null; p = p.parentElement) {
+      if (solid(p)) return true;
+      if (p === bar) return false;
+    }
+    return false;
+  };
   const texts = all
     .filter((el) => visible(el) && !faint(getComputedStyle(el)))
     .slice(0, 1500)
@@ -240,6 +274,10 @@ export function lookAtPage(): PageLook {
       const b = texts[j];
       if (b.r.top >= a.r.bottom) break;
       if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      // A fixed or sticky bar over the page's text covers it: a header the
+      // page scrolls under, an order bar at the bottom. Only a see-through
+      // one puts its words over the others.
+      if (covers(a.el, b.el) || covers(b.el, a.el)) continue;
       const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
       const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (w <= 0 || h <= 0) continue;
@@ -649,11 +687,12 @@ export async function readPage(
     y < height && steps < 12;
     y += innerHeight, steps++
   ) {
-    scrollTo(scrollX, y);
+    // Instant: a page's smooth scrolling would leave the next look mid-way.
+    scrollTo({ left: scrollX, top: y, behavior: "instant" });
     await new Promise((r) => setTimeout(r, 60));
     await settle();
   }
-  scrollTo(scrollX, startY);
+  scrollTo({ left: scrollX, top: startY, behavior: "instant" });
   await settle();
 
   // The ratio of an element's words against what is behind them; null where
@@ -674,7 +713,11 @@ export async function readPage(
     let rect = range.getClientRects()[0];
     if (rect == null) return null;
     if (rect.top < 0 || rect.bottom > innerHeight) {
-      scrollTo(scrollX, scrollY + rect.top - innerHeight / 3);
+      scrollTo({
+        left: scrollX,
+        top: scrollY + rect.top - innerHeight / 3,
+        behavior: "instant",
+      });
       rect = range.getClientRects()[0];
       if (rect == null || rect.top < 0 || rect.bottom > innerHeight)
         return null;
@@ -728,7 +771,7 @@ export async function readPage(
         : [];
     });
   }
-  scrollTo(scrollX, startY);
+  scrollTo({ left: scrollX, top: startY, behavior: "instant" });
 
   // Template text left in, by what a person reads, in any language: the
   // markers templates use everywhere, not words of one language.
