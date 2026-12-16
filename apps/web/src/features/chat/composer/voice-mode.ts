@@ -500,13 +500,17 @@ class VoiceLoop {
         () => stage("in-app voice ready"),
         () => undefined
       );
-      await Promise.all([this.#listener.ready, this.#speaker?.ready]).catch(
-        (error: unknown) => {
-          throw new ModelsNotReady("a voice model is not ready", {
-            cause: error,
-          });
-        }
-      );
+      // With the cloud voice on, the in-app voice is only its stand-in: it
+      // goes on loading, and listening does not wait for it (its 114 MB
+      // took 2 s of an 8 s first start on the rig).
+      await Promise.all([
+        this.#listener.ready,
+        this.#cloudOn() ? undefined : this.#speaker?.ready,
+      ]).catch((error: unknown) => {
+        throw new ModelsNotReady("a voice model is not ready", {
+          cause: error,
+        });
+      });
       if (!this.alive) return;
       // The microphone opens only now: from the moment the system shows it
       // on, voice mode is listening (a first download takes a while, and
