@@ -16,6 +16,8 @@ const GAP_PX = 6;
 const EDGE_PX = 48;
 /** How long the page stays still after a scroll or resize before the button comes back. */
 const SETTLE_MS = 150;
+/** The most of a selection the quote holds. */
+const MAX_CHARS = 300;
 /** Focus here is not the selected text: Tab keeps its own way. */
 const CONTROL =
   'a,button,input,textarea,select,[role="button"],[contenteditable="true"]';
@@ -41,13 +43,19 @@ const selectionReply = (
   )
     return null;
   const range = selection.getRangeAt(0);
-  const excerpt = selectedText(range.cloneContents()).trim();
-  if (excerpt === "") return null;
+  const text = selectedText(range.cloneContents()).trim();
+  if (text === "") return null;
+  // A long selection is quoted in part, as the menu's Reply quotes a line.
+  const excerpt =
+    text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS).trimEnd()}…` : text;
   // The innermost author: a quoted message inside this one is its own.
   const author = elementOf(selection.anchorNode)?.closest<HTMLElement>(
-    "[data-role]"
+    "[data-quoted-role], [data-role]"
   );
-  const role = author?.dataset.role === "user" ? "user" : "assistant";
+  const role =
+    (author?.dataset.quotedRole ?? author?.dataset.role) === "user"
+      ? "user"
+      : "assistant";
   const messageId = author?.dataset.quotedId ?? item.dataset.messageId;
   return { target: { messageId, role, excerpt }, range };
 };

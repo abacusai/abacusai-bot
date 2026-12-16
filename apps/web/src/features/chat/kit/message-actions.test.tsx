@@ -1081,8 +1081,8 @@ it.each(["bot", "session"] as const)(
   }
 );
 
-it("replies to the text selected in one message, quoting all of it; offers nothing across two, and hides on scroll", async () => {
-  const long = `${"word ".repeat(30)}there`;
+it("replies to the text selected in one message, quoting its first 300 characters; offers nothing across two, and hides on scroll", async () => {
+  const long = `${"word ".repeat(70)}there`;
   const relay = await mount(
     new FakeRelay({
       history: [
@@ -1122,7 +1122,7 @@ it("replies to the text selected in one message, quoting all of it; offers nothi
   expect(draftStore.state[relay.threadId]?.replyTo).toEqual({
     messageId: "a",
     role: "assistant",
-    excerpt: long,
+    excerpt: `${long.slice(0, 300).trimEnd()}…`,
   });
   expect(button()).toBeNull();
   await waitFor(() =>
