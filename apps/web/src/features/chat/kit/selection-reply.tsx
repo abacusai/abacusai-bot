@@ -1,5 +1,11 @@
 import { Reply } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -13,7 +19,6 @@ import type { ReplyTarget } from "./reply";
 
 const ITEM = '[data-slot="message-scroller-item"][data-message-id]';
 const GAP_PX = 6;
-const EDGE_PX = 48;
 /** How long the page stays still after a scroll or resize before the button comes back. */
 const SETTLE_MS = 150;
 /** The most of a selection the quote holds. */
@@ -23,6 +28,42 @@ const AUTHOR = "[data-quoted-role], [data-role]";
 /** Focus here is not the selected text: Tab keeps its own way. */
 const CONTROL =
   'a,button,input,textarea,select,[role="button"],[contenteditable="true"]';
+
+/** A box on screen: the selection's visible part, or the area it may show in. */
+interface Box {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * The part of a selection inside the chat's visible area, or null when none
+ * of it is (scrolled away while still mounted: Reply must not hang over the
+ * header or the composer).
+ */
+const visiblePart = (range: Range, area: Box): Box | null => {
+  let out: Box | null = null;
+  const rects = Array.from(range.getClientRects?.() ?? []);
+  // Without line boxes (no layout), the range's own box.
+  for (const r of rects.length > 0 ? rects : [range.getBoundingClientRect()]) {
+    const top = Math.max(r.top, area.top);
+    const bottom = Math.min(r.bottom, area.bottom);
+    const left = Math.max(r.left, area.left);
+    const right = Math.min(r.right, area.right);
+    if (bottom < top || right < left) continue;
+    out =
+      out == null
+        ? { top, bottom, left, right }
+        : {
+            top: Math.min(out.top, top),
+            bottom: Math.max(out.bottom, bottom),
+            left: Math.min(out.left, left),
+            right: Math.max(out.right, right),
+          };
+  }
+  return out;
+};
 
 const elementOf = (node: Node | null): Element | null =>
   node instanceof Element ? node : (node?.parentElement ?? null);
@@ -59,20 +100,21 @@ const selectionReply = (
       quote !== author && range.intersectsNode(quote) && !quote.contains(author)
   );
   if (crossed) return null;
-  const text = selectedText(range.cloneContents()).trim();
+  const text = selectedText(range.cloneContents(), { links: "label" }).trim();
   if (text === "") return null;
   // A long selection is quoted in part, as the menu's Reply quotes a line,
-  // cut between characters (an emoji stays whole).
-  // (Firefox before 125 has no Segmenter: code points, so no half emoji.)
-  const characters =
+  // cut between characters (an emoji stays whole) and counted no further
+  // than the cut: a book-length selection is not walked on every drag.
+  // Firefox before 125 has no Segmenter: code points, so no half emoji.
+  const parts: Iterable<string | { segment: string }> =
     typeof Intl.Segmenter === "function"
-      ? Array.from(
-          new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-            text
-          ),
-          (part) => part.segment
-        )
-      : Array.from(text);
+      ? new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)
+      : text;
+  const characters: string[] = [];
+  for (const part of parts) {
+    characters.push(typeof part === "string" ? part : part.segment);
+    if (characters.length > MAX_CHARS) break;
+  }
   const excerpt =
     characters.length > MAX_CHARS
       ? `${characters.slice(0, MAX_CHARS).join("").trimEnd()}…`
@@ -101,8 +143,11 @@ export const SelectionReply = ({
   const readOnly = composer.readOnly != null;
   const [shown, setShown] = useState<{
     target: ReplyTarget;
-    rect: DOMRect;
+    rect: Box;
+    area: Box;
   } | null>(null);
+  // The button as drawn (a translated label is wider): placed and clamped by it.
+  const [size, setSize] = useState({ width: 96, height: 40 });
   const button = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
 
@@ -111,10 +156,18 @@ export const SelectionReply = ({
     const update = () => {
       const found =
         root.current && selectionReply(document.getSelection(), root.current);
+      const bounds = root.current?.getBoundingClientRect();
+      const area =
+        bounds &&
+        ({
+          top: Math.max(bounds.top, 0),
+          bottom: Math.min(bounds.bottom, window.innerHeight),
+          left: Math.max(bounds.left, 0),
+          right: Math.min(bounds.right, window.innerWidth),
+        } satisfies Box);
+      const rect = found && area ? visiblePart(found.range, area) : null;
       setShown(
-        found
-          ? { target: found.target, rect: found.range.getBoundingClientRect() }
-          : null
+        found && area && rect ? { target: found.target, rect, area } : null
       );
     };
     let settle: ReturnType<typeof setTimeout> | undefined;
@@ -161,9 +214,20 @@ export const SelectionReply = ({
     return () => document.removeEventListener("keydown", tab, true);
   }, [shown]);
 
+  useLayoutEffect(() => {
+    const el = button.current;
+    if (el == null) return;
+    const { offsetWidth: width, offsetHeight: height } = el;
+    if (width !== size.width || height !== size.height)
+      setSize({ width, height });
+  }, [shown, size]);
+
   if (shown == null) return null;
-  const { rect } = shown;
-  const below = rect.top < EDGE_PX;
+  const { rect, area } = shown;
+  // Above the selection, or below it when there is no room above.
+  const below = rect.top - GAP_PX - size.height < area.top;
+  const clamp = (v: number, low: number, high: number): number =>
+    Math.max(low, Math.min(v, Math.max(low, high)));
   return createPortal(
     <Button
       ref={button}
@@ -171,19 +235,19 @@ export const SelectionReply = ({
       variant="outline"
       size="lg"
       data-slot="selection-reply"
-      className={cn(
-        "bg-popover text-popover-foreground fixed z-50 -translate-x-1/2 shadow-md",
-        !below && "-translate-y-full"
-      )}
+      className={cn("bg-popover text-popover-foreground fixed z-50 shadow-md")}
+      // Inside the chat's visible area, by the button's own size, even for
+      // a selection taller than the window.
       style={{
-        left: Math.min(
-          Math.max(rect.left + rect.width / 2, EDGE_PX),
-          window.innerWidth - EDGE_PX
+        left: clamp(
+          (rect.left + rect.right) / 2 - size.width / 2,
+          area.left + GAP_PX,
+          area.right - GAP_PX - size.width
         ),
-        // On screen even for a selection taller than the window.
-        top: Math.min(
-          Math.max(below ? rect.bottom + GAP_PX : rect.top - GAP_PX, EDGE_PX),
-          window.innerHeight - EDGE_PX
+        top: clamp(
+          below ? rect.bottom + GAP_PX : rect.top - GAP_PX - size.height,
+          area.top + GAP_PX,
+          area.bottom - GAP_PX - size.height
         ),
       }}
       // Keep the selection while the pointer presses the button.

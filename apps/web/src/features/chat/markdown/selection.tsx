@@ -1,15 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-/** Copy rendered text, preserving block boundaries and excluding code chrome. */
-export const selectedText = (fragment: DocumentFragment): string => {
+/**
+ * Copy rendered text, preserving block boundaries and excluding code chrome.
+ * A link preview copies its full address; `links: "label"` keeps the words
+ * shown instead (a quote: an unseen signed link must not ride along).
+ */
+export const selectedText = (
+  fragment: DocumentFragment,
+  o: { links?: "url" | "label" } = {}
+): string => {
   fragment
     .querySelectorAll(
       'button,[aria-hidden="true"],.sr-only,.chat-code-header,.chat-code-more,[data-selection-chrome]'
     )
     .forEach((el) => el.remove());
-  fragment
-    .querySelectorAll<HTMLAnchorElement>("a[data-copy-url]")
-    .forEach((el) => el.replaceWith(el.dataset.copyUrl!));
+  if (o.links !== "label")
+    fragment
+      .querySelectorAll<HTMLAnchorElement>("a[data-copy-url]")
+      .forEach((el) => el.replaceWith(el.dataset.copyUrl!));
   const text = (node: Node): string => {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
     if (!(node instanceof Element) && !(node instanceof DocumentFragment))
