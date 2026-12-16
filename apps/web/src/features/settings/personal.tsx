@@ -179,6 +179,21 @@ export const GeneralPage = () => {
             />
           </SettingRow>
         )}
+        {IS_ELECTRON && (
+          <SettingRow
+            id="voiceCloudHearing"
+            title={t("phase5.settings.voiceCloudHearing")}
+            detail={t("phase5.settings.voiceCloudHearingDetail")}
+          >
+            <SettingSwitch
+              id="voiceCloudHearing"
+              checked={prefs.voiceCloudHearing === true}
+              onCheckedChange={(voiceCloudHearing) =>
+                void update({ voiceCloudHearing }).catch(fail)
+              }
+            />
+          </SettingRow>
+        )}
       </GroupCard>
       <GroupCard>
         <SettingRow

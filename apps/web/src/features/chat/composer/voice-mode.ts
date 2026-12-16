@@ -108,6 +108,19 @@ const heardUnsure = (heard: string, live: string): boolean => {
   return early.filter((word) => start.has(word)).length / early.length < 0.5;
 };
 
+/** How long a turn waits for cloud hearing's words before it keeps Moonshine's. */
+const CLOUD_HEARING_MS = 1_500;
+
+/** Float samples as pcm16 bytes, for cloud hearing. */
+const pcm16Of = (audio: Float32Array): Uint8Array<ArrayBuffer> => {
+  const out = new Int16Array(audio.length);
+  for (let i = 0; i < audio.length; i++) {
+    const sample = Math.max(-1, Math.min(1, audio[i]!));
+    out[i] = Math.round(sample * 32767);
+  }
+  return new Uint8Array(out.buffer);
+};
+
 /** Smart Turn at or above this needs no more words to be sure a turn is finished. */
 const SMART_TURN_SURE = 0.7;
 /**
@@ -458,6 +471,8 @@ class VoiceLoop {
       words: (words: string | null) => void;
       /** The cloud voice the user picked. */
       voice: () => VoiceName;
+      /** Cloud hearing is on: a turn's words come from Gemini when it answers in time. */
+      cloudHearing: () => boolean;
     }
   ) {
     // On the click: the reply's sound plays without another gesture.
@@ -961,7 +976,7 @@ class VoiceLoop {
       }),
       () => null
     );
-    const heard = await this.#listenIn(audio);
+    const heard = await this.#hear(audio);
     const intonation = (await ended) ?? null;
     // A word or two, only just finished ("Hey", "So"), is mostly a lead-in:
     // it waits the extension, and speech in it is the same turn (Mac, 16 Dec:
@@ -1057,6 +1072,58 @@ class VoiceLoop {
     if (silent(audio) || this.#listener == null) return "";
     const heard = cleanTranscript(await this.#listener.asr(leadIn(audio)));
     return hasWords(heard) ? heard : "";
+  }
+
+  /**
+   * A turn's words: Moonshine's, or, with cloud hearing on, Gemini's when
+   * they come within CLOUD_HEARING_MS (16 Dec comparison, Flash-Lite: 16% of words
+   * misheard against 29%). Late, failed or empty, Moonshine's are kept. When
+   * the two read the turn differently, Moonshine's stand in for the live
+   * words, so work from it waits for a yes (heardUnsure).
+   */
+  async #hear(audio: Float32Array): Promise<string> {
+    const local = this.#listenIn(audio);
+    if (!this.deps.cloudHearing() || silent(audio)) return local;
+    const asked = performance.now();
+    const cloud = this.transport.client.voice
+      .hear({ audio: pcm16Of(leadIn(audio)) })
+      .then(
+        (result) => {
+          const ms = Math.round(performance.now() - asked);
+          if (result.error != null)
+            this.#log(`cloud hearing: ${result.error} (${ms} ms)`);
+          else if (ms > CLOUD_HEARING_MS)
+            this.#log(
+              `cloud hearing: came in ${ms} ms, too late: "${result.text ?? ""}"`
+            );
+          return cleanTranscript(result.text ?? "");
+        },
+        (error: unknown) => {
+          this.#log(`cloud hearing: failed, ${String(error).slice(0, 160)}`);
+          return "";
+        }
+      );
+    let late!: ReturnType<typeof setTimeout>;
+    const timer = new Promise<null>((resolve) => {
+      late = setTimeout(() => resolve(null), CLOUD_HEARING_MS);
+    });
+    const [mine, theirs] = await Promise.all([
+      local,
+      Promise.race([cloud, timer]).finally(() => clearTimeout(late)),
+    ]);
+    const ms = Math.round(performance.now() - asked);
+    if (theirs == null) {
+      this.#log(
+        `cloud hearing: nothing in ${CLOUD_HEARING_MS} ms, kept "${mine}"`
+      );
+      return mine;
+    }
+    if (!hasWords(theirs)) return mine;
+    this.#log(
+      `cloud hearing: "${theirs}" in ${ms} ms (on the device: "${mine}")`
+    );
+    if (mine !== "" && heardUnsure(theirs, mine)) this.#liveHeard = mine;
+    return theirs;
   }
 
   #store() {
@@ -1300,7 +1367,7 @@ class VoiceLoop {
               FRAME_MS -
               this.#turns.options.hangoverMs -
               this.#turns.options.extendMs;
-            void this.#listenIn(event.audio)
+            void this.#hear(event.audio)
               .then((heard) =>
                 this.#send(this.#decide(heard), speechEnd, called)
               )
@@ -1552,8 +1619,11 @@ export const useVoiceMode = ({
   const [level, setLevel] = useState(0);
   const [words, setWords] = useState<string | null>(null);
   const loop = useRef<VoiceLoop | null>(null);
-  const voice = voiceNameOf(usePrefs().voiceName);
+  const prefs = usePrefs();
+  const voice = voiceNameOf(prefs.voiceName);
   const voiceRef = useRef(voice);
+  const cloudHearing = prefs.voiceCloudHearing === true;
+  const cloudHearingRef = useRef(cloudHearing);
   // The composer's latest send: it reads its current state.
   const sendRef = useRef(send);
   const steerRef = useRef(steer);
@@ -1563,6 +1633,7 @@ export const useVoiceMode = ({
     steerRef.current = steer;
     decideRef.current = decide;
     voiceRef.current = voice;
+    cloudHearingRef.current = cloudHearing;
   });
 
   const end = () => {
@@ -1592,6 +1663,7 @@ export const useVoiceMode = ({
       level: setLevel,
       words: setWords,
       voice: () => voiceRef.current,
+      cloudHearing: () => cloudHearingRef.current,
     });
     loop.current = next;
     void next.start();

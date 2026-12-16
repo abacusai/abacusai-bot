@@ -239,6 +239,8 @@ export interface PrefsRow {
   siteReady?: Record<string, SiteReadyMark>;
   browserHomepage: string | null;
   showLinkPreviews?: boolean;
+  /** Voice chat's turns written down by Gemini in the cloud (off by default: audio leaves the device). */
+  voiceCloudHearing?: boolean;
   /** Voice mode's cloud voice (VOICE_NAMES); absent reads as Kore. */
   voiceName?: VoiceName;
   /** Absent reads as on. */

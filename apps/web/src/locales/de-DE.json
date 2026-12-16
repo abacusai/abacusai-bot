@@ -4306,7 +4306,9 @@
       "voiceName": "Stimme im Sprachchat",
       "voiceDetail": "Die Stimme, die dir im Sprachchat antwortet.",
       "voiceSample": "Probe anhören",
-      "voiceSampleFailed": "Die Probe konnte nicht abgespielt werden. Prüfe deine Verbindung und versuche es erneut."
+      "voiceSampleFailed": "Die Probe konnte nicht abgespielt werden. Prüfe deine Verbindung und versuche es erneut.",
+      "voiceCloudHearing": "Cloud-Erkennung im Sprachchat",
+      "voiceCloudHearingDetail": "Deine Stimme wird an Google gesendet, um aufzuschreiben, was du sagst. Es verhört sich seltener, und jede Antwort kommt etwa eine Sekunde später. Aus bleibt deine Stimme auf diesem Computer."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

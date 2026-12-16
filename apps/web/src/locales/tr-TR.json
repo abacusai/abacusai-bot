@@ -4306,7 +4306,9 @@
       "voiceName": "Sesli sohbet sesi",
       "voiceDetail": "Sesli sohbette size yanıt veren ses.",
       "voiceSample": "Örneği çal",
-      "voiceSampleFailed": "Örnek çalınamadı. Bağlantınızı kontrol edip tekrar deneyin."
+      "voiceSampleFailed": "Örnek çalınamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+      "voiceCloudHearing": "Sesli sohbette bulut tanıma",
+      "voiceCloudHearingDetail": "Söylediklerinizi yazıya dökmek için sesiniz Google'a gönderilir. Daha az yanlış duyar, ancak her yanıt yaklaşık bir saniye geç gelir. Kapalıyken sesiniz bu bilgisayarda kalır."
     },
     "modeDescriptions": {
       "AUTO": "Korumalı alanda, soru sormaz",

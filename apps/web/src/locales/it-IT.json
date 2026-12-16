@@ -4306,7 +4306,9 @@
       "voiceName": "Voce della chat vocale",
       "voiceDetail": "La voce che ti risponde nella chat vocale.",
       "voiceSample": "Ascolta un esempio",
-      "voiceSampleFailed": "Impossibile riprodurre l'esempio. Controlla la connessione e riprova."
+      "voiceSampleFailed": "Impossibile riprodurre l'esempio. Controlla la connessione e riprova.",
+      "voiceCloudHearing": "Riconoscimento nel cloud nella chat vocale",
+      "voiceCloudHearingDetail": "La tua voce viene inviata a Google per scrivere ciò che dici. Capisce male meno spesso, e ogni risposta arriva circa un secondo dopo. Disattivato, la tua voce resta su questo computer."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

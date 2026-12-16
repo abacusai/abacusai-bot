@@ -39,9 +39,10 @@ export const WEB_HOST_DENIED = [
   "sites",
   "skills.openFile",
   "voice.whisper.fetch",
-  // Voice mode's talker and cloud voice run on the desktop's key, like its models.
+  // Voice mode's talker, cloud voice and cloud hearing run on the desktop's key, like its models.
   "voice.speak",
   "voice.converse",
+  "voice.hear",
   // The GitHub watcher runs in the desktop app only: a fix runs on this computer.
   "github.watch",
   "github.setWatch",

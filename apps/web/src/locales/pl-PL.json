@@ -4452,7 +4452,9 @@
       "voiceName": "Głos czatu głosowego",
       "voiceDetail": "Głos, który odpowiada Ci w czacie głosowym.",
       "voiceSample": "Odtwórz próbkę",
-      "voiceSampleFailed": "Nie udało się odtworzyć próbki. Sprawdź połączenie i spróbuj ponownie."
+      "voiceSampleFailed": "Nie udało się odtworzyć próbki. Sprawdź połączenie i spróbuj ponownie.",
+      "voiceCloudHearing": "Rozpoznawanie w chmurze w czacie głosowym",
+      "voiceCloudHearingDetail": "Twój głos jest wysyłany do Google, aby zapisać, co mówisz. Rzadziej się myli, a każda odpowiedź przychodzi około sekundy później. Po wyłączeniu głos zostaje na tym komputerze."
     },
     "modeDescriptions": {
       "AUTO": "W piaskownicy, bez pytań",

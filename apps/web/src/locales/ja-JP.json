@@ -4306,7 +4306,9 @@
       "voiceName": "音声チャットの声",
       "voiceDetail": "音声チャットで応答する声です。",
       "voiceSample": "サンプルを再生",
-      "voiceSampleFailed": "サンプルを再生できませんでした。接続を確認して、もう一度お試しください。"
+      "voiceSampleFailed": "サンプルを再生できませんでした。接続を確認して、もう一度お試しください。",
+      "voiceCloudHearing": "音声チャットのクラウド認識",
+      "voiceCloudHearingDetail": "話した内容を文字にするため、音声が Google に送信されます。聞き間違いが減りますが、返答は約 1 秒遅くなります。オフにすると、音声はこのコンピューターから出ません。"
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

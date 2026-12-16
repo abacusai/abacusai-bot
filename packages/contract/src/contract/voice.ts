@@ -80,6 +80,24 @@ export const voice = {
     )
     .output(eventIterator(type<CloudSpeech>())),
   /**
+   * One turn's speech written down in the cloud (Gemini), only when the user
+   * turned cloud hearing on: pcm16 mono at 16 kHz in, its words out, or null
+   * (off, failed). Moonshine on the device is what the turn keeps otherwise.
+   */
+  hear: mutation
+    .input(
+      v.object({
+        // 30 s of pcm16 at 16 kHz is 960 KB: a turn is never longer.
+        audio: v.pipe(
+          v.instance(Uint8Array),
+          v.check((audio) => audio.length <= 1_000_000, "too long")
+        ),
+      })
+    )
+    .output(
+      type<{ text: string | null; credits: number | null; error?: string }>()
+    ),
+  /**
    * One reply of voice mode's talker (the voice layer) to its session so
    * far: its words as they stream, and the actions it calls on the chat.
    */

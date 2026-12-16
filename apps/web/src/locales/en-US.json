@@ -4306,7 +4306,9 @@
       "voiceName": "Voice chat voice",
       "voiceDetail": "The voice that answers you in voice chat.",
       "voiceSample": "Play sample",
-      "voiceSampleFailed": "Couldn't play the sample. Check your connection and try again."
+      "voiceSampleFailed": "Couldn't play the sample. Check your connection and try again.",
+      "voiceCloudHearing": "Cloud hearing in voice chat",
+      "voiceCloudHearingDetail": "Voice is sent to Google to write down what you say. It mishears less, and each reply comes about a second later. Off, your voice stays on this computer."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

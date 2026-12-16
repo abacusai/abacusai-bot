@@ -478,6 +478,7 @@ export const PREFS_SCALAR_ENTRIES = {
   ),
   browserHomepage: v.nullable(v.string()),
   showLinkPreviews: v.boolean(),
+  voiceCloudHearing: v.boolean(),
   voiceName: v.picklist(VOICE_NAMES),
   /** Off: no `gh` call, no PR chip, tab or review anywhere. */
   githubIntegration: v.boolean(),
@@ -526,6 +527,7 @@ export const PrefsPatchSchema = v.strictObject({
   siteReady: v.optional(S.siteReady),
   browserHomepage: v.optional(S.browserHomepage),
   showLinkPreviews: v.optional(S.showLinkPreviews),
+  voiceCloudHearing: v.optional(S.voiceCloudHearing),
   voiceName: v.optional(S.voiceName),
   githubIntegration: v.optional(S.githubIntegration),
   projectReminders: v.optional(S.projectReminders),

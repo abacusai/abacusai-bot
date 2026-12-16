@@ -4306,7 +4306,9 @@
       "voiceName": "음성 채팅 목소리",
       "voiceDetail": "음성 채팅에서 대답하는 목소리입니다.",
       "voiceSample": "샘플 듣기",
-      "voiceSampleFailed": "샘플을 재생하지 못했습니다. 연결을 확인하고 다시 시도하세요."
+      "voiceSampleFailed": "샘플을 재생하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+      "voiceCloudHearing": "음성 채팅 클라우드 인식",
+      "voiceCloudHearingDetail": "말한 내용을 받아 적기 위해 음성이 Google로 전송됩니다. 잘못 알아듣는 일이 줄지만 답변이 약 1초 늦어집니다. 끄면 음성은 이 컴퓨터에만 남습니다."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

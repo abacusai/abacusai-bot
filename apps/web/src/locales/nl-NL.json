@@ -4306,7 +4306,9 @@
       "voiceName": "Stem voor spraakchat",
       "voiceDetail": "De stem die je antwoordt in spraakchat.",
       "voiceSample": "Voorbeeld afspelen",
-      "voiceSampleFailed": "Het voorbeeld kon niet worden afgespeeld. Controleer je verbinding en probeer het opnieuw."
+      "voiceSampleFailed": "Het voorbeeld kon niet worden afgespeeld. Controleer je verbinding en probeer het opnieuw.",
+      "voiceCloudHearing": "Cloudherkenning in spraakchat",
+      "voiceCloudHearingDetail": "Je stem wordt naar Google gestuurd om op te schrijven wat je zegt. Het verstaat je minder vaak verkeerd, en elk antwoord komt ongeveer een seconde later. Uit blijft je stem op deze computer."
     },
     "modeDescriptions": {
       "AUTO": "In sandbox, geen vragen",

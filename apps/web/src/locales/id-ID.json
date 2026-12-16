@@ -4306,7 +4306,9 @@
       "voiceName": "Suara obrolan suara",
       "voiceDetail": "Suara yang menjawab Anda di obrolan suara.",
       "voiceSample": "Putar contoh",
-      "voiceSampleFailed": "Contoh tidak dapat diputar. Periksa koneksi Anda dan coba lagi."
+      "voiceSampleFailed": "Contoh tidak dapat diputar. Periksa koneksi Anda dan coba lagi.",
+      "voiceCloudHearing": "Pengenalan cloud di obrolan suara",
+      "voiceCloudHearingDetail": "Suara Anda dikirim ke Google untuk menuliskan apa yang Anda katakan. Lebih jarang salah dengar, dan setiap balasan datang sekitar satu detik lebih lambat. Jika mati, suara Anda tetap di komputer ini."
     },
     "modeDescriptions": {
       "AUTO": "Sandboxed, no prompts",

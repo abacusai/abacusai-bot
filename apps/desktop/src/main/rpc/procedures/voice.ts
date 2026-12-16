@@ -31,6 +31,12 @@ export const voiceRouter = impl.voice.router({
   speak: impl.voice.speak.handler(({ input, context, signal }) =>
     context.deps.serviceHost.cloudSpeech(input.text, signal, input.voice)
   ),
+  // Audio leaves the device only with the setting on, checked here too.
+  hear: impl.voice.hear.handler(({ input, context, signal }) =>
+    context.deps.tables.prefsStore.get().voiceCloudHearing === true
+      ? context.deps.serviceHost.cloudHearing(input.audio, signal)
+      : { text: null, credits: null, error: "cloud hearing is off" }
+  ),
   converse: impl.voice.converse.handler(({ input, context, signal }) =>
     context.deps.serviceHost.voiceTalk(input, signal)
   ),

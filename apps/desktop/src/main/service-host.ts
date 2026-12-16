@@ -738,6 +738,7 @@ import { TurnStoppedError } from "./services/session/turn-stopped";
 import { StatusBoard } from "./services/status/status-board";
 import { VaultClient } from "./services/vault/vault-client";
 import { Vault } from "./services/vault/vault-tools";
+import { type CloudHeard, cloudHearing } from "./services/voice/cloud-hearing";
 import { cloudSpeech } from "./services/voice/cloud-voice";
 import { VoiceModelService } from "./services/voice/voice-model-service";
 import { voiceTalk } from "./services/voice/voice-talk";
@@ -10812,6 +10813,11 @@ export class ServiceHost {
       signal,
       voice
     );
+  }
+
+  /** One voice turn written down by Gemini, on the user's key (cloud hearing on). */
+  cloudHearing(audio: Uint8Array, signal?: AbortSignal): Promise<CloudHeard> {
+    return cloudHearing(audio, credentialFor("ABACUS_API_KEY"), fetch, signal);
   }
 
   /** One reply of voice mode's talker, on the user's key. */

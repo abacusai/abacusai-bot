@@ -78,6 +78,7 @@ const groups: Partial<Record<SettingsPageId, string[]>> = {
     "launchAtLogin",
     "showLinkPreviews",
     "voiceName",
+    "voiceCloudHearing",
     "defaultWorkspace",
     "defaultMode",
     "botMode",
@@ -216,7 +217,7 @@ export const settingsIndexFor = (
         (!["browser", "devices"].includes(entry.page) &&
           (entry.page !== "about" ||
             ["openSourceLicenses", "appLicense"].includes(entry.id)) &&
-          !/^(notch|launchAtLogin|showInNotch|density|translucency|tour|key-notch|invite-whatsapp)/.test(
+          !/^(notch|launchAtLogin|showInNotch|density|translucency|tour|key-notch|invite-whatsapp|voice)/.test(
             entry.id
           ))) &&
       (uiOS !== "mac" || !entry.id.endsWith("@terminal")) &&

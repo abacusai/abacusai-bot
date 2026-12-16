@@ -55,10 +55,15 @@ const mocked = vi.hoisted(() => {
     /** Smart Turn's probability that a turn is finished; null: it never loaded. */
     finished: null as number | null,
     echoCancelled: false,
+    /** The user's prefs (cloud hearing). */
+    prefs: {} as { voiceCloudHearing?: boolean },
+    /** Cloud hearing's answer per call, in order; a Promise to hold it. */
+    cloud: [] as (string | Promise<string>)[],
+    cloudCalls: 0,
   };
 });
 
-vi.mock("#renderer/data/db/prefs", () => ({ usePrefs: () => ({}) }));
+vi.mock("#renderer/data/db/prefs", () => ({ usePrefs: () => mocked.prefs }));
 vi.mock("#renderer/lib/voice/mic-frames", () => ({
   startMicFrames: async (onFrame: (frame: Float32Array) => void) => {
     mocked.onFrame = onFrame;
@@ -215,6 +220,10 @@ const account = vi.fn(async () => ({
 const transport = {
   client: {
     voice: {
+      hear: async () => {
+        mocked.cloudCalls++;
+        return { text: await (mocked.cloud.shift() ?? ""), credits: 0.01 };
+      },
       converse: async (
         input: VoiceTalkInput,
         { signal }: { signal: AbortSignal }
@@ -332,6 +341,9 @@ describe("voice mode's loop", () => {
     talker.aborted = 0;
     mocked.heard = [];
     mocked.asrCalls = 0;
+    mocked.prefs = {};
+    mocked.cloud = [];
+    mocked.cloudCalls = 0;
     mocked.speakers = [];
     mocked.voice = "system";
     mocked.listenReady = Promise.resolve();
@@ -466,6 +478,51 @@ describe("voice mode's loop", () => {
       content: "Build a page about cats.",
     });
     hook.unmount();
+  });
+
+  it("cloud hearing: off, no audio leaves; on, its words win when in time, and Moonshine's are kept when it is late", async () => {
+    // Off (the default): the turn is Moonshine's, and nothing is sent.
+    let hook = await mount();
+    await speak("What is the capital of Peru?");
+    await settle();
+    expect(mocked.cloudCalls).toBe(0);
+    expect(talker.calls.at(-1)!.messages.at(-1)).toMatchObject({
+      content: "What is the capital of Peru?",
+    });
+    hook.unmount();
+    // On: Gemini's words are the turn's.
+    mocked.prefs = { voiceCloudHearing: true };
+    talker.calls = [];
+    mocked.cloud.push("What is the capital of Austria?");
+    hook = await mount();
+    await speak("What is the capital of a stray?");
+    await settle();
+    expect(mocked.cloudCalls).toBeGreaterThan(0);
+    expect(talker.calls.at(-1)!.messages.at(-1)).toMatchObject({
+      content: "What is the capital of Austria?",
+    });
+    hook.unmount();
+  });
+
+  it("cloud hearing late: after 1.5 s the turn goes on Moonshine's words", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      mocked.prefs = { voiceCloudHearing: true };
+      mocked.cloud.push(new Promise<string>(() => {}));
+      const hook = await mount();
+      await speak("Tell me a joke about cats.");
+      await settle();
+      await act(async () => {
+        vi.advanceTimersByTime(1600);
+      });
+      await settle();
+      expect(talker.calls.at(-1)!.messages.at(-1)).toMatchObject({
+        content: "Tell me a joke about cats.",
+      });
+      hook.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("work from words that may be misheard waits for a yes: a short turn is asked back, and the yes starts it", async () => {

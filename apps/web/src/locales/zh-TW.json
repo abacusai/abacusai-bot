@@ -4306,7 +4306,9 @@
       "voiceName": "語音聊天的聲音",
       "voiceDetail": "在語音聊天中回答你的聲音。",
       "voiceSample": "播放範例",
-      "voiceSampleFailed": "無法播放範例。請檢查網路連線後再試一次。"
+      "voiceSampleFailed": "無法播放範例。請檢查網路連線後再試一次。",
+      "voiceCloudHearing": "語音聊天雲端辨識",
+      "voiceCloudHearingDetail": "你的語音會傳送到 Google，用來記下你說的話。聽錯更少，但每次回覆會晚約一秒。關閉時，你的語音只留在這台電腦上。"
     },
     "modeDescriptions": {
       "AUTO": "在沙箱中執行，不詢問",
