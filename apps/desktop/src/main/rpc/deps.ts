@@ -193,6 +193,7 @@ export interface AppOperations {
         openedAt: string | null;
         gone: boolean;
         copy: string;
+        realPage: string | null;
       }>
     >;
     status(

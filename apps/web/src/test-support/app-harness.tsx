@@ -115,6 +115,10 @@ const shellRouter = (
         context.calls.push(["system.info", null]);
         return system;
       }),
+      // No kept apps: the Artifacts page lists its pages once it knows.
+      artifactApps: {
+        list: os.system.artifactApps.list.handler(() => []),
+      },
     },
     window: {
       chrome: os.window.chrome.handler(() => CHROME),

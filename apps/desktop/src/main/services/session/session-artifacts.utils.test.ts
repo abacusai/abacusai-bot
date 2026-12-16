@@ -169,3 +169,33 @@ describe("document", () => {
     ).toEqual([FLYER]);
   });
 });
+
+describe("ppt", () => {
+  it("files the deck and PDF the design system named, not output_path", () => {
+    const pptx = `${WORKSPACE}/report-2.pptx`;
+    const pdf = `${WORKSPACE}/report-2.pdf`;
+    const call = (output: string) => ({
+      type: "event",
+      event: {
+        type: "tool_result",
+        toolCall: {
+          name: "ppt",
+          args: { output_path: `${WORKSPACE}/report.pdf` },
+        },
+        result: { output },
+      },
+    });
+    expect(
+      extractArtifacts(
+        call(`Made: 6 slides.\nPowerPoint (editable): ${pptx}\nPDF: ${pdf}`),
+        WORKSPACE
+      ).map((draft) => draft.location)
+    ).toEqual([pptx, pdf]);
+    // An older result names no file: output_path, as before.
+    expect(
+      extractArtifacts(call("Deck exported."), WORKSPACE).map(
+        (draft) => draft.location
+      )
+    ).toEqual([`${WORKSPACE}/report.pdf`]);
+  });
+});

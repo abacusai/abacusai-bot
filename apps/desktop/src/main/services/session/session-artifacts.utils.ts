@@ -260,10 +260,20 @@ function componentArtifacts(
   // Word copy), which are not `output_path` when a file of that name was there
   // (it writes `<name>-2.pdf` beside it). A result naming none wrote nothing;
   // with no result text at all, `output_path` normalized to `.pdf`.
+  // The files a design-system result names (see DOCUMENT_FILES).
+  const named = [...output.matchAll(DOCUMENT_FILES)].map((match) =>
+    match[1]!.trim()
+  );
+  const namedFiles = (raws: readonly string[]): Found[] =>
+    [...new Set(raws.flatMap((raw) => resolve(raw) ?? []))].map((absolute) => ({
+      kind: "file",
+      title: path.basename(absolute),
+      location: absolute,
+      toolName: name,
+    }));
+
   if (base === "document") {
-    const written = [...output.matchAll(DOCUMENT_FILES)].map((match) =>
-      match[1]!.trim()
-    );
+    const written = named;
     if (written.length === 0 && output.trim() !== "") return [];
     const raws =
       written.length > 0
@@ -271,20 +281,17 @@ function componentArtifacts(
         : [firstString(args, ["output_path"])].flatMap((raw) =>
             raw == null ? [] : [ensurePdfSuffix(raw)]
           );
-    return [...new Set(raws.flatMap((raw) => resolve(raw) ?? []))].map(
-      (absolute) => ({
-        kind: "file",
-        title: path.basename(absolute),
-        location: absolute,
-        toolName: name,
-      })
-    );
+    return namedFiles(raws);
   }
 
   if (base === "pdf" || base === "ppt" || base === "deck_export_pdf") {
     // `split` writes its pieces into output_dir and has no output_path.
     if (base === "pdf" && action === "split")
       return dirArtifact(firstString(args, ["output_dir"]));
+
+    // A deck the design system made names its files (`report-2.pptx` when the
+    // asked-for name was another chat's): those, not output_path.
+    if (base === "ppt" && named.length > 0) return namedFiles(named);
 
     // pdf actions without an output_path (read/info/tables/forms) made nothing.
     let raw = firstString(args, ["output_path"]);

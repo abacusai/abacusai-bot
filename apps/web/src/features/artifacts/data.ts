@@ -73,13 +73,11 @@ export const dirname = (path: string): string => {
     ? path.slice(0, index + 1)
     : folder;
 };
-/** A page served on this computer: 127.0.0.1, localhost or [::1]. */
-export const LOOPBACK =
-  /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i;
 export const formatForArtifact = (
   a: Pick<ArtifactRow, "kind" | "location">
 ): string => {
-  if (a.kind === "link") return LOOPBACK.test(a.location) ? "page" : "web";
+  // An address, served on this computer or not, is a link (no page read).
+  if (a.kind === "link") return "web";
   if (a.kind === "image") return "image";
   const extension = a.location.split(".").at(-1)?.toLowerCase();
   const formats: Record<string, string> = {

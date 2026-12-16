@@ -39,7 +39,7 @@ import {
   writeFileSync,
   type FSWatcher,
 } from "node:fs";
-import { access, stat } from "node:fs/promises";
+import { access, realpath } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -349,6 +349,7 @@ export const appsList = async (): Promise<
     openedAt: string | null;
     gone: boolean;
     copy: string;
+    realPage: string | null;
   }>
 > =>
   mapLimit(installedApps(), PATH_CHECKS_AT_ONCE, async (a) => ({
@@ -362,6 +363,9 @@ export const appsList = async (): Promise<
       a.sourceGoneAt != null ||
       (!a.detached && (await pathState(join(a.dir, a.entry))) === "gone"),
     copy: join(versionDir(a.id, a.current), a.entry),
+    // Its page as the ledger spells files (links resolved), so a chat's row
+    // at an alias of it is known; null when that does not answer in time.
+    realPage: await realPageOf(join(a.dir, a.entry)),
     sessionId: a.sessionId,
     installedAt: a.installedAt,
     updatedAt: new Date(a.updatedAt ?? Date.parse(a.installedAt)).toISOString(),
@@ -369,6 +373,21 @@ export const appsList = async (): Promise<
     kind: kindOfApp(a),
     openedAt: a.openedAt ? new Date(a.openedAt).toISOString() : null,
   }));
+
+/** A path with its links resolved, asked off the main thread with PATH_CHECK_MS's limit; null for no answer. */
+const realPageOf = async (path: string): Promise<string | null> => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      realpath(path).catch(() => null),
+      new Promise<null>((done) => {
+        timer = setTimeout(() => done(null), PATH_CHECK_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 /** How many path checks run at once: each may wait on a drive that does not answer. */
 export const PATH_CHECKS_AT_ONCE = 4;
@@ -576,38 +595,24 @@ export const servedPathOf = (
   return { dir, entry, full };
 };
 
-/** Whether `path` is a folder: null when it is not there or does not answer in time. */
-const folderAnswer = async (path: string): Promise<boolean | null> => {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      stat(path).then(
-        (found) => found.isDirectory(),
-        () => null
-      ),
-      new Promise<null>((done) => {
-        timer = setTimeout(() => done(null), PATH_CHECK_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
 const sourceOf = async (target: string): Promise<Source | null> => {
   if (isLoopbackUrl(target)) {
     const served = servedPathOf(target);
     if (served == null) return null;
     const { dir, full } = served;
     let { entry } = served;
-    if ((await folderAnswer(dir)) !== true) return null;
-    if (entry === "" || (await folderAnswer(full)) === true) {
+    // Asked as main always asked (presentation, install and a copy wait for
+    // the answer); only the advisory status (appStatus) limits its wait.
+    if (!existsSync(dir)) return null;
+    if (
+      entry === "" ||
+      statSync(full, { throwIfNoEntry: false })?.isDirectory()
+    ) {
       const page = (await htmlPagesIn(full))[0];
       if (page == null) return null;
       entry = relative(dir, join(full, page));
     }
-    if (!HTML.test(entry) || (await pathState(join(dir, entry))) !== "there")
-      return null;
+    if (!HTML.test(entry) || !existsSync(join(dir, entry))) return null;
     // One identity per page: the file it serves, as if presented by path, so
     // its folder (never the served root above it) is what an app copies.
     const page = join(dir, entry);
@@ -619,13 +624,12 @@ const sourceOf = async (target: string): Promise<Source | null> => {
     };
   }
   const path = target.startsWith("file:") ? fileURLToPath(target) : target;
-  if (!HTML.test(path) || (await pathState(path)) !== "there") return null;
+  if (!HTML.test(path) || !existsSync(path)) return null;
   return {
     dir: dirname(path),
     entry: basename(path),
     artifact:
-      isArtifactPage(path) &&
-      (await pathState(join(dirname(path), "versions"))) === "there",
+      isArtifactPage(path) && existsSync(join(dirname(path), "versions")),
     url: null,
   };
 };
@@ -1077,6 +1081,7 @@ const unfreeze = (entry: InstalledApp): void => {
   if (entry.sourceGoneAt == null) return;
   delete entry.sourceGoneAt;
   saveRegistry();
+  deps.changed();
   runUpdate(entry.id);
   watchSource(entry);
 };
@@ -1098,6 +1103,7 @@ const detach = (entry: InstalledApp): void => {
   entry.detached = true;
   stopWatching(entry.id);
   saveRegistry();
+  deps.changed();
   // The new page starts with no history: nothing of the old one's is read in.
   const presented = readPresented();
   if (presented[pageOf(entry)] != null) {
@@ -1662,6 +1668,7 @@ const updateFromSource = (
     entry.sourceGoneAt = Date.now();
     stopWatching(entry.id);
     saveRegistry();
+    deps.changed();
     return false;
   }
   let files: SourceFile[];
@@ -1701,6 +1708,7 @@ const updateFromSource = (
     delete entry.times[old];
   }
   saveRegistry();
+  deps.changed();
   reloadWindow(id);
   return true;
 };
@@ -1787,6 +1795,7 @@ export const switchVersion = (id: string, to: number): boolean => {
   // The agent's next edit starts a new change.
   entry.changeTurn = null;
   saveRegistry();
+  deps.changed();
   reloadWindow(id);
   return true;
 };

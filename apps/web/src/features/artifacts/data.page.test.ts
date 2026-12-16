@@ -34,16 +34,15 @@ const row = (location: string, extra: Partial<ArtifactRow> = {}): ArtifactRow =>
 const sourceOf = (label: string) =>
   ({ label, sessionLabel: label }) as ArtifactSource;
 
-describe("a page served on this computer", () => {
-  it("is a page, never a web address", () => {
-    // Mac: three served sites sat under Links, badged "Web".
+describe("an address served on this computer", () => {
+  it("is a link: nothing of its page is read for its card", () => {
     for (const url of [
       "http://127.0.0.1:41234/menu.html",
       "http://localhost:3000/",
       "http://[::1]:8080/index.html",
+      "https://127.0.0.1.example.com/",
     ])
-      expect(itemFormat(row(url))).toBe("page");
-    expect(itemFormat(row("https://127.0.0.1.example.com/"))).toBe("web");
+      expect(itemFormat(row(url))).toBe("web");
   });
 });
 
@@ -189,7 +188,7 @@ describe("a card's badge", () => {
     );
     expect(kind("/w/logo.png")).toBe("image");
     expect(kind("https://example.com/")).toBe("link");
-    expect(kind("http://127.0.0.1:4000/")).toBe("page");
+    expect(kind("http://127.0.0.1:4000/")).toBe("link");
     expect(kind("/w/song.mp3")).toBe("file");
   });
 

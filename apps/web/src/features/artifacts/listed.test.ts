@@ -1,7 +1,13 @@
 import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
 import { describe, expect, it } from "vitest";
 
-import { isHandedOver, oneCardEach, shownRows, withNames } from "./listed";
+import {
+  chatRowsBeside,
+  isHandedOver,
+  oneCardEach,
+  shownRows,
+  withNames,
+} from "./listed";
 
 const row = (id: string, sessionId: string, title: string) =>
   ({ id, sessionId, title, location: `/w/${id}/index.html` }) as ArtifactRow;
@@ -155,5 +161,65 @@ describe("one thing, one card", () => {
       "2026-12-15T09:00:00Z"
     );
     expect(oneCardEach([file, served], () => null)).toEqual([file, served]);
+  });
+});
+
+describe("a chat's rows beside the kept apps", () => {
+  const row = (id: string, location: string, kind = "file") =>
+    ({
+      id,
+      workspaceId: "w",
+      sessionId: id,
+      kind,
+      title: id,
+      location,
+      toolName: "present_deliverable",
+      createdAt: "2026-12-16T05:00:00Z",
+      updatedAt: "2026-12-16T05:00:00Z",
+    }) as ArtifactRow;
+  const rows = [
+    row("page", "/w/tip/index.html"),
+    row("pdf", "/w/notes.pdf"),
+    row("link", "https://example.com/", "link"),
+  ];
+
+  it("lists no page file while the kept apps are not known (loading, or failed)", () => {
+    expect(chatRowsBeside(rows, null).map((a) => a.id)).toEqual([
+      "pdf",
+      "link",
+    ]);
+  });
+
+  it("leaves out a row at a kept app's page or its real path, exactly on Linux", () => {
+    expect(
+      chatRowsBeside(rows, [{ page: "/w/tip/index.html", realPage: null }]).map(
+        (a) => a.id
+      )
+    ).toEqual(["pdf", "link"]);
+    expect(
+      chatRowsBeside(rows, [
+        { page: "/alias/tip/index.html", realPage: "/w/tip/index.html" },
+      ]).map((a) => a.id)
+    ).toEqual(["pdf", "link"]);
+    // Another case is another file here.
+    expect(
+      chatRowsBeside(rows, [{ page: "/w/Tip/index.html", realPage: null }]).map(
+        (a) => a.id
+      )
+    ).toEqual(["page", "pdf", "link"]);
+  });
+
+  it("folds case on Windows and macOS", () => {
+    document.documentElement.dataset.platform = "win32";
+    try {
+      expect(
+        chatRowsBeside(
+          [row("page", "C:\\w\\tip\\index.html")],
+          [{ page: "c:/W/Tip/index.html", realPage: null }]
+        )
+      ).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.platform;
+    }
   });
 });

@@ -25,6 +25,15 @@ const PRESENCE_WAIT_MS = 1_500;
  * holds a file-system thread each. */
 const PRESENCE_QUESTIONS_OPEN = 8;
 
+/** Whether a file is there, asked now; one that cannot be asked is not. */
+const existsNow = (location: string): boolean => {
+  try {
+    return fs.existsSync(location);
+  } catch {
+    return false;
+  }
+};
+
 /** "gone" only when the file system says so; a file that cannot be read for
  * another reason (a permission wall, a dead mount) is not called deleted. */
 const presenceOf = (file: string): Promise<"there" | "gone" | "unknown"> =>
@@ -84,10 +93,28 @@ export class SessionArtifactsService {
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   }
 
+  /**
+   * The files a chat made that are there now, for what it may preview: each
+   * asked of the file system here (only this chat's), never the list's
+   * background answer, so a file deleted since grants nothing.
+   */
+  madeFiles(sessionId: string): string[] {
+    return this.artifacts
+      .filter(
+        (artifact) =>
+          artifact.sessionId === sessionId &&
+          artifact.kind !== "link" &&
+          existsNow(artifact.location)
+      )
+      .map((artifact) => artifact.location);
+  }
+
   /** Files a check found deleted; a file not answered yet is listed. */
   private missing = new Set<string>();
   /** Files asked about and not answered yet (a drive that does not answer keeps its own here). */
   private asking = new Set<string>();
+  /** Their answers, settled or not: a check at the limit waits for one. */
+  private answers = new Set<Promise<void>>();
   /** The running check (tests await it); one at a time, one more queued. */
   presenceChecked: Promise<void> = Promise.resolve();
   private checking = false;
@@ -115,16 +142,22 @@ export class SessionArtifactsService {
         const files = [...listed].filter((file) => !this.asking.has(file));
         let next = 0;
         const checker = async () => {
-          while (
-            next < files.length &&
-            this.asking.size < PRESENCE_QUESTIONS_OPEN
-          ) {
+          while (next < files.length) {
+            // At the limit, the check waits for any answer and goes on from
+            // there: the files after the stalled ones are not dropped.
+            if (this.asking.size >= PRESENCE_QUESTIONS_OPEN) {
+              await Promise.race(this.answers);
+              continue;
+            }
             const file = files[next++]!;
+            if (this.asking.has(file)) continue;
             this.asking.add(file);
-            const answered = presenceOf(file).then((state) => {
+            const answered: Promise<void> = presenceOf(file).then((state) => {
               this.asking.delete(file);
+              this.answers.delete(answered);
               this.answer(file, state);
             });
+            this.answers.add(answered);
             // One that takes long is left to answer when it does.
             let timer: NodeJS.Timeout | undefined;
             await Promise.race([

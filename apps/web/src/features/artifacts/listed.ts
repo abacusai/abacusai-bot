@@ -28,9 +28,37 @@ import {
   type ListedRow,
 } from "./data";
 
-/** One spelling of a path for comparing: separators and case folded. */
-const samePath = (file: string): string =>
-  file.replaceAll("\\", "/").toLowerCase();
+/** One spelling of a path for comparing: separators folded, and case where the system ignores it (Windows, macOS). */
+const samePath = (file: string): string => {
+  const plain = file.replaceAll("\\", "/");
+  const host = globalThis.document?.documentElement.dataset.platform;
+  return host === "win32" || host === "darwin" ? plain.toLowerCase() : plain;
+};
+
+/**
+ * A chat's rows beside the kept apps: a row at a path a kept app has or had
+ * is left out (that path may hold another page now; the app's own card stands
+ * for it), and until the kept apps are known (`kept` null: loading, or not
+ * readable) no page file is listed. A later plain hand-over at an old app's
+ * exact path is left out too: the price of never showing a replaced page.
+ */
+export const chatRowsBeside = <T extends ArtifactRow>(
+  rows: readonly T[],
+  kept: ReadonlyArray<Pick<KeptApp, "page" | "realPage">> | null
+): T[] => {
+  if (kept == null)
+    return rows.filter(
+      (a) => a.kind === "link" || !/\.html?$/i.test(a.location)
+    );
+  const keptPages = new Set(
+    kept
+      .flatMap((app) => [app.page, ...(app.realPage ? [app.realPage] : [])])
+      .map(samePath)
+  );
+  return rows.filter(
+    (a) => a.kind === "link" || !keptPages.has(samePath(a.location))
+  );
+};
 
 export type KeptApp = {
   id: string;
@@ -45,6 +73,7 @@ export type KeptApp = {
   openedAt: string | null;
   gone: boolean;
   copy: string;
+  realPage: string | null;
 };
 
 /**
@@ -131,11 +160,14 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const desktop = IS_ELECTRON && fixtureRows == null;
   // Every kept app is listed, its chat deleted or its page no longer served
   // included: keeping it is the promise (artifact-apps registry).
-  const kept: KeptApp[] =
-    useQuery({
-      ...appsApi.list.queryOptions({ input: {} }),
-      enabled: desktop,
-    }).data ?? [];
+  const keptQuery = useQuery({
+    ...appsApi.list.queryOptions({ input: {} }),
+    enabled: desktop,
+  });
+  const kept: KeptApp[] = keptQuery.data ?? [];
+  // Until the kept apps are known (still loading, or not readable), a page a
+  // chat handed over may be a kept app's old path: no page is listed yet.
+  const keptKnown = !desktop || keptQuery.data != null;
   const shown = shownRows(chatRows);
   // An install or uninstall here or elsewhere (the app's own window).
   useEffect(() => {
@@ -173,14 +205,9 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
       updatedAt: app.updatedAt,
       page: app.copy,
     }));
-  // A chat's row at a path a kept app has (or had) is left out: that path may
-  // hold another page now, and the app's own card stands for it.
-  const keptPages = new Set(kept.map((app) => samePath(app.page)));
   const all: ListedRow[] = [
     ...oneCardEach(
-      shown.filter(
-        (a) => a.kind === "link" || !keptPages.has(samePath(a.location))
-      ),
+      chatRowsBeside(shown, keptKnown ? kept : null),
       () => undefined
     ),
     ...keptRows,

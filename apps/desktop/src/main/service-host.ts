@@ -3618,13 +3618,7 @@ export class ServiceHost {
     return {
       chatFolder,
       folders: this.agentSessionManagerService.folders(sessionId),
-      made: this.sessionArtifactsService
-        .list()
-        .filter(
-          (artifact) =>
-            artifact.sessionId === sessionId && artifact.kind !== "link"
-        )
-        .map((artifact) => artifact.location),
+      made: this.sessionArtifactsService.madeFiles(sessionId),
       attached: this.agentSessionManagerService.attachedFiles(sessionId),
     };
   }

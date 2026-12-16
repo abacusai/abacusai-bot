@@ -234,3 +234,84 @@ describe("a file that does not answer", () => {
     stat.mockRestore();
   });
 });
+
+describe("more files stalled than may be asked at once", () => {
+  it("asks the files after them once one answers", async () => {
+    const row = (location: string, sessionId: string) => ({
+      id: `${sessionId}::${location}`,
+      workspaceId: "w",
+      sessionId,
+      kind: "file",
+      title: path.basename(location),
+      location,
+      toolName: "document",
+      handedOver: true,
+      createdAt: "2026-12-16T05:00:00.000Z",
+      updatedAt: "2026-12-16T05:00:00.000Z",
+    });
+    const slow = Array.from({ length: 8 }, (_, i) =>
+      path.join(dir, `share-${i}.pdf`)
+    );
+    const gone = path.join(dir, "gone.png");
+    stored.set("localCode.sessionArtifacts", [
+      ...slow.map((file) => row(file, "a")),
+      row(gone, "b"),
+    ]);
+    const releases: Array<() => void> = [];
+    const realStat = fs.promises.stat;
+    const stat = vi
+      .spyOn(fs.promises, "stat")
+      .mockImplementation(((file: string) =>
+        slow.includes(file)
+          ? new Promise<void>((done) => releases.push(done)).then(() =>
+              realStat(file)
+            )
+          : realStat(file)) as typeof fs.promises.stat);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const ledger = new SessionArtifactsService({
+      resolveWorkspacePath: () => dir,
+      isWorkspaceRemote: () => false,
+      onChanged: () => undefined,
+    });
+    ledger.initialize(["w"]);
+    ledger.list();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(ledger.list().map((a) => a.location)).toContain(gone);
+    vi.useRealTimers();
+    releases.shift()!();
+    await vi.waitFor(() =>
+      expect(ledger.list().map((a) => a.location)).not.toContain(gone)
+    );
+    for (const release of releases) release();
+    stat.mockRestore();
+  });
+});
+
+describe("what a chat may preview", () => {
+  it("is the files it made that are there now, deleted ones not, from the first ask", () => {
+    const there = path.join(dir, "there.pdf");
+    const gone = path.join(dir, "gone.pdf");
+    fs.writeFileSync(there, "%PDF-1.4");
+    const row = (location: string) => ({
+      id: `a::${location}`,
+      workspaceId: "w",
+      sessionId: "a",
+      kind: "file",
+      title: path.basename(location),
+      location,
+      toolName: "document",
+      handedOver: true,
+      createdAt: "2026-12-16T05:00:00.000Z",
+      updatedAt: "2026-12-16T05:00:00.000Z",
+    });
+    stored.set("localCode.sessionArtifacts", [row(there), row(gone)]);
+    const ledger = new SessionArtifactsService({
+      resolveWorkspacePath: () => dir,
+      isWorkspaceRemote: () => false,
+      onChanged: () => undefined,
+    });
+    ledger.initialize(["w"]);
+    expect(ledger.madeFiles("a")).toEqual([there]);
+    expect(ledger.madeFiles("b")).toEqual([]);
+  });
+});

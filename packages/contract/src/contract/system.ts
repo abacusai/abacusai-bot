@@ -244,6 +244,8 @@ export const system = {
           gone: boolean;
           /** Its kept copy's page (its newest version). */
           copy: string;
+          /** Its page with links resolved (as the ledger spells files), or null. */
+          realPage: string | null;
         }>
       >()
     ),

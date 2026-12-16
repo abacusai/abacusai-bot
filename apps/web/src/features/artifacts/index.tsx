@@ -733,6 +733,10 @@ export const ArtifactsPage = ({
                 <div className="flex min-h-0 flex-1 flex-col overflow-auto p-3">
                   {selected.kind === "link" ? (
                     <code>{selected.location}</code>
+                  ) : selected.keptId != null ? (
+                    // A kept app is its kept copy, opened by its id: its
+                    // picture here, never a preview read under a chat.
+                    <ArtifactThumbnail artifact={selected} />
                   ) : (
                     <FilePreview
                       onOpenExternally={
