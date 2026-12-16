@@ -5,11 +5,18 @@
  * (two pending permissions, the second answered first through the rendered
  * controls, both skins).
  */
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MessageFeedback } from "#renderer/components/message-feedback";
 
+import { voiceThreads } from "../composer/composer";
 import * as b from "../fixtures/builders";
 import { FakeRelay } from "../fixtures/relay";
 import { renderRelay, renderScenario, settleThumbs } from "../testing";
@@ -159,6 +166,18 @@ describe("ChatView over scenarios", () => {
     expect((respond[0]!.lineage as { permissionId: string }).permissionId).toBe(
       "p2"
     );
+  });
+
+  it("sessions: under the tray the composer stays mounted (voice mode lives in it), and in view while voice is on", async () => {
+    current = await renderScenario("perm-two-pending");
+    await screen.findAllByRole("button", { pressed: false });
+    const composer = () => document.querySelector('[data-slot="composer"]');
+    expect(composer()).not.toBeNull();
+    expect(composer()?.closest("[hidden]")).not.toBeNull();
+    const threadId = current.fixture.threadId;
+    act(() => voiceThreads.setState(new Set([threadId])));
+    expect(composer()?.closest("[hidden]")).toBeNull();
+    act(() => voiceThreads.setState(new Set<string>()));
   });
 
   it("R2-T22 bots: the inline card at the tool's position answers", async () => {

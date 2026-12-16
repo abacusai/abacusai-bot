@@ -221,6 +221,11 @@ const useComposer = (): ComposerContextValue => {
 
 const focusedThreads = new Store<ReadonlySet<string>>(new Set<string>());
 /**
+ * Chats whose voice mode is on: the input slot keeps their composer (and so
+ * voice mode) shown under a permission card, so talking goes on through it.
+ */
+export const voiceThreads = new Store<ReadonlySet<string>>(new Set<string>());
+/**
  * The toolbar popups that hold the box open while they are open (the model
  * menu, the + menu and its connectors panel), keyed `<menu>:<threadId>`.
  * Their content is portaled, so focus moving within it reads as leaving the
@@ -1250,6 +1255,19 @@ export const ThreadComposer = () => {
         .catch(() => false);
     },
   });
+  const voiceOn = voiceMode.state !== "off";
+  useEffect(() => {
+    const set = (on: boolean) =>
+      voiceThreads.setState((state) => {
+        if (state.has(threadId) === on) return state;
+        const next = new Set(state);
+        if (on) next.add(threadId);
+        else next.delete(threadId);
+        return next;
+      });
+    set(voiceOn);
+    return () => set(false);
+  }, [threadId, voiceOn]);
 
   const setText = (text: string, caret: number | null) => {
     setError(null);

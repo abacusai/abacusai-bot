@@ -42,9 +42,9 @@ import {
   useMessageScrollerScrollable,
 } from "#renderer/ui/message-scroller";
 
-import { ThreadComposer } from "../composer/composer";
+import { ThreadComposer, voiceThreads } from "../composer/composer";
 import { queueEditing, setQueueEditing } from "../composer/queue-editing";
-import { cardEnter, composerExit } from "../motion";
+import { cardEnter } from "../motion";
 import { Transcript } from "../scroller/transcript";
 import { useBusy, useHost, useThreadStore } from "../store/selectors";
 import type { RunOutcomeRecord } from "../store/thread-store";
@@ -527,7 +527,8 @@ const TrayStop = () => {
 
 /** The input slot: the composer, or (sessions) the tray that takes it over. */
 export const ComposerSlot = () => {
-  const { skin, session } = useChatView();
+  const { skin, session, threadId } = useChatView();
+  const voiceOn = useSelector(voiceThreads, (state) => state.has(threadId));
   const pending = useThreadStore(
     session,
     (state) => state.permissions.items.length > 0
@@ -552,10 +553,13 @@ export const ComposerSlot = () => {
         active.closest('[data-slot="composer"]') != null,
     });
   }
+  // The composer stays mounted under the tray: voice mode lives in it, and a
+  // card must not end a voice chat (Mac, 16 Dec). With voice on it stays in
+  // view too, so its bar shows under the card; otherwise it is hidden.
   return (
-    <div ref={slot}>
+    <div ref={slot} className="flex flex-col gap-1.5">
       <AnimatePresence mode="popLayout" initial={false}>
-        {tray ? (
+        {tray && (
           <motion.div
             key="tray"
             layout={pref === "full"}
@@ -568,18 +572,13 @@ export const ComposerSlot = () => {
             <PermissionTray autoFocus={trayFocus.focus} />
             <TrayStop />
           </motion.div>
-        ) : (
-          <motion.div
-            key="composer"
-            layout={pref === "full"}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={composerExit(pref)}
-          >
-            <ThreadComposer />
-          </motion.div>
         )}
+      </AnimatePresence>
+      {/* Its parts never animate in on mount, as under the presence above. */}
+      <AnimatePresence initial={false}>
+        <div key="composer" hidden={tray && !voiceOn}>
+          <ThreadComposer />
+        </div>
       </AnimatePresence>
     </div>
   );
