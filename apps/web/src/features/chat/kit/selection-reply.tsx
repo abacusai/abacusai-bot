@@ -51,7 +51,8 @@ const visiblePart = (range: Range, area: Box): Box | null => {
     const bottom = Math.min(r.bottom, area.bottom);
     const left = Math.max(r.left, area.left);
     const right = Math.min(r.right, area.right);
-    if (bottom < top || right < left) continue;
+    // Seen only with some area: a line touching the edge is not on show.
+    if (bottom <= top || right <= left) continue;
     out =
       out == null
         ? { top, bottom, left, right }
@@ -63,6 +64,33 @@ const visiblePart = (range: Range, area: Box): Box | null => {
           };
   }
   return out;
+};
+
+const VIEWPORT = '[data-slot="message-scroller-viewport"]';
+const DOCK = '[data-slot="composer-dock"]';
+
+/**
+ * Where the transcript shows: its viewport less the composer dock over its
+ * end, within the window (as the message menu places itself).
+ */
+const transcriptArea = (layout: Element): Box | null => {
+  const viewport = (
+    layout.querySelector(VIEWPORT) ?? layout
+  ).getBoundingClientRect();
+  const dock = layout.querySelector(DOCK)?.getBoundingClientRect();
+  const bottom =
+    dock != null && dock.height > 0
+      ? Math.min(viewport.bottom, dock.top)
+      : viewport.bottom;
+  return {
+    top: Math.max(viewport.top, 0),
+    bottom: Math.max(
+      Math.min(bottom, window.innerHeight),
+      Math.max(viewport.top, 0)
+    ),
+    left: Math.max(viewport.left, 0),
+    right: Math.min(viewport.right, window.innerWidth),
+  };
 };
 
 const elementOf = (node: Node | null): Element | null =>
@@ -156,16 +184,14 @@ export const SelectionReply = ({
     const update = () => {
       const found =
         root.current && selectionReply(document.getSelection(), root.current);
-      const bounds = root.current?.getBoundingClientRect();
-      const area =
-        bounds &&
-        ({
-          top: Math.max(bounds.top, 0),
-          bottom: Math.min(bounds.bottom, window.innerHeight),
-          left: Math.max(bounds.left, 0),
-          right: Math.min(bounds.right, window.innerWidth),
-        } satisfies Box);
-      const rect = found && area ? visiblePart(found.range, area) : null;
+      const area = root.current ? transcriptArea(root.current) : null;
+      // No layout at all (nothing measured): the range shows as it is.
+      const rect =
+        found && area
+          ? area.bottom === area.top && area.right === area.left
+            ? area
+            : visiblePart(found.range, area)
+          : null;
       setShown(
         found && area && rect ? { target: found.target, rect, area } : null
       );
@@ -176,8 +202,16 @@ export const SelectionReply = ({
       clearTimeout(settle);
       settle = setTimeout(update, SETTLE_MS);
     };
+    // The transcript and the composer dock: a composer that grows covers
+    // more of the transcript without the layout changing size.
     const resized = new ResizeObserver(moved);
-    if (root.current) resized.observe(root.current);
+    if (root.current) {
+      resized.observe(root.current);
+      for (const el of [VIEWPORT, DOCK].map((s) =>
+        root.current!.querySelector(s)
+      ))
+        if (el) resized.observe(el);
+    }
     document.addEventListener("selectionchange", update);
     document.addEventListener("scroll", moved, true);
     window.addEventListener("resize", moved);
@@ -206,8 +240,15 @@ export const SelectionReply = ({
         !active.contains(anchor)
       )
         return;
+      // Shift+Tab comes back to something that takes focus: the selected
+      // text's own owner when focus sat on the page itself.
+      const owner =
+        active === document.body
+          ? elementOf(anchor)?.closest<HTMLElement>("[tabindex]")
+          : active;
+      if (owner == null) return;
       event.preventDefault();
-      returnTo.current = active;
+      returnTo.current = owner;
       button.current?.focus();
     };
     document.addEventListener("keydown", tab, true);
@@ -253,15 +294,21 @@ export const SelectionReply = ({
       // Keep the selection while the pointer presses the button.
       onPointerDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
+        // Back only where focus can go; else the browser's own Shift+Tab.
+        const back = (): boolean => {
+          const target = returnTo.current;
+          if (target == null || !target.isConnected) return false;
+          target.focus();
+          return document.activeElement === target;
+        };
         if (event.key === "Tab" && event.shiftKey) {
-          event.preventDefault();
-          returnTo.current?.focus();
+          if (back()) event.preventDefault();
           return;
         }
         if (event.key !== "Escape") return;
         event.preventDefault();
         setShown(null);
-        returnTo.current?.focus();
+        back();
       }}
       onClick={() => {
         document.getSelection()?.removeAllRanges();

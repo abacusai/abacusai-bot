@@ -92,14 +92,25 @@ export const ReplyQuote = ({
       )}
     >
       {onJump ? (
-        <button
-          type="button"
-          className="focus-visible:ring-ring/30 min-w-0 flex-1 rounded-md text-start outline-none focus-visible:ring-2"
+        // Not a <button>: its words stay selectable (a drag in the quote
+        // replies to its author); a click that selected nothing jumps.
+        <div
+          role="button"
+          tabIndex={0}
+          className="focus-visible:ring-ring/30 min-w-0 flex-1 cursor-pointer rounded-md text-start outline-none select-text focus-visible:ring-2"
           aria-label={t("chat.actions.jumpToOriginal")}
-          onClick={() => onJump(target.messageId)}
+          onClick={() => {
+            if (document.getSelection()?.isCollapsed === false) return;
+            onJump(target.messageId);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            onJump(target.messageId);
+          }}
         >
           {content}
-        </button>
+        </div>
       ) : (
         <div
           className={cn(

@@ -1229,3 +1229,113 @@ it("quotes the author of the innermost message, leaves screen-reader text out, a
   const all = Object.values(draftStore.state).map((d) => d?.replyTo?.excerpt);
   expect(all).toContain("Revisit this");
 });
+
+// Review: Reply showed over the composer for words scrolled under it; a
+// drag in a sent quote card could not select; Shift+Tab stayed on Reply.
+it("offers Reply only where the transcript shows above the composer, keeps quote cards selectable, and lets Shift+Tab leave", async () => {
+  const observed: Element[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe(el: Element) {
+        observed.push(el);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+  const relay = new FakeRelay({
+    history: [
+      original,
+      {
+        id: "u",
+        role: "user" as const,
+        parts: [{ type: "text" as const, content: "Revisit this" }],
+        metadata: {
+          abacus: {
+            userText: {
+              replyTo: {
+                messageId: "a",
+                role: "assistant",
+                excerpt: "Quoted words",
+              },
+            },
+          },
+        },
+      },
+    ],
+  });
+  relay.emitAll(b.sessionReady());
+  current = await renderRelay(relay, "bot");
+  await screen.findByText("Revisit this");
+  const button = () =>
+    document.querySelector<HTMLElement>('[data-slot="selection-reply"]');
+  const dock = document.querySelector<HTMLElement>(
+    '[data-slot="composer-dock"]'
+  )!;
+  // A composer that grows is watched on its own.
+  expect(observed).toContain(dock);
+  document.querySelector<HTMLElement>(
+    '[data-slot="message-scroller-viewport"]'
+  )!.getBoundingClientRect = () => rect(0, 700, 0, 500);
+  dock.getBoundingClientRect = () => rect(550, 700, 0, 500);
+  let line = rect(620, 640);
+  const select = (node: Node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    range.getClientRects = () => [line] as unknown as DOMRectList;
+    range.getBoundingClientRect = () => line;
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+  };
+  const paragraph = document.querySelector<HTMLElement>(
+    '[data-message-id="u"] [data-message-text] p'
+  )!;
+  select(paragraph);
+  await act(async () => {});
+  expect(button()).toBeNull();
+  line = rect(550, 560);
+  select(paragraph);
+  await act(async () => {});
+  // Touching the composer's edge is not on show.
+  expect(button()).toBeNull();
+  line = rect(100, 120);
+  select(paragraph);
+  await waitFor(() => expect(button()).not.toBeNull());
+
+  // From focus on the page itself, Tab reaches Reply and Shift+Tab goes back
+  // to the message text, which takes focus.
+  (document.activeElement as HTMLElement | null)?.blur();
+  expect(document.activeElement).toBe(document.body);
+  fireEvent.keyDown(document.body, { key: "Tab" });
+  expect(document.activeElement).toBe(button());
+  fireEvent.keyDown(button()!, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(paragraph.closest("[data-message-text]"));
+  // A return target that is gone leaves Shift+Tab to the browser.
+  fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+  expect(document.activeElement).toBe(button());
+  paragraph.closest("[data-message-text]")!.remove();
+  expect(fireEvent.keyDown(button()!, { key: "Tab", shiftKey: true })).toBe(
+    true
+  );
+
+  // The quote card's words are not in a <button> (which the transcript
+  // makes unselectable); a click after a drag selected them does not jump,
+  // a plain click and Enter do.
+  const jump = screen.getByRole("button", { name: "Go to original message" });
+  expect(jump.tagName).not.toBe("BUTTON");
+  expect(jump.closest("button")).toBeNull();
+  const host = document.querySelector<HTMLElement>(
+    '[data-message-id="a"] [data-message-target]'
+  );
+  const scroll = vi.fn();
+  if (host) host.scrollIntoView = scroll;
+  select(jump);
+  fireEvent.click(jump);
+  expect(scroll).not.toHaveBeenCalled();
+  document.getSelection()!.removeAllRanges();
+  fireEvent.keyDown(jump, { key: "Enter" });
+  await waitFor(() => expect(scroll).toHaveBeenCalled());
+  vi.unstubAllGlobals();
+});
