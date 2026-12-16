@@ -1082,7 +1082,7 @@ it.each(["bot", "session"] as const)(
 );
 
 it("replies to the text selected in one message, quoting its first 300 characters; offers nothing across two, and hides on scroll", async () => {
-  const long = `${"word ".repeat(70)}there`;
+  const long = `${"word ".repeat(59)}abcd👍🏽 ${"word ".repeat(10)}there`;
   const relay = await mount(
     new FakeRelay({
       history: [
@@ -1122,7 +1122,8 @@ it("replies to the text selected in one message, quoting its first 300 character
   expect(draftStore.state[relay.threadId]?.replyTo).toEqual({
     messageId: "a",
     role: "assistant",
-    excerpt: `${long.slice(0, 300).trimEnd()}…`,
+    // Cut after the emoji, not inside it.
+    excerpt: `${"word ".repeat(59)}abcd👍🏽…`,
   });
   expect(button()).toBeNull();
   await waitFor(() =>
@@ -1181,6 +1182,21 @@ it("quotes the author of the innermost message, leaves screen-reader text out, a
     role: "assistant",
     excerpt: "Quoted words",
   });
+
+  // From the user's words back into the quote above them, either way: two
+  // authors, so no Reply.
+  const own = document.querySelector<HTMLElement>(
+    '[data-message-id="u"] [data-message-text] p'
+  )!.firstChild!;
+  for (const [from, to] of [
+    [own, quoted.firstChild!],
+    [quoted.firstChild!, own],
+  ] as const) {
+    document.getSelection()!.setBaseAndExtent(from, 1, to, 2);
+    document.dispatchEvent(new Event("selectionchange"));
+    await act(async () => {});
+    expect(button()).toBeNull();
+  }
 
   // Screen-reader-only words are not part of what was selected.
   const paragraph = document.querySelector<HTMLElement>(

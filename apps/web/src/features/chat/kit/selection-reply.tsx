@@ -18,6 +18,8 @@ const EDGE_PX = 48;
 const SETTLE_MS = 150;
 /** The most of a selection the quote holds. */
 const MAX_CHARS = 300;
+/** Who wrote the words: a quote card's author, else the message's. */
+const AUTHOR = "[data-quoted-role], [data-role]";
 /** Focus here is not the selected text: Tab keeps its own way. */
 const CONTROL =
   'a,button,input,textarea,select,[role="button"],[contenteditable="true"]';
@@ -43,15 +45,32 @@ const selectionReply = (
   )
     return null;
   const range = selection.getRangeAt(0);
+  // One author for the whole selection, whichever way it was dragged: both
+  // ends under the same innermost author, and no quote card of another
+  // author's inside it (a quoted message is its author's, not this one's).
+  const authorOf = (node: Node | null) =>
+    elementOf(node)?.closest<HTMLElement>(AUTHOR) ?? null;
+  const author = authorOf(selection.anchorNode);
+  if (author == null || author !== authorOf(selection.focusNode)) return null;
+  const crossed = Array.from(
+    item.querySelectorAll<HTMLElement>("[data-quoted-role]")
+  ).some(
+    (quote) =>
+      quote !== author && range.intersectsNode(quote) && !quote.contains(author)
+  );
+  if (crossed) return null;
   const text = selectedText(range.cloneContents()).trim();
   if (text === "") return null;
-  // A long selection is quoted in part, as the menu's Reply quotes a line.
-  const excerpt =
-    text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS).trimEnd()}…` : text;
-  // The innermost author: a quoted message inside this one is its own.
-  const author = elementOf(selection.anchorNode)?.closest<HTMLElement>(
-    "[data-quoted-role], [data-role]"
+  // A long selection is quoted in part, as the menu's Reply quotes a line,
+  // cut between characters (an emoji stays whole).
+  const characters = Array.from(
+    new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text),
+    (part) => part.segment
   );
+  const excerpt =
+    characters.length > MAX_CHARS
+      ? `${characters.slice(0, MAX_CHARS).join("").trimEnd()}…`
+      : text;
   const role =
     (author?.dataset.quotedRole ?? author?.dataset.role) === "user"
       ? "user"
@@ -155,7 +174,11 @@ export const SelectionReply = ({
           Math.max(rect.left + rect.width / 2, EDGE_PX),
           window.innerWidth - EDGE_PX
         ),
-        top: below ? rect.bottom + GAP_PX : rect.top - GAP_PX,
+        // On screen even for a selection taller than the window.
+        top: Math.min(
+          Math.max(below ? rect.bottom + GAP_PX : rect.top - GAP_PX, EDGE_PX),
+          window.innerHeight - EDGE_PX
+        ),
       }}
       // Keep the selection while the pointer presses the button.
       onPointerDown={(event) => event.preventDefault()}
