@@ -1,3 +1,4 @@
+import { splitServerAddress } from "@abacus-ai/contract/contract/servers";
 import type { BrowserPermissionRequest } from "@abacus-ai/contract/contracts";
 import {
   type ConversationKey,
@@ -219,8 +220,23 @@ const ServerFormCard = ({
     replaces?: string;
     changedFrom?: string;
   } | null>(null);
+  // A pasted "ssh root@host -p 2222" (or user@host, host:port, a URL) fills
+  // in User and Port, leaving only the address.
+  const splitAddress = () => {
+    const address = splitServerAddress(host);
+    const next = {
+      host: address.host,
+      user: address.user ?? user,
+      port: address.port != null ? String(address.port) : port,
+    };
+    setHost(next.host);
+    setUser(next.user);
+    setPort(next.port);
+    return next;
+  };
   const answer = async (save: boolean, trust?: string) => {
-    const portNumber = Number(port);
+    const fields = save ? splitAddress() : { host, user, port };
+    const portNumber = Number(fields.port);
     if (
       save &&
       !(Number.isInteger(portNumber) && portNumber >= 1 && portNumber <= 65535)
@@ -237,9 +253,9 @@ const ServerFormCard = ({
         server: save
           ? {
               name,
-              host,
+              host: fields.host,
               port: portNumber,
-              user,
+              user: fields.user,
               // Both may be given: the key signs in, the password is for sudo.
               ...(key.trim()
                 ? { key, ...(passphrase ? { secret: passphrase } : {}) }
@@ -263,6 +279,7 @@ const ServerFormCard = ({
           i18n.exists(`servers.errors.${problem.kind}`)
             ? t(`servers.errors.${problem.kind}`, {
                 name,
+                port: portNumber,
                 message: problem.message,
               })
             : problem.message
@@ -278,7 +295,8 @@ const ServerFormCard = ({
     label: string,
     value: string,
     set: (value: string) => void,
-    type = "text"
+    type = "text",
+    onBlur?: () => void
   ) => (
     <label className="flex flex-col gap-1 text-sm" htmlFor={`server-${id}`}>
       {label}
@@ -288,6 +306,7 @@ const ServerFormCard = ({
         autoComplete="off"
         value={value}
         onChange={(e) => set(e.target.value)}
+        onBlur={onBlur}
       />
     </label>
   );
@@ -391,7 +410,14 @@ const ServerFormCard = ({
           {t("servers.form.private")}
         </p>
         {field("name", t("servers.form.name"), name, setName)}
-        {field("host", t("servers.form.host"), host, setHost)}
+        {field(
+          "host",
+          t("servers.form.host"),
+          host,
+          setHost,
+          "text",
+          () => void splitAddress()
+        )}
         <div className="grid grid-cols-[1fr_6rem] gap-2">
           {field("user", t("servers.form.user"), user, setUser)}
           {field("port", t("servers.form.port"), port, setPort)}

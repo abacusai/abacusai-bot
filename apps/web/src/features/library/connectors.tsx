@@ -43,6 +43,10 @@ import { Input } from "#renderer/ui/input";
 
 import { useConnectFlow } from "./connect-flow";
 import {
+  connectorDescription,
+  connectorSearchText,
+} from "./connector-description";
+import {
   connectorAdded,
   connectorFix,
   offeredConnectors,
@@ -80,7 +84,7 @@ export const ConnectorsPage = () => {
   const category = tabs.find((tab) => tab === search.category) ?? "featured";
   const entries = offered.filter((e) =>
     search.q
-      ? foldSearch(e.name + " " + e.description).includes(foldSearch(search.q))
+      ? foldSearch(connectorSearchText(t, e)).includes(foldSearch(search.q))
       : visibleTabsFor(e).includes(category)
   );
   const connected = (id: string) => connectorAdded(statuses.data?.[id]);
@@ -166,7 +170,10 @@ export const ConnectorsPage = () => {
                     <SettingRow
                       id={e.id}
                       title={e.name}
-                      detail={statuses.data?.[e.id]?.account ?? e.description}
+                      detail={
+                        statuses.data?.[e.id]?.account ??
+                        connectorDescription(t, e)
+                      }
                       media={<ConnectorMark id={e.logo ?? e.id} size={40} />}
                     >
                       {/* The section heading already says it; a phone folds the pill. */}
@@ -333,11 +340,11 @@ export const ConnectorDialog = ({ connector }: { connector: string }) => {
               tone: connected ? "success" : "warning",
             }
           }
-          description={entry?.description}
+          description={entry && connectorDescription(t, entry)}
         />
         <div className="flex min-w-0 flex-col gap-4 text-[15px] leading-[21px]">
           <p className="text-muted-foreground">
-            {status?.account ?? entry?.description}
+            {status?.account ?? (entry && connectorDescription(t, entry))}
           </p>
           {tools.length > 0 && (
             <section className="flex flex-col gap-2">

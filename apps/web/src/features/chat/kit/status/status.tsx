@@ -108,6 +108,7 @@ import {
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { useNow } from "#renderer/lib/use-now";
+import { wrappingLabel } from "#renderer/lib/wrapping-label";
 import { Button } from "#renderer/ui/button";
 import {
   HoverCard,
@@ -1584,6 +1585,7 @@ export const ErrorCard = ({
                   key={action.model}
                   {...(size != null ? { size } : {})}
                   variant="secondary"
+                  className={cn(wrappingLabel, size == null && "min-h-7")}
                   onClick={() => composer.model?.onChange(action.model!)}
                 >
                   {action.ownKey === true
@@ -1766,6 +1768,7 @@ export const ErrorCard = ({
               <Button
                 key={index}
                 variant="secondary"
+                className={wrappingLabel}
                 onClick={() => composer.model?.onChange(action.model!)}
               >
                 {t("workspace.premiumUpgrade.continueOn", {

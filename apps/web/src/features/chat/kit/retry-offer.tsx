@@ -43,6 +43,7 @@ import { useDb } from "#renderer/data/db";
 import { usePrefs } from "#renderer/data/db/prefs";
 import { messageTools } from "#renderer/lib/bot-turns/tool-parts";
 import { turnReplyText, turnsOf } from "#renderer/lib/bot-turns/turns";
+import { cn } from "#renderer/lib/cn";
 import { creditsTier } from "#renderer/lib/credits";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError } from "#renderer/lib/toast";
@@ -54,6 +55,7 @@ import {
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { hiddenUserMessage, userMessageText } from "#renderer/lib/user-message";
+import { wrappingLabel } from "#renderer/lib/wrapping-label";
 import { Button } from "#renderer/ui/button";
 
 import { useHost, useThreadStore } from "../store/selectors";
@@ -358,7 +360,10 @@ export const RetryOfferRow = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
-            className="bg-violet-600 text-white hover:bg-violet-700"
+            className={cn(
+              wrappingLabel,
+              "bg-violet-600 text-white hover:bg-violet-700"
+            )}
             data-action="retry"
             disabled={preparing}
             onClick={retry}

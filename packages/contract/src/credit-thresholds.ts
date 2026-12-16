@@ -114,6 +114,23 @@ export const milestoneBalance = (
   return { used: Math.max(0, base - left), granted: base };
 };
 
+/**
+ * A reply that billed more than this share of the plan's credits is costly:
+ * the agent summarizes a chat after such a request (spend-policy.ts
+ * COSTLY_REQUEST_SHARE), except on the large-context models, where the chat
+ * says so instead.
+ */
+export const COSTLY_TURN_SHARE = 0.02;
+
+/** Whether a reply's credits are more than the plan's costly share. */
+export const costlyTurn = (
+  credits: number | null | undefined,
+  account: Parameters<typeof milestoneBalance>[0]
+): boolean => {
+  const base = milestoneBalance(account)?.granted;
+  return credits != null && base != null && credits > base * COSTLY_TURN_SHARE;
+};
+
 /** The highest threshold `used` has crossed, below the whole grant. */
 export const thresholdOf = (
   used: number,

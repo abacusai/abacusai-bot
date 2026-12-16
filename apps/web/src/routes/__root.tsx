@@ -17,7 +17,6 @@ import { RoutinesGlobals } from "#renderer/features/routines/globals";
 import { AppRoot } from "#renderer/features/shell/app-root";
 import { NotFound, RootError } from "#renderer/features/shell/screens";
 import { ActionBindingsProvider } from "#renderer/lib/keyboard/action-bindings";
-import { installLogRing } from "#renderer/lib/log-ring";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import type { RouterContext } from "#renderer/router";
 
@@ -42,9 +41,6 @@ const RootComponent = () => {
     if (IS_ELECTRON)
       return followWriteAuthorization({ transport, queryClient }, router);
   }, [transport, queryClient, router]);
-  useEffect(() => {
-    if (import.meta.env.MODE !== "test") return installLogRing(transport);
-  }, [transport]);
   useEffect(() => {
     const abort = new AbortController();
     followSettingsNotices(transport, queryClient, abort.signal);
