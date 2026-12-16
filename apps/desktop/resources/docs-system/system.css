@@ -748,8 +748,10 @@ body.doc.plain .cover .top h1 { font-size: calc(22pt * var(--fit)); margin: 2mm 
 body.doc.plain .cover .fields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 6mm; margin: 5mm 0 3mm; }
 body.doc.plain .cover .fields .field { grid-template-columns: auto 1fr; gap: 2mm; font-size: calc(11pt * var(--fit)); }
 body.doc.plain .cover .meta-grid { margin: 2mm 0; }
-/* A placeholder inside a sentence: the bracketed words, highlighted, for the user to replace. In the colour of the text around it: a poster footer printed its blanks accent on its accent bar, unseen. */
-.blank.inline { display: inline; vertical-align: baseline; font-size: inherit !important; font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; line-height: inherit; color: inherit; opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); border-radius: 2px; padding: 0 0.15em; }
+/* A placeholder inside a sentence: the bracketed words, highlighted, for the user to replace. */
+.blank.inline { display: inline; vertical-align: baseline; font-size: inherit !important; font-family: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; line-height: inherit; color: var(--accent); opacity: 1; background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 2px; padding: 0 0.15em; }
+/* A footer can have an accent background. Use its contrasting text colour. */
+.poster .foot .blank.inline { color: inherit; background: color-mix(in srgb, currentColor 12%, transparent); }
 .blank.inline::before { content: "["; min-width: 0; height: auto; border: 0; margin: 0; align-self: auto; }
 .blank.inline::after { content: "]"; }
 /* A blank with no label, inside a sentence or a tile: a short line, not an empty box. */

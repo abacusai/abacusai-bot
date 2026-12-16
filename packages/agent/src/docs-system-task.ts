@@ -875,7 +875,7 @@ export const docsSystemResultText = (
       : []),
     ...(m.dropped.length > 0
       ? [
-          `Not printed, because the request does not give the number (the number alone, or the line written around it): ${m.dropped.join("; ")}. The file does not show these numbers: tell the user in one line what is missing and why, and offer to add them if they give the figures.`,
+          `Left out because a number in it was not in the request: ${m.dropped.join("; ")}. Tell the user what was left out and why, in one line, and offer to add it back if they give the figure.`,
         ]
       : []),
     // Weekdays are the app's to get right: corrected, and said, so the reply

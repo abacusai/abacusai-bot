@@ -21,7 +21,7 @@ import type { Ask } from "./ask";
 import { drawCharts, missingChart } from "./charts";
 import { DOC_TYPES, designsOf, docTypeOf, type DocType } from "./designs";
 import { buildDocx, collectBlocks, type Block } from "./docx-export";
-import { dropNumbers, requestWords, takeOutNumber } from "./drop";
+import { dropNumbers } from "./drop";
 import {
   briefFigures,
   READ_MARK,
@@ -252,8 +252,6 @@ const prepare = async (
     wantBlocks: boolean;
     briefNumbers: number[];
     drop: string[];
-    /** The request's words: what an item keeps once its number is taken out. */
-    words: string[];
     dropFailedCharts: boolean;
     relief: number;
     /** A look the user named ("in the Warm look"): it wins over the page's own. */
@@ -507,20 +505,11 @@ const prepare = async (
       o.today != null
         ? await run<string[]>(correctWeekdays as never, o.today)
         : [];
-    // Price tags before the drop: only a page that had some can be left without.
-    const priceTagsBefore = (await win.webContents.executeJavaScript(
-      "document.querySelectorAll('.price').length"
-    )) as number;
     const dropped =
       o.drop.length > 0
-        ? ((await win.webContents.executeJavaScript(
-            `(${dropNumbers.toString()})(document, ${JSON.stringify(o.drop)}, ${JSON.stringify(o.words)}, ${takeOutNumber.toString()})`
-          )) as string[])
+        ? await run<string[]>(dropNumbers as never, o.drop, sums.computedWords)
         : [];
-    // Made-up prices just went: a line about them goes too (live: "Sample
-    // prices — replace with your own" under a menu left with none).
-    if (dropped.length > 0 && priceTagsBefore > 0)
-      await run<number>(dropPriceNotes as never, true);
+    await run<number>(dropPriceNotes as never);
     // The last attempt: a diagram that still contradicts its own lines is left
     // out (round 3: an equilibrium marked off the supply line, twice).
     if (o.dropFailedCharts)
@@ -649,8 +638,6 @@ const prepare = async (
   }
 };
 
-const wordCount = (t: string): number => (t.match(/\p{L}+/gu) ?? []).length;
-
 export const makeDocument = async (opts: {
   htmlPath: string;
   outBase: string;
@@ -685,6 +672,7 @@ export const makeDocument = async (opts: {
   let fit = 1;
   let relief = 0;
   let prints = 0;
+  const briefNumbers = briefValues(opts.brief);
   // A how-to the bot writes from general knowledge keeps its general numbers
   // (a router's address, its bands), unless the user's own words or files
   // give a figure. What the bot read never counts here: it lists folders
@@ -694,14 +682,7 @@ export const makeDocument = async (opts: {
     briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
       .length === 0;
   const checkFacts = opts.ask.genre !== "teaching" && !general;
-  // What a data-calc may use: the words the number check reads, not the bot's
-  // brief, which carried made-up prices into "computed" ones (café poster).
-  const briefNumbers = briefValues(
-    checkFacts ? (opts.facts ?? opts.brief) : opts.brief
-  );
   let drop: string[] = [];
-  // The share of the page's words that left with numbers nobody gave.
-  let lost = 0;
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);
   // A certificate or invitation always prints in a design: the plain layout
@@ -747,7 +728,6 @@ export const makeDocument = async (opts: {
       wantBlocks: wantDocx,
       briefNumbers,
       drop,
-      words: requestWords(opts.facts ?? opts.brief),
       dropFailedCharts: opts.dropUnsupported === true,
       relief,
       look: opts.look ?? namedLook(opts.request ?? opts.brief),
@@ -767,6 +747,7 @@ export const makeDocument = async (opts: {
   if (opts.dropUnsupported === true && checkFacts) {
     drop = unsupportedNumbers(prepared.text, {
       brief: opts.facts ?? opts.brief,
+      computedWords: prepared.sums.computedWords,
       computed: [
         ...prepared.sums.computed,
         ...prepared.charts.computed,
@@ -774,11 +755,7 @@ export const makeDocument = async (opts: {
       ],
       today: opts.today,
     });
-    if (drop.length > 0) {
-      const before = wordCount(prepared.text);
-      prepared = await again();
-      lost = before > 0 ? 1 - wordCount(prepared.text) / before : 0;
-    }
+    if (drop.length > 0) prepared = await again();
   }
   let pptxPath: string | null = null;
   let pages: string[] = [];
@@ -885,6 +862,7 @@ export const makeDocument = async (opts: {
   const unsupported = checkFacts
     ? unsupportedNumbers(prepared.text, {
         brief: opts.facts ?? opts.brief,
+        computedWords: prepared.sums.computedWords,
         computed: [
           ...prepared.sums.computed,
           ...prepared.charts.computed,
@@ -945,13 +923,6 @@ export const makeDocument = async (opts: {
     ...(unsupported.length > 0
       ? [
           `These numbers are not in the request and were not computed by the app: ${unsupported.slice(0, 10).join(", ")}. A number you work out (a share, a change, a total, a per-month figure) must be written as <span data-calc="…"> so the app computes it; anything else you made up (reference numbers, dates, figures) must go.`,
-        ]
-      : []),
-    // A sheet that lost its main content is not a finished one (a café
-    // poster printed its headline over the gap where six offers were).
-    ...(lost >= 0.2
-      ? [
-          `Leaving out what held numbers the request does not give took ${Math.round(lost * 100)}% of the words: the page is missing its main content. Ask the user for those figures.`,
         ]
       : []),
     ...(wantsChart

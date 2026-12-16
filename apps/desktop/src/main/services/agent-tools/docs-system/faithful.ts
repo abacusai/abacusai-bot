@@ -168,7 +168,13 @@ const scheduleTimes = (given: string): Set<string> => {
 
 export const unsupportedNumbers = (
   printed: string,
-  ctx: { brief: string; computed: number[]; today: string; figure?: boolean }
+  ctx: {
+    brief: string;
+    computed: number[];
+    computedWords?: string[];
+    today: string;
+    figure?: boolean;
+  }
 ): string[] => {
   // The facts end with what the bot read, after READ_MARK (request-facts.ts):
   // a number from there counts only as written, never as near one.
@@ -187,17 +193,6 @@ export const unsupportedNumbers = (
     ...tokens(ctx.today).flatMap(values),
   ]);
   const digitStrings = new Set(tokens(given).map((t) => t.replace(/\D/g, "")));
-  // Half of a rate the user gave, printed as a rate: Indian GST's CGST and SGST
-  // halves (18% → 9% + 9%), as the guide lays them out. Only even splits of a
-  // given rate, and only as a percentage; their amounts are the page's own sums.
-  const halfRates = new Set(
-    Array.from(
-      given
-        .normalize("NFKC")
-        .matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|per ?cent|percent)/gi),
-      (r) => Number(r[1]!.replace(",", ".")) / 2
-    )
-  );
   // A year is given or not, never near: "2025" passed as close to today's
   // 2026 on a deck's cover ("Sürüm 1.0 · Ders içeriği · 2025").
   const close = (v: number): boolean =>
@@ -212,17 +207,42 @@ export const unsupportedNumbers = (
   const out: string[] = [];
   // Times a schedule works out from the request's own start and durations.
   const times = scheduleTimes(given);
-  const text = printed
+  let text = printed
     .normalize("NFKC")
     .replace(/[\u00a0\u202f]/g, " ")
     .replace(/\b(\d{1,2}):(\d{2})\b/g, (all, h: string, m: string) =>
       times.has(`${Number(h)}:${m}`) ? " " : all
     );
+  // Only the phrases actually emitted by applySums. Their fractional
+  // numerators and denominators must not authorize unrelated figures.
+  for (const phrase of ctx.computedWords ?? [])
+    text = text.replace(new RegExp(`\\b${phrase}\\b`, "i"), " ");
+  // A supplied GST rate permits its two labeled components, never an
+  // unrelated percentage (or half of a discount or growth rate).
+  const halves = new Set<number>();
+  for (const match of given
+    .normalize("NFKC")
+    .matchAll(
+      /\bGST\s*(?:at|@|:|of)?\s*(\d+(?:[.,]\d+)?)\s*%|(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%\s*GST\b/gi
+    ))
+    halves.add(Number((match[1] ?? match[2]!).replace(",", ".")) / 2);
+  if (halves.size) {
+    const component = /\b([CS])GST\s*(?:@|:|at)?\s*(\d+(?:[.,]\d+)?)\s*%/gi;
+    const rates = new Set(
+      [...text.matchAll(component)].map(
+        (m) => m[1]!.toUpperCase() + Number(m[2]!.replace(",", "."))
+      )
+    );
+    text = text.replace(component, (all, _label: string, raw: string) => {
+      const rate = Number(raw.replace(",", "."));
+      return halves.has(rate) && rates.has("C" + rate) && rates.has("S" + rate)
+        ? " "
+        : all;
+    });
+  }
   for (const m of text.matchAll(TOKEN)) {
     const raw = m[0].replace(/[.,]$/, "");
-    const after = text.slice(m.index! + m[0].length);
-    const measures = MEASURES.test(after);
-    const rate = /^\s*(?:%|per ?cent|percent)/i.test(after);
+    const measures = MEASURES.test(text.slice(m.index! + m[0].length));
     for (const part of raw.split("/")) {
       if (part === "" || digitStrings.has(part.replace(/\D/g, ""))) continue;
       const vs = values(part);
@@ -233,7 +253,6 @@ export const unsupportedNumbers = (
       )
         continue;
       if (vs.some(close)) continue;
-      if (rate && vs.some((v) => halfRates.has(v))) continue;
       if (!out.includes(part)) out.push(part);
     }
   }

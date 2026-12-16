@@ -82,6 +82,7 @@ it("a menu price with no figure goes, a real one stays", () => {
     <div class="item"><span class="name">Juice</span><span class="price">₹100</span></div>
     <div class="item"><span class="name">Water</span><span class="price">Free</span></div></section></div>`;
   applySums(document, { totalMarks: null });
+  dropPriceNotes(document);
   expect(
     Array.from(document.querySelectorAll(".price")).map((p) => p.textContent)
   ).toEqual(["₹100", "Free"]);
@@ -96,6 +97,7 @@ it("a menu with no price loses its lines about prices, and only those", () => {
     <p>Made fresh every morning.</p>
     <p>Open 7 days, 8am to 6pm</p>`;
   applySums(document, { totalMarks: null });
+  dropPriceNotes(document);
   const left = Array.from(document.querySelectorAll("p")).map(
     (p) => p.textContent
   );
@@ -111,20 +113,25 @@ it("a menu with prices keeps its price notes", () => {
     <div class="item"><span class="name">Coffee</span><span class="price">₹120</span></div></section></div>
     <p class="note">All prices inclusive of taxes</p>`;
   applySums(document, { totalMarks: null });
+  dropPriceNotes(document);
   expect(document.querySelector(".note")?.textContent).toBe(
     "All prices inclusive of taxes"
   );
 });
 
-it("an offer grid outside .menu with blank prices loses them and its price line", () => {
+it("an offer grid outside .menu with blank prices loses them but keeps a mixed price and availability note", () => {
   document.body.innerHTML = `<div class="offers"><div><span class="name">Coffee</span><span class="price"></span></div>
     <div><span class="name">Tea</span><span class="price">[price]</span></div></div>
     <p class="big">Prices include all taxes. Available while stocks last.</p><p>Freshly made, every day</p>`;
   applySums(document, { totalMarks: null });
+  dropPriceNotes(document);
   expect(document.querySelectorAll(".price").length).toBe(0);
   expect(
     Array.from(document.querySelectorAll("p")).map((p) => p.textContent)
-  ).toEqual(["Freshly made, every day"]);
+  ).toEqual([
+    "Prices include all taxes. Available while stocks last.",
+    "Freshly made, every day",
+  ]);
 });
 
 it("a tax row in a table of its own goes back instead of printing empty", () => {
@@ -143,13 +150,100 @@ it("after made-up prices are dropped, the menu's price line goes; an invoice's G
   document.body.innerHTML = `<div class="menu"><section><h2>Hot</h2>
     <div class="item"><span class="name">Coffee</span></div></section></div>
     <div class="foot"><p class="small">Sample prices — replace with your own.</p><p>Come in, sit down.</p></div>`;
-  expect(dropPriceNotes(document, true)).toBe(1);
+  expect(dropPriceNotes(document)).toBe(1);
   expect(
     Array.from(document.querySelectorAll("p")).map((p) => p.textContent)
   ).toEqual(["Come in, sit down."]);
   document.body.innerHTML = `<table data-currency="INR"><tr><td>Chair</td></tr></table><p>CGST and SGST as applicable</p>`;
-  expect(dropPriceNotes(document, false)).toBe(0);
+  expect(dropPriceNotes(document)).toBe(0);
   expect(document.querySelector("p")?.textContent).toBe(
     "CGST and SGST as applicable"
   );
+});
+
+it("runs each print helper from its own source without module bindings", () => {
+  document.body.innerHTML =
+    '<p class="price">[€75]</p><p>Prices include all taxes.</p>';
+  for (const fn of [applySums, dropPriceNotes]) {
+    const run = new Function(
+      "document",
+      `return (${fn.toString()})(document, {totalMarks:null})`
+    );
+    run(document);
+  }
+  expect(document.body.textContent).toBe("[€75]Prices include all taxes.");
+});
+
+it("keeps real and calculated prices, including blank markup from the print window", () => {
+  document.body.innerHTML = `<div class="menu">
+    <span class="price">[₹120]</span><span class="price"><span class="blank inline">price</span></span>
+    <span class="price" data-calc="37 * 2"></span>
+    <span class="price">[Free]</span></div>`;
+  applySums(document, { totalMarks: null, briefNumbers: [37] });
+  dropPriceNotes(document);
+  expect(document.body.textContent?.replace(/\s/g, "")).toBe("[₹120]74[Free]");
+});
+
+it("does not mistake user copy, Unicode numbers or a future total for a price note", () => {
+  document.body.innerHTML =
+    '<div class="menu"></div><p>VAT １８%</p><p>Meet at Price Street</p><p>Prices include all taxes<span data-ref="total"></span></p>';
+  expect(dropPriceNotes(document)).toBe(0);
+});
+
+it("does not treat halves of unrelated rates as supplied GST", () => {
+  const ctx = { brief: "18% GST, 30% discount", today: "", computed: [] };
+  expect(unsupportedNumbers("Growth 9%", ctx)).toEqual(["9"]);
+  expect(unsupportedNumbers("CGST 15% and SGST 15%", ctx)).toEqual(["15"]);
+  expect(unsupportedNumbers("CGST 9%", ctx)).toEqual(["9"]);
+});
+
+it.each([
+  ["USD", "-50.29", "Minus Fifty And 29/100"],
+  ["KWD", "123.456", "One Hundred Twenty-Three And 456/1000"],
+  ["JPY", "123", "One Hundred Twenty-Three"],
+])(
+  "keeps %s amounts in words consistent with the printed total",
+  (currency, amount, expected) => {
+    document.documentElement.lang = "en";
+    document.body.innerHTML = `<table data-currency="${currency}">
+    <tr data-amount="${amount}"><td data-cell="amount"></td></tr>
+    <tr><td data-ref="total">Invoice 785</td></tr>
+    <tr data-role="total"><td data-cell="amount"></td></tr></table>
+    <span data-words="total"></span>`;
+    const sums = applySums(document, { totalMarks: null });
+    expect(document.querySelector("[data-ref]")?.textContent).toBe(
+      "Invoice 785"
+    );
+    expect(document.querySelector("[data-words]")?.textContent).toBe(expected);
+    expect(sums.total).toBe(Number(amount));
+    expect(
+      unsupportedNumbers(expected + " Ref 889", {
+        brief: amount,
+        today: "",
+        computed: sums.computed,
+        computedWords: sums.computedWords,
+      })
+    ).toEqual(["889"]);
+  }
+);
+
+it("cleans the bare price prompt after placeholder conversion", () => {
+  document.body.innerHTML =
+    '<div class="offers"><p>Tea</p></div><p>Prices from <span class="blank bare"></span></p>';
+  expect(dropPriceNotes(document)).toBe(1);
+  expect(document.body.textContent).toBe("Tea");
+});
+
+it("uses the aggregate for a row describing multiple rates and the explicit rate for an individual ref", () => {
+  document.documentElement.lang = "en-US";
+  document.body.innerHTML = `<table data-currency="USD">
+    <tr data-amount="100"><td data-cell="amount"></td></tr>
+    <tr data-role="tax" data-pct="6"><td>6%</td><td data-cell="amount"></td></tr>
+    <tr data-role="tax" data-pct="4"><td>4%</td><td data-cell="amount"></td></tr>
+    <tr><td>6% + 4%</td><td data-ref="tax"></td></tr>
+    <tr><td>Tax</td><td data-ref="tax" data-pct="4"></td></tr></table>`;
+  applySums(document, { totalMarks: null });
+  expect(
+    Array.from(document.querySelectorAll("[data-ref]"), (r) => r.textContent)
+  ).toEqual(["$10.00", "$4.00"]);
 });

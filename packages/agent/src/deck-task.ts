@@ -1304,7 +1304,7 @@ export const buildTools = (
             ...draft.printNotes.map((note) => `${note} Tell the user.`),
             ...((result.dropped ?? []).length > 0
               ? [
-                  `Not printed, because the request does not give the number (the number alone, or the line written around it): ${result.dropped!.join("; ")}. The file does not show these numbers: tell the user in one line what is missing and why.`,
+                  `Left out because a number in it was not in the request: ${result.dropped!.join("; ")}. Tell the user what was left out.`,
                 ]
               : []),
             "You are done. Say what the deck covers.",

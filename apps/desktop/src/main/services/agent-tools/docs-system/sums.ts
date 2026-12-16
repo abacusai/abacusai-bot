@@ -24,37 +24,53 @@ export type SumsReport = {
   marks: number | null;
   /** Every value the code worked out, for the faithfulness check. */
   computed: number[];
+  computedWords: string[];
   problems: string[];
 };
 
-/**
- * A menu or offer grid left with no price at all: a line outside it about
- * prices ("Prices shown are sample prices", "inclusive of taxes") describes
- * prices the poster does not have, and goes. Only short lines with no figure.
- * Run by applySums, and again after the page check drops made-up prices.
- * Self-contained: serialised with Function.prototype.toString.
- */
-export function dropPriceNotes(doc: Document, hadPrices: boolean): number {
-  if (
-    (doc.querySelector(".menu") == null && !hadPrices) ||
-    doc.querySelector(".price") != null
-  )
-    return 0;
-  const aboutPrices =
-    /\b(prices?|pricing|taxes|GST|VAT)\b|\bprix\b|\bprecios?\b|\bpreise?\b|\bprezz[io]\b|\bpreços?\b|\bfiyat/i;
+/** Run after filling calculated fields and dropping unsupported prices.
+ * Serialized into the print window separately from applySums. */
+export function dropPriceNotes(doc: Document): number {
+  const placeholder = /^(?:[\p{Sc}\s_.…–—-]*|\[price\])$/iu;
+  const note =
+    /^(?:(?:all )?prices? (?:shown are sample prices|include (?:all )?taxes|inclusive of (?:taxes|GST|VAT)|from [_.… ]+|to be filled in)|sample prices|inclusive of (?:taxes|GST|VAT))(?:\s*[—–-]\s*(?:please edit them before printing|replace with your own))?[.!]?$/i;
   let gone = 0;
-  for (const el of Array.from(
-    doc.querySelectorAll("p, small, li, figcaption, .note, footer span")
-  )) {
-    const t = (el.textContent || "").trim();
-    if (
-      !el.closest(".menu, .item") &&
-      t.length < 160 &&
-      !/\d/.test(t) &&
-      aboutPrices.test(t)
-    ) {
-      el.remove();
-      gone++;
+  const roots = new Set<Element>();
+  for (const grid of Array.from(doc.querySelectorAll(".menu, .offers"))) {
+    const root = grid.closest(".poster") ?? doc.body;
+    roots.add(root);
+    for (const price of Array.from(grid.querySelectorAll(".price"))) {
+      const t = (price.textContent || "").trim();
+      if (
+        price.matches("[data-calc], [data-ref], [data-cell], [data-words]") ||
+        price.querySelector(
+          "[data-calc], [data-ref], [data-cell], [data-words], img, svg"
+        )
+      )
+        continue;
+      if (
+        placeholder.test(t) ||
+        (/^price$/i.test(t) && price.querySelector(".blank"))
+      )
+        price.remove();
+    }
+  }
+  for (const root of roots) {
+    if (root.querySelector(".price, table[data-currency]")) continue;
+    for (const el of Array.from(
+      root.querySelectorAll("p, small, li, figcaption, .note, footer span")
+    )) {
+      if (el.closest(".menu, .offers, .item")) continue;
+      const text = (el.textContent || "").trim();
+      // The print window has already converted underscores to empty spans.
+      const fromBlank =
+        /^prices? from$/i.test(text) &&
+        el.children.length === 1 &&
+        el.firstElementChild?.matches(".blank.bare:empty");
+      if (fromBlank || (!el.children.length && note.test(text))) {
+        el.remove();
+        gone++;
+      }
     }
   }
   return gone;
@@ -65,19 +81,9 @@ export function applySums(
   ask: { totalMarks: number | null; briefNumbers?: number[] }
 ): SumsReport {
   const problems: string[] = [];
+  const computedWords: string[] = [];
   const computed: number[] = [];
-  // A menu price that is only a blank ("$ ___", "₹ ...", "[price]") is a
-  // price nobody gave: it goes, so the item draws no leader to it (café
-  // poster, Mac). Words a user gave ("Free", "Market price") stay.
-  const priceTags = Array.from(doc.querySelectorAll(".price"));
-  for (const price of priceTags) {
-    const t = (price.textContent || "").trim();
-    if (/^[\p{Sc}\s_.…\-–—]*$/u.test(t) || /^\[[^\]]*\]$/.test(t))
-      price.remove();
-  }
-  dropPriceNotes(doc, priceTags.length > 0);
   const lang = doc.documentElement.getAttribute("lang") || "en-GB";
-  const round2 = (n: number): number => Math.round(n * 100) / 100;
   const num = (v: string | null): number => {
     if (v == null) return NaN;
     const s = v.trim();
@@ -91,6 +97,7 @@ export function applySums(
     figures: Record<string, number>;
     taxes: Array<{ pct: number; amount: number }>;
     money: (n: number) => string;
+    scale: number;
     currency: string;
     table: Element;
   } | null = null;
@@ -105,6 +112,10 @@ export function applySums(
         currency: "GBP",
       });
     }
+    const scale = 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2);
+    // Preserve the existing arithmetic for zero- and two-decimal currencies.
+    const precision = Math.max(100, scale);
+    const round = (n: number): number => Math.round(n * precision) / precision;
     const money = (n: number): string => fmt.format(n);
     const set = (el: Element | null, text: string): void => {
       if (el) el.textContent = text;
@@ -140,7 +151,7 @@ export function applySums(
           );
           continue;
         }
-        amount = round2(qty * unit);
+        amount = round(qty * unit);
         computed.push(amount);
         set(tr.querySelector('[data-cell="unit"]'), money(unit));
       } else {
@@ -153,7 +164,7 @@ export function applySums(
         }
       }
       set(tr.querySelector('[data-cell="amount"]'), money(amount));
-      subtotal = round2(subtotal + amount);
+      subtotal = round(subtotal + amount);
     }
 
     // A cell hook the app does not know stays empty: a GST invoice's own
@@ -178,10 +189,10 @@ export function applySums(
     const discount = row("discount");
     if (discount) {
       const pct = num(discount.getAttribute("data-pct"));
-      const d = Number.isFinite(pct) ? round2((subtotal * pct) / 100) : 0;
+      const d = Number.isFinite(pct) ? round((subtotal * pct) / 100) : 0;
       figures.discount = d;
       set(cell(discount), `−${money(d)}`);
-      running = round2(running - d);
+      running = round(running - d);
     }
     // Every tax row, each on the same base: GST in India is CGST 9% and SGST
     // 9% (bug hunt f14: one tax row only, so the model built its own table
@@ -193,14 +204,14 @@ export function applySums(
       let all = 0;
       for (const tax of taxes) {
         const pct = num(tax.getAttribute("data-pct"));
-        const t = Number.isFinite(pct) ? round2((base * pct) / 100) : 0;
+        const t = Number.isFinite(pct) ? round((base * pct) / 100) : 0;
         set(cell(tax), money(t));
         eachTax.push({ pct, amount: t });
         computed.push(t);
-        all = round2(all + t);
+        all = round(all + t);
       }
       figures.tax = all;
-      running = round2(running + all);
+      running = round(running + all);
     } else if (
       /\b(gst|vat|tax|inclusive|incl\.?)\b/i.test(
         row("total")?.textContent ?? ""
@@ -219,6 +230,7 @@ export function applySums(
         figures,
         taxes: eachTax,
         money,
+        scale,
         currency,
         table,
       };
@@ -229,6 +241,7 @@ export function applySums(
       figures: Record<string, number>;
       taxes: Array<{ pct: number; amount: number }>;
       money: (n: number) => string;
+      scale: number;
       currency: string;
       table: Element;
     };
@@ -236,9 +249,17 @@ export function applySums(
     // SGST 9% rows each printed the whole GST (live invoice). The rate is
     // the ref's data-pct, else the one its row names.
     const own = (ref: Element): number | undefined => {
+      const rates = [
+        ...Array.from(
+          ref.closest("tr")?.cells ?? [],
+          (cell) => cell.textContent
+        )
+          .join(" ")
+          .matchAll(/(\d+(?:[.,]\d+)?)\s*%/g),
+      ];
       const said =
         ref.getAttribute("data-pct") ??
-        /(\d+(?:[.,]\d+)?)\s*%/.exec(ref.closest("tr")?.textContent ?? "")?.[1];
+        (rates.length === 1 ? rates[0]?.[1] : undefined);
       const pct = said == null ? NaN : Number(said.replace(",", "."));
       return m.taxes.length > 1
         ? m.taxes.find((t) => t.pct === pct)?.amount
@@ -246,12 +267,23 @@ export function applySums(
     };
     // In the table itself, a row of its own ("Total GST @ 18%") repeats one
     // too; its line and role rows are written above.
-    const free = (ref: Element): boolean =>
-      !m.table.contains(ref) ||
-      ref.closest("tr[data-role], tr[data-qty], tr[data-amount]") == null;
+    const free = (ref: Element): boolean => {
+      const table = ref.closest("table[data-currency]");
+      if (
+        table &&
+        table !== m.table &&
+        table.querySelector("tr[data-qty], tr[data-amount]")
+      )
+        return false;
+      return (
+        !ref.textContent?.trim() &&
+        !ref.children.length &&
+        !ref.closest("tr[data-role], tr[data-qty], tr[data-amount]")
+      );
+    };
     for (const ref of Array.from(doc.querySelectorAll("[data-ref]"))) {
       const name = ref.getAttribute("data-ref") || "";
-      if (name in m.figures && free(ref))
+      if (Object.hasOwn(m.figures, name) && free(ref))
         ref.textContent = m.money(
           (name === "tax" ? own(ref) : undefined) ?? m.figures[name]!
         );
@@ -309,7 +341,8 @@ export function applySums(
       );
     for (const el of Array.from(doc.querySelectorAll("[data-words]"))) {
       const name = el.getAttribute("data-words") || "";
-      const value = name in m.figures ? m.figures[name]! : NaN;
+      if (name !== "total" || !free(el)) continue;
+      const value = m.figures.total!;
       if (!Number.isFinite(value)) continue;
       if (!/^en\b/i.test(lang)) {
         problems.push(
@@ -317,12 +350,22 @@ export function applySums(
         );
         continue;
       }
-      const whole = Math.floor(value);
-      const cents = Math.round((value - whole) * 100);
-      el.textContent = title(
-        words(whole) +
-          (cents > 0 ? ` and ${String(cents).padStart(2, "0")}/100` : "")
+      const units = Math.round(Math.abs(value) * m.scale);
+      if (!Number.isSafeInteger(units)) {
+        problems.push("The total is too large to write reliably in words.");
+        continue;
+      }
+      const whole = Math.floor(units / m.scale);
+      const fraction = units % m.scale;
+      const amount = title(
+        (value < 0 ? "minus " : "") +
+          words(whole) +
+          (fraction > 0
+            ? ` and ${String(fraction).padStart(String(m.scale).length - 1, "0")}/${m.scale}`
+            : "")
       );
+      el.textContent = amount;
+      computedWords.push(amount);
     }
   }
 
@@ -487,6 +530,7 @@ export function applySums(
     total: lastTotal,
     marks,
     computed,
+    computedWords,
     problems,
   };
 }
