@@ -7,7 +7,9 @@
  * (or `tr[data-amount]` for a lump sum); cells `td[data-cell="unit"]` and
  * `td[data-cell="amount"]` are written here. Rows data-role="subtotal",
  * "discount" (data-pct), "tax" (data-pct) and "total". Anywhere else,
- * `[data-ref="subtotal|discount|tax|total"]` repeats a figure.
+ * `[data-ref="subtotal|discount|tax|total"]` repeats a figure (a "tax" beside
+ * one rate, by data-pct or its row, is that rate's row), and
+ * `[data-words="total"]` writes it in English words.
  *
  * Marks: each question `[data-q][data-marks]` with an empty `.marks`;
  * `.section` wraps questions and holds `[data-ref="section-marks"]`;
@@ -44,7 +46,9 @@ export function applySums(
   let main: {
     lines: number;
     figures: Record<string, number>;
+    taxes: Array<{ pct: number; amount: number }>;
     money: (n: number) => string;
+    currency: string;
     table: Element;
   } | null = null;
   for (const table of tables) {
@@ -119,6 +123,7 @@ export function applySums(
     // 9% (bug hunt f14: one tax row only, so the model built its own table
     // and the items table's "total inclusive of GST" printed the subtotal).
     const taxes = Array.from(table.querySelectorAll('tr[data-role="tax"]'));
+    const eachTax: Array<{ pct: number; amount: number }> = [];
     if (taxes.length > 0) {
       const base = running;
       let all = 0;
@@ -126,6 +131,8 @@ export function applySums(
         const pct = num(tax.getAttribute("data-pct"));
         const t = Number.isFinite(pct) ? round2((base * pct) / 100) : 0;
         set(cell(tax), money(t));
+        eachTax.push({ pct, amount: t });
+        computed.push(t);
         all = round2(all + t);
       }
       figures.tax = all;
@@ -143,19 +150,115 @@ export function applySums(
     set(cell(row("total")), money(running));
     lastTotal = running;
     if (main == null || lines.length > main.lines)
-      main = { lines: lines.length, figures, money, table };
+      main = {
+        lines: lines.length,
+        figures,
+        taxes: eachTax,
+        money,
+        currency,
+        table,
+      };
   }
   // Figures repeated elsewhere come from the table with the most lines.
   if (main != null) {
     const m = main as {
       figures: Record<string, number>;
+      taxes: Array<{ pct: number; amount: number }>;
       money: (n: number) => string;
+      currency: string;
       table: Element;
     };
+    // A "tax" beside one rate is that rate's row: a summary's CGST 9% and
+    // SGST 9% rows each printed the whole GST (live invoice). The rate is
+    // the ref's data-pct, else the one its row names.
+    const own = (ref: Element): number | undefined => {
+      const said =
+        ref.getAttribute("data-pct") ??
+        /(\d+(?:[.,]\d+)?)\s*%/.exec(ref.closest("tr")?.textContent ?? "")?.[1];
+      const pct = said == null ? NaN : Number(said.replace(",", "."));
+      return m.taxes.length > 1
+        ? m.taxes.find((t) => t.pct === pct)?.amount
+        : undefined;
+    };
+    // In the table itself, a row of its own ("Total GST @ 18%") repeats one
+    // too; its line and role rows are written above.
+    const free = (ref: Element): boolean =>
+      !m.table.contains(ref) ||
+      ref.closest("tr[data-role], tr[data-qty], tr[data-amount]") == null;
     for (const ref of Array.from(doc.querySelectorAll("[data-ref]"))) {
       const name = ref.getAttribute("data-ref") || "";
-      if (name in m.figures && !m.table.contains(ref))
-        ref.textContent = m.money(m.figures[name]!);
+      if (name in m.figures && free(ref))
+        ref.textContent = m.money(
+          (name === "tax" ? own(ref) : undefined) ?? m.figures[name]!
+        );
+    }
+    // An amount in words, from the figure the code worked out (an Indian
+    // invoice printed "Indian Rupees only."): English words, in lakhs and
+    // crores for rupees.
+    const ONES =
+      "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
+        " "
+      );
+    const TENS =
+      "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+    const scales: Array<[number, string]> =
+      m.currency === "INR"
+        ? [
+            [10000000, "crore"],
+            [100000, "lakh"],
+            [1000, "thousand"],
+          ]
+        : [
+            [1000000000, "billion"],
+            [1000000, "million"],
+            [1000, "thousand"],
+          ];
+    const small = (n: number): string => {
+      const out: string[] = [];
+      if (n >= 100) out.push(`${ONES[Math.floor(n / 100)]} hundred`);
+      const r = n % 100;
+      if (r > 0 && r < 20) out.push(ONES[r]!);
+      else if (r >= 20)
+        out.push(
+          TENS[Math.floor(r / 10)]! + (r % 10 ? `-${ONES[r % 10]}` : "")
+        );
+      return out.join(" ");
+    };
+    const words = (n: number): string => {
+      if (n === 0) return "zero";
+      const out: string[] = [];
+      let rest = n;
+      for (const [size, name] of scales) {
+        const q = Math.floor(rest / size);
+        if (q > 0) {
+          out.push(`${words(q)} ${name}`);
+          rest %= size;
+        }
+      }
+      if (rest > 0) out.push(small(rest));
+      return out.join(" ");
+    };
+    const title = (t: string): string =>
+      t.replace(
+        /(^|[\s-])([a-z])/g,
+        (_, a: string, b: string) => a + b.toUpperCase()
+      );
+    for (const el of Array.from(doc.querySelectorAll("[data-words]"))) {
+      const name = el.getAttribute("data-words") || "";
+      const value = name in m.figures ? m.figures[name]! : NaN;
+      if (!Number.isFinite(value)) continue;
+      if (!/^en\b/i.test(lang)) {
+        problems.push(
+          `data-words writes English words only: write the amount in words yourself on a page in ${lang}.`
+        );
+        continue;
+      }
+      const whole = Math.floor(value);
+      const cents = Math.round((value - whole) * 100);
+      el.textContent = title(
+        words(whole) +
+          (cents > 0 ? ` and ${String(cents).padStart(2, "0")}/100` : "")
+      );
     }
   }
 

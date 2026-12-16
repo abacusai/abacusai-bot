@@ -187,6 +187,17 @@ export const unsupportedNumbers = (
     ...tokens(ctx.today).flatMap(values),
   ]);
   const digitStrings = new Set(tokens(given).map((t) => t.replace(/\D/g, "")));
+  // Half of a rate the user gave, printed as a rate: Indian GST's CGST and SGST
+  // halves (18% → 9% + 9%), as the guide lays them out. Only even splits of a
+  // given rate, and only as a percentage; their amounts are the page's own sums.
+  const halfRates = new Set(
+    Array.from(
+      given
+        .normalize("NFKC")
+        .matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|per ?cent|percent)/gi),
+      (r) => Number(r[1]!.replace(",", ".")) / 2
+    )
+  );
   // A year is given or not, never near: "2025" passed as close to today's
   // 2026 on a deck's cover ("Sürüm 1.0 · Ders içeriği · 2025").
   const close = (v: number): boolean =>
@@ -209,7 +220,9 @@ export const unsupportedNumbers = (
     );
   for (const m of text.matchAll(TOKEN)) {
     const raw = m[0].replace(/[.,]$/, "");
-    const measures = MEASURES.test(text.slice(m.index! + m[0].length));
+    const after = text.slice(m.index! + m[0].length);
+    const measures = MEASURES.test(after);
+    const rate = /^\s*(?:%|per ?cent|percent)/i.test(after);
     for (const part of raw.split("/")) {
       if (part === "" || digitStrings.has(part.replace(/\D/g, ""))) continue;
       const vs = values(part);
@@ -220,6 +233,7 @@ export const unsupportedNumbers = (
       )
         continue;
       if (vs.some(close)) continue;
+      if (rate && vs.some((v) => halfRates.has(v))) continue;
       if (!out.includes(part)) out.push(part);
     }
   }
