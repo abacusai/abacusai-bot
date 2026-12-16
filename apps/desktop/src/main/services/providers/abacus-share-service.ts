@@ -22,7 +22,7 @@ import {
 
 import { scrubKeys } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
-import { bundlePage, forgetsInput, withSandboxShim } from "./share-bundle";
+import { bundleLivePage } from "./share-bundle";
 
 /**
  * Public links to files the bot made. The platform renders and hosts them;
@@ -192,18 +192,16 @@ const bundledPage = async (
   const read = await readShareFile(filePath);
   if (read.ok === false) return read;
   let content: string;
+  let forgets: boolean;
   try {
-    content = await bundlePage(
+    ({ html: content, interactive: forgets } = await bundleLivePage(
       Buffer.from(read.file.contentBase64, "base64").toString("utf8"),
       path.dirname(await fs.realpath(filePath)),
       scrubForShare
-    );
+    ));
   } catch {
     return { ok: false, code: "FAILED" };
   }
-  const forgets = forgetsInput(content);
-  // Storage that works for the visit in the link's sandboxed frame.
-  content = withSandboxShim(content);
   if (Buffer.byteLength(content, "utf8") > SHARE_MAX_BYTES)
     return { ok: false, code: "TOO_LARGE" };
   return { ok: true, content, forgets, sourceKey: read.file.sourceKey };

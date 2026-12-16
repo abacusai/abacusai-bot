@@ -1554,7 +1554,7 @@
       "publicHint": "Funziona senza accedere.",
       "publish": "Crea link",
       "update": "Aggiorna link",
-      "forgets": "Sul link, nulla di ciò che questa pagina salva nel browser dura oltre la visita, e i suoi moduli non vengono inviati come su un normale sito web. Il codice della pagina continua a funzionare."
+      "forgets": "Sul link, ciò che questa pagina salva nel browser può andare perso quando viene ricaricata, e i suoi moduli non vengono inviati nel modo consueto. Il codice della pagina continua a funzionare e può inviare dati."
     }
   },
   "routines": {

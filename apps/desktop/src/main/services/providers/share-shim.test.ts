@@ -1,12 +1,18 @@
-import { JSDOM } from "jsdom";
-import { expect, it } from "vitest";
+import { tmpdir } from "node:os";
 
-import { withSandboxShim } from "./share-bundle";
+import { JSDOM } from "jsdom";
+import { beforeAll, expect, it } from "vitest";
+
+import { bundleLivePage } from "./share-bundle";
+
+const live = (html: string) => bundleLivePage(html, tmpdir(), (text) => text);
 
 // The shim's code as a browser reads it: parsed, not cut out with a pattern.
-const SHIM = new JSDOM(withSandboxShim("")).window.document.querySelector(
-  "script"
-)!.textContent!;
+let SHIM = "";
+beforeAll(async () => {
+  const { html } = await live("<!doctype html><script>run()</script>");
+  SHIM = new JSDOM(html).window.document.querySelector("script")!.textContent!;
+});
 
 /** A page with the shim run first: in the link's frame (storage throws) or with the browser's own. */
 const page = (restricted: boolean) => {
@@ -86,18 +92,85 @@ it("never breaks enumeration, even after a definition it cannot keep", () => {
   expect(Object.keys(store)).toEqual(["a"]);
 });
 
-// Review: a comment before the doctype put the shim in front of it, and the
-// page fell into quirks mode.
+it("refuses to be frozen, and stays usable after", () => {
+  const store = page(true).localStorage;
+  store.setItem("a", "1");
+  for (const lock of [Object.preventExtensions, Object.seal, Object.freeze])
+    expect(() => lock(store)).toThrow(TypeError);
+  expect(Object.keys(store)).toEqual(["a"]);
+  expect(JSON.stringify(store)).toBe('{"a":"1"}');
+  store.setItem("b", "2");
+  store.clear();
+  expect(store.length).toBe(0);
+});
+
+// Review: a comment before the doctype put the shim in front of it (quirks
+// mode); a shim before the page's own <head> dropped its attributes and
+// became the first script.
 it.each([
   [
-    "<!-- build 42 -->\n<!doctype html><html><body>x</body></html>",
+    "<!-- build 42 -->\n<!doctype html><html><body><script>x()</script></body></html>",
     "CSS1Compat",
   ],
-  ["<!DOCTYPE html>\n<html><body>x</body></html>", "CSS1Compat"],
-  ["<html><body>x</body></html>", "BackCompat"],
-])("keeps the page's document mode: %s", (html, mode) => {
-  expect(new JSDOM(html).window.document.compatMode).toBe(mode);
-  const shimmed = new JSDOM(withSandboxShim(html)).window.document;
-  expect(shimmed.compatMode).toBe(mode);
-  expect(shimmed.querySelector("script")?.textContent).toBe(SHIM);
+  ['<!DOCTYPE html>\n<html><body onload="x()">x</body></html>', "CSS1Compat"],
+  ["<html><body><script>x()</script></body></html>", "BackCompat"],
+  ["<body><script>x()</script></body>", "BackCompat"],
+])(
+  "goes in after the page's first bytes, its mode kept: %s",
+  async (html, mode) => {
+    const out = (await live(html)).html;
+    expect(out).not.toBe(html);
+    expect(out.startsWith(html.slice(0, html.indexOf(">") + 1))).toBe(true);
+    expect(new JSDOM(out).window.document.compatMode).toBe(mode);
+    expect(
+      new JSDOM(out).window.document.querySelector("script")?.textContent
+    ).toBe(SHIM);
+  }
+);
+
+it("keeps the page's own <head> and leaves it the first script, once the shim has run", async () => {
+  const html =
+    '<!doctype html><html><head id="config" data-theme="dark"><script type="application/json">{"a":1}</script></head><body>x</body></html>';
+  const out = (await live(html)).html;
+  expect(out.replace(SHIM_TAG(out), "")).toBe(html);
+  const { document } = new JSDOM(out, { runScripts: "dangerously" }).window;
+  expect(document.head.id).toBe("config");
+  expect(document.head.dataset.theme).toBe("dark");
+  expect(document.scripts).toHaveLength(1);
+  expect(JSON.parse(document.scripts[0]!.textContent!)).toEqual({ a: 1 });
 });
+
+// Review: a shim on every file changed what the server takes as a page.
+it.each([
+  ["plain text named .html", "Quarterly figures: <b>up</b> 4%", false],
+  [
+    "a standalone SVG",
+    '<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script></svg>',
+    true,
+  ],
+  [
+    "a static page",
+    "<!doctype html><html><body><p>Hi</p></body></html>",
+    false,
+  ],
+  [
+    "a form only in a comment",
+    "<!doctype html><body><!-- <form> --><p>Hi</p></body>",
+    false,
+  ],
+])("leaves %s byte for byte", async (_name, html, interactive) => {
+  expect(await live(html)).toEqual({ html, interactive });
+});
+
+it("reads handlers and forms from the parsed page", async () => {
+  for (const html of [
+    '<!doctype html><button/onclick="void 0">Go</button>',
+    "<!doctype html><form><input></form>",
+  ])
+    expect((await live(html)).interactive).toBe(true);
+});
+
+const SHIM_TAG = (out: string): string => {
+  const at = out.indexOf("<script>(function(){");
+  return out.slice(at, out.indexOf("</script>", at) + "</script>".length);
+};

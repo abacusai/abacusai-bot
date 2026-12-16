@@ -1554,7 +1554,7 @@
       "publicHint": "Works without signing in.",
       "publish": "Create link",
       "update": "Update link",
-      "forgets": "On the link, nothing this page saves in the browser lasts after the visit, and its forms don't send the way they would on a normal website. The page's own code still runs."
+      "forgets": "On the link, what this page saves in the browser can be lost when it is reloaded, and its forms don't submit the usual way. The page's own code still runs and can send data."
     }
   },
   "routines": {

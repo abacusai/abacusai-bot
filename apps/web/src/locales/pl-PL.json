@@ -1570,7 +1570,7 @@
       "publicHint": "Działa bez logowania.",
       "publish": "Utwórz link",
       "update": "Zaktualizuj link",
-      "forgets": "Przez link nic, co ta strona zapisze w przeglądarce, nie zostaje po wizycie, a jej formularze nie wysyłają się tak jak na zwykłej stronie. Własny kod strony nadal działa."
+      "forgets": "Pod linkiem to, co ta strona zapisuje w przeglądarce, może zniknąć po ponownym załadowaniu, a jej formularze nie są wysyłane w zwykły sposób. Własny kod strony nadal działa i może wysyłać dane."
     }
   },
   "routines": {

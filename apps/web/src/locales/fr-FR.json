@@ -1554,7 +1554,7 @@
       "publicHint": "Fonctionne sans connexion.",
       "publish": "Créer le lien",
       "update": "Mettre à jour le lien",
-      "forgets": "Sur le lien, rien de ce que cette page enregistre dans le navigateur ne dure après la visite, et ses formulaires ne s'envoient pas comme sur un site web normal. Le code de la page continue de s'exécuter."
+      "forgets": "Sur le lien, ce que cette page enregistre dans le navigateur peut être perdu au rechargement, et ses formulaires ne s'envoient pas de la manière habituelle. Le code de la page s'exécute toujours et peut envoyer des données."
     }
   },
   "routines": {

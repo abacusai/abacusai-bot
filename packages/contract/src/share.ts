@@ -100,8 +100,8 @@ export type PagePreview =
       document: string;
       /**
        * The page has a script, a form or an inline handler: the dialog says
-       * that on the link nothing it saves in the browser outlasts the visit,
-       * forms don't send natively, and the page's own code still runs.
+       * that on the link what it saves in the browser can be lost on reload,
+       * forms don't submit the usual way, and its code still runs.
        */
       forgets: boolean;
     }

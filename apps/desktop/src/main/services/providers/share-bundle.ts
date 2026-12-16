@@ -247,24 +247,75 @@ class PageBundler {
     return edits;
   }
 
-  async bundle(html: string): Promise<string> {
+  /**
+   * The page with its files folded in. With a `shim`, from the same parse:
+   * whether the page is interactive (a script, a form, an `on…` attribute)
+   * and, for a real HTML page that is, the shim spliced in before its own
+   * code, everything else byte for byte.
+   */
+  async bundle(
+    html: string,
+    shim?: string
+  ): Promise<{ html: string; interactive: boolean }> {
     const doc = parse(html, { sourceCodeLocationInfo: true });
     const edits: Edit[] = [];
+    let interactive = false;
     const walk = async (node: Node): Promise<void> => {
-      if ("tagName" in node)
+      if ("tagName" in node) {
+        if (
+          node.tagName === "script" ||
+          node.tagName === "form" ||
+          node.attrs.some((attr) => /^on/i.test(attr.name))
+        )
+          interactive = true;
         edits.push(...(await this.elementEdits(node, html)));
+      }
       const children = "childNodes" in node ? node.childNodes : [];
       for (const child of children) await walk(child);
       if ("content" in node && node.content != null)
         await walk(node.content as unknown as Node);
     };
     await walk(doc as unknown as Node);
+    const at = shim != null && interactive ? shimOffset(doc) : null;
+    if (at != null) edits.push({ start: at, end: at, text: shim! });
     let out = html;
-    for (const edit of edits.sort((a, b) => b.start - a.start))
+    // From the end; at one offset, the insert goes in last, so it lands first.
+    for (const edit of edits.sort((a, b) => b.start - a.start || b.end - a.end))
       out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
-    return out;
+    return { html: out, interactive };
   }
 }
+
+/**
+ * Where a shim goes so it runs before the page's own code and changes
+ * nothing else: first inside the page's own <head>, else after its doctype,
+ * else after its <html> tag, else after its <body> tag. Null for what is not an HTML page (plain text
+ * or an SVG under an .html name), which is left exactly as it is.
+ */
+const shimOffset = (doc: DefaultTreeAdapterMap["document"]): number | null => {
+  const html = doc.childNodes.find(
+    (node): node is Element => "tagName" in node && node.tagName === "html"
+  );
+  const part = (tag: string): Element | undefined =>
+    html?.childNodes.find(
+      (node): node is Element => "tagName" in node && node.tagName === tag
+    );
+  const head = part("head")?.sourceCodeLocation?.startTag;
+  const doctype = doc.childNodes.find(
+    (node) => node.nodeName === "#documentType"
+  )?.sourceCodeLocation;
+  const htmlTag = html?.sourceCodeLocation?.startTag;
+  const body = part("body")?.sourceCodeLocation?.startTag;
+  // Always after the page's first bytes, so what it starts with (and how
+  // the server reads it) does not change.
+  return (
+    head?.endOffset ??
+    doctype?.endOffset ??
+    htmlTag?.endOffset ??
+    body?.endOffset ??
+    null
+  );
+};
 
 /**
  * Run first on a shared page: the link shows it in a sandboxed frame with
@@ -300,40 +351,31 @@ deleteProperty:function(t,p){if(typeof p!=="string")return Reflect.deletePropert
 has:function(t,p){return typeof p==="string"?p in proto||d.has(p):Reflect.has(t,p)},
 ownKeys:function(t){return Array.from(d.keys()).filter(function(k){return !(k in proto)}).concat(Reflect.ownKeys(t).filter(function(k){return typeof k!=="string"}))},
 getOwnPropertyDescriptor:function(t,p){if(typeof p!=="string")return Reflect.getOwnPropertyDescriptor(t,p);return shown(d,p)?{value:d.get(p),writable:true,enumerable:true,configurable:true}:undefined},
+preventExtensions:function(){return false},
 defineProperty:function(t,p,desc){if(typeof p!=="string")return Reflect.defineProperty(t,p,desc);if(!("value" in desc)||desc.configurable===false)return false;d.set(p,String(desc.value));return true}
 });
 entries.set(store,d);
 try{Object.defineProperty(window,name,{value:store,configurable:true})}catch(e){}
 });
+var self=document.currentScript;if(self&&self.parentNode)self.parentNode.removeChild(self);
 })();</script>`;
-
-/**
- * Whether the page is interactive (a script, a form, an inline handler):
- * any of them may save or send what people enter. The link's frame has no
- * same-origin and no forms: nothing saved in the browser outlasts the visit
- * (local and session storage are kept in memory), and forms don't submit;
- * the page's own code still runs (Mac run: a to-do list "stays here next
- * time" lost its items).
- */
-export const forgetsInput = (html: string): boolean =>
-  /<script\b|<form\b|\son[a-z]+\s*=/i.test(html);
-
-/**
- * The page with the shim before anything else of it runs: right after its
- * doctype as the parser finds it (a comment may come first), so the page
- * keeps its standards mode; at the start when it has none.
- */
-export const withSandboxShim = (html: string): string => {
-  const doctype = parse(html, { sourceCodeLocationInfo: true }).childNodes.find(
-    (node) => node.nodeName === "#documentType"
-  );
-  const at = doctype?.sourceCodeLocation?.endOffset ?? 0;
-  return html.slice(0, at) + SANDBOX_SHIM + html.slice(at);
-};
 
 /** The page with the files beside it folded in; `root` is the page's folder. */
 export const bundlePage = (
   html: string,
   root: string,
   scrub: Scrub
-): Promise<string> => new PageBundler(root, scrub).bundle(html);
+): Promise<string> =>
+  new PageBundler(root, scrub).bundle(html).then((page) => page.html);
+
+/**
+ * A page as its live link shows it: folded in like `bundlePage`, and for a
+ * real HTML page with code, a form or a handler, with the storage shim run
+ * first. `interactive` drives the dialog's note.
+ */
+export const bundleLivePage = (
+  html: string,
+  root: string,
+  scrub: Scrub
+): Promise<{ html: string; interactive: boolean }> =>
+  new PageBundler(root, scrub).bundle(html, SANDBOX_SHIM);

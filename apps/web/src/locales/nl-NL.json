@@ -1554,7 +1554,7 @@
       "publicHint": "Werkt zonder in te loggen.",
       "publish": "Link maken",
       "update": "Link bijwerken",
-      "forgets": "Via de link blijft niets wat deze pagina in de browser opslaat na het bezoek bewaard, en de formulieren worden niet verzonden zoals op een gewone website. De eigen code van de pagina blijft werken."
+      "forgets": "Via de link kan wat deze pagina in de browser opslaat verloren gaan als de pagina opnieuw wordt geladen, en de formulieren worden niet op de gewone manier verzonden. De eigen code van de pagina draait nog steeds en kan gegevens versturen."
     }
   },
   "routines": {
