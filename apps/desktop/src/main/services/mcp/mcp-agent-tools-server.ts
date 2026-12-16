@@ -213,6 +213,7 @@ import type { PageCheck } from "./tools/page-check";
 import {
   pageHash,
   pageLookLines,
+  startPageLookTurn,
   type PageLookState,
 } from "./tools/page-rounds";
 import {
@@ -514,6 +515,8 @@ export interface McpAgentToolsServerOptions {
   ) => Promise<PageCheck | null>;
   /** When the chat began (ms): only a page made since is the bot's to fix. */
   chatStartedAt?: (sessionId: string) => number | null;
+  /** The chat's open turn (TurnLedger.openTurnId): a page's rounds count per turn. */
+  turnOf?: (sessionId: string) => string | null;
   /** Set for the turn behind a routine page's composer; it sees only cron. */
   routineEditorFor?: (sessionId: string) => string | null;
   /** ServiceHost.handOffSession: a new chat, beside this one, on the task. */
@@ -2719,6 +2722,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         if (this.pageLooks.size > 200)
           this.pageLooks.delete(this.pageLooks.keys().next().value!);
         if (check == null) return [];
+        startPageLookTurn(state, this.options.turnOf?.(callerSession) ?? null);
         return pageLookLines(item.label, check.problems, state, check.played);
       });
     }

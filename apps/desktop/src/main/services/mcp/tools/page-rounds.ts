@@ -14,7 +14,20 @@ export interface PageLookState {
   hash: string;
   sent: Set<string>;
   rounds: number;
+  /** The turn the rounds were counted in: a new turn starts them again. */
+  turn?: string | null;
 }
+
+/** A new turn's first look starts its rounds again: the two rounds are per turn. */
+export const startPageLookTurn = (
+  state: PageLookState,
+  turn: string | null
+): void => {
+  if (turn == null || state.turn === turn) return;
+  state.turn = turn;
+  state.rounds = 0;
+  state.sent.clear();
+};
 
 const MAX_FILES = 20;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;

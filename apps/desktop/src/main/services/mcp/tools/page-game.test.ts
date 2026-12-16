@@ -390,6 +390,23 @@ describe("the hand-over of a played game", () => {
     expect(pageLookLines("Snake", [], state)).toEqual([]);
   });
 
+  it("counts its two rounds per turn: a new turn's first look starts again", async () => {
+    const { pageLookLines, startPageLookTurn } = await import("./page-rounds");
+    const state = { hash: "", sent: new Set<string>(), rounds: 0 };
+    const cut = [{ kind: "cut", text: "The title is cut off." }];
+    startPageLookTurn(state, "t1");
+    pageLookLines("Page", cut, state);
+    pageLookLines("Page", cut, state);
+    startPageLookTurn(state, "t1");
+    expect(pageLookLines("Page", cut, state).join("\n")).toContain(
+      "still not right after two rounds"
+    );
+    startPageLookTurn(state, "t2");
+    const next = pageLookLines("Page", cut, state).join("\n");
+    expect(next).toContain("has problems a person would hit");
+    expect(next).not.toContain("still");
+  });
+
   it("says which keys changed the game, and what started it moving", async () => {
     const { gamePlayedLine } = await import("./page-game");
     const play = {

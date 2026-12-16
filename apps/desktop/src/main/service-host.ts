@@ -2258,6 +2258,7 @@ export class ServiceHost {
       );
       return Number.isFinite(at) ? at : null;
     },
+    turnOf: (sessionId) => this.turnLedger.openTurnId(sessionId),
     routineEditorFor: (sessionId) =>
       this.agentSessionManagerService.get(sessionId)?.editorFor ?? null,
     handOffSession: (fromSessionId, task) =>
