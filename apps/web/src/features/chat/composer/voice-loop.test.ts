@@ -468,6 +468,28 @@ describe("voice mode's loop", () => {
     hook.unmount();
   });
 
+  it("work from words that may be misheard waits for a yes: a short turn is asked back, and the yes starts it", async () => {
+    started("m1", "r1");
+    talker.replies.push(
+      act_("start_task", { instructions: "Build a small app." }),
+      say("A small app, is that right?"),
+      act_("start_task", { instructions: "Build a small app." }),
+      say("On it.")
+    );
+    const hook = await mount();
+    await speak("Build small app.");
+    await settle();
+    expect(sent).toEqual([]);
+    expect(lastCall()).toContain("Not started");
+    act(() => mocked.speakers.at(-1)!.idle());
+    await settle();
+    await speak("Yes.");
+    await settle();
+    expect(sent).toEqual(["Build a small app."]);
+    expect(lastCall()).toContain("Started.");
+    hook.unmount();
+  });
+
   it("a hand-off starts the work, the talker hears the result, and the task's end is always told", async () => {
     started("m1", "r1");
     talker.replies.push(
@@ -891,7 +913,7 @@ describe("voice mode's loop", () => {
       [{ type: "failed", error: "it stopped answering" }]
     );
     const hook = await mount();
-    await speak("Build it.");
+    await speak("Build me a small landing page.");
     await settle();
     act(() => mocked.speakers.at(-1)!.idle());
     await settle();
@@ -915,7 +937,7 @@ describe("voice mode's loop", () => {
       say("It's done, have a look.")
     );
     const hook = await mount();
-    await speak("Build it.");
+    await speak("Build me a small landing page.");
     await settle();
     act(() => mocked.speakers.at(-1)!.idle());
     await settle();

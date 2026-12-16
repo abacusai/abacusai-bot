@@ -93,6 +93,21 @@ const rms = (samples: Float32Array): number => {
   return Math.sqrt(sum / Math.max(1, samples.length));
 };
 const silent = (samples: Float32Array): boolean => rms(samples) < SILENCE_RMS;
+/**
+ * Words that may be misheard, so work waits for a yes: three words or fewer,
+ * or the live words, written down while they spoke, read the start of the
+ * turn otherwise (Mac, 16 Dec: "It means smile." then "Give me a small
+ * study", for "a small story"; "I have." then "A bit less small app").
+ */
+const heardUnsure = (heard: string, live: string): boolean => {
+  const words = wordsOf(heard);
+  if (words.length <= 3) return true;
+  const early = wordsOf(live);
+  if (early.length < 2) return false;
+  const start = new Set(words.slice(0, early.length + 1));
+  return early.filter((word) => start.has(word)).length / early.length < 0.5;
+};
+
 /** Smart Turn at or above this needs no more words to be sure a turn is finished. */
 const SMART_TURN_SURE = 0.7;
 /**
@@ -300,6 +315,10 @@ export type VoiceModeState =
 /** One reply of the talker in flight: to what the user said, or to news from the work. */
 interface Turn {
   text: string;
+  /** What was heard may be wrong (few words, or the live words read it otherwise): work waits for a yes. */
+  unsure: boolean;
+  /** This turn answers a question asking it to confirm. */
+  confirms: boolean;
   speechEnd: number;
   /** When the turn was called over: its last pause read finished, or its extension ran out. */
   called: number;
@@ -407,6 +426,10 @@ class VoiceLoop {
   #micFrames = 0;
   /** The reply is held for speech under it (`sustained`), until the pause decides. */
   #held = false;
+  /** The latest live words of the turn being spoken, to check its final words against. */
+  #liveHeard = "";
+  /** The last reply asked the user to confirm work: their next turn may start it. */
+  #askedToConfirm = false;
   /**
    * The microphone over the last MIC_LOG_MS, logged in one line: frames that
    * came in and frames judged (a stalled chain shows as fewer judged), the
@@ -485,8 +508,10 @@ class VoiceLoop {
     this.#writingWords = true;
     void this.#listenIn(audio)
       .then((heard) => {
-        if (this.#turns.phase !== "waiting" && heard !== "")
+        if (this.#turns.phase !== "waiting" && heard !== "") {
+          this.#liveHeard = heard;
           this.deps.words([this.#carry, heard].filter(Boolean).join(" "));
+        }
       })
       .catch(() => undefined)
       .finally(() => (this.#writingWords = false));
@@ -1057,6 +1082,12 @@ class VoiceLoop {
     const active = this.#store().runs.active;
     const start = async (instructions: string) => {
       if (instructions.trim() === "") return "Nothing to do was given.";
+      const turn = this.#turn;
+      if (turn?.unsure === true && !turn.confirms) {
+        this.#askedToConfirm = true;
+        this.#log(`work held for a yes: heard "${turn.text}"`);
+        return `Not started: what was heard ("${turn.text}") may be misheard. In one short line, say what you would do and ask if that's right. Start it only when they say yes.`;
+      }
       const sent = await this.deps
         .send()(instructions)
         .catch((): VoiceSent => ({ kind: "not-sent" }));
@@ -1366,6 +1397,9 @@ class VoiceLoop {
       open,
       shut,
       text: entry.role === "user" ? entry.content : "",
+      unsure:
+        entry.role === "user" && heardUnsure(entry.content, this.#liveHeard),
+      confirms: entry.role === "user" && this.#askedToConfirm,
       ...times,
       speaker: createSpeaker(() => this.#voiceFor(), this.#output),
       abort: new AbortController(),
@@ -1376,6 +1410,10 @@ class VoiceLoop {
     turn.speaker.onIdle(() => {
       if (this.#turn === turn && turn.ended && !turn.held) this.#finish(turn);
     });
+    if (entry.role === "user") {
+      this.#liveHeard = "";
+      this.#askedToConfirm = false;
+    }
     // In flight from here: speech or Stop takes the floor.
     this.#turn = turn;
     if (held) turn.speaker.hold();
