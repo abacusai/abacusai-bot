@@ -53,6 +53,15 @@
       "search": "Szukaj po nazwie lub czacie",
       "everything": "Wszystko",
       "byChat": "Według czatu",
+      "byType": "Według typu",
+      "types": {
+        "pages": "Strony",
+        "apps": "Aplikacje i gry",
+        "documents": "Dokumenty",
+        "slides": "Slajdy",
+        "images": "Obrazy",
+        "links": "Linki"
+      },
       "open": "Otwórz",
       "openAs": "Otwórz jako {{format}}",
       "goChat": "Przejdź do czatu",

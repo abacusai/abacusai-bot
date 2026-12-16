@@ -128,6 +128,41 @@ export const kindOf = (format: string, app = false): ItemKind => {
     : "file";
 };
 
+/**
+ * The sidebar's types, in its order: a card's kind (its badge), slides apart
+ * from other documents, and any other file (an archive, a recording) with the
+ * documents, so no type is a tiny one-off.
+ */
+export const ARTIFACT_TYPES = [
+  "pages",
+  "apps",
+  "documents",
+  "slides",
+  "images",
+  "links",
+] as const;
+export type ArtifactType = (typeof ARTIFACT_TYPES)[number];
+
+/** A type named in the address, or none (an unknown one too). */
+export const artifactType = (value: unknown): ArtifactType | undefined =>
+  ARTIFACT_TYPES.find((type) => type === value);
+
+/** A card's type: what its badge says, from its formats and whether it is a kept tool or game. */
+export const typeOf = (
+  a: Pick<ArtifactRow, "kind" | "location">,
+  twins: readonly Pick<ArtifactRow, "kind" | "location">[] = [],
+  app = false
+): ArtifactType => {
+  const format = itemFormat(a, twins);
+  if (format === "slides") return "slides";
+  const kind = kindOf(format, app);
+  if (kind === "page") return "pages";
+  if (kind === "app") return "apps";
+  if (kind === "image") return "images";
+  if (kind === "link") return "links";
+  return "documents";
+};
+
 export const openArtifact = async (
   transport: Pick<Transport, "client">,
   a: ArtifactRow
@@ -164,11 +199,13 @@ export const artifactTarget = (
   source: ArtifactSource,
   sessionId: string
 ): ChatTarget | null => chatTarget(source.session, sessionId);
-/** The page's own filter: one chat, and the words searched for. */
+/** The page's own filter: one chat, one type, and the words searched for. */
 export interface ArtifactView {
   q?: string;
   /** A chat's id: what that chat made. */
   from?: string;
+  /** One type of thing (the sidebar's By type). */
+  type?: ArtifactType;
 }
 
 const baseName = (location: string): string =>
@@ -178,9 +215,14 @@ const baseName = (location: string): string =>
 
 /** Whether a row is in the view: its chat and the words. */
 export const inView =
-  (sources: ReadonlyMap<string, ArtifactSource>, view: ArtifactView) =>
+  (
+    sources: ReadonlyMap<string, ArtifactSource>,
+    view: ArtifactView,
+    typeOfRow: (a: ListedRow) => ArtifactType = (a) => typeOf(a)
+  ) =>
   (a: ListedRow): boolean => {
     if (view.from != null && a.sessionId !== view.from) return false;
+    if (view.type != null && typeOfRow(a) !== view.type) return false;
     if (!view.q) return true;
     const s = sources.get(a.id);
     return foldSearch(
@@ -191,9 +233,11 @@ export const inView =
 export const viewArtifacts = <T extends ListedRow>(
   rows: readonly T[],
   sources: ReadonlyMap<string, ArtifactSource>,
-  view: ArtifactView
+  view: ArtifactView,
+  /** A row's type as its card shows it (its twins, whether it is an app). */
+  typeOfRow?: (a: ListedRow) => ArtifactType
 ): T[] => {
-  const matches = inView(sources, view);
+  const matches = inView(sources, view, typeOfRow);
   return rows
     .filter(matches)
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));

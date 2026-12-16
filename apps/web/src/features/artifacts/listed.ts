@@ -23,6 +23,8 @@ import {
   LOOPBACK,
   mergeFormats,
   sourceFor,
+  typeOf,
+  type ArtifactType,
   type ListedRow,
 } from "./data";
 
@@ -264,6 +266,9 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
     apps,
     installable,
     appOf,
+    /** A row's type as its card's badge shows it. */
+    typeOfRow: (row: ListedRow): ArtifactType =>
+      typeOf(row, twins.get(row.id), appOf(row)?.kind === "app"),
     /** Ask the host again (after an install, uninstall or delete here). */
     refresh: () =>
       void queryClient.invalidateQueries({ queryKey: appsApi.key() }),

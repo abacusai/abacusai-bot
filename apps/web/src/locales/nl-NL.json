@@ -51,6 +51,15 @@
       "search": "Zoek op naam of chat",
       "everything": "Alles",
       "byChat": "Per chat",
+      "byType": "Op soort",
+      "types": {
+        "pages": "Pagina's",
+        "apps": "Apps en games",
+        "documents": "Documenten",
+        "slides": "Dia’s",
+        "images": "Afbeeldingen",
+        "links": "Links"
+      },
       "open": "Openen",
       "openAs": "Openen als {{format}}",
       "goChat": "Naar de chat",

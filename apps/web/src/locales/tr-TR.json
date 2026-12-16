@@ -51,6 +51,15 @@
       "search": "Ada veya sohbete göre ara",
       "everything": "Hepsi",
       "byChat": "Sohbete göre",
+      "byType": "Türe göre",
+      "types": {
+        "pages": "Sayfalar",
+        "apps": "Uygulamalar ve oyunlar",
+        "documents": "Belgeler",
+        "slides": "Slaytlar",
+        "images": "Görseller",
+        "links": "Bağlantılar"
+      },
       "open": "Aç",
       "openAs": "{{format}} olarak aç",
       "goChat": "Sohbetine git",

@@ -51,6 +51,15 @@
       "search": "名前またはチャットで検索",
       "everything": "すべて",
       "byChat": "チャット別",
+      "byType": "種類別",
+      "types": {
+        "pages": "ページ",
+        "apps": "アプリとゲーム",
+        "documents": "ドキュメント",
+        "slides": "スライド",
+        "images": "画像",
+        "links": "リンク"
+      },
       "open": "開く",
       "openAs": "{{format}} で開く",
       "goChat": "チャットへ移動",

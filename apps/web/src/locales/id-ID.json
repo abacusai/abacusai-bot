@@ -51,6 +51,15 @@
       "search": "Cari menurut nama atau obrolan",
       "everything": "Semuanya",
       "byChat": "Menurut obrolan",
+      "byType": "Menurut jenis",
+      "types": {
+        "pages": "Halaman",
+        "apps": "Aplikasi & game",
+        "documents": "Dokumen",
+        "slides": "Slide",
+        "images": "Gambar",
+        "links": "Tautan"
+      },
       "open": "Buka",
       "openAs": "Buka sebagai {{format}}",
       "goChat": "Ke obrolannya",

@@ -51,6 +51,15 @@
       "search": "Rechercher par nom ou discussion",
       "everything": "Tout",
       "byChat": "Par discussion",
+      "byType": "Par type",
+      "types": {
+        "pages": "Pages",
+        "apps": "Applis et jeux",
+        "documents": "Documents",
+        "slides": "Diapositives",
+        "images": "Images",
+        "links": "Liens"
+      },
       "open": "Ouvrir",
       "openAs": "Ouvrir en {{format}}",
       "goChat": "Aller à sa discussion",

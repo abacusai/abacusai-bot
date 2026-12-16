@@ -6,7 +6,7 @@ import type {
 } from "@abacus-ai/contract/contract/rows";
 import { describe, it, expect } from "vitest";
 
-import { sourceFor, artifactTarget, viewArtifacts } from "./data";
+import { sourceFor, artifactTarget, typeOf, viewArtifacts } from "./data";
 const artifact = {
   id: "a",
   sessionId: "s",
@@ -51,5 +51,46 @@ describe("artifact provenance and bounded cards", () => {
       search: { run: "s" },
     });
     expect(artifactTarget(sourceFor(artifact, [], [], [], []), "s")).toBeNull();
+  });
+});
+
+describe("the sidebar's By type", () => {
+  const row = (id: string, sessionId: string, kind: string, location: string) =>
+    ({ ...artifact, id, sessionId, kind, location }) as ArtifactRow;
+  const page = row("page", "s", "file", "/menu.html");
+  const game = row("game", "s", "file", "/snake.html");
+  const deck = row("deck", "s", "file", "/pitch.pptx");
+  const pdf = row("pdf", "t", "file", "/flyer.pdf");
+  const zip = row("zip", "t", "file", "/site.zip");
+  const picture = row("picture", "t", "image", "/logo.png");
+  const link = row("link", "t", "link", "https://example.com");
+  const rows = [page, game, deck, pdf, zip, picture, link];
+  const sources = new Map(
+    rows.map((a) => [a.id, { label: "", sessionLabel: "Café menu" }])
+  );
+  const typeOfRow = (a: ArtifactRow) => typeOf(a, [], a.id === "game");
+
+  it("types a card as its badge does: slides apart, any other file a document", () => {
+    expect(rows.map(typeOfRow)).toEqual([
+      "pages",
+      "apps",
+      "slides",
+      "documents",
+      "documents",
+      "images",
+      "links",
+    ]);
+    // A deck also printed as a PDF is a deck.
+    expect(typeOf(pdf, [row("d", "t", "file", "/flyer.pptx")])).toBe("slides");
+  });
+
+  it("filters by type, with a chat and with the words searched for", () => {
+    const ids = (view: Parameters<typeof viewArtifacts>[2]) =>
+      viewArtifacts(rows, sources, view, typeOfRow).map((a) => a.id);
+    expect(ids({ type: "documents" }).toSorted()).toEqual(["pdf", "zip"]);
+    expect(ids({ type: "documents", from: "s" })).toEqual([]);
+    expect(ids({ type: "apps", from: "s" })).toEqual(["game"]);
+    expect(ids({ type: "pages", q: "cafe" })).toEqual(["page"]);
+    expect(ids({ type: "pages", q: "flyer" })).toEqual([]);
   });
 });

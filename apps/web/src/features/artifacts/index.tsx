@@ -45,6 +45,8 @@ import {
   cardTime,
   chatsWithArtifacts,
   DAY,
+  ARTIFACT_TYPES,
+  artifactType,
   type ListedRow,
 } from "./data";
 import { artifactStressRows } from "./gallery";
@@ -58,27 +60,58 @@ type Search = {
   q?: string;
   /** A chat's id: what that chat made. */
   from?: string;
+  /** One type of thing (ARTIFACT_TYPES). */
+  type?: string;
   item?: string;
 };
 
-/** Everything, then the chats that made something (newest first). */
+/**
+ * Everything, then the types there are and the chats that made something
+ * (newest first), each with its count. A type and a chat combine: each
+ * group counts within the other's choice.
+ */
 export const ArtifactsSidebar = () => {
   const { t } = useTranslation();
-  const { rows, sources } = useListedArtifacts();
+  const { rows, sources, typeOfRow } = useListedArtifacts();
   const search = useSearch({ strict: false }) as Search;
+  const type = artifactType(search.type);
   const made = viewArtifacts(rows, sources, {});
-  const chats = chatsWithArtifacts(made, sources);
+  const ofChat = viewArtifacts(rows, sources, { from: search.from });
+  const chats = chatsWithArtifacts(
+    viewArtifacts(rows, sources, { type }, typeOfRow),
+    sources
+  );
+  const types = ARTIFACT_TYPES.map((kind) => ({
+    kind,
+    count: ofChat.filter((a) => typeOfRow(a) === kind).length,
+  })).filter(({ kind, count }) => count > 0 || kind === type);
   return (
     <NavList.Root label={t("artifacts.sidebar.label")}>
       <NavList.Header title={t("artifacts.sidebar.label")} />
       <NavList.Item
         to="/artifacts"
-        search={{ ...search, from: undefined }}
+        search={{ ...search, from: undefined, type: undefined }}
         transition="none"
         title={t("artifacts.gallery.everything")}
         meta={made.length}
-        active={search.from == null}
+        active={search.from == null && type == null}
       />
+      {types.length > 0 && (
+        <NavList.Group label={t("artifacts.gallery.byType")}>
+          {types.map(({ kind, count }) => (
+            <NavList.Item
+              key={kind}
+              to="/artifacts"
+              // The chosen type again: every type.
+              search={{ ...search, type: kind === type ? undefined : kind }}
+              transition="none"
+              title={t(`artifacts.gallery.types.${kind}`)}
+              meta={count}
+              active={kind === type}
+            />
+          ))}
+        </NavList.Group>
+      )}
       {chats.length > 0 && (
         <NavList.Group label={t("artifacts.gallery.byChat")}>
           {chats.map((chat) => (
@@ -129,11 +162,21 @@ export const ArtifactsPage = ({
 }: { fixtureRows?: readonly ArtifactRow[] } = {}) => {
   const { t, i18n } = useTranslation();
   const { transport } = useAppContext();
-  const { rows, twins, kept, apps, installable, appOf, refresh, sources } =
-    useListedArtifacts(fixtureRows);
+  const {
+    rows,
+    twins,
+    kept,
+    apps,
+    installable,
+    appOf,
+    typeOfRow,
+    refresh,
+    sources,
+  } = useListedArtifacts(fixtureRows);
   const search = useSearch({ strict: false }) as Search;
+  const type = artifactType(search.type);
   const navigate = useAppNavigate();
-  const filtered = viewArtifacts(rows, sources, search);
+  const filtered = viewArtifacts(rows, sources, { ...search, type }, typeOfRow);
   const selected = rows.find((a) => a.id === search.item);
   const viewport = useRef<HTMLDivElement>(null);
   // The grid lives in the wide content column (tokens.css), so columns
@@ -152,7 +195,7 @@ export const ArtifactsPage = ({
   // changed). Only on the plain page (a card may be selected): a search or
   // filter lists all.
   const [now] = useState(() => new Date());
-  const grouped = !search.q && !search.from;
+  const grouped = !search.q && !search.from && type == null;
   const appRows = new Map<string, ListedRow>();
   if (grouped)
     for (const row of filtered) {
@@ -584,7 +627,11 @@ export const ArtifactsPage = ({
             description={t("artifacts.page.emptyDescription")}
             action={
               rows.length ? (
-                <Button onClick={() => set({ q: undefined, from: undefined })}>
+                <Button
+                  onClick={() =>
+                    set({ q: undefined, from: undefined, type: undefined })
+                  }
+                >
                   {t("phase5.clearSearch")}
                 </Button>
               ) : undefined

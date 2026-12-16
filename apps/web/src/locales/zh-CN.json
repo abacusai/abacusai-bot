@@ -51,6 +51,15 @@
       "search": "按名称或对话搜索",
       "everything": "全部",
       "byChat": "按对话",
+      "byType": "按类型",
+      "types": {
+        "pages": "页面",
+        "apps": "应用和游戏",
+        "documents": "文档",
+        "slides": "幻灯片",
+        "images": "图片",
+        "links": "链接"
+      },
       "open": "打开",
       "openAs": "以 {{format}} 打开",
       "goChat": "前往其对话",

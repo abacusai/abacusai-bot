@@ -51,6 +51,15 @@
       "search": "Buscar por nombre o chat",
       "everything": "Todo",
       "byChat": "Por chat",
+      "byType": "Por tipo",
+      "types": {
+        "pages": "Páginas",
+        "apps": "Apps y juegos",
+        "documents": "Documentos",
+        "slides": "Diapositivas",
+        "images": "Imágenes",
+        "links": "Enlaces"
+      },
       "open": "Abrir",
       "openAs": "Abrir como {{format}}",
       "goChat": "Ir a su chat",
