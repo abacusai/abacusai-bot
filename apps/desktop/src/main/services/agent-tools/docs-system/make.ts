@@ -29,6 +29,7 @@ import {
   rowDerivations,
   sharesNotGiven,
   unsupportedNumbers,
+  workedFrom,
   wrongWeekdays,
 } from "./faithful";
 import {
@@ -689,6 +690,10 @@ export const makeDocument = async (opts: {
   let relief = 0;
   let prints = 0;
   const checkFacts = checksFacts(opts.ask, opts.facts ?? opts.brief);
+  // What the user's own numbers work out to, as the brief check reads them.
+  const worked = checkFacts
+    ? workedFrom((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
+    : [];
   // What a data-calc may use: the words the number check reads, not the bot's
   // brief, which carried made-up prices into "computed" ones (café poster).
   const briefNumbers = briefValues(
@@ -767,6 +772,7 @@ export const makeDocument = async (opts: {
         ...prepared.charts.computed,
         ...prepared.rowDerived,
       ],
+      worked,
       today: opts.today,
     });
     if (drop.length > 0) {
@@ -885,6 +891,7 @@ export const makeDocument = async (opts: {
           ...prepared.charts.computed,
           ...prepared.rowDerived,
         ],
+        worked,
         today: opts.today,
       })
     : [];

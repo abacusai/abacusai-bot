@@ -4597,7 +4597,8 @@ export class ServiceHost {
         return checksFacts(ask, p.facts)
           ? unsupportedNumbers(p.brief, {
               brief: p.facts,
-              computed: workedFrom(p.facts.split(READ_MARK)[0] ?? ""),
+              computed: [],
+              worked: workedFrom(p.facts.split(READ_MARK)[0] ?? ""),
               today: p.today,
             })
           : [];

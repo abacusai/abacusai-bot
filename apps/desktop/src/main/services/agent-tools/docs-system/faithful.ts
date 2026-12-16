@@ -168,7 +168,14 @@ const scheduleTimes = (given: string): Set<string> => {
 
 export const unsupportedNumbers = (
   printed: string,
-  ctx: { brief: string; computed: number[]; today: string; figure?: boolean }
+  ctx: {
+    brief: string;
+    computed: number[];
+    today: string;
+    figure?: boolean;
+    /** What the request's own numbers work out to (workedFrom): matched only to their rounding. */
+    worked?: readonly number[];
+  }
 ): string[] => {
   // The facts end with what the bot read, after READ_MARK (request-facts.ts):
   // a number from there counts only as written, never as near one.
@@ -187,16 +194,31 @@ export const unsupportedNumbers = (
     ...tokens(ctx.today).flatMap(values),
   ]);
   const digitStrings = new Set(tokens(given).map((t) => t.replace(/\D/g, "")));
+  // Worked-out numbers are many: one within a rounding of the printed
+  // number, never "near" it, or forty given numbers would vouch for anything.
+  const worked = [...new Set(ctx.worked ?? [])].sort((a, b) => a - b);
+  const workedNear = (v: number): boolean => {
+    let lo = 0;
+    let hi = worked.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (worked[mid]! < v - 0.051) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < worked.length && worked[lo]! <= v + 0.051;
+  };
   // A year is given or not, never near: "2025" passed as close to today's
   // 2026 on a deck's cover ("Sürüm 1.0 · Ders içeriği · 2025").
   const close = (v: number): boolean =>
     allowed.has(v) ||
     exact.has(v) ||
     (!(Number.isInteger(v) && v >= 1900 && v <= 2100) &&
-      [...allowed].some(
-        (a) =>
-          Math.abs(a - v) <= 0.051 || (a > 100 && Math.abs(a - v) / a < 0.0005)
-      ));
+      (workedNear(v) ||
+        [...allowed].some(
+          (a) =>
+            Math.abs(a - v) <= 0.051 ||
+            (a > 100 && Math.abs(a - v) / a < 0.0005)
+        )));
 
   const out: string[] = [];
   // Times a schedule works out from the request's own start and durations.
@@ -313,8 +335,9 @@ export const wrongWeekdays = (text: string, today: string): string[] => {
  * the rate given. Pairs of the first numbers, the sum of all, the sum of each
  * pair's product (quantity × price) and the remainder beside each number,
  * then a rate of any of those, or its share in percent, and each split
- * evenly (CGST and SGST halves of a GST). A brief's total is not sent back
- * for being a total; the page still computes it with data-calc.
+ * evenly (CGST and SGST halves of a GST). The brief check and the page
+ * check both read it (unsupportedNumbers' `worked`), so they never disagree:
+ * the guide's own CGST 9% row on an 18% GST was dropped from the page.
  */
 export const workedFrom = (request: string): number[] => {
   const given = tokens(request)

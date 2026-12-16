@@ -48,7 +48,8 @@ describe("what a brief works out from the request", () => {
   const check = (user: string, brief: string): string[] =>
     unsupportedNumbers(brief, {
       brief: user,
-      computed: workedFrom(user),
+      computed: [],
+      worked: workedFrom(user),
       today: "Wednesday 16 December 2026",
     });
   it("lets a total, a tax and a share of the user's figures through", () => {

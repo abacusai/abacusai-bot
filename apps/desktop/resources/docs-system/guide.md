@@ -89,7 +89,7 @@ Any number that is not written in the brief, but worked out from it (a share, a 
 </table>
 <p>Total à vista: <b data-ref="total"></b></p>     <!-- data-ref="subtotal|discount|tax|total" repeats a figure anywhere -->
 ```
-Several taxes are several tax rows, each with its own `data-pct`, all in the same table above the total: Indian GST at 18% within a state is `<tr data-role="tax" data-pct="9">…CGST 9%…` and `<tr data-role="tax" data-pct="9">…SGST 9%…` (IGST 18% across states). Never put tax in a separate table.
+Several taxes are several tax rows, each with its own `data-pct`, all in the same table above the total: Indian GST at 18% within a state is `<tr data-role="tax" data-pct="9">…CGST 9%…` and `<tr data-role="tax" data-pct="9">…SGST 9%…` (IGST 18% across states). Never put tax in a separate table. A `data-ref="tax"` in a row that names one rate ("CGST 9%"), or with its own `data-pct`, repeats that rate's amount; elsewhere it is all the tax, also in a row of its own in the table (`<tr><td>Total GST 18%</td><td data-ref="tax"></td></tr>`). An amount in words is `<span data-words="total"></span>` (English pages; on any other page write the words yourself).
 
 Use a `data-currency` table only for priced line items (a quote, an invoice, a price list). Figures in a report go in an ordinary `table.data`.
 
