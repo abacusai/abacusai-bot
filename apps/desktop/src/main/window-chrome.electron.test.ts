@@ -97,6 +97,23 @@ describe.skipIf(!availability.usable)(
     it("browser corners accept input after sidebar movement at zoom 1.25", () => {
       expect(result.browserClicks).toEqual([true, true]);
     });
+    it.skipIf(process.platform !== "win32")(
+      "the title bar's drag region is a caption to Windows, and a real mouse drag moves the window",
+      () => {
+        console.log("[win-drag]", JSON.stringify(result.winDrags));
+        for (const stage of [
+          "initial",
+          "afterSwap",
+          "withBrowserView",
+          "mica",
+        ]) {
+          const probe = result.winDrags[stage];
+          expect(probe.error, stage).toBeUndefined();
+          expect(probe.hit.top, `${stage}: top-level WM_NCHITTEST`).toBe(2);
+          expect(probe.drag.dx, `${stage}: window moved`).toBeGreaterThan(50);
+        }
+      }
+    );
     it.skipIf(process.platform !== "linux")(
       "missing and full-width geometry recreate native frame with preserved bounds",
       () => {
