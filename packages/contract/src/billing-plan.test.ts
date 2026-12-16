@@ -77,7 +77,17 @@ describe("planPitch", () => {
   });
 
   // Their unit lists have no separator: the names ran together (tr 11 Dec).
+  // Every shipped language, each with its own "and".
   it.each([
+    ["de-DE", "Model A, Model B, Model C und Model D"],
+    ["es-419", "Model A, Model B, Model C y Model D"],
+    ["es-ES", "Model A, Model B, Model C y Model D"],
+    ["fr-FR", "Model A, Model B, Model C et Model D"],
+    ["id-ID", "Model A, Model B, Model C, dan Model D"],
+    ["it-IT", "Model A, Model B, Model C e Model D"],
+    ["nl-NL", "Model A, Model B, Model C en Model D"],
+    ["pl-PL", "Model A, Model B, Model C i Model D"],
+    ["pt-BR", "Model A, Model B, Model C e Model D"],
     ["tr-TR", "Model A, Model B, Model C ve Model D"],
     ["ja-JP", "Model A、Model B、Model C、Model D"],
     ["ko-KR", "Model A, Model B, Model C 및 Model D"],
