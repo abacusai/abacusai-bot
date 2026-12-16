@@ -14,7 +14,7 @@ import { resourcePath } from "#main/resources";
 import { exportDeckPdf } from "./deck-pdf";
 import { requestWords, takeOutNumber } from "./docs-system/drop";
 import { READ_MARK, workedFrom } from "./docs-system/faithful";
-import { numbersNotGiven } from "./docs-system/make";
+import { numbersNotGiven } from "./docs-system/numbers";
 
 const MAX_SLIDES = 20;
 
