@@ -6,7 +6,6 @@
 
 import { type Paper, SHEETS } from "../paper";
 
-
 /** Font names (as a PDF records them) the app ships with the design system. */
 const BUNDLED_FONTS = [
   "Inter",
