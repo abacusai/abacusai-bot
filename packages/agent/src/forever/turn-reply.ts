@@ -80,6 +80,16 @@ export class TurnReply {
     this.draft = "";
   }
 
+  /**
+   * `text` is the turn's whole answer, said without the model: a turn that
+   * never reached it has no message end to take its words from.
+   */
+  replaceWith(text: string): void {
+    this.draft = "";
+    this.final = text;
+    this.finished = true;
+  }
+
   /** A stopped turn answers nothing: no `turn_reply`. */
   abandon(): void {
     this.open = false;
