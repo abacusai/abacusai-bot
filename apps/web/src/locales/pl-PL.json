@@ -1570,7 +1570,7 @@
       "publicHint": "Działa bez logowania.",
       "publish": "Utwórz link",
       "update": "Zaktualizuj link",
-      "forgets": "Inni mogą z niej korzystać, ale to, co wpiszą, nie zostaje zapisane po wyjściu, a wiadomości z formularzy do Ciebie nie trafiają."
+      "forgets": "Pod linkiem to, co ktoś wpisze, zostaje tylko do opuszczenia strony, a jej formularzy nie da się wysłać jak na zwykłej stronie internetowej."
     }
   },
   "routines": {

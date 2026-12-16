@@ -1554,7 +1554,7 @@
       "publicHint": "Werkt zonder in te loggen.",
       "publish": "Link maken",
       "update": "Link bijwerken",
-      "forgets": "Anderen kunnen hem gebruiken, maar wat ze invullen wordt niet bewaard nadat ze weggaan, en formulierberichten komen niet bij je aan."
+      "forgets": "Via de link blijft wat mensen invullen alleen bewaard tot ze de pagina verlaten, en de formulieren kunnen niet worden verstuurd zoals op een gewone website."
     }
   },
   "routines": {

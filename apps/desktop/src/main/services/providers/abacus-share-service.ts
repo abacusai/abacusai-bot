@@ -20,7 +20,7 @@ import {
   type ShareRefusal,
 } from "@abacus-ai/contract/share";
 
-import { scrubCode } from "../diagnostics/scrub";
+import { hasKey, scrubCode, scrubKeys } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
 import { bundlePage, forgetsInput, withSandboxShim } from "./share-bundle";
 
@@ -55,9 +55,12 @@ const sourceKeyOf = (realPath: string): string =>
 const refusal = (value: unknown): ShareRefusal =>
   SHARE_REFUSALS.find((code) => code === value) ?? "FAILED";
 
-/** Keys out, code intact; home folders in the text go down to the file's own name. */
-export const scrubForShare = (text: string): string =>
-  scrubCode(text).replace(
+/**
+ * Keys out (a page's code kept working, any other text by the logs' rule);
+ * home folders in the text go down to the file's own name.
+ */
+export const scrubForShare = (text: string, code = true): string =>
+  (code ? scrubCode(text) : scrubKeys(text)).replace(
     /(?:file:\/+)?(?:\/(?:Users|home)\/|[A-Za-z]:[\\/]+Users[\\/]+)[^\s"'<>`)\]]+/g,
     (found) => found.split(/[\\/]/).filter(Boolean).pop() ?? ""
   );
@@ -74,9 +77,12 @@ const readShareFile = async (filePath: string): Promise<ReadFile> => {
     if (!stat.isFile()) return { ok: false, code: "UNSUPPORTED" };
     if (stat.size > SHARE_MAX_BYTES) return { ok: false, code: "TOO_LARGE" };
     const bytes = await fs.readFile(real);
-    const content = SHARE_TEXT_EXTENSIONS.includes(shareExtension(real))
-      ? Buffer.from(scrubForShare(bytes.toString("utf8")), "utf8")
-      : bytes;
+    const text = SHARE_TEXT_EXTENSIONS.includes(shareExtension(real))
+      ? scrubForShare(bytes.toString("utf8"), isLivePage(real))
+      : null;
+    // A key the scrub could not take out keeps the file private.
+    if (text != null && hasKey(text)) return { ok: false, code: "SENSITIVE" };
+    const content = text == null ? bytes : Buffer.from(text, "utf8");
     return {
       ok: true,
       file: {
@@ -201,6 +207,8 @@ const bundledPage = async (
   } catch {
     return { ok: false, code: "FAILED" };
   }
+  // The page with its scripts and styles folded in, checked as it will go up.
+  if (hasKey(bundled)) return { ok: false, code: "SENSITIVE" };
   const content = withSandboxShim(bundled);
   if (Buffer.byteLength(content, "utf8") > SHARE_MAX_BYTES)
     return { ok: false, code: "TOO_LARGE" };

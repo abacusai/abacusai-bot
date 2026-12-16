@@ -270,20 +270,23 @@ class PageBundler {
  * Run first on a shared page: the link shows it in a sandboxed frame with
  * scripts but without same-origin or forms, where storage throws and a form
  * never submits. Storage that throws is replaced by one in memory, kept for
- * the visit. A submit the frame blocked (no submit event followed the click,
- * Enter or requestSubmit) is dispatched by hand, so the page's own handler
- * runs; where forms work the browser's submit event comes first, and nothing
- * is added. `form.submit()` is left alone: it fires no event by design, and
+ * the visit. Only there (storage threw): a submit the frame blocked (no
+ * submit event followed the click, an Enter that submits in a browser, or
+ * requestSubmit) is dispatched by hand, so the page's own handler runs; the
+ * wait is armed before the browser's own submit, so one that happens is not
+ * doubled. `form.submit()` is left alone: it fires no event by design, and
  * the navigation it wants cannot happen in the frame.
  */
 const SANDBOX_SHIM = `<script>(function(){
+var restricted=false;
 ["localStorage","sessionStorage"].forEach(function(name){
-try{window[name].getItem("");return}catch(e){}
+try{window[name].getItem("");return}catch(e){restricted=true}
 var data=new Map();
 var store={getItem:function(k){k=String(k);return data.has(k)?data.get(k):null},setItem:function(k,v){data.set(String(k),String(v))},removeItem:function(k){data.delete(String(k))},clear:function(){data.clear()},key:function(i){return Array.from(data.keys())[i]||null}};
 Object.defineProperty(store,"length",{get:function(){return data.size}});
 try{Object.defineProperty(window,name,{value:store,configurable:true})}catch(e){}
 });
+if(!restricted)return;
 var submitted=new WeakSet(),waiting=new WeakSet();
 addEventListener("submit",function(e){submitted.add(e.target)},true);
 function check(form,submitter){
@@ -301,23 +304,25 @@ addEventListener("click",function(e){
 var b=e.target&&e.target.closest&&e.target.closest("button,input[type=submit],input[type=image]");
 if(!e.defaultPrevented&&b&&b.form&&b.type!=="button"&&b.type!=="reset")check(b.form,b);
 });
+function implicit(form){return !!form.querySelector("button:not([type=button]):not([type=reset]),input[type=submit],input[type=image]")||form.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=file]):not([type=image])").length===1}
 addEventListener("keydown",function(e){
 var t=e.target;
-if(e.key==="Enter"&&!e.defaultPrevented&&t&&t.form&&t.tagName==="INPUT")check(t.form,null);
+if(e.key==="Enter"&&!e.defaultPrevented&&t&&t.form&&t.tagName==="INPUT"&&implicit(t.form))check(t.form,null);
 });
 var request=HTMLFormElement.prototype.requestSubmit;
-if(request)HTMLFormElement.prototype.requestSubmit=function(s){request.call(this,s);check(this,s||null)};
+if(request)HTMLFormElement.prototype.requestSubmit=function(s){check(this,s||null);request.call(this,s)};
 })();</script>`;
 
 /**
- * Whether the page keeps what people type or sends a form. The link's frame
- * has no same-origin and no forms: the shim keeps storage for the visit and
- * runs the page's own submit handler, so nothing outlasts a reload and no
- * form message reaches anyone (Mac run: a to-do list "stays here next time").
+ * Whether the page keeps what people enter or has a form (in its markup or
+ * made by its script). The link's frame has no same-origin and no forms:
+ * the shim keeps local and session storage in memory for the visit (IndexedDB
+ * gets nothing), and a form's own script handler runs but the browser never
+ * submits it (Mac run: a to-do list "stays here next time" lost its items).
  */
 export const forgetsInput = (html: string): boolean =>
   /\b(?:localStorage|sessionStorage|indexedDB)\b/.test(html) ||
-  /<form\b/i.test(html);
+  /<form\b|createElement\(\s*["'`]form["'`]/i.test(html);
 
 /** The page with the shim in front of its first script (after any doctype, so the mode stays). */
 export const withSandboxShim = (html: string): string => {

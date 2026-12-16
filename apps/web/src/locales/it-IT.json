@@ -1554,7 +1554,7 @@
       "publicHint": "Funziona senza accedere.",
       "publish": "Crea link",
       "update": "Aggiorna link",
-      "forgets": "Altri possono usarla, ma ciò che scrivono non viene salvato quando escono e i messaggi dei moduli non ti arrivano."
+      "forgets": "Sul link, ciò che le persone inseriscono resta solo finché non lasciano la pagina, e i suoi moduli non si possono inviare come su un normale sito web."
     }
   },
   "routines": {

@@ -1554,7 +1554,7 @@
       "publicHint": "Berfungsi tanpa perlu masuk.",
       "publish": "Buat tautan",
       "update": "Perbarui tautan",
-      "forgets": "Orang lain bisa memakainya, tetapi yang mereka ketik tidak tersimpan setelah mereka pergi, dan pesan formulir tidak sampai kepada Anda."
+      "forgets": "Di tautan, yang dimasukkan orang hanya tersimpan sampai mereka meninggalkan halaman, dan formulirnya tidak bisa dikirim seperti di situs web biasa."
     }
   },
   "routines": {

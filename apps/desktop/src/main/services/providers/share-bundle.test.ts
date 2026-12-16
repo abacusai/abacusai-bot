@@ -28,6 +28,9 @@ it("tells a page that keeps what people type, or sends a form, from one that doe
     true
   );
   expect(forgetsInput('<form id="contact"><input></form>')).toBe(true);
+  expect(forgetsInput('<script>document.createElement("form")</script>')).toBe(
+    true
+  );
   expect(forgetsInput('<button onclick="count++">+</button>')).toBe(false);
   expect(forgetsInput(withSandboxShim("<p>hi</p>"))).toBe(true);
 });

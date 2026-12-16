@@ -112,15 +112,34 @@ const redactValues = (text: string, { pattern, literal }: KeyAssignment) =>
     return literal(value) ? match.replace(value, "<redacted>") : match;
   });
 
+/** A secret named, then a value without quotes (a config line, a header). */
+const NAMED_UNQUOTED = new RegExp(
+  `((?:${KEY_WORDS}|authorization)["'\\s]*[:=]["'\\s]*)([^\\s"',}<]{6,})`,
+  "gi"
+);
+
+/** A value written out, not code reading one: no member, call, index or template. */
+const LITERAL = /^[A-Za-z0-9_+/=~!@#%^&*-]{6,}$/;
+
 /**
- * Keys in code that leaves the machine (a shared page): key shapes and quoted
- * literal values only. The logs' broad rule would rewrite code that merely
- * names a key (`password = form.password.value`) and break the page.
+ * Keys in code that leaves the machine (a shared page): what the logs' rule
+ * takes, but a named secret only when its value is written out. The logs'
+ * rule rewrote `password = form.password.value` and broke the page; a config
+ * line's bare token or a spelled-out bearer still goes.
  */
 export function scrubCode(text: string): string {
-  let out = text;
+  let out = text.replace(
+    /(\bbearer\s+)[A-Za-z0-9._~+/-]{12,}=*/gi,
+    "$1<redacted>"
+  );
   for (const shape of KEY_SHAPES) out = out.replace(shape, "<redacted-key>");
-  return redactValues(out, QUOTED_ASSIGNMENT);
+  out = out.replace(
+    NAMED_UNQUOTED,
+    (match: string, head: string, value: string) =>
+      LITERAL.test(value) && isSourceValue(value) ? `${head}<redacted>` : match
+  );
+  for (const assignment of KEY_ASSIGNMENTS) out = redactValues(out, assignment);
+  return out;
 }
 
 /** Scrub one text: key shapes, named secrets, and the user's own name. */

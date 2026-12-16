@@ -1554,7 +1554,7 @@
       "publicHint": "Works without signing in.",
       "publish": "Create link",
       "update": "Update link",
-      "forgets": "People can use it, but what they type isn't saved after they leave, and form messages don't reach you."
+      "forgets": "On the link, what people enter is kept only until they leave the page, and its forms can't submit the way they do on a normal website."
     }
   },
   "routines": {

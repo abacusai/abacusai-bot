@@ -1554,7 +1554,7 @@
       "publicHint": "Funciona sin iniciar sesión.",
       "publish": "Crear enlace",
       "update": "Actualizar enlace",
-      "forgets": "Otras personas pueden usarla, pero lo que escriben no se guarda al salir y los mensajes de formularios no te llegan."
+      "forgets": "En el enlace, lo que la gente introduce solo se guarda hasta que sale de la página, y sus formularios no se pueden enviar como en una web normal."
     }
   },
   "routines": {

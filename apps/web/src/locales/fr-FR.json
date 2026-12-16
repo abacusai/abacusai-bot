@@ -1554,7 +1554,7 @@
       "publicHint": "Fonctionne sans connexion.",
       "publish": "Créer le lien",
       "update": "Mettre à jour le lien",
-      "forgets": "D'autres peuvent l'utiliser, mais ce qu'ils saisissent n'est pas enregistré après leur départ, et les messages des formulaires ne vous parviennent pas."
+      "forgets": "Sur le lien, ce que les gens saisissent n'est conservé que jusqu'à ce qu'ils quittent la page, et ses formulaires ne peuvent pas être envoyés comme sur un site web normal."
     }
   },
   "routines": {

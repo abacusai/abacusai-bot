@@ -1554,7 +1554,7 @@
       "publicHint": "Funciona sem fazer login.",
       "publish": "Criar link",
       "update": "Atualizar link",
-      "forgets": "Outras pessoas podem usar, mas o que elas digitam não fica salvo depois que saem, e as mensagens de formulário não chegam até você."
+      "forgets": "No link, o que as pessoas digitam fica salvo só até saírem da página, e os formulários dela não podem ser enviados como em um site comum."
     }
   },
   "routines": {

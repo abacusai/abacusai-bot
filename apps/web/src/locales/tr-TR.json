@@ -1554,7 +1554,7 @@
       "publicHint": "Giriş yapmadan çalışır.",
       "publish": "Bağlantı oluştur",
       "update": "Bağlantıyı güncelle",
-      "forgets": "Başkaları kullanabilir, ancak yazdıkları sayfadan çıkınca kaydedilmez ve form mesajları size ulaşmaz."
+      "forgets": "Bağlantıda, kişilerin girdikleri yalnızca sayfadan çıkana kadar saklanır ve formları normal bir web sitesindeki gibi gönderilemez."
     }
   },
   "routines": {
