@@ -122,12 +122,13 @@ export const openStartDraft = (id?: string, workspaceId?: string): string => {
         attachments: [],
       }
     );
-  // An empty new chat is reused, but not one with terminals: a new chat
-  // starts with none. Left for a new or saved draft, an empty one is pruned,
-  // so its shells end (nothing shows it again).
+  // An empty new chat is reused, but not one with terminals (a new chat
+  // starts with none) nor one continuing another chat (a new chat carries no
+  // other chat's summary). Left for a new or saved draft, an empty one is
+  // pruned, so its shells end (nothing shows it again).
   const terminals = kept || id === current.id ? [] : draftTerminals(current.id);
   if (saved) startDraftStore.setState(() => saved);
-  else if (id || kept || terminals.length > 0)
+  else if (id || kept || terminals.length > 0 || current.continuation != null)
     startDraftStore.setState(() => ({
       ...newStartDraft(),
       workspaceId: workspaceId ?? null,

@@ -1,8 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import { FUNNEL_STEPS, modelProviderDetail } from "./funnel";
+import {
+  chatSummarizedDetail,
+  FUNNEL_STEPS,
+  modelProviderDetail,
+} from "./funnel";
 
 describe("feature usage steps", () => {
+  it("says who summarized a chat and its model's group, short enough to send whole", () => {
+    expect(chatSummarizedDetail({ by: "auto", group: "router" })).toBe(
+      "auto_router"
+    );
+    expect(chatSummarizedDetail({ by: "user", group: "opus_gpt" })).toBe(
+      "user_opus_gpt"
+    );
+    // An older agent sends no group: who only, as before.
+    expect(chatSummarizedDetail({ by: "auto" })).toBe("auto");
+    for (const by of ["auto", "user"])
+      for (const group of ["router", "opus_gpt", "deepseek", "other"])
+        expect(chatSummarizedDetail({ by, group })).toBe(`${by}_${group}`);
+  });
+
   it("names a model by its provider only, as a short code", () => {
     expect(modelProviderDetail("abacus/route-llm")).toBe("abacus");
     expect(modelProviderDetail("openrouter/meta-llama/llama-4:free")).toBe(

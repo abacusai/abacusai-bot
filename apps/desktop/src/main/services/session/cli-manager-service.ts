@@ -34,6 +34,7 @@ import type {
   StopAgentSessionResult,
 } from "@abacus-ai/contract/contracts";
 import { WORKSPACE_MISSING_ERROR } from "@abacus-ai/contract/contracts";
+import { chatSummarizedDetail } from "@abacus-ai/contract/funnel";
 
 import { agentVendorDir } from "#main/resources";
 
@@ -1290,7 +1291,7 @@ export class AgentManagerService {
       if (desktopEvent.type === "background_activity")
         runtime.backgroundLive = desktopEvent.live;
       if (desktopEvent.type === "context_summarized")
-        reportFunnelStep("chat_summarized", desktopEvent.by);
+        reportFunnelStep("chat_summarized", chatSummarizedDetail(desktopEvent));
       this.options.emitNdjson(
         runtime.workspaceId,
         runtime.sessionId,

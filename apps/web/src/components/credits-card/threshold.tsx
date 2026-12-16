@@ -33,6 +33,7 @@ import { useTranslation } from "react-i18next";
 import { useCollections, useDb } from "#renderer/data/db";
 import { isListedSession, isListedWorkspace } from "#renderer/data/db/filters";
 import { usePrefs } from "#renderer/data/db/prefs";
+import { cn } from "#renderer/lib/cn";
 import { showError, showInfo } from "#renderer/lib/toast";
 import {
   openNextPlan,
@@ -43,6 +44,7 @@ import {
 import { useUpgradeDialogRequest } from "#renderer/lib/upgrade-dialog";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
+import { wrappingLabel } from "#renderer/lib/wrapping-label";
 import { Button } from "#renderer/ui/button";
 import {
   Dialog,
@@ -298,7 +300,7 @@ export const CreditThresholdCard = ({
           {isPaid && cheaper != null && (
             <Button
               variant="outline"
-              className="h-auto min-h-10 py-2 text-sm font-medium whitespace-normal"
+              className={cn(wrappingLabel, "min-h-10 py-2 text-sm font-medium")}
               data-action="switch-cheaper"
               disabled={preparing}
               onClick={switchCheaper}

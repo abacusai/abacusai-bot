@@ -43,7 +43,11 @@ export const SERVER_TOOLS: ToolDefinition[] = [
       type: "object",
       properties: {
         name: { type: "string", description: 'A short name, e.g. "shop"' },
-        host: { type: "string" },
+        host: {
+          type: "string",
+          description:
+            "Only the IP address or domain, e.g. 203.0.113.5: the user and port go in their own fields",
+        },
         user: { type: "string" },
         port: { type: "number" },
         reason: {

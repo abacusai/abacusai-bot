@@ -57,7 +57,7 @@ html[data-accent="red"] { --accent: #a3262a; --accent-soft: #f9e5e5; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
-body { color: var(--ink); background: #fff; font-family: var(--sans); font-variant-numeric: tabular-nums; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { color: var(--ink); background: #fff; font-family: var(--sans); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .serif { font-family: var(--serif); }
 td.num, th.num, .data .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .muted { color: var(--muted); }

@@ -60,13 +60,19 @@ const CATALOG: ModelAvailability[] = [
   },
 ];
 
-const turn = (reply: string): StreamChunk[] => [
+const turn = (reply: string, credits?: number): StreamChunk[] => [
   b.runStarted("r1"),
   ...b.text("r1-u", "user", "still cut off, fix the last row"),
   b.textStart("r1-a"),
   b.textDelta("r1-a", reply),
   b.textEnd("r1-a"),
-  b.runFinished("r1", "success"),
+  b.runFinished(
+    "r1",
+    "success",
+    credits === undefined
+      ? {}
+      : { metadata: { abacus: { turnUsage: { credits } } } }
+  ),
 ];
 
 let chats = 0;
@@ -83,7 +89,9 @@ const mount = async (
     pinned = OPUS as string | null,
     defaultModel = ROUTER,
     catalog = CATALOG,
+    credits,
   }: {
+    credits?: number;
     resumed?: boolean;
     pinned?: string | null;
     defaultModel?: string;
@@ -126,7 +134,7 @@ const mount = async (
     }
   );
   if (resumed) noteTopModelResume(relay.threadId);
-  await act(async () => relay.emitAll(turn(reply)));
+  await act(async () => relay.emitAll(turn(reply, credits)));
   return { continued };
 };
 
@@ -224,4 +232,32 @@ it("a chat on the app's default, not pinned and not resumed: no line", async () 
 it("a reply that declines: no line", async () => {
   await mount("I can't do that.", { resumed: true });
   await noLine();
+});
+
+// Basic grants 20,000 a month: 2% is 400 credits a reply.
+const COST =
+  "This chat on Claude Opus 5.5 uses about 650 credits per message. RouteLLM costs much less.";
+
+it("a reply past the plan's costly share on Opus says what a message costs, even when Opus is the default", async () => {
+  const h = await mount(CLEAN, {
+    pinned: null,
+    defaultModel: OPUS,
+    credits: 650,
+  });
+  expect(
+    await screen.findByText(COST, undefined, { timeout: 5000 })
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: LINE }));
+  await waitFor(() => expect(h.continued).toEqual([[ROUTER, undefined]]));
+});
+
+it("a reply within the costly share: no line", async () => {
+  await mount(CLEAN, { pinned: null, defaultModel: OPUS, credits: 120 });
+  await noLine();
+});
+
+it("a costly reply on the router itself: no line, there is nothing cheaper", async () => {
+  await mount(CLEAN, { pinned: ROUTER, credits: 650 });
+  await noLine();
+  expect(screen.queryByText(/credits per message/)).toBeNull();
 });

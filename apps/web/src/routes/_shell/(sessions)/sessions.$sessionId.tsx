@@ -141,6 +141,7 @@ import {
 } from "#renderer/lib/navigation/search";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { useVisibleThread } from "#renderer/lib/navigation/visible-thread";
+import { useLargeContext } from "#renderer/lib/use-account";
 import { Button } from "#renderer/ui/button";
 
 const SessionAgents = ({
@@ -365,6 +366,7 @@ const SessionRoute = () => {
     observedWorkspace ??
     (row ? collections.workspaces.get(row.workspaceId) : undefined);
   const model = useSessionComposerModel(row);
+  const largeContext = useLargeContext(model.model.resolved);
   const db = useDb();
   // Its routines' reports, as the app delivered them here.
   const reports = useRunReports(sessionId);
@@ -769,11 +771,14 @@ const SessionRoute = () => {
               connectors: COMPOSER_CONNECTORS,
               commands,
               model: model.model,
-              contextRing: {
-                workspaceId: row.workspaceId,
-                sessionId: row.id,
-                model: model.model.resolved ?? null,
-              },
+              // How full a chat is shows where it runs long (useLargeContext).
+              ...(largeContext && {
+                contextRing: {
+                  workspaceId: row.workspaceId,
+                  sessionId: row.id,
+                  model: model.model.resolved ?? null,
+                },
+              }),
               onResumeOnFreePool: model.onResumeOnFreePool,
               onNewChat: () =>
                 void navigate({
