@@ -15,12 +15,12 @@ const REGION_WAIT_MS = 3500;
  * Windows' own "Country or region" setting (Settings > Time & language >
  * Region), which the user sets for where they are. Electron's country is the
  * format locale's instead: English (United States) formats read "US" for a
- * user in Brazil. Read once, in the background after the window shows: a
+ * user in Brazil. Read once, on the first document request: a
  * synchronous read held the main process (and the UI) for up to its timeout.
  */
 export const readWindowsCountry = (): Promise<string | null> => {
   if (process.platform !== "win32") return Promise.resolve(null);
-  windowsRead ??= new Promise((resolve) => {
+  windowsRead ??= new Promise<string | null>((resolve) => {
     execFile(
       // Windows' own reg.exe, never one a folder on PATH puts first.
       path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe"),
@@ -35,6 +35,9 @@ export const readWindowsCountry = (): Promise<string | null> => {
         resolve(windowsLocation);
       }
     );
+  }).catch(() => {
+    windowsLocation = null;
+    return null;
   });
   return windowsRead;
 };
@@ -58,9 +61,12 @@ export const paperHere = (named?: Paper | null): Paper => {
   if (import.meta.env.ABACUS_WEB_HOST === true) return "A4";
   let country: string | null = null;
   try {
-    country =
-      (process.platform === "win32" ? windowsCountry() : null) ??
-      app.getLocaleCountryCode();
+    const region = process.platform === "win32" ? windowsCountry() : null;
+    if (region) return regionPaper(region, null);
+    country = app.getLocaleCountryCode();
+    // A Mac region is a user setting. Travelling does not change its paper.
+    if (process.platform === "darwin" && country)
+      return regionPaper(country, null);
   } catch {
     // Not in the app: the time zone says where.
   }
@@ -68,7 +74,7 @@ export const paperHere = (named?: Paper | null): Paper => {
 };
 
 /**
- * paperHere once Windows' region setting is read (the one read the app started,
+ * paperHere once Windows' region setting is read (shared by concurrent requests,
  * waited for at most REGION_WAIT_MS), so a document printed right after start
  * does not take the format locale's paper and keep it on every reprint.
  */

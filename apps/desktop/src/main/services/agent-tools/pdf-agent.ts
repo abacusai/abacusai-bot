@@ -196,8 +196,7 @@ const isCertificate = (html: string): boolean =>
   /<article[^>]*\bclass\s*=\s*("|')[^"']*\bform-certificate\b/i.test(html);
 
 /**
- * A page this tool wrote: it carries its sheet, or (written before sheets were
- * recorded, which was always A4) the note at the top of its source.
+ * Only pages written by this tool carry this editing note.
  */
 const OWN_PAGE_NOTE = 'Edit this file and reprint it (pdf action "reprint")';
 
@@ -637,7 +636,7 @@ export const reprintPdf = async (request: {
   // without a size takes the region's (exportDocumentPdf).
   const source = await fs.readFile(htmlPath, "utf8");
   const before = paperOfPage(source);
-  const ours = before != null || source.includes(OWN_PAGE_NOTE);
+  const ours = source.includes(OWN_PAGE_NOTE);
   const paper = isPaper(request.paper)
     ? request.paper
     : (before ?? (ours ? "A4" : undefined));

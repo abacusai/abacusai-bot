@@ -184,8 +184,6 @@ export const regionPaper = (
 export const SHEETS: Record<
   Paper,
   {
-    /** CSS `@page size` and Chromium's `pageSize`. */
-    css: string;
     inches: { width: number; height: number };
     /** At 96 px an inch, rounded as Chromium lays a sheet out. */
     px: { width: number; height: number };
@@ -196,35 +194,30 @@ export const SHEETS: Record<
   }
 > = {
   A4: {
-    css: "A4",
     inches: { width: 8.27, height: 11.69 },
     px: { width: 794, height: 1123 },
     twips: { width: 11906, height: 16838 },
     name: "A4",
   },
   Letter: {
-    css: "letter",
     inches: { width: 8.5, height: 11 },
     px: { width: 816, height: 1056 },
     twips: { width: 12240, height: 15840 },
     name: "US Letter",
   },
   Legal: {
-    css: "legal",
     inches: { width: 8.5, height: 14 },
     px: { width: 816, height: 1344 },
     twips: { width: 12240, height: 20160 },
     name: "US Legal",
   },
   A3: {
-    css: "A3",
     inches: { width: 11.69, height: 16.54 },
     px: { width: 1123, height: 1587 },
     twips: { width: 16838, height: 23811 },
     name: "A3",
   },
   A5: {
-    css: "A5",
     inches: { width: 5.83, height: 8.27 },
     px: { width: 559, height: 794 },
     twips: { width: 8391, height: 11906 },

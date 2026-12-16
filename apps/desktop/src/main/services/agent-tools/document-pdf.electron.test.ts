@@ -94,14 +94,16 @@ app.whenReady().then(async () => {
     // The document tool's way: the page-number rule is added after the author's unnamed A5 rule, the page saved and printed: A5.
     const { BrowserWindow } = require("electron");
     const { hasOwnPageSize } = require(path.join(dir, "document-pdf.cjs"));
-    const { pageNumbersCss } = require(path.join(dir, "docs-system", "fonts.cjs"));
+    const { PAGE_NUMBERS_CSS } = require(path.join(dir, "docs-system", "fonts.cjs"));
     const made = new BrowserWindow({ show: false });
     await made.loadFile(page("made-in", "<style>@page { size: A5 }</style>", "<p>Made</p>"));
-    const own = await hasOwnPageSize(made.webContents);
-    await made.webContents.executeJavaScript("document.head.insertAdjacentHTML('beforeend', " + JSON.stringify('<style id="page-numbers">' + pageNumbersCss("Letter", own) + "</style>") + ")");
+    if (!await hasOwnPageSize(made.webContents)) throw Error("Authored size missed");
+    await made.webContents.executeJavaScript("document.head.insertAdjacentHTML('beforeend', " + JSON.stringify('<style id="page-numbers">' + PAGE_NUMBERS_CSS + "</style>") + ")");
     fs.writeFileSync(path.join(dir, "made.html"), await made.webContents.executeJavaScript("'<!doctype html>\\\\n' + document.documentElement.outerHTML"));
     made.destroy();
     await exportDocumentPdf({ htmlPath: path.join(dir, "made.html"), outputPath: path.join(dir, "made.pdf"), pageSize: "Letter", cssPageNumbers: true });
+    const byId = page("by-id", '<style id="page-numbers">@page { size: A5 }</style>', "<p>Author</p>");
+    await exportDocumentPdf({htmlPath:byId, pageSize:"Letter", cssPageNumbers:true});
     // Reprints (this machine's region is Letter: TZ and LANG below).
     const { reprintPdf } = require(path.join(dir, "pdf-agent.cjs"));
     const note = '<!-- Edit this file and reprint it (pdf action "reprint") to change the document. -->';
@@ -110,6 +112,10 @@ app.whenReady().then(async () => {
     // One of ours from before sheets were recorded: A4, not the region's; someone else's page: the region's.
     await reprintPdf({ htmlPath: source("legacy", "", "<h1>Old</h1>") });
     await reprintPdf({ htmlPath: mine("theirs", "<h1>Theirs</h1>") });
+    const other = page("external", '<meta name="paper" content="A5">', "<p>External</p>");
+    const original = fs.readFileSync(other,"utf8");
+    await reprintPdf({htmlPath:other,paper:"Letter"});
+    if (fs.readFileSync(other,"utf8") !== original) throw Error("Rewrote external source");
     // A5, reprinted on Legal, then with no size: Legal again; a copy on A3 elsewhere does not change it.
     const tagged = source("tagged", '<meta name="paper" content="A5">', "<h1>Tagged</h1>");
     await reprintPdf({ htmlPath: tagged, paper: "Legal" });
@@ -161,6 +167,7 @@ app.whenReady().then(async () => {
     await sized("earlier.pdf", 420, 595);
     await sized("earlier-named.pdf", 842, 1191);
     await sized("imported.pdf", 420, 595);
+    await sized("by-id.pdf", 420, 595);
     await sized("made.pdf", 420, 595);
     await sized("legacy.pdf", 595, 842);
     await sized("theirs.pdf", 612, 792);

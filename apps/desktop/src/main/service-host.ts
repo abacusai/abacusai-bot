@@ -4572,12 +4572,15 @@ export class ServiceHost {
         const fsp = await import("fs/promises");
         const { designsGuide } =
           await import("./services/agent-tools/docs-system/designs");
-        const { paperHereSettled } =
-          await import("./services/agent-tools/paper-here");
-        const { SHEETS } = await import("./services/agent-tools/paper");
-        const { isPaper } = await import("./services/agent-tools/paper");
+        const guide =
+          (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +
+          designsGuide();
+        if ((payload as { kind?: string } | null)?.kind === "deck")
+          return guide;
+        const { SHEETS, isPaper } =
+          await import("./services/agent-tools/paper");
         const named = (payload as { paper?: unknown } | null)?.paper;
-        const { documentPaper } =
+        const { documentPaper, paperHereSettled } =
           await import("./services/agent-tools/paper-here");
         const at = (payload ?? {}) as {
           htmlPath?: string;
@@ -4596,12 +4599,8 @@ export class ServiceHost {
               : await paperHereSettled(isPaper(named) ? named : null)
           ].name;
         return (
-          (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +
-          designsGuide() +
-          // A deck prints on its slide size, never on paper: only a document is told its sheet.
-          (at.kind === "deck"
-            ? ""
-            : `\n\n## Paper\nThis document prints on ${sheet}: the size the user named, else the one their region uses. Say ${sheet} when you name the paper.\n`)
+          guide +
+          `\n\n## Paper\nThis document prints on ${sheet}. Use this size when describing the document.\n`
         );
       }
       case "render_docs": {
@@ -4646,7 +4645,7 @@ export class ServiceHost {
         });
         const { SHEETS } = await import("./services/agent-tools/paper");
         return {
-          paper: SHEETS[made.paper].name,
+          ...(p.kind === "doc" ? { paper: SHEETS[made.paper].name } : {}),
           pdfPath: made.pdfPath,
           pptxPath: made.pptxPath,
           docxPath: made.docxPath,

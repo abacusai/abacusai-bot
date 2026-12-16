@@ -68,7 +68,6 @@ describe("the region's paper", () => {
 
   it("names each sheet and reads it back from a printed page", () => {
     expect(SHEETS.Letter.twips).toEqual({ width: 12240, height: 15840 });
-    expect(SHEETS.A5.css).toBe("A5");
     expect(paperOfPage(`<head>${paperMeta("Legal")}</head>`)).toBe("Legal");
     expect(paperOfPage("<head></head>")).toBeNull();
   });

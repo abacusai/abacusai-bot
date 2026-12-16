@@ -102,9 +102,15 @@ describe("the paper on this computer", () => {
     expect(paperHere()).toBe("Letter");
   });
 
+  it("keeps the Windows region when travelling", async () => {
+    on("win32");
+    Object.assign(state, { locale: "GB", geo: "US", zone: "Europe/London" });
+    expect(await paperHereSettled()).toBe("Letter");
+  });
+
   it("a size the user named wins", () => {
     on("darwin");
-    Object.assign(state, { locale: "US", geo: null, zone: "America/Chicago" });
+    Object.assign(state, { locale: "US", geo: null, zone: "Europe/London" });
     expect(paperHere("A4")).toBe("A4");
     expect(paperHere()).toBe("Letter");
   });

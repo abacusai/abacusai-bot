@@ -63,7 +63,7 @@ const EXPORT_TIMEOUT_MS = 120_000;
  */
 const OWN_PAGE_SIZE = `(() => {
   const seen = new Set()
-  const printed = (media) => media.mediaText.trim() === "" || /\\b(print|all)\\b/i.test(media.mediaText)
+  const printed = (media) => !media.mediaText || !/^screen\\b(?!.*,)/i.test(media.mediaText)
   const inSheet = (sheet) => {
     if (sheet == null || seen.has(sheet)) return false
     seen.add(sheet)
@@ -73,30 +73,35 @@ const OWN_PAGE_SIZE = `(() => {
   }
   const sets = (rules) => {
     for (const rule of rules) {
-      if (rule instanceof CSSPageRule && rule.style.getPropertyValue("size").trim() !== "") return true
+      if (rule instanceof CSSPageRule && rule.style.getPropertyValue("size").trim() !== "") return rule.style.getPropertyValue("size")
       if (rule instanceof CSSImportRule) {
-        if (printed(rule.media) && inSheet(rule.styleSheet)) return true
+        const size = printed(rule.media) && inSheet(rule.styleSheet)
+        if (size) return size
         continue
       }
-      if (rule instanceof CSSMediaRule && !/\\b(print|all)\\b/i.test(rule.media.mediaText)) continue
-      if (rule.cssRules && sets(rule.cssRules)) return true
+      if (rule instanceof CSSMediaRule && !printed(rule.media)) continue
+      const size = rule.cssRules && sets(rule.cssRules)
+      if (size) return size
     }
     return false
   }
   for (const sheet of document.styleSheets) {
-    if (sheet.ownerNode && sheet.ownerNode.id === "page-numbers") continue
-    if (inSheet(sheet)) return true
+    if (sheet.disabled || !printed(sheet.media)) continue
+    const size = inSheet(sheet)
+    if (size) return size
   }
   return false
 })()`;
 
 /**
- * Whether the loaded page sets its own sheet size. The document tool asks
- * before it adds its page-number rule, which then names no size: a later
- * rule's size would win over the author's in the cascade.
+ * Read a named sheet for the layout and Word copy. Chromium resolves the
+ * full print cascade, including custom sizes, for the PDF.
  */
+export const authoredSize = async (
+  contents: WebContents
+): Promise<string | false> => contents.executeJavaScript(OWN_PAGE_SIZE);
 export const hasOwnPageSize = async (contents: WebContents): Promise<boolean> =>
-  (await contents.executeJavaScript(OWN_PAGE_SIZE)) === true;
+  Boolean(await authoredSize(contents));
 
 /** Wait for webfonts and images, which otherwise silently ruin a capture. */
 const AWAIT_READY = `(async () => {
@@ -201,11 +206,12 @@ export const exportDocumentPdf = async (
     const sheet = {
       pageSize: paper,
       landscape: options.landscape === true,
+      preferCSSPageSize: true,
       printBackground: true,
     };
     const data = await win.webContents.printToPDF(
       ownSize
-        ? { ...sheet, preferCSSPageSize: true }
+        ? sheet
         : !bleed && options.cssPageNumbers === true
           ? { ...sheet, preferCSSPageSize: true, displayHeaderFooter: false }
           : {

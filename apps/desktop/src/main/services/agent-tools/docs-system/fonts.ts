@@ -151,14 +151,16 @@ export function bundledOnly(doc: Document): number {
 /**
  * Margins and the page number for a document, drawn by the page itself (a CSS
  * margin box) in the bundled Inter: the same margins Chromium's footer used.
- * No size when the page sets its own (`ownSize`): this rule comes later, so
- * its size would win over the author's.
+ * Leave the size to the printer or the author's @page rule.
  */
-export const pageNumbersCss = (paper: Paper, ownSize = false): string =>
-  `@page { ${ownSize ? "" : `size: ${SHEETS[paper].css}; `}margin: 0.7in 0.75in 0.6in; @bottom-right { content: counter(page) "/" counter(pages); font-family: "Inter"; font-size: 9px; color: #8b9099; } }`;
+export const PAGE_NUMBERS_CSS =
+  '@page { margin: 0.7in 0.75in 0.6in; @bottom-right { content: counter(page) "/" counter(pages); font-family: "Inter"; font-size: 9px; color: #8b9099; } }';
 
-/** A poster's and a certificate's sheet, to the edge of the user's paper. */
+/** Scale the fixed spacing as well as the type on half-size flyers. */
 export const sheetCss = (paper: Paper): string => {
   const { width, height } = SHEETS[paper].inches;
-  return `body.bleed .poster { width: ${width}in; height: ${height}in; } body.bleed.landscape .certificate { width: ${height}in; height: ${width}in; }`;
+  const zoom = paper === "A5" ? 0.707 : 1;
+  const sides = (w: number, h: number) =>
+    `width: ${w / zoom}in; height: ${h / zoom}in;${zoom === 1 ? "" : " zoom: " + zoom + ";"}`;
+  return `body.bleed .poster { ${sides(width, height)} } body.bleed.landscape .certificate { ${sides(height, width)} }`;
 };

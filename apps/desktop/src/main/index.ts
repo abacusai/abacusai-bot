@@ -1,12 +1,12 @@
 import { execFile } from "child_process";
 import { existsSync } from "fs";
-import fs from "fs/promises";
 
 // The account-profile home MUST resolve before any import below reads a path
 // under abacusBotHome(). Stores open files at module load. Keep this first.
 import "./profile-home-init";
 // Main's requests use the system proxy and certificate store. Keep it second.
 import "./system-network-init";
+import fs from "fs/promises";
 import { pathToFileURL } from "node:url";
 import os from "os";
 import { join } from "path";
@@ -126,7 +126,6 @@ import {
 } from "./rpc/transports/message-port";
 import { publishToWindowViews } from "./rpc/window-events";
 import { ServiceHost } from "./service-host";
-import { readWindowsCountry } from "./services/agent-tools/paper-here";
 import { revivePreview } from "./services/agent-tools/served-previews";
 import { isSiteExport } from "./services/agent-tools/site-pack";
 import {
@@ -818,8 +817,6 @@ async function createWindow(restored?: RecreatedWindowState) {
     }
   });
   wireMainNotchEvents(mainWindow, () => notchController?.appChanged());
-  // Where the user is, for the paper documents print on (paper-here.ts).
-  void readWindowsCountry();
 
   // Spellcheck languages: the OS locale when supported, en-US as fallback.
   // The dictionary download goes through the proxy-aware shim in

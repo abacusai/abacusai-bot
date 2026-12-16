@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 
 import { buildDocx } from "./docx-export";
-import { pageNumbersCss, sheetCss } from "./fonts";
+import { PAGE_NUMBERS_CSS, sheetCss } from "./fonts";
 import { pageFor } from "./page";
 
 const pgSz = async (paper?: "A4" | "Letter") => {
@@ -48,9 +48,9 @@ describe("a document prints on the user's paper", () => {
       print: { pageSize: "Letter", fullBleed: true, landscape: true },
       window: { width: 1056, height: 816 },
     });
-    expect(pageNumbersCss("Letter")).toContain("size: letter");
+    expect(sheetCss("A5")).toContain("zoom: 0.707");
     // A page with its own size keeps it: the later rule names none.
-    expect(pageNumbersCss("Letter", true)).not.toMatch(/[{;]\s*size:/);
+    expect(PAGE_NUMBERS_CSS).not.toMatch(/[{;]\s*size:/);
   });
 
   it("a poster and a certificate fill the Letter sheet to its edge", () => {
