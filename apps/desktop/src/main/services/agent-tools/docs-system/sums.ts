@@ -36,7 +36,8 @@ export function applySums(
   // A menu price that is only a blank ("$ ___", "₹ ...", "[price]") is a
   // price nobody gave: it goes, so the item draws no leader to it (café
   // poster, Mac). Words a user gave ("Free", "Market price") stay.
-  for (const price of Array.from(doc.querySelectorAll(".menu .item .price"))) {
+  const priceTags = Array.from(doc.querySelectorAll(".price"));
+  for (const price of priceTags) {
     const t = (price.textContent || "").trim();
     if (/^[\p{Sc}\s_.…\-–—]*$/u.test(t) || /^\[[^\]]*\]$/.test(t))
       price.remove();
@@ -44,9 +45,11 @@ export function applySums(
   // A menu left with no price at all: a line outside it about prices ("Prices
   // shown are sample prices", "inclusive of taxes") describes prices the
   // poster does not have, and goes. Only short lines with no figure.
+  // Whether in a .menu or the model's own offer grid (live: empty
+  // <span class="price"> beside each name, and "Prices include all taxes").
   if (
-    doc.querySelector(".menu") != null &&
-    doc.querySelector(".menu .item .price") == null
+    (doc.querySelector(".menu") != null || priceTags.length > 0) &&
+    doc.querySelector(".price") == null
   ) {
     const aboutPrices =
       /\b(prices?|pricing|taxes|GST|VAT)\b|\bprix\b|\bprecios?\b|\bpreise?\b|\bprezz[io]\b|\bpreços?\b|\bfiyat/i;
@@ -55,7 +58,7 @@ export function applySums(
     )) {
       const t = (el.textContent || "").trim();
       if (
-        !el.closest(".menu") &&
+        !el.closest(".menu, .item") &&
         t.length < 160 &&
         !/\d/.test(t) &&
         aboutPrices.test(t)

@@ -115,3 +115,14 @@ it("a menu with prices keeps its price notes", () => {
     "All prices inclusive of taxes"
   );
 });
+
+it("an offer grid outside .menu with blank prices loses them and its price line", () => {
+  document.body.innerHTML = `<div class="offers"><div><span class="name">Coffee</span><span class="price"></span></div>
+    <div><span class="name">Tea</span><span class="price">[price]</span></div></div>
+    <p class="big">Prices include all taxes. Available while stocks last.</p><p>Freshly made, every day</p>`;
+  applySums(document, { totalMarks: null });
+  expect(document.querySelectorAll(".price").length).toBe(0);
+  expect(
+    Array.from(document.querySelectorAll("p")).map((p) => p.textContent)
+  ).toEqual(["Freshly made, every day"]);
+});
