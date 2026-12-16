@@ -16,7 +16,6 @@ type WorkspaceStoreSchema = {
   "localCode.activeWorkspaceId": string | null;
   "localCode.agentSessions": unknown[];
   "localCode.sessionArtifacts": unknown[];
-  /** The document-row repair this ledger has had (session-artifacts-service). */
   migrated_from_default_v1: boolean;
 };
 

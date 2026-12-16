@@ -179,3 +179,45 @@ describe("a ledger on a later start", () => {
     expect(ledger.filesOf("c")).toEqual([gone]);
   });
 });
+
+describe("a file that does not answer", () => {
+  it("holds back only itself: another file's deletion is listed meanwhile", async () => {
+    const row = (location: string, sessionId: string) => ({
+      id: `${sessionId}::${location}`,
+      workspaceId: "w",
+      sessionId,
+      kind: "file",
+      title: path.basename(location),
+      location,
+      toolName: "document",
+      handedOver: true,
+      createdAt: "2026-12-16T05:00:00.000Z",
+      updatedAt: "2026-12-16T05:00:00.000Z",
+    });
+    const slow = path.join(dir, "on-a-share.pdf");
+    const gone = path.join(dir, "gone.pdf");
+    stored.set("localCode.sessionArtifacts", [row(slow, "a"), row(gone, "b")]);
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    const realStat = fs.promises.stat;
+    const stat = vi
+      .spyOn(fs.promises, "stat")
+      .mockImplementation(((file: string) =>
+        file === slow
+          ? held.then(() => realStat(file))
+          : realStat(file)) as typeof fs.promises.stat);
+    const ledger = new SessionArtifactsService({
+      resolveWorkspacePath: () => dir,
+      isWorkspaceRemote: () => false,
+      onChanged: () => undefined,
+    });
+    ledger.initialize(["w"]);
+    ledger.list();
+    await vi.waitFor(() =>
+      expect(ledger.list().map((a) => a.location)).toEqual([slow])
+    );
+    release();
+    await ledger.presenceChecked;
+    stat.mockRestore();
+  });
+});

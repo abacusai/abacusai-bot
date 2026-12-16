@@ -135,15 +135,16 @@ export const systemRouter = impl.system.router({
         };
         const apps = context.deps.app.artifactApps;
         if (!apps) return input.items.map(() => none);
-        // A few at a time: each may wait on a file, and a drive that does not
-        // answer must not hold every other row (appStatus bounds each wait).
-        const out: Array<Awaited<ReturnType<typeof apps.status>>> = [];
+        // A card's cheap status (no install checks), a few at a time: each may
+        // wait on a file, and a drive that does not answer must not hold every
+        // other row (cardStatus bounds each wait).
+        const out: Array<Awaited<ReturnType<typeof apps.cardStatus>>> = [];
         let next = 0;
         const worker = async () => {
           while (next < input.items.length) {
             const i = next++;
             const item = input.items[i]!;
-            out[i] = await apps.status(item.target, item.sessionId ?? null);
+            out[i] = await apps.cardStatus(item.target, item.sessionId ?? null);
           }
         };
         await Promise.all(

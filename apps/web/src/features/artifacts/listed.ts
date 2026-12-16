@@ -163,11 +163,17 @@ export const withNames = <T extends ArtifactRow>(
  */
 export const oneCardEach = <T extends ArtifactRow>(
   rows: readonly T[],
-  pageOf: (row: T) => string | null | undefined
+  pageOf: (row: T) => string | null | undefined,
+  /** The kept app a row is (its chat knows it there): one card per app, two apps at one path two cards. */
+  appIdOf: (row: T) => string | undefined = () => undefined
 ): T[] => {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
-    const key = (row.kind === "link" && pageOf(row)) || row.location;
+    const app = appIdOf(row);
+    const key =
+      app != null
+        ? `app:${app}`
+        : (row.kind === "link" && pageOf(row)) || row.location;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()].map((group) => {
@@ -266,12 +272,22 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
     }));
   // A file deleted since, or an address served here whose page was, has
   // nothing to open or draw.
+  const copyOf = new Map(kept.map((app) => [app.id, app.copy]));
   const all: ListedRow[] = [
     ...oneCardEach(
       shown.filter((a) => !statuses?.get(rowKey(a))?.gone),
-      (a) => statuses?.get(rowKey(a))?.page
+      (a) => statuses?.get(rowKey(a))?.page,
+      (a) => apps.get(rowKey(a))?.id
     ).map((a) => {
       const page = statuses?.get(rowKey(a))?.page;
+      // A chat's row of a kept app is that app: opened and sent by its id,
+      // drawn and named from its kept copy, never by a path another page may
+      // hold now (no Share, Save or folder for it).
+      const app = apps.get(rowKey(a));
+      if (app != null) {
+        const copy = copyOf.get(app.id);
+        return { ...a, keptId: app.id, ...(copy != null && { page: copy }) };
+      }
       return a.kind === "link" && page != null ? { ...a, page } : a;
     }),
     ...keptRows,

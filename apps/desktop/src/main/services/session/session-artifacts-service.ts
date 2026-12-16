@@ -109,28 +109,27 @@ export class SessionArtifactsService {
               .map((artifact) => artifact.location)
           ),
         ];
-        const gone = new Set<string>();
+        // Each answer is published as it comes (a drive that does not
+        // answer holds back only its own files); no answer keeps the last.
         let next = 0;
         const checker = async () => {
           while (next < files.length) {
             const file = files[next++]!;
             const state = await presenceOf(file);
-            // No answer keeps the last one.
-            if (
-              state === "gone" ||
-              (state === "unknown" && this.missing.has(file))
-            )
-              gone.add(file);
+            const was = this.missing.has(file);
+            if (state === "gone" && !was) this.missing.add(file);
+            else if (state === "there" && was) this.missing.delete(file);
+            else continue;
+            this.scheduleChanged();
           }
         };
         await Promise.all(
           Array.from({ length: PRESENCE_CHECKS_AT_ONCE }, checker)
         );
-        const changed =
-          gone.size !== this.missing.size ||
-          [...gone].some((file) => !this.missing.has(file));
-        this.missing = gone;
-        if (changed) this.scheduleChanged();
+        // Rows removed since are not remembered.
+        const listed = new Set(files);
+        for (const file of this.missing)
+          if (!listed.has(file)) this.missing.delete(file);
       } while (this.checkAgain);
       this.checking = false;
     })();

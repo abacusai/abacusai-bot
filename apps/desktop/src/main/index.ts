@@ -138,6 +138,7 @@ import {
   installApp,
   installKeptApp,
   sendCopy,
+  cardStatus,
   isPagePreviewUrl,
   openInstalledAppWindow,
   relabelAppWindows,
@@ -1864,6 +1865,7 @@ const appOperations: AppOperations = {
   artifactApps: {
     list: () => appsList(),
     status: (target, sessionId) => appStatus(target, sessionId),
+    cardStatus: (target, sessionId) => cardStatus(target, sessionId),
     install: (target, sessionId) => installApp(target, sessionId),
     installKept: (id) => installKeptApp(id),
     uninstall: (id) => uninstallApp(id),

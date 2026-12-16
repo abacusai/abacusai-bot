@@ -16,7 +16,7 @@ vi.mock("electron", () => ({
 
 const { servePreview } = await import("../agent-tools/served-previews");
 const { stopAllServed } = await import("../agent-tools/static-server");
-const { appStatus, chatPageFor, servedPathOf } =
+const { appStatus, cardStatus, chatPageFor, servedPathOf } =
   await import("./artifact-apps");
 
 let home: string;
@@ -181,5 +181,36 @@ describe("another server's address the chat wrote the page for", () => {
       ])
     ).toBeNull();
     expect(chatPageFor("http://127.0.0.1:8000/menu.html", files)).toBeNull();
+  });
+});
+
+describe("a card's status", () => {
+  it("names a served page only inside its folder for real, and calls a deleted one gone", async () => {
+    const site = path.join(home, "site");
+    const outside = path.join(home, "outside");
+    fs.mkdirSync(path.join(site, "real"), { recursive: true });
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(site, "real", "page.html"), "<title>in</title>");
+    fs.writeFileSync(path.join(outside, "page.html"), "<title>out</title>");
+    // A subfolder that is a link to another folder.
+    fs.symlinkSync(outside, path.join(site, "sub"));
+    const { url } = await servePreview(site);
+    expect(await cardStatus(`${url}/real/page.html`, null)).toMatchObject({
+      page: fs.realpathSync(path.join(site, "real", "page.html")),
+      installable: false,
+    });
+    const linked = await cardStatus(`${url}/sub/page.html`, null);
+    expect(linked.page).toBeUndefined();
+    expect(linked.gone).toBeUndefined();
+    fs.rmSync(path.join(site, "real", "page.html"));
+    expect(await cardStatus(`${url}/real/page.html`, null)).toMatchObject({
+      gone: true,
+    });
+    expect(
+      (await cardStatus(path.join(outside, "page.html"), null)).gone
+    ).toBeUndefined();
+    expect((await cardStatus(path.join(home, "nothing.html"), null)).gone).toBe(
+      true
+    );
   });
 });

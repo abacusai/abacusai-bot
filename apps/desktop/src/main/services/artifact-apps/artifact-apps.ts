@@ -39,7 +39,7 @@ import {
   writeFileSync,
   type FSWatcher,
 } from "node:fs";
-import { access, stat } from "node:fs/promises";
+import { access, lstat, readlink, realpath, stat } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -1234,6 +1234,216 @@ const foreignPage = (
   previewDirectory(target) == null
     ? chatPageFor(target, deps.chatFiles(sessionId))
     : null;
+
+/** `promise`'s value, or `late` when it takes longer than PATH_CHECK_MS. */
+const inTime = async <T, L>(promise: Promise<T>, late: L): Promise<T | L> => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<L>((done) => {
+        timer = setTimeout(() => done(late), PATH_CHECK_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** `rel` (from relative) names the folder itself or a path inside it. */
+const insideRel = (rel: string): boolean =>
+  rel === "" ||
+  (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+
+/**
+ * Where `rel` below `root` really is, each link read and judged before it is
+ * followed: a link out of the folder (another folder, a drive, a network
+ * share) is never opened. "gone" when a part of it is not there; null when
+ * it leads out or a part does not answer in time.
+ */
+export const containedIn = async (
+  root: string,
+  rel: string
+): Promise<string | "gone" | null> => {
+  const realRoot = await inTime(
+    realpath(root).catch(() => null),
+    null
+  );
+  if (realRoot == null) return null;
+  const parts = rel
+    .split(/[\\/]/)
+    .filter((part) => part !== "" && part !== ".");
+  let at = realRoot;
+  let links = 0;
+  while (parts.length > 0) {
+    const part = parts.shift()!;
+    if (part === "..") return null;
+    const next = join(at, part);
+    const found = await inTime(
+      lstat(next).then(
+        (stat) => stat,
+        (error: NodeJS.ErrnoException) =>
+          error.code === "ENOENT" || error.code === "ENOTDIR"
+            ? ("gone" as const)
+            : null
+      ),
+      null
+    );
+    if (found == null || found === "gone") return found;
+    if (!found.isSymbolicLink()) {
+      at = next;
+      continue;
+    }
+    const link = await inTime(
+      readlink(next).catch(() => null),
+      null
+    );
+    if (link == null || ++links > 40 || /^(\\\\|\/\/)/.test(link)) return null;
+    const back = relative(realRoot, resolve(at, link));
+    if (!insideRel(back)) return null;
+    parts.unshift(...back.split(sep).filter(Boolean));
+    at = realRoot;
+  }
+  return at;
+};
+
+/**
+ * The page an address this app served names, inside its folder for real (see
+ * containedIn): a folder's address is its index.html, else its one page.
+ * "gone" when that file is not there any more; null when it is not known.
+ */
+const servedPage = async (target: string): Promise<string | "gone" | null> => {
+  const served = servedPathOf(target);
+  if (served == null) return null;
+  const at = await containedIn(served.dir, served.entry);
+  if (at == null || at === "gone") return at;
+  const stat = await inTime(
+    lstat(at).catch(() => null),
+    null
+  );
+  if (stat == null) return null;
+  if (stat.isFile()) return HTML.test(at) ? at : null;
+  if (!stat.isDirectory()) return null;
+  // A folder: the page the server opens on when there is one to pick.
+  const pages = await inTime(htmlPagesIn(at), null);
+  if (pages == null) return null;
+  if (pages.length === 0) return "gone";
+  if (pages[0] !== "index.html" && pages.length > 1) return null;
+  const page = await containedIn(at, pages[0]!);
+  return page === "gone" ? "gone" : page;
+};
+
+/** Kept apps by the real path of their page, refreshed in the background. */
+let appIndex: { at: number; pages: Map<InstalledApp, string> } | null = null;
+let indexing: Promise<void> | null = null;
+const APP_INDEX_MS = 30_000;
+
+const refreshAppIndex = (): Promise<void> =>
+  (indexing ??= (async () => {
+    try {
+      const apps = installedApps();
+      const real = await mapLimit(apps, PATH_CHECKS_AT_ONCE, (app) =>
+        inTime(
+          realpath(join(app.dir, app.entry)).catch(() =>
+            resolve(app.dir, app.entry)
+          ),
+          resolve(app.dir, app.entry)
+        )
+      );
+      appIndex = {
+        at: Date.now(),
+        pages: new Map(apps.map((app, i) => [app, real[i]!])),
+      };
+    } finally {
+      indexing = null;
+    }
+  })());
+
+/** The kept app this chat knows at `page` (a real path): the live one, else its latest. */
+const appAtPage = async (
+  page: string,
+  sessionId: string | null | undefined
+): Promise<InstalledApp | null> => {
+  if (appIndex == null) await refreshAppIndex();
+  else if (Date.now() - appIndex.at > APP_INDEX_MS) void refreshAppIndex();
+  const fold = (p: string) =>
+    process.platform === "win32" || process.platform === "darwin"
+      ? p.toLowerCase()
+      : p;
+  const here = [...(appIndex?.pages ?? [])]
+    .filter(([app, at]) => fold(at) === fold(page) && knows(app, sessionId))
+    .map(([app]) => app);
+  return (
+    here.find((a) => !a.detached) ??
+    here.sort((a, b) => b.installedAt.localeCompare(a.installedAt))[0] ??
+    null
+  );
+};
+
+/**
+ * A card's status, for the gallery: whether its file is gone, the page an
+ * address names, and the kept app its chat knows there. No install checks
+ * (Install is offered where a file opens, not on a card) and no file read
+ * that waits on a drive: each answer is asynchronous with a time limit, and a
+ * part that does not answer leaves the card as a plain one.
+ */
+export const cardStatus = async (
+  target: string,
+  sessionId: string | null | undefined
+): Promise<{
+  installable: false;
+  appId: string | null;
+  installed: boolean;
+  kind: "app" | "site";
+  kindSaid: boolean;
+  gone?: true;
+  page?: string;
+}> => {
+  const none = {
+    installable: false as const,
+    appId: null,
+    installed: false,
+    kind: "site" as const,
+    kindSaid: false,
+  };
+  let page: string | null;
+  const local = localPathOf(target);
+  if (local != null) {
+    const state = await pathState(local);
+    if (state !== "there")
+      return { ...none, ...(state === "gone" && { gone: true as const }) };
+    if (!HTML.test(local)) return none;
+    page = await inTime(
+      realpath(local).catch(() => null),
+      null
+    );
+  } else if (isLoopbackUrl(target) && previewDirectory(target) != null) {
+    const served = await servedPage(target);
+    if (served === "gone") return { ...none, gone: true };
+    page = served;
+  } else {
+    // Another program's server: its page is the chat's own file, when the
+    // chat wrote one by that name.
+    const foreign = foreignPage(target, sessionId);
+    if (foreign == null) return none;
+    const state = await pathState(foreign);
+    return state === "there"
+      ? { ...none, page: foreign }
+      : { ...none, ...(state === "gone" && { gone: true as const }) };
+  }
+  if (page == null) return none;
+  const app = await appAtPage(page, sessionId);
+  return app == null
+    ? { ...none, page }
+    : {
+        ...none,
+        appId: app.id,
+        installed: hasLauncher(app),
+        kind: kindOfApp(app),
+        kindSaid: true,
+        page,
+      };
+};
 
 export const appStatus = async (
   target: string,

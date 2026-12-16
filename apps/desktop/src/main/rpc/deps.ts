@@ -206,6 +206,19 @@ export interface AppOperations {
       kindSaid?: boolean;
       why?: string;
     }>;
+    /** A card's cheap status (see cardStatus): no install checks. */
+    cardStatus(
+      target: string,
+      sessionId: string | null
+    ): Promise<{
+      installable: boolean;
+      appId: string | null;
+      installed: boolean;
+      kind: "app" | "site";
+      kindSaid?: boolean;
+      gone?: true;
+      page?: string;
+    }>;
     install(
       target: string,
       sessionId: string | null

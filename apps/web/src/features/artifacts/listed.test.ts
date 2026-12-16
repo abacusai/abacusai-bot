@@ -90,6 +90,34 @@ describe("one thing, one card", () => {
     expect(oneCardEach([first, again], () => null)).toEqual([again]);
   });
 
+  it("two kept apps at one path (A's page replaced by B's) are two cards", () => {
+    const a = at(
+      "a",
+      "s1",
+      "file",
+      "/w/tip/index.html",
+      "2026-12-15T09:00:00Z"
+    );
+    const b = at(
+      "b",
+      "s2",
+      "file",
+      "/w/tip/index.html",
+      "2026-12-15T10:00:00Z"
+    );
+    const app = new Map([
+      ["a", "app-a"],
+      ["b", "app-b"],
+    ]);
+    expect(
+      oneCardEach(
+        [a, b],
+        () => null,
+        (row) => app.get(row.id)
+      )
+    ).toEqual([a, b]);
+  });
+
   it("a chat that only edited the file since dates the card but does not open it", () => {
     const handed = at("a", "s1", "file", "/w/notes.md", "2026-12-15T09:00:00Z");
     const edited = {

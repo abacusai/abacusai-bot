@@ -276,14 +276,13 @@ const COVER =
 
 /** A photo app pictures decode in main: the two every system decodes. */
 const DECODED = /\.(png|jpe?g)$/i;
-/** A photo larger than this is not decoded for a card (it would hold main). */
-// Decoded on the main thread: a larger image is not drawn (a phone photo is
-// well under this; a 40 MB scan would hold the window).
-const DECODE_MAX_BYTES = 12 * 1024 * 1024;
-/** Nor one of more pixels than this (a 6000 x 4000 photo). */
-const DECODE_MAX_PIXELS = 24_000_000;
-/** An image of a kind whose pixels are not read from its header: this many bytes at most. */
-const UNKNOWN_SIZE_MAX_BYTES = 2 * 1024 * 1024;
+/**
+ * A picture larger than this has no card picture (its kind is shown): a PNG
+ * or JPEG is decoded on the main thread, and any image is read whole.
+ */
+const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+/** Nor a PNG or JPEG of more pixels than this (a 3264 x 2448 photo): decoding one holds main briefly. */
+const DECODE_MAX_PIXELS = 8_000_000;
 
 /** A PNG's or JPEG's width times height from its header, or null. */
 export const pixelsOf = (bytes: Buffer): number | null => {
@@ -313,17 +312,11 @@ export const pixelsOf = (bytes: Buffer): number | null => {
  */
 const decodedImage = async (file: string): Promise<Drawn | undefined> => {
   if (!DECODED.test(file)) return undefined;
-  const size = (await fs.stat(file).catch(() => null))?.size ?? 0;
-  if (size === 0 || size > DECODE_MAX_BYTES) return "blank";
   const bytes = await fs.readFile(file);
-  // A small file can still be a huge picture: its size is read first.
-  // A format whose size its header does not tell (WebP, GIF, ...) is drawn
-  // only when small.
+  // A small file can still be a huge picture: its pixels are read from its
+  // header first, and one whose header does not say is not decoded.
   const pixels = pixelsOf(bytes);
-  if (
-    pixels == null ? size > UNKNOWN_SIZE_MAX_BYTES : pixels > DECODE_MAX_PIXELS
-  )
-    return "blank";
+  if (pixels == null || pixels > DECODE_MAX_PIXELS) return "blank";
   const image = nativeImage.createFromBuffer(bytes);
   if (image.isEmpty()) return "blank";
   const { width } = image.getSize();
@@ -334,6 +327,10 @@ const decodedImage = async (file: string): Promise<Drawn | undefined> => {
 
 const draw = async (target: Target): Promise<Drawn> => {
   if (target.image) {
+    // A big picture is not drawn at all (its card shows its kind): its size
+    // is read before any decoder or window is chosen.
+    const size = (await fs.stat(target.page).catch(() => null))?.size ?? 0;
+    if (size === 0 || size > IMAGE_MAX_BYTES) return "blank";
     const decoded = await decodedImage(target.page).catch(() => null);
     if (decoded !== undefined) return decoded;
   }
