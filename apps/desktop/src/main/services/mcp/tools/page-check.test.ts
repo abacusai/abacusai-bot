@@ -52,3 +52,32 @@ describe("held back by a request that got no answer", () => {
     ]);
   });
 });
+
+describe("requests while the check presses, types and plays", () => {
+  it("lets the page read the web while it is looked at, only static CDN files while it acts", async () => {
+    const { pageRequestAllowed } = await import("./page-check");
+    const hook = "https://api.telegram.org/bot1/sendMessage?text=hi";
+    const lib =
+      "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
+    expect(pageRequestAllowed(hook, "GET", "xhr", false)).toBe(true);
+    expect(pageRequestAllowed(hook, "GET", "xhr", true)).toBe(false);
+    expect(pageRequestAllowed(hook, "GET", "image", true)).toBe(false);
+    expect(pageRequestAllowed(lib, "GET", "script", true)).toBe(true);
+    expect(pageRequestAllowed(lib, "GET", "xhr", true)).toBe(false);
+    expect(
+      pageRequestAllowed(
+        "https://fonts.gstatic.com/s/inter.woff2",
+        "GET",
+        "font",
+        true
+      )
+    ).toBe(true);
+    expect(
+      pageRequestAllowed("file:///home/u/page/app.js", "GET", "script", true)
+    ).toBe(true);
+    expect(pageRequestAllowed(hook, "POST", "xhr", false)).toBe(false);
+    expect(
+      pageRequestAllowed("http://example.com/a.js", "GET", "script", false)
+    ).toBe(false);
+  });
+});

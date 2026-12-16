@@ -214,13 +214,51 @@ const servedByUs = (url: string): boolean => {
   }
 };
 
+/** What a page loads from a CDN that changes nothing anywhere: code, styles, fonts, pictures. */
+const STATIC_TYPES = new Set(["script", "stylesheet", "font", "image"]);
+/** The CDNs pages load libraries and fonts from. */
+const ASSET_HOSTS = new Set([
+  "cdnjs.cloudflare.com",
+  "cdn.jsdelivr.net",
+  "unpkg.com",
+  "esm.sh",
+  "cdn.tailwindcss.com",
+  "code.jquery.com",
+  "ajax.googleapis.com",
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+]);
 /**
- * In-memory sessions, sealed: the page's own files, and the web read the way
- * the preview reads it (https GET), nothing that could change anything
- * elsewhere (no other method, no local servers but the chat's own), no
- * permissions, no downloads. Each records the requests it refused or that
- * failed, for the check running in it. One per check running at once; kept
- * for reuse, since Electron never frees a session.
+ * A request the check lets through. Looking at a page: its own files, and the
+ * web read the way the preview reads it (https GET). Pressing its controls,
+ * typing entries and playing it (`acting`): its own files and static files
+ * from the CDNs above, nothing else, GET included, since a GET can send a
+ * message or call a webhook just as well.
+ */
+export const pageRequestAllowed = (
+  url: string,
+  method: string,
+  type: string,
+  acting: boolean
+): boolean => {
+  if (/^(file|data|blob|devtools):/.test(url) || servedByUs(url)) return true;
+  if (!url.startsWith("https:") || !/^(GET|HEAD)$/.test(method)) return false;
+  if (!acting) return true;
+  try {
+    return STATIC_TYPES.has(type) && ASSET_HOSTS.has(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
+/** Sessions whose check is pressing, typing or playing (pageRequestAllowed). */
+const acting = new WeakSet<Session>();
+
+/**
+ * In-memory sessions, sealed: the requests pageRequestAllowed lets through,
+ * no local servers but the chat's own, no permissions, no downloads. Each
+ * records the requests it refused or that failed, for the check running in
+ * it. One per check running at once; kept for reuse, since Electron never
+ * frees a session.
  */
 const freeSessions: Session[] = [];
 /**
@@ -255,10 +293,12 @@ const sealedSession = (): Session => {
     if (list != null && list.size < 20) list.set(url.slice(0, 120), type);
   };
   ses.webRequest.onBeforeRequest((details, callback) => {
-    const allowed =
-      /^(file|data|blob|devtools):/.test(details.url) ||
-      servedByUs(details.url) ||
-      (details.url.startsWith("https:") && /^(GET|HEAD)$/.test(details.method));
+    const allowed = pageRequestAllowed(
+      details.url,
+      details.method,
+      details.resourceType,
+      acting.has(ses)
+    );
     if (!allowed && WAITED_ON.has(details.resourceType))
       note(details.url, details.resourceType);
     callback({ cancel: !allowed });
@@ -448,6 +488,8 @@ export const checkPageLook = async (
           problems.push(problem);
     }
     const loadErrors = errors.length;
+    // From here the check acts as a person would: only static files load.
+    acting.add(ses);
     // Two entries added as a person would, then the page reloaded: a page
     // that keeps entries (it stored them, or listed both) and shows none
     // after a reload loses people's entries.
@@ -570,6 +612,7 @@ export const checkPageLook = async (
     // A page that cannot be opened here is still the model's to present.
   } finally {
     if (!win.isDestroyed()) win.destroy();
+    acting.delete(ses);
     unanswered.delete(ses);
     missingPictures.delete(ses);
     missingFiles.delete(ses);
