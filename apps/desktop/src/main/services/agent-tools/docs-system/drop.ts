@@ -21,13 +21,18 @@ export function takeOutNumber(
   n: string,
   words: string[]
 ): { rest: string; own: boolean } {
-  const squash = (s: string): string => s.replace(/[\u00a0\u202f]/g, " ");
+  const squash = (s: string): string =>
+    s.normalize("NFKC").replace(/[\u00a0\u202f]/g, " ");
+  // faithful.ts's CURRENCY_CODES (a test holds them the same): serialised
+  // into the page, this cannot import it.
+  const codes =
+    "Rs|INR|USD|EUR|GBP|AED|SAR|TL|TRY|BRL|MXN|IDR|JPY|CNY|KRW|zł|kr|lei|rupees?|dollars?|euros?|pounds?|lira|reais|yen|yuan|won|dirhams?|riyals?|pesos?|rupiah";
   const escaped = squash(n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const rest = squash(text)
     .replace(
       new RegExp(
-        `(?:\\p{Sc}|\\b(?:Rs|INR)\\.?)?\\s*(?<![\\d.,])${escaped}(?![\\d]|[.,]\\d)(?:\\s*\\/-|\\s*\\p{Sc})?`,
-        "gu"
+        `(?:\\p{Sc}|R\\$|(?<![\\p{L}])(?:${codes})\\.?)?\\s*(?<![\\d.,])${escaped}(?![\\d]|[.,]\\d)(?:\\s*\\/-|\\s*\\p{Sc}|\\s*(?:${codes})(?![\\p{L}]))?`,
+        "giu"
       ),
       " "
     )
@@ -59,7 +64,8 @@ export function dropNumbers(
   takeOut: typeof takeOutNumber
 ): string[] {
   const dropped: string[] = [];
-  const squash = (s: string): string => s.replace(/[\u00a0\u202f]/g, " ");
+  const squash = (s: string): string =>
+    s.normalize("NFKC").replace(/[\u00a0\u202f]/g, " ");
   const said = (el: Element): string =>
     (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80);
   for (const n of numbers) {

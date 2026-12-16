@@ -67,9 +67,10 @@ export function applySums(
       if (el) el.textContent = text;
     };
 
-    // A line is the request's when its price (and any quantity past a
-    // count) is: only then do its amount and the totals count as worked out
-    // (a made-up unit price must not vouch for its own line and total).
+    // A line is the request's when its price and quantity are, a discount
+    // or a tax when its rate is: only then do the amounts and totals count
+    // as worked out (a given $100 price with a made-up quantity of 3 and a
+    // hidden 10% tax certified $330).
     const given = (v: number): boolean =>
       ask.briefNumbers == null ||
       ask.briefNumbers.some((b) => Math.abs(b - v) < 0.005);
@@ -93,8 +94,7 @@ export function applySums(
           continue;
         }
         amount = round2(qty * unit);
-        if (given(unit) && (given(qty) || (Number.isInteger(qty) && qty <= 20)))
-          computed.push(amount);
+        if (given(unit) && given(qty)) computed.push(amount);
         else trusted = false;
         set(tr.querySelector('[data-cell="unit"]'), money(unit));
       } else {
@@ -132,6 +132,7 @@ export function applySums(
     const discount = row("discount");
     if (discount) {
       const pct = num(discount.getAttribute("data-pct"));
+      if (!given(pct)) trusted = false;
       const d = Number.isFinite(pct) ? round2((subtotal * pct) / 100) : 0;
       figures.discount = d;
       set(cell(discount), `−${money(d)}`);
@@ -145,6 +146,19 @@ export function applySums(
     if (taxes.length > 0) {
       const base = running;
       let all = 0;
+      // Each rate given, or the rates together one given rate (CGST 9% and
+      // SGST 9% of a given 18% GST).
+      const pcts = taxes.map((tax) => num(tax.getAttribute("data-pct")));
+      if (!pcts.every(given) && !given(pcts.reduce((a, b) => a + b, 0)))
+        trusted = false;
+      // A row that says one rate and computes another is sent back.
+      for (const [at, tax] of taxes.entries()) {
+        const said = /(\d+(?:[.,]\d+)?)\s*%/.exec(tax.textContent ?? "");
+        if (said != null && Number(said[1]!.replace(",", ".")) !== pcts[at])
+          problems.push(
+            `A tax row says ${said[0]} but has data-pct="${tax.getAttribute("data-pct")}": make them the same.`
+          );
+      }
       for (const tax of taxes) {
         const pct = num(tax.getAttribute("data-pct"));
         const t = Number.isFinite(pct) ? round2((base * pct) / 100) : 0;
@@ -271,13 +285,25 @@ export function applySums(
         );
         continue;
       }
-      // In minor units, so 0.29 is 29/100 and a credit says "minus".
-      const minor = Math.round(Math.abs(value) * 100);
-      const whole = Math.floor(minor / 100);
-      const cents = minor % 100;
+      // In the currency's minor units (none for yen, three for dinar), so
+      // 0.29 is 29/100 and a credit says "minus".
+      let digits = 2;
+      try {
+        digits =
+          new Intl.NumberFormat("en", {
+            style: "currency",
+            currency: m.currency || "USD",
+          }).resolvedOptions().maximumFractionDigits ?? 2;
+      } catch {
+        // An unknown code: cents.
+      }
+      const scale = 10 ** digits;
+      const minor = Math.round(Math.abs(value) * scale);
+      const whole = Math.floor(minor / scale);
+      const part = minor % scale;
       el.textContent =
         title((value < 0 ? "minus " : "") + words(whole)) +
-        (cents > 0 ? ` and ${String(cents).padStart(2, "0")}/100` : "");
+        (part > 0 ? ` and ${String(part).padStart(digits, "0")}/${scale}` : "");
     }
   }
 

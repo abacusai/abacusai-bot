@@ -28,7 +28,9 @@ import {
   briefValues,
   rowDerivations,
   sharesNotGiven,
+  swappedPrices,
   unsupportedNumbers,
+  type Worked,
   workedFrom,
   wrongWeekdays,
 } from "./faithful";
@@ -150,6 +152,8 @@ type Prepared = {
   charts: ChartsReport;
   fitted: ReturnType<typeof fitInWindow>;
   text: string;
+  /** What price tags and price cells say: every number there is money. */
+  prices: string[];
   /** Numbers each table row works out from its own cells (faithful.ts). */
   rowDerived: number[];
   /** Blanks to fill in: marked ones and bracketed marks like "[•]". */
@@ -553,10 +557,16 @@ const prepare = async (
       ...Array.from({ length: Math.max(counted, 0) }, (_, i) => i + 1).filter(
         (n) => n > 20
       ),
+      // From the request's own numbers and the app's: a made-up cell
+      // must not vouch for arithmetic on it.
       ...rowDerivations(
         (await win.webContents.executeJavaScript(
           "[...document.querySelectorAll('table tr')].map((r) => [...r.cells].map((c) => c.innerText))"
-        )) as string[][]
+        )) as string[][],
+        (v) =>
+          [...o.briefNumbers, ...sums.computed].some(
+            (n) => Math.abs(Math.abs(n) - v) < 0.0051
+          )
       ),
     ];
     // The opening text after each break the author forced (a new section on a
@@ -616,12 +626,17 @@ const prepare = async (
         return [...files].filter((f) => f.endsWith('.woff2'));
       })()`
     )) as string[];
+    // A price column or tag without a currency sign is still a price.
+    const prices = (await win.webContents.executeJavaScript(
+      '[...document.querySelectorAll(\'.price, [class*="price"], [data-cell="unit"], [data-cell="amount"]\')].map((e) => e.innerText || \'\').filter((t) => /\\d/.test(t))'
+    )) as string[];
     return {
       fonts,
       sums,
       charts,
       fitted,
       text,
+      prices,
       rowDerived,
       blanks,
       weekdaysFixed,
@@ -654,6 +669,47 @@ const wordCount = (t: string): number => (t.match(/\p{L}+/gu) ?? []).length;
 export const checksFacts = (ask: Ask, facts: string): boolean =>
   ask.genre !== "teaching" &&
   !(ask.howTo && briefFigures(facts.split(READ_MARK)[0] ?? "").length === 0);
+
+/** Which numbers a request's page must take from it: all, its money, or none (teaching). */
+export const checksFor = (ask: Ask, facts: string): "all" | "money" | "none" =>
+  checksFacts(ask, facts) ? "all" : ask.genre !== "teaching" ? "money" : "none";
+
+/**
+ * Numbers a text prints that the request does not give and the app did not
+ * work out: the one rule for a brief, a page and a template deck's slots.
+ * Money is matched to the cent (a price column or tag included), worked out
+ * from amounts only, and to its own item where the request names one.
+ */
+export const numbersNotGiven = (
+  text: string,
+  o: {
+    checks: "all" | "money" | "none";
+    facts: string;
+    today: string;
+    worked?: Worked;
+    computed?: number[];
+    prices?: readonly string[];
+    figure?: boolean;
+  }
+): string[] => {
+  if (o.checks === "none") return [];
+  const ctx = {
+    brief: o.facts,
+    computed: o.computed ?? [],
+    worked: o.worked ?? workedFrom(o.facts.split(READ_MARK)[0] ?? ""),
+    today: o.today,
+    ...(o.figure != null ? { figure: o.figure } : {}),
+  };
+  return [
+    ...new Set([
+      ...unsupportedNumbers(text, { ...ctx, moneyOnly: o.checks === "money" }),
+      ...(o.prices ?? []).flatMap((t) =>
+        unsupportedNumbers(t, { ...ctx, priced: true })
+      ),
+      ...swappedPrices(text, o.facts),
+    ]),
+  ];
+};
 
 export const makeDocument = async (opts: {
   htmlPath: string;
@@ -689,19 +745,31 @@ export const makeDocument = async (opts: {
   let fit = 1;
   let relief = 0;
   let prints = 0;
-  const checkFacts = checksFacts(opts.ask, opts.facts ?? opts.brief);
+  const facts = opts.facts ?? opts.brief;
+  // Money is checked on every page but teaching (a worksheet's word
+  // problems): a how-to poster printed a fee nobody gave.
+  const checks = checksFor(opts.ask, facts);
+  const checkMoney = checks !== "none";
   // What the user's own numbers work out to, as the brief check reads them.
-  const worked = checkFacts
-    ? workedFrom((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
-    : [];
+  const worked = checkMoney
+    ? workedFrom(facts.split(READ_MARK)[0] ?? "")
+    : { money: [], any: [] };
   // What a data-calc may use: the words the number check reads, not the bot's
   // brief, which carried made-up prices into "computed" ones (café poster).
-  const briefNumbers = briefValues(
-    checkFacts ? (opts.facts ?? opts.brief) : opts.brief
-  );
+  const briefNumbers = briefValues(checkMoney ? facts : opts.brief);
+  /** The page's numbers nobody gave: one rule for the send-back and the last-attempt drop. */
+  const notGiven = (p: Prepared): string[] =>
+    numbersNotGiven(p.text, {
+      checks,
+      facts,
+      worked,
+      today: opts.today,
+      computed: [...p.sums.computed, ...p.charts.computed, ...p.rowDerived],
+      prices: p.prices,
+    });
   let drop: string[] = [];
   // The share of the page's words that left with numbers nobody gave.
-  let lost = 0;
+  let lost = { words: 0, of: 0 };
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);
   // A certificate or invitation always prints in a design: the plain layout
@@ -764,21 +832,12 @@ export const makeDocument = async (opts: {
     });
   let prepared = await again();
   // The last attempt leaves out what still holds a number nobody gave.
-  if (opts.dropUnsupported === true && checkFacts) {
-    drop = unsupportedNumbers(prepared.text, {
-      brief: opts.facts ?? opts.brief,
-      computed: [
-        ...prepared.sums.computed,
-        ...prepared.charts.computed,
-        ...prepared.rowDerived,
-      ],
-      worked,
-      today: opts.today,
-    });
+  if (opts.dropUnsupported === true && checkMoney) {
+    drop = notGiven(prepared);
     if (drop.length > 0) {
       const before = wordCount(prepared.text);
       prepared = await again();
-      lost = before > 0 ? 1 - wordCount(prepared.text) / before : 0;
+      lost = { words: before - wordCount(prepared.text), of: before };
     }
   }
   let pptxPath: string | null = null;
@@ -883,18 +942,7 @@ export const makeDocument = async (opts: {
         missingNumbers: [],
         emptyPages: [],
       };
-  const unsupported = checkFacts
-    ? unsupportedNumbers(prepared.text, {
-        brief: opts.facts ?? opts.brief,
-        computed: [
-          ...prepared.sums.computed,
-          ...prepared.charts.computed,
-          ...prepared.rowDerived,
-        ],
-        worked,
-        today: opts.today,
-      })
-    : [];
+  const unsupported = notGiven(prepared);
   // A report or deck with a series of figures and no chart (round 2: a pitch's
   // traction and revenue, tiles only).
   const wantsChart = missingChart({
@@ -951,9 +999,10 @@ export const makeDocument = async (opts: {
       : []),
     // A sheet that lost its main content is not a finished one (a café
     // poster printed its headline over the gap where six offers were).
-    ...(lost >= 0.2
+    // In whole words: one word of five is a fifth, not 0.19999….
+    ...(lost.of > 0 && 5 * lost.words >= lost.of
       ? [
-          `Leaving out what held numbers the request does not give took ${Math.round(lost * 100)}% of the words: the page is missing its main content. Ask the user for those figures.`,
+          `Leaving out what held numbers the request does not give took ${Math.round((lost.words / lost.of) * 100)}% of the words: the page is missing its main content. Ask the user for those figures.`,
         ]
       : []),
     ...(wantsChart

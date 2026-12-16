@@ -38,6 +38,7 @@ import {
   readAttached,
   requestWords,
   type RequestSources,
+  withoutNumbers,
 } from "./request-facts.js";
 import { createResourceLoader } from "./resource-loader.js";
 import { SOURCE_FILE_HEAD } from "./source-file.js";
@@ -734,7 +735,10 @@ const passedIn = new Map<string, string>();
 /** The current turn's user message, if the session gives one. */
 export const turnOf = (context: {
   requestSources?: () => RequestSources;
-}): string | null => context.requestSources?.().user.at(-1) ?? null;
+}): string | null => {
+  const sources = context.requestSources?.();
+  return sources?.turn ?? sources?.user.at(-1) ?? null;
+};
 
 /** Whether this file already passed its checks in this turn. */
 /**
@@ -780,7 +784,15 @@ export async function briefNumbersNotGiven(
   const sent = briefSentBackIn.get(o.kind);
   const times = sent?.turn === turn ? sent.times : 0;
   if (turn == null || times >= BRIEF_SEND_BACKS) return null;
-  const sourcePath = sourceFor(o.outputPath);
+  // The path this chat's document will use: a new invoice.pdf must not
+  // read another chat's facts.
+  const sourcePath = sourceFor(
+    await pathForChat(
+      o.outputPath,
+      context.sessionId?.(),
+      (context.requestSources?.().user ?? []).join("\n")
+    )
+  );
   const kept =
     (await fs.readFile(factsFileFor(sourcePath), "utf8").catch(() => null)) ??
     (await fs.readFile(briefFileFor(sourcePath), "utf8").catch(() => null));
@@ -926,7 +938,9 @@ export const docsSystemResultText = (
       : []),
     ...(m.dropped.length > 0
       ? [
-          `Not printed, because the request does not give the number (the number alone, or the line written around it): ${m.dropped.join("; ")}. The file does not show these numbers: tell the user in one line what is missing and why, and offer to add them if they give the figures.`,
+          // The numbers themselves are not handed back: the reply repeated
+          // prices the page had dropped.
+          `Not printed, because the request does not give the number (the number alone, or the line written around it): ${m.dropped.map(withoutNumbers).join("; ")}. The file does not show these numbers, so your reply must not give them either: tell the user in one line what is missing and why, and offer to add them if they give the figures.`,
         ]
       : []),
     // Weekdays are the app's to get right: corrected, and said, so the reply

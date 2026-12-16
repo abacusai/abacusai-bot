@@ -27,7 +27,7 @@ const tokens = (text: string): string[] =>
   (
     text
       .normalize("NFKC")
-      .replace(/[  ]/g, " ")
+      .replace(/[\u00a0\u202f]/g, " ")
       .match(TOKEN) ?? []
   ).map((t) => t.replace(/[.,]$/, ""));
 
@@ -78,16 +78,20 @@ const amountsInWords = (
 ): Array<{ value: number; start: number; end: number }> => {
   const word = `(?:${[...TENS, ...SMALL, ...Object.keys(SCALES)].join("|")})`;
   const phrase = new RegExp(
-    `\\b${word}(?:(?:[\\s-]+|\\s+and\\s+)${word})*\\b`,
+    `(\\bminus\\s+)?\\b${word}(?:(?:[\\s-]+|\\s+and\\s+)${word})*\\b(?:\\s+and\\s+(\\d{1,3})\\/(100|1000))?`,
     "gi"
   );
   const out: Array<{ value: number; start: number; end: number }> = [];
   for (const m of text.matchAll(phrase)) {
+    const minor = m[2] != null ? Number(m[2]) / Number(m[3]) : 0;
     const parts = m[0]
+      .replace(/\s+and\s+\d{1,3}\/\d+$/, "")
       .toLowerCase()
       .split(/[\s-]+/)
-      .filter((w) => w !== "and");
-    if (!parts.some((w) => w in SCALES)) continue;
+      .filter((w) => w !== "and" && w !== "minus");
+    // An amount: a scale word, or cents or a sign written with it.
+    if (!parts.some((w) => w in SCALES) && m[2] == null && m[1] == null)
+      continue;
     let total = 0;
     let current = 0;
     for (const w of parts) {
@@ -100,7 +104,7 @@ const amountsInWords = (
       }
     }
     out.push({
-      value: total + current,
+      value: (m[1] != null ? -1 : 1) * (total + current + minor),
       start: m.index!,
       end: m.index! + m[0].length,
     });
@@ -174,7 +178,11 @@ export const unsupportedNumbers = (
     today: string;
     figure?: boolean;
     /** What the request's own numbers work out to (workedFrom): matched only to their rounding. */
-    worked?: readonly number[];
+    worked?: Worked;
+    /** Every number here is a price (a price column, a price tag). */
+    priced?: boolean;
+    /** Check money only (a how-to's general figures stay; its fees do not). */
+    moneyOnly?: boolean;
   }
 ): string[] => {
   // The facts end with what the bot read, after READ_MARK (request-facts.ts):
@@ -190,36 +198,48 @@ export const unsupportedNumbers = (
   ]);
   const allowed = new Set<number>([
     ...base,
-    ...ctx.computed,
+    ...ctx.computed.map(Math.abs),
     ...tokens(ctx.today).flatMap(values),
   ]);
-  const digitStrings = new Set(tokens(given).map((t) => t.replace(/\D/g, "")));
-  // Worked-out numbers are many: one within a rounding of the printed
-  // number, never "near" it, or forty given numbers would vouch for anything.
-  const worked = [...new Set(ctx.worked ?? [])].sort((a, b) => a - b);
-  // To the rounding it prints at: a cent for money, a tenth for a share.
-  const workedNear = (v: number, tolerance: number): boolean => {
+  // A long reference written another way ("98765 43210"), never a price: a
+  // given $7.50 does not vouch for $750.
+  const digitStrings = new Set(
+    tokens(given)
+      .map((t) => t.replace(/\D/g, ""))
+      .filter((d) => d.length >= 6)
+  );
+  const near = (
+    list: readonly number[],
+    v: number,
+    tolerance: number
+  ): boolean => {
     let lo = 0;
-    let hi = worked.length;
+    let hi = list.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (worked[mid]! < v - tolerance) lo = mid + 1;
+      if (list[mid]! < v - tolerance) lo = mid + 1;
       else hi = mid;
     }
-    return lo < worked.length && worked[lo]! <= v + tolerance;
+    return lo < list.length && list[lo]! <= v + tolerance;
   };
-  // A year is given or not, never near: "2025" passed as close to today's
-  // 2026 on a deck's cover ("Sürüm 1.0 · Ders içeriği · 2025").
+  const workedMoney = ctx.worked?.money ?? [];
+  const workedAny = ctx.worked?.any ?? [];
+  const allowedList = [...allowed].sort((a, b) => a - b);
+  // Money matches to the cent, and is worked out from amounts only; a year
+  // is given or not, never near ("2025" passed as close to today's 2026);
+  // anything else to its rounding, a large figure to its last digits.
   const close = (v: number, money = false): boolean =>
     allowed.has(v) ||
     exact.has(v) ||
-    (!(Number.isInteger(v) && v >= 1900 && v <= 2100) &&
-      (workedNear(v, money ? 0.0051 : 0.051) ||
-        [...allowed].some(
-          (a) =>
-            Math.abs(a - v) <= 0.051 ||
-            (a > 100 && Math.abs(a - v) / a < 0.0005)
-        )));
+    (money
+      ? near(allowedList, v, 0.0051) || near(workedMoney, v, 0.0051)
+      : !(Number.isInteger(v) && v >= 1900 && v <= 2100) &&
+        (near(workedAny, v, 0.051) ||
+          allowedList.some(
+            (a) =>
+              Math.abs(a - v) <= 0.051 ||
+              (a > 100 && Math.abs(a - v) / a < 0.0005)
+          )));
 
   const out: string[] = [];
   // Times a schedule works out from the request's own start and durations.
@@ -230,13 +250,24 @@ export const unsupportedNumbers = (
     .replace(/\b(\d{1,2}):(\d{2})\b/g, (all, h: string, m: string) =>
       times.has(`${Number(h)}:${m}`) ? " " : all
     );
+  // An amount in words is one number, its cents and sign with it ("Minus
+  // One Hundred Twenty-Three and 45/100"): allowed, it vouches for its words.
+  const amounts = amountsInWords(text).filter((a) =>
+    close(Math.abs(a.value), true)
+  );
+  const inAmount = (at: number): boolean =>
+    amounts.some((a) => at >= a.start && at < a.end);
   for (const m of text.matchAll(TOKEN)) {
+    if (inAmount(m.index!)) continue;
     const raw = m[0].replace(/[.,]$/, "");
     const measures = MEASURES.test(text.slice(m.index! + m[0].length));
     // A price is never a counting number ("Coffee $7").
-    const money = isMoney(text, m.index!, m.index! + m[0].length);
+    const money =
+      ctx.priced === true || isMoney(text, m.index!, m.index! + m[0].length);
+    if (ctx.moneyOnly === true && !money) continue;
     for (const part of raw.split("/")) {
-      if (part === "" || digitStrings.has(part.replace(/\D/g, ""))) continue;
+      if (part === "") continue;
+      if (!money && digitStrings.has(part.replace(/\D/g, ""))) continue;
       const vs = values(part);
       if (
         !measures &&
@@ -249,16 +280,62 @@ export const unsupportedNumbers = (
       if (!out.includes(part)) out.push(part);
     }
   }
-  // An amount in words that is allowed vouches for its own words.
-  const amounts = amountsInWords(text).filter((a) => close(a.value));
+  if (ctx.moneyOnly === true || ctx.priced === true) return out;
   for (const w of numberWords(text)) {
-    if (amounts.some((a) => w.end > a.start && w.end <= a.end)) continue;
+    if (inAmount(w.end - 1)) continue;
     const measures = MEASURES.test(text.slice(w.end));
     if ((w.value <= 20 && !measures && ctx.figure !== true) || close(w.value))
       continue;
     if (!out.includes(w.raw)) out.push(w.raw);
   }
   return out;
+};
+
+/** Each money figure of a text with the word just before it on its line. */
+const pricePairs = (
+  text: string
+): Array<{ label: string; v: number; raw: string }> => {
+  const out: Array<{ label: string; v: number; raw: string }> = [];
+  const lines = text
+    .normalize("NFKC")
+    .replace(/[\u00a0\u202f]/g, " ")
+    .split(/\n|,|;|·|\|/);
+  for (const line of lines)
+    for (const m of line.matchAll(TOKEN)) {
+      if (!isMoney(line, m.index!, m.index! + m[0].length)) continue;
+      const words =
+        line
+          .slice(0, m.index!)
+          .toLowerCase()
+          .match(/\p{L}[\p{L}'’-]*/gu) ?? [];
+      const currency = new RegExp(`^(?:${CURRENCY_CODES})$`, "iu");
+      const label = words.filter((w) => !currency.test(w)).at(-1);
+      const raw = m[0].replace(/[.,]$/, "");
+      const v = values(raw)[0];
+      if (label != null && v != null) out.push({ label, v, raw });
+    }
+  return out;
+};
+
+/**
+ * Prices the page gives an item that the request prices otherwise ("coffee
+ * ₹120, tea ₹80" printed "Coffee ₹80"): each money figure read with the word
+ * just before it on its line, against the request's own pairs.
+ */
+export const swappedPrices = (printed: string, request: string): string[] => {
+  const given = new Map<string, number[]>();
+  for (const p of pricePairs(request.split(READ_MARK)[0] ?? ""))
+    given.set(p.label, [...(given.get(p.label) ?? []), p.v]);
+  return [
+    ...new Set(
+      pricePairs(printed)
+        .filter((p) => {
+          const vs = given.get(p.label);
+          return vs != null && !vs.some((v) => Math.abs(v - p.v) < 0.0051);
+        })
+        .map((p) => p.raw)
+    ),
+  ];
 };
 
 /**
@@ -333,62 +410,73 @@ export const wrongWeekdays = (text: string, today: string): string[] => {
   return [...new Set(out)];
 };
 
-/** An amount of money: a currency sign or code beside the number. */
-const MONEY_BEFORE =
-  /(?:\p{Sc}|\b(?:Rs|INR|USD|EUR|GBP|AED|SAR|TL|TRY|BRL|MXN|IDR|JPY|CNY|KRW)\.?|R\$)\s*$/u;
-const MONEY_AFTER =
-  /^\s*(?:\p{Sc}|\/-|(?:Rs|INR|USD|EUR|GBP|AED|SAR|TL|TRY|BRL|MXN|IDR|JPY|CNY|KRW|zł|kr|lei)\b)/u;
+/**
+ * Currency codes and words beside an amount. drop.ts keeps its own copy (it
+ * is serialised into the page); a test holds the two the same.
+ */
+export const CURRENCY_CODES =
+  "Rs|INR|USD|EUR|GBP|AED|SAR|TL|TRY|BRL|MXN|IDR|JPY|CNY|KRW|zł|kr|lei|rupees?|dollars?|euros?|pounds?|lira|reais|yen|yuan|won|dirhams?|riyals?|pesos?|rupiah";
+const MONEY_BEFORE = new RegExp(
+  `(?:\\p{Sc}|R\\$|(?<![\\p{L}])(?:${CURRENCY_CODES})\\.?)\\s*$`,
+  "iu"
+);
+const MONEY_AFTER = new RegExp(
+  `^\\s*(?:\\p{Sc}|\\/-|(?:${CURRENCY_CODES})(?![\\p{L}]))`,
+  "iu"
+);
 const isMoney = (text: string, at: number, end: number): boolean =>
-  MONEY_BEFORE.test(text.slice(Math.max(0, at - 6), at)) ||
-  MONEY_AFTER.test(text.slice(end, end + 6));
+  MONEY_BEFORE.test(text.slice(Math.max(0, at - 8), at)) ||
+  MONEY_AFTER.test(text.slice(end, end + 9));
+
+type Kind = "money" | "rate" | "count" | "amount";
 
 /**
- * What the request's own figures work out to, read by the brief check and the
- * page check alike, so they never disagree (the guide's own CGST 9% row on
- * an 18% GST was dropped from the page). Amounts work out from amounts:
- * pairs, the total, a remainder, quantity × price (a count right before an
- * amount), a rate the request gives, a share in percent, and each split
- * evenly (CGST and SGST halves). A count is never an operand of a price:
- * "6 offers, 12 photos" vouches for no 72. A request with no currency at all
- * (a budget's bare figures) reads every figure as an amount.
+ * Each number of a text with what it is: money (a currency beside it), a
+ * rate (a percent), a count (a word follows: "6 offers") or a bare amount
+ * ("rent 1200, food 400").
  */
-export const workedFrom = (request: string): number[] => {
-  const text = request.normalize("NFKC").replace(/[\u00a0\u202f]/g, " ");
-  const items: Array<{ v: number; kind: "money" | "rate" | "count" }> = [];
+const kinds = (text: string): Array<{ v: number; kind: Kind }> => {
+  const out: Array<{ v: number; kind: Kind }> = [];
   for (const m of text.matchAll(TOKEN)) {
     const v = values(m[0].replace(/[.,]$/, ""))[0];
     if (v == null || !Number.isFinite(v)) continue;
     const end = m.index! + m[0].length;
-    items.push({
+    const after = text.slice(end);
+    out.push({
       v,
       kind: isMoney(text, m.index!, end)
         ? "money"
-        : /^\s*(%|per ?cent\b|percent\b)/i.test(text.slice(end))
+        : /^\s*(%|per ?cent\b|percent\b)/i.test(after)
           ? "rate"
-          : "count",
+          : /^\s+[\p{L}]/u.test(after)
+            ? "count"
+            : "amount",
     });
   }
-  const priced = items.some((item) => item.kind === "money");
-  const amounts = items
-    .filter((item) => item.kind === (priced ? "money" : "count"))
-    .map((item) => item.v)
-    .slice(0, 40);
-  const rates = items.filter((item) => item.kind === "rate").map((i) => i.v);
-  const lines = priced
-    ? items.flatMap((item, at) =>
-        item.kind !== "money"
-          ? []
-          : items[at - 1]?.kind === "count"
-            ? [items[at - 1]!.v * item.v]
-            : [item.v]
-      )
-    : [];
+  return out;
+};
+
+/** What a request's figures work out to: for money, and for any other number. */
+export interface Worked {
+  money: number[];
+  any: number[];
+}
+
+/** At most this many operands: a long price list must not stall the app. */
+const MAX_OPERANDS = 40;
+
+/** Pairs, the total, a remainder, each rate applied, a share in percent, even splits. */
+const derive = (
+  amounts: number[],
+  lines: number[],
+  rates: number[]
+): number[] => {
   const out = new Set<number>(rates);
   const split = (v: number): void => {
     for (let n = 2; n <= 12; n++) out.add(v / n);
   };
   const sum = (vs: number[]): number => vs.reduce((a, b) => a + b, 0);
-  const all = [...new Set([...amounts, ...lines])];
+  const all = [...new Set([...amounts, ...lines])].slice(0, MAX_OPERANDS * 2);
   const totals = [sum(amounts), sum(lines)].filter((v) => v > 0);
   const base = [
     ...all,
@@ -413,7 +501,48 @@ export const workedFrom = (request: string): number[] => {
     }
     for (const y of [...amounts, ...totals]) if (y > 0) out.add((x / y) * 100);
   }
-  return [...out].filter((v) => Number.isFinite(v) && v > 0);
+  return [...out]
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+};
+
+/**
+ * What the request's own figures work out to, read by the brief check and the
+ * page check alike, so they never disagree (the guide's own CGST 9% row on
+ * an 18% GST was dropped from the page). Amounts work out from amounts:
+ * pairs, the total, a remainder, quantity × price (a count right before an
+ * amount), a rate the request gives, a share in percent, and each split
+ * evenly (CGST and SGST halves). A count is never an operand of a price:
+ * "6 offers, 12 photos" vouches for no 72. A request with no currency at all
+ * (a budget's bare figures) reads every figure as an amount.
+ */
+export const workedFrom = (request: string): Worked => {
+  const text = request.normalize("NFKC").replace(/[\u00a0\u202f]/g, " ");
+  const items = kinds(text);
+  const of = (k: Kind): number[] =>
+    items
+      .filter((item) => item.kind === k)
+      .map((item) => item.v)
+      .slice(0, MAX_OPERANDS);
+  const rates = of("rate").slice(0, 8);
+  // Money from money: a request with no currency at all (a budget's bare
+  // figures) gives its bare amounts; a count ("6 offers") is never one.
+  const money = of("money").length > 0 ? of("money") : of("amount");
+  const lines = items
+    .flatMap((item, at) =>
+      item.kind === "money" && items[at - 1]?.kind === "count"
+        ? [items[at - 1]!.v * item.v]
+        : []
+    )
+    .slice(0, MAX_OPERANDS);
+  return {
+    money: derive(money, lines, rates),
+    any: derive(
+      [...of("money"), ...of("amount"), ...of("count")].slice(0, MAX_OPERANDS),
+      lines,
+      rates
+    ),
+  };
 };
 
 /**
@@ -422,7 +551,11 @@ export const workedFrom = (request: string): number[] => {
  * written with data-calc: a 30-row sales table typed its changes, and two
  * thirds of the column was dropped as unsupported (hard asks).
  */
-export const rowDerivations = (rows: readonly string[][]): number[] => {
+export const rowDerivations = (
+  rows: readonly string[][],
+  /** Whether a cell's number is the request's or the app's: only those are operands. */
+  supported: (v: number) => boolean = () => true
+): number[] => {
   // A table's own row numbers are counters: a 30-row table's "#" column lost
   // rows 21 to 30 as numbers nobody gave. Only a first cell that is just that
   // number: every count up to the rows' total let a 16-row deck print a "7%"
@@ -436,7 +569,9 @@ export const rowDerivations = (rows: readonly string[][]): number[] => {
   for (const cells of rows) {
     const nums = cells
       .map((cell) => tokens(cell).flatMap(values)[0])
-      .filter((v): v is number => v != null && Number.isFinite(v));
+      .filter(
+        (v): v is number => v != null && Number.isFinite(v) && supported(v)
+      );
     for (const a of nums)
       for (const b of nums) {
         if (a === b) continue;

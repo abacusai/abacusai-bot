@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { unsupportedNumbers, workedFrom } from "./faithful";
+import {
+  CURRENCY_CODES,
+  swappedPrices,
+  unsupportedNumbers,
+  workedFrom,
+} from "./faithful";
 
 const brief =
   "Pintura da fachada, 420 m² a R$ 28,00; 18 grades a R$ 150,00; lavagem R$ 1.900,00. Desconto de 5%. Validade de 15 dias. Prazo 20 dias úteis.";
@@ -82,5 +87,65 @@ describe("what a brief works out from the request", () => {
     expect(
       check("A poster with 6 offers and 12 photos.", "Bundle of all six: $72")
     ).toEqual(["72"]);
+  });
+});
+
+// Review round 2: money is matched to the cent, from money, to its own item.
+describe("prices nobody gave", () => {
+  const check = (user: string, page: string, more: object = {}): string[] =>
+    unsupportedNumbers(page, {
+      brief: user,
+      computed: [],
+      worked: workedFrom(user),
+      today: "Wednesday 16 December 2026",
+      ...more,
+    });
+  it("takes no decimal shift, no near amount and no sum of counts for a price", () => {
+    expect(check("A menu: coffee $7.50.", "Coffee $750")).toEqual(["750"]);
+    expect(check("Flat for $100000.", "Price $100049")).toEqual(["100049"]);
+    expect(
+      check("A poster with 6 offers and 12 photos.", "Coffee $18")
+    ).toEqual(["18"]);
+  });
+  it("reads a price column without a sign as money, and a how-to's money only", () => {
+    expect(check("A menu: coffee, tea.", "7", { priced: true })).toEqual(["7"]);
+    expect(
+      check("How to set up a router.", "Open 192.168.1.1 · Setup fee $25", {
+        moneyOnly: true,
+      })
+    ).toEqual(["25"]);
+  });
+  it("finds a price moved to another item", () => {
+    expect(
+      swappedPrices(
+        "Coffee ₹80 · Tea ₹120 · Juice ₹100",
+        "coffee ₹120, tea ₹80, juice ₹100"
+      )
+    ).toEqual(["80", "120"]);
+  });
+  it("reads an amount in words as one signed amount, cents included", () => {
+    for (const [value, words] of [
+      [123.45, "One Hundred Twenty-Three and 45/100"],
+      [-50.29, "Minus Fifty and 29/100"],
+    ] as const)
+      expect(
+        unsupportedNumbers(`Amount in words: ${words}`, {
+          brief: "An invoice.",
+          computed: [value],
+          today: "",
+        })
+      ).toEqual([]);
+  });
+  it("drops with the same currencies the check knows, full-width digits too", async () => {
+    const { takeOutNumber } = await import("./drop");
+    const { readFileSync } = await import("node:fs");
+    expect(
+      readFileSync(new URL("./drop.ts", import.meta.url), "utf8")
+    ).toContain(`"${CURRENCY_CODES}"`);
+    expect(takeOutNumber("Coffee USD 77", "77", ["coffee"])).toEqual({
+      rest: "Coffee",
+      own: true,
+    });
+    expect(takeOutNumber("Coffee $７７", "77", ["coffee"]).rest).toBe("Coffee");
   });
 });

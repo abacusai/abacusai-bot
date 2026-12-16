@@ -93,7 +93,7 @@ Several taxes are several tax rows, each with its own `data-pct`, all in the sam
 
 Use a `data-currency` table only for priced line items (a quote, an invoice, a price list). Figures in a report go in an ordinary `table.data`.
 
-`data-qty`, `data-unit`, `data-amount` and `data-pct` are plain numbers (`28`, not `R$ 28,00`). Leave the cells empty; code fills them, formatted for the document's language.
+`data-qty`, `data-unit`, `data-amount` and `data-pct` are plain numbers (`28`, not `R$ 28,00`). Leave the cells empty; code fills them, formatted for the document's language. Each is the request's own number: a quantity, price, discount or tax rate the request does not give is a blank to fill in, never a guess (the app checks them).
 
 ## Marks: never type a marks total
 ```html

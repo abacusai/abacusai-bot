@@ -68,3 +68,30 @@ it("an invented unit price vouches for neither its line nor the total, and a cre
     "Minus Fifty and 29/100"
   );
 });
+
+it("certifies an invoice only from given quantities and rates, and sends back a row that says another rate", () => {
+  document.documentElement.setAttribute("lang", "en-GB");
+  document.body.innerHTML = `
+    <table data-currency="USD">
+      <tr data-qty="3" data-unit="100"><td>Desk</td><td data-cell="unit"></td><td data-cell="amount"></td></tr>
+      <tr data-role="tax" data-pct="10"><td>Tax 5%</td><td data-cell="amount"></td></tr>
+      <tr data-role="total"><td>Total</td><td data-cell="amount"></td></tr>
+    </table>`;
+  const sums = applySums(document, { totalMarks: null, briefNumbers: [100] });
+  for (const v of [300, 30, 330]) expect(sums.computed).not.toContain(v);
+  expect(sums.problems.join(" ")).toMatch(/says 5% but has data-pct="10"/);
+});
+
+it("writes a yen total without cents", () => {
+  document.documentElement.setAttribute("lang", "en-GB");
+  document.body.innerHTML = `
+    <table data-currency="JPY">
+      <tr data-amount="1234"><td>Tea</td><td data-cell="amount"></td></tr>
+      <tr data-role="total"><td>Total</td><td data-cell="amount"></td></tr>
+    </table>
+    <p data-words="total"></p>`;
+  applySums(document, { totalMarks: null });
+  expect(document.querySelector("[data-words]")!.textContent).toBe(
+    "One Thousand Two Hundred Thirty-Four"
+  );
+});

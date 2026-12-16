@@ -13,11 +13,8 @@ import { resourcePath } from "#main/resources";
 
 import { exportDeckPdf } from "./deck-pdf";
 import { requestWords, takeOutNumber } from "./docs-system/drop";
-import {
-  READ_MARK,
-  unsupportedNumbers,
-  workedFrom,
-} from "./docs-system/faithful";
+import { READ_MARK, workedFrom } from "./docs-system/faithful";
+import { numbersNotGiven } from "./docs-system/make";
 
 const MAX_SLIDES = 20;
 
@@ -767,10 +764,10 @@ const checkNumbers = (
       const sent = values[slot.id];
       const text = sent == null || sent === "" ? slot.text : sent;
       if (text === REMOVE_SLOT) continue;
-      const bad = unsupportedNumbers(text, {
-        brief: request.facts,
-        computed: [],
-        // What the request's figures work out to, as the brief check reads it.
+      // A slot is normalised as the check reads it: "$７７" is "$77".
+      const bad = numbersNotGiven(text.normalize("NFKC"), {
+        checks: "all",
+        facts: request.facts,
         worked,
         today: request.today ?? "",
         // A slot drawn as a big figure takes a figure from the request, small
@@ -783,7 +780,7 @@ const checkNumbers = (
         // The numbers go; the slot keeps what is left if that is the
         // request's own words (drop.ts), else it goes whole.
         words ??= requestWords(request.facts);
-        let rest = text;
+        let rest = text.normalize("NFKC");
         let own = true;
         for (const n of bad) {
           const out = takeOutNumber(rest, n, words);
@@ -791,7 +788,17 @@ const checkNumbers = (
           own &&= out.own;
         }
         const line = text.length > 60 ? `${text.slice(0, 57)}…` : text;
-        const kept = own && rest !== "";
+        // Kept only when what is left is checked clean: a number that did
+        // not come out ("$７７") takes the slot with it.
+        const kept =
+          own &&
+          rest !== "" &&
+          numbersNotGiven(rest, {
+            checks: "all",
+            facts: request.facts,
+            worked,
+            today: request.today ?? "",
+          }).length === 0;
         values[slot.id] = kept ? rest : REMOVE_SLOT;
         dropped.push(kept ? `${bad.join(", ")} (from "${line}")` : line);
       } else

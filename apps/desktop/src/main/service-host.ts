@@ -4580,12 +4580,10 @@ export class ServiceHost {
       // Numbers a brief gives that the request does not: the same rule as the
       // page's check, before anything is made.
       case "docs_brief_numbers": {
-        const { checksFacts } =
+        const { checksFor, numbersNotGiven } =
           await import("./services/agent-tools/docs-system/make");
         const { readAsk } =
           await import("./services/agent-tools/docs-system/ask");
-        const { READ_MARK, unsupportedNumbers, workedFrom } =
-          await import("./services/agent-tools/docs-system/faithful");
         const p = payload as {
           brief: string;
           facts: string;
@@ -4594,14 +4592,12 @@ export class ServiceHost {
         };
         const ask = readAsk(p.brief);
         ask.howTo = p.howTo === true;
-        return checksFacts(ask, p.facts)
-          ? unsupportedNumbers(p.brief, {
-              brief: p.facts,
-              computed: [],
-              worked: workedFrom(p.facts.split(READ_MARK)[0] ?? ""),
-              today: p.today,
-            })
-          : [];
+        // The page's own rule (make.ts), on the brief before anything is made.
+        return numbersNotGiven(p.brief, {
+          checks: checksFor(ask, p.facts),
+          facts: p.facts,
+          today: p.today,
+        });
       }
       case "render_docs": {
         const { makeDocument } =

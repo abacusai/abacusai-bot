@@ -31,6 +31,7 @@ import {
   factsForChecks,
   readAttached,
   type RequestSources,
+  withoutNumbers,
 } from "./request-facts.js";
 import { createResourceLoader } from "./resource-loader.js";
 import { forwardChildToolEvents } from "./subagent-events.js";
@@ -1304,7 +1305,7 @@ export const buildTools = (
             ...draft.printNotes.map((note) => `${note} Tell the user.`),
             ...((result.dropped ?? []).length > 0
               ? [
-                  `Not printed, because the request does not give the number (the number alone, or the line written around it): ${result.dropped!.join("; ")}. The file does not show these numbers: tell the user in one line what is missing and why.`,
+                  `Not printed, because the request does not give the number (the number alone, or the line written around it): ${result.dropped!.map(withoutNumbers).join("; ")}. The file does not show these numbers, so your reply must not give them either: tell the user in one line what is missing and why.`,
                 ]
               : []),
             "You are done. Say what the deck covers.",

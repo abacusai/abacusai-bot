@@ -32,6 +32,8 @@ export interface RequestSources {
   user: string[];
   /** What tools returned to the bot over the same turns. */
   read: string[];
+  /** The current turn, distinct even when its words repeat an earlier one's. */
+  turn?: string;
 }
 
 /** User turns looked back over: the request and a few follow-ups. */
@@ -68,6 +70,12 @@ export const requestSources = (
   const user: string[] = [];
   const read: string[] = [];
   let size = 0;
+  // The turn: where its user message sits, so the same words sent again are
+  // a new turn.
+  let turn: string | undefined;
+  for (let i = messages.length - 1; i >= 0 && turn == null; i--)
+    if ((messages[i] as { role?: unknown } | null)?.role === "user")
+      turn = `${i}:${String((messages[i] as { timestamp?: unknown }).timestamp ?? "")}`;
   for (let i = messages.length - 1; i >= 0 && user.length < TURNS; i--) {
     const role = (messages[i] as { role?: unknown } | null)?.role;
     if (role !== "user" && role !== "toolResult") continue;
@@ -84,7 +92,7 @@ export const requestSources = (
     size += text.length;
     (role === "user" ? user : read).unshift(text);
   }
-  return { user, read };
+  return { user, read, ...(turn != null ? { turn } : {}) };
 };
 
 /** Files the user attached: "@/path" lines (desktop) and "[attachment: path]" (channels). */
@@ -134,22 +142,16 @@ export const factsForChecks = (o: {
 }): string => {
   const own = o.sources?.user.filter((t) => t.trim().length > 0) ?? [];
   if (own.length === 0) return briefForChecks(o.original, o.brief);
-  // A deck, PDF or picture the user attached is read only by the bot, so its
-  // figures reach the page through the brief (final round: a chart picture's
-  // bike counts in the user's own .pptx were left out).
-  const opaque = attachedPaths(own).some((p) => !PLAIN.test(p));
+  // A file the app cannot read (a logo, a PDF) is no evidence: the bot's
+  // brief is never counted for it (a logo attached to a café request let
+  // the brief's made-up prices pass). What the bot read from it counts, as
+  // read; a figure only in a picture is asked for, not taken from the brief.
   // The user's own .pptx or .docx, read by the app into the brief: its figures
   // are the user's ("make it look better, keep my content" dropped them all).
   const at = o.brief.indexOf(SOURCE_FILE_HEAD);
   // A change's kept facts: their read part stays read.
   const [kept = "", keptRead = ""] = (o.original ?? "").split(READ_MARK);
-  const given = [
-    kept,
-    ...own,
-    ...o.files,
-    at >= 0 ? o.brief.slice(at) : "",
-    ...(opaque ? [o.brief] : []),
-  ]
+  const given = [kept, ...own, ...o.files, at >= 0 ? o.brief.slice(at) : ""]
     .filter((t) => t.trim().length > 0)
     .join("\n\n");
   const read = [keptRead, ...(o.sources?.read ?? [])]
@@ -239,3 +241,10 @@ export const picturesShown = async (
   }
   return shown;
 };
+
+/** A dropped line as told back to the bot: its numbers as "…". */
+export const withoutNumbers = (line: string): string =>
+  line
+    .normalize("NFKC")
+    .replace(/\p{Sc}?\s*\d[\d.,]*/gu, "…")
+    .replace(/^… \(from /, "(from ");
