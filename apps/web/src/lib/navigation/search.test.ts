@@ -46,12 +46,14 @@ describe("search schemas", () => {
       parse(ArtifactsSearch, {
         // A link saved while the page had kind chips still opens it.
         show: "documents",
+        type: "apps",
         from: "s-1",
         q: "plan",
         item: "x",
       })
     ).toEqual({
       from: "s-1",
+      type: "apps",
       q: "plan",
       item: "x",
     });

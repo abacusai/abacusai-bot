@@ -39,11 +39,10 @@ import {
   writeFileSync,
   type FSWatcher,
 } from "node:fs";
-import { access, realpath } from "node:fs/promises";
+import { access, realpath, stat } from "node:fs/promises";
 import {
   basename,
   dirname,
-  isAbsolute,
   join,
   parse,
   relative,
@@ -86,6 +85,7 @@ import {
   walkPage,
 } from "../agent-tools/site-pack";
 import { htmlPagesIn } from "../agent-tools/static-server";
+import { boundedFileCheck } from "../bounded-file-check";
 import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
 import { scrubForShare } from "../providers/abacus-share-service";
@@ -351,42 +351,35 @@ export const appsList = async (): Promise<
     copy: string;
     realPage: string | null;
   }>
-> =>
-  mapLimit(installedApps(), PATH_CHECKS_AT_ONCE, async (a) => ({
-    id: a.id,
-    title: a.title,
-    installed: hasLauncher(a),
-    page: join(a.dir, a.entry),
-    // Its page deleted (a replaced one's path holds another's page): what it
-    // is now is its kept copy. A page that does not answer is not gone.
-    gone:
-      a.sourceGoneAt != null ||
-      (!a.detached && (await pathState(join(a.dir, a.entry))) === "gone"),
-    copy: join(versionDir(a.id, a.current), a.entry),
-    // Its page as the ledger spells files (links resolved), so a chat's row
-    // at an alias of it is known; null when that does not answer in time.
-    realPage: await realPageOf(join(a.dir, a.entry)),
-    sessionId: a.sessionId,
-    installedAt: a.installedAt,
-    updatedAt: new Date(a.updatedAt ?? Date.parse(a.installedAt)).toISOString(),
-    detached: a.detached === true,
-    kind: kindOfApp(a),
-    openedAt: a.openedAt ? new Date(a.openedAt).toISOString() : null,
-  }));
-
-/** A path with its links resolved, asked off the main thread with PATH_CHECK_MS's limit; null for no answer. */
-const realPageOf = async (path: string): Promise<string | null> => {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      realpath(path).catch(() => null),
-      new Promise<null>((done) => {
-        timer = setTimeout(() => done(null), PATH_CHECK_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+> => {
+  const apps = installedApps();
+  if (registryUnreadable) throw new Error("Cannot read installed apps");
+  return mapLimit(apps, PATH_CHECKS_AT_ONCE, async (a) => {
+    const page = join(a.dir, a.entry);
+    // One lookup supplies both the ledger spelling and presence.
+    const result = await checkPath(() => realpath(page).catch(missingPath));
+    return {
+      id: a.id,
+      title: a.title,
+      installed: hasLauncher(a),
+      page,
+      // Its page deleted (a replaced one's path holds another's page): what it
+      // is now is its kept copy. A page that does not answer is not gone.
+      gone: a.sourceGoneAt != null || (!a.detached && result === false),
+      copy: join(versionDir(a.id, a.current), a.entry),
+      // Its page as the ledger spells files (links resolved), so a chat's row
+      // at an alias of it is known; null when that does not answer in time.
+      realPage: result || null,
+      sessionId: a.sessionId,
+      installedAt: a.installedAt,
+      updatedAt: new Date(
+        a.updatedAt ?? Date.parse(a.installedAt)
+      ).toISOString(),
+      detached: a.detached === true,
+      kind: kindOfApp(a),
+      openedAt: a.openedAt ? new Date(a.openedAt).toISOString() : null,
+    };
+  });
 };
 
 /** How many path checks run at once: each may wait on a drive that does not answer. */
@@ -414,45 +407,9 @@ export const mapLimit = async <T, R>(
   return out;
 };
 
-/**
- * Whether `path` is there, asked off the main thread: "unknown" when it did
- * not answer in PATH_CHECK_MS (an offline network drive) or could not be
- * asked, which is never taken for gone.
- */
-export const pathState = async (
-  path: string
-): Promise<"there" | "gone" | "unknown"> => {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<"unknown">((done) => {
-    timer = setTimeout(() => done("unknown"), PATH_CHECK_MS);
-  });
-  try {
-    return await Promise.race([
-      access(path).then(
-        () => "there" as const,
-        (error: NodeJS.ErrnoException) =>
-          error?.code === "ENOENT" || error?.code === "ENOTDIR"
-            ? ("gone" as const)
-            : ("unknown" as const)
-      ),
-      late,
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
-/** The file a target names on this computer (a path, a file: URL), or null. */
-const localPathOf = (target: string): string | null => {
-  if (target.startsWith("file:")) {
-    try {
-      return fileURLToPath(target);
-    } catch {
-      return null;
-    }
-  }
-  return isAbsolute(target) ? target : null;
-};
+const checkPath = boundedFileCheck(PATH_CHECKS_AT_ONCE, PATH_CHECK_MS);
+const missingPath = (error: NodeJS.ErrnoException): false | null =>
+  error?.code === "ENOENT" || error?.code === "ENOTDIR" ? false : null;
 
 /**
  * Where the agent may change each app: its folder, or its page alone when the
@@ -595,24 +552,26 @@ export const servedPathOf = (
   return { dir, entry, full };
 };
 
+const accessible = (path: string): Promise<boolean> =>
+  access(path).then(
+    () => true,
+    () => false
+  );
+
 const sourceOf = async (target: string): Promise<Source | null> => {
   if (isLoopbackUrl(target)) {
     const served = servedPathOf(target);
     if (served == null) return null;
     const { dir, full } = served;
     let { entry } = served;
-    // Asked as main always asked (presentation, install and a copy wait for
-    // the answer); only the advisory status (appStatus) limits its wait.
-    if (!existsSync(dir)) return null;
-    if (
-      entry === "" ||
-      statSync(full, { throwIfNoEntry: false })?.isDirectory()
-    ) {
-      const page = (await htmlPagesIn(full))[0];
+    if (entry === "" || (await stat(full)).isDirectory()) {
+      const pages = await htmlPagesIn(full);
+      const page = pages[0];
+      if (pages.length > 1 && page !== "index.html") return null;
       if (page == null) return null;
       entry = relative(dir, join(full, page));
     }
-    if (!HTML.test(entry) || !existsSync(join(dir, entry))) return null;
+    if (!HTML.test(entry) || !(await accessible(join(dir, entry)))) return null;
     // One identity per page: the file it serves, as if presented by path, so
     // its folder (never the served root above it) is what an app copies.
     const page = join(dir, entry);
@@ -624,12 +583,13 @@ const sourceOf = async (target: string): Promise<Source | null> => {
     };
   }
   const path = target.startsWith("file:") ? fileURLToPath(target) : target;
-  if (!HTML.test(path) || !existsSync(path)) return null;
+  if (!HTML.test(path) || !(await accessible(path))) return null;
   return {
     dir: dirname(path),
     entry: basename(path),
     artifact:
-      isArtifactPage(path) && existsSync(join(dirname(path), "versions")),
+      isArtifactPage(path) &&
+      (await accessible(join(dirname(path), "versions"))),
     url: null,
   };
 };
@@ -1190,12 +1150,9 @@ export const appStatus = async (
     kind: "site" as const,
     kindSaid: false,
   };
-  // A file is asked first, off the main thread: one on a drive that does not
-  // answer (an offline share) is looked at no further, as what follows reads
-  // it synchronously.
-  const local = localPathOf(target);
-  if (local != null && (await pathState(local)) !== "there") return none;
-  const source = await sourceOf(target).catch(() => null);
+  // Only advisory status shares the registry's budget. Presentation,
+  // installation and sending a copy wait for the actual source.
+  const source = await checkPath(() => sourceOf(target));
   if (source == null) return none;
   // The app this row's chat knows at this page: the live one, or the chat's
   // own older app a newer one replaced (it opens its own last version).

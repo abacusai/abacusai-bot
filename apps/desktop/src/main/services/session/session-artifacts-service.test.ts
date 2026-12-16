@@ -253,20 +253,27 @@ describe("more files stalled than may be asked at once", () => {
       path.join(dir, `share-${i}.pdf`)
     );
     const gone = path.join(dir, "gone.png");
+    const other =
+      process.platform === "win32"
+        ? String.raw`\\server\share\other.pdf`
+        : "/Volumes/other/file.pdf";
     stored.set("localCode.sessionArtifacts", [
       ...slow.map((file) => row(file, "a")),
       row(gone, "b"),
+      row(other, "b"),
     ]);
     const releases: Array<() => void> = [];
     const realStat = fs.promises.stat;
     const stat = vi
       .spyOn(fs.promises, "stat")
       .mockImplementation(((file: string) =>
-        slow.includes(file)
-          ? new Promise<void>((done) => releases.push(done)).then(() =>
-              realStat(file)
-            )
-          : realStat(file)) as typeof fs.promises.stat);
+        file === other
+          ? Promise.reject({ code: "ENOENT" })
+          : slow.includes(file)
+            ? new Promise<void>((done) => releases.push(done)).then(() =>
+                realStat(file)
+              )
+            : realStat(file)) as typeof fs.promises.stat);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const ledger = new SessionArtifactsService({
       resolveWorkspacePath: () => dir,
@@ -277,18 +284,22 @@ describe("more files stalled than may be asked at once", () => {
     ledger.list();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(ledger.list().map((a) => a.location)).toContain(gone);
+    expect(ledger.list().map((a) => a.location)).not.toContain(other);
+    expect(releases).toHaveLength(8);
     vi.useRealTimers();
     releases.shift()!();
     await vi.waitFor(() =>
       expect(ledger.list().map((a) => a.location)).not.toContain(gone)
     );
+    slow.length = 0; // A queued rescan can now complete too.
     for (const release of releases) release();
+    await ledger.presenceChecked;
     stat.mockRestore();
   });
 });
 
 describe("what a chat may preview", () => {
-  it("is the files it made that are there now, deleted ones not, from the first ask", () => {
+  it("is the files it made that are there now, deleted ones not, from the first ask", async () => {
     const there = path.join(dir, "there.pdf");
     const gone = path.join(dir, "gone.pdf");
     fs.writeFileSync(there, "%PDF-1.4");
@@ -311,7 +322,21 @@ describe("what a chat may preview", () => {
       onChanged: () => undefined,
     });
     ledger.initialize(["w"]);
-    expect(ledger.madeFiles("a")).toEqual([there]);
-    expect(ledger.madeFiles("b")).toEqual([]);
+    expect(await ledger.madeFiles("a")).toEqual([there]);
+    expect(await ledger.madeFiles("b")).toEqual([]);
+    fs.unlinkSync(there);
+    expect(await ledger.madeFiles("a")).toEqual([]);
+    vi.useFakeTimers();
+    const stat = vi
+      .spyOn(fs.promises, "stat")
+      .mockImplementation(() => new Promise(() => {}));
+    try {
+      const unavailable = ledger.madeFiles("a");
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await unavailable).toEqual([]);
+    } finally {
+      stat.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });

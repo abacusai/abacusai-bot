@@ -47,6 +47,7 @@ import {
   DAY,
   ARTIFACT_TYPES,
   artifactType,
+  type ArtifactType,
   type ListedRow,
 } from "./data";
 import { artifactStressRows } from "./gallery";
@@ -61,7 +62,7 @@ type Search = {
   /** A chat's id: what that chat made. */
   from?: string;
   /** One type of thing (ARTIFACT_TYPES). */
-  type?: string;
+  type?: ArtifactType;
   item?: string;
 };
 

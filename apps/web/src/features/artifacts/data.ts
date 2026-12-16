@@ -12,6 +12,7 @@ import {
   chatTarget,
   type ChatTarget,
 } from "#renderer/lib/navigation/chat-target";
+import { ARTIFACT_TYPES } from "#renderer/lib/navigation/search";
 import { platformSystem } from "#renderer/lib/platform-system";
 import { foldSearch } from "#renderer/lib/use-app-context";
 
@@ -141,18 +142,7 @@ export const kindOf = (format: string, app = false): ItemKind => {
     : "file";
 };
 
-/**
- * The sidebar's types, in its order: a card's kind (its badge), and any other file (an archive, a recording) with the
- * documents, so no type is a tiny one-off.
- */
-export const ARTIFACT_TYPES = [
-  "pages",
-  "apps",
-  "documents",
-  "slides",
-  "images",
-  "links",
-] as const;
+export { ARTIFACT_TYPES };
 export type ArtifactType = (typeof ARTIFACT_TYPES)[number];
 
 /** A type named in the address, or none (an unknown one too). */

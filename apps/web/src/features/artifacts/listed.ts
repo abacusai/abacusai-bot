@@ -220,9 +220,14 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const titleInput = {
     files: files.map((filePath) => ({ filePath, hostRoot: dirname(filePath) })),
   };
+  const titles = transport.orpc.files.titles.queryOptions({
+    input: titleInput,
+  });
   const titleOf =
     useQuery({
-      ...transport.orpc.files.titles.queryOptions({ input: titleInput }),
+      ...titles,
+      // A kept version can change in place during a single chat turn.
+      queryKey: [...titles.queryKey, keptRows.map((row) => row.updatedAt)],
       queryFn: async ({ signal }) => {
         const titles = await transport.client.files.titles(titleInput, {
           signal,

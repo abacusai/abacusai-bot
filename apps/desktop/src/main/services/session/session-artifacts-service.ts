@@ -1,7 +1,9 @@
 import fs from "fs";
+import path from "path";
 
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
+import { boundedFileCheck } from "../bounded-file-check";
 import { canonicalPath } from "./canonical-path";
 import { extractArtifacts, wasShown } from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
@@ -25,13 +27,32 @@ const PRESENCE_WAIT_MS = 1_500;
  * holds a file-system thread each. */
 const PRESENCE_QUESTIONS_OPEN = 8;
 
-/** Whether a file is there, asked now; one that cannot be asked is not. */
-const existsNow = (location: string): boolean => {
-  try {
-    return fs.existsSync(location);
-  } catch {
-    return false;
+const checkPreviewFile = boundedFileCheck(
+  PRESENCE_CHECKS_AT_ONCE,
+  PRESENCE_WAIT_MS
+);
+
+/** Give other drives a turn before a stalled share consumes every slot.
+ * On POSIX, use common mount prefixes without probing the filesystem. */
+const scanOrder = (files: string[]): string[] => {
+  const groups = new Map<string, string[]>();
+  for (const file of files) {
+    const volume =
+      process.platform === "win32"
+        ? path.parse(file).root.toLowerCase()
+        : (/^\/(?:Volumes|mnt|media)\/[^/]+/.exec(file)?.[0] ?? "/");
+    const group = groups.get(volume) ?? [];
+    group.push(file);
+    groups.set(volume, group);
   }
+  const ordered: string[] = [];
+  for (let i = 0; groups.size; i++) {
+    for (const [volume, group] of groups) {
+      ordered.push(group[i]!);
+      if (i + 1 === group.length) groups.delete(volume);
+    }
+  }
+  return ordered;
 };
 
 /** "gone" only when the file system says so; a file that cannot be read for
@@ -98,15 +119,18 @@ export class SessionArtifactsService {
    * asked of the file system here (only this chat's), never the list's
    * background answer, so a file deleted since grants nothing.
    */
-  madeFiles(sessionId: string): string[] {
-    return this.artifacts
-      .filter(
-        (artifact) =>
-          artifact.sessionId === sessionId &&
-          artifact.kind !== "link" &&
-          existsNow(artifact.location)
+  async madeFiles(sessionId: string): Promise<string[]> {
+    const candidates = this.artifacts.filter(
+      (artifact) => artifact.sessionId === sessionId && artifact.kind !== "link"
+    );
+    const verified = await Promise.all(
+      candidates.map(({ location }) =>
+        checkPreviewFile(async () =>
+          (await fs.promises.stat(location)).isFile() ? location : null
+        )
       )
-      .map((artifact) => artifact.location);
+    );
+    return verified.filter((file) => file != null);
   }
 
   /** Files a check found deleted; a file not answered yet is listed. */
@@ -139,7 +163,9 @@ export class SessionArtifactsService {
           if (!listed.has(file)) this.missing.delete(file);
         // A file still being asked about is not asked again: a later check
         // never waits on a drive that has not answered an earlier one.
-        const files = [...listed].filter((file) => !this.asking.has(file));
+        const files = scanOrder(
+          [...listed].filter((file) => !this.asking.has(file))
+        );
         let next = 0;
         const checker = async () => {
           while (next < files.length) {

@@ -168,3 +168,93 @@ it.each(["pdf", "html"])(
     expect(close).toHaveBeenCalledWith(lease);
   }
 );
+
+it("withholds reused pages through a failed list and refreshes the kept copy while mounted", async () => {
+  const seed = defaultSeed();
+  const page = "/guest/reused.html";
+  seed.artifacts = [
+    {
+      ...artifactStressRows[400]!,
+      kind: "file",
+      title: "Old handoff",
+      location: page,
+    },
+  ];
+  const os = implement(contract);
+  let rejectList!: (reason: Error) => void;
+  const pending = new Promise<never>((_, reject) => {
+    rejectList = reject;
+  });
+  let revision = 0;
+  const list = vi.fn(async () => {
+    if (!revision) return pending;
+    return [
+      {
+        id: "app",
+        title: "Kept tool",
+        installed: false,
+        page,
+        realPage: page,
+        sessionId: null,
+        installedAt: "2026-12-16T05:00:00Z",
+        updatedAt: new Date(1000 * revision).toISOString(),
+        detached: false,
+        kind: "app" as const,
+        openedAt: null,
+        gone: revision === 4,
+        copy: revision === 1 ? "/kept/1/index.html" : "/kept/2/index.html",
+      },
+    ];
+  });
+  const read = vi.fn((file: string) => file + " edit " + revision);
+  const materializeFile = vi.fn();
+  app = await renderApp("/artifacts", {
+    seed,
+    materializeFile,
+    procedures: {
+      system: {
+        artifactApps: { list: os.system.artifactApps.list.handler(list) },
+      },
+      files: {
+        titles: os.files.titles.handler(({ input }) =>
+          input.files.map((file) => read(file.filePath))
+        ),
+      },
+    },
+  });
+  await waitFor(() => expect(list).toHaveBeenCalled());
+  expect(screen.queryByText("Old handoff")).toBeNull();
+  expect(read).not.toHaveBeenCalled();
+  await act(async () => rejectList(new Error("List unavailable")));
+  expect(screen.queryByText("Old handoff")).toBeNull();
+  expect(read).not.toHaveBeenCalled();
+  const changed = async () => {
+    revision++;
+    await act(async () => {
+      window.dispatchEvent(new Event("abacus-installed-apps-changed"));
+    });
+  };
+  await changed();
+  await screen.findByText("/kept/1/index.html edit 1");
+  await changed();
+  await screen.findByText("/kept/2/index.html edit 2");
+  await changed();
+  await act(async () => {
+    await app!.router.navigate({ to: "/artifacts", search: { type: "apps" } });
+  });
+  fireEvent.click(await screen.findByText("/kept/2/index.html edit 3"));
+  await waitFor(() =>
+    expect(
+      document.querySelector("section [data-artifact-thumbnail]")
+    ).not.toBeNull()
+  );
+  expect(
+    await screen.findByRole("heading", { name: "/kept/2/index.html edit 3" })
+  ).toBeTruthy();
+  await changed();
+  await waitFor(() =>
+    expect(screen.queryAllByText("/kept/2/index.html edit 3")).toHaveLength(0)
+  );
+  expect(read).not.toHaveBeenCalledWith(page);
+  expect(materializeFile).not.toHaveBeenCalled();
+});

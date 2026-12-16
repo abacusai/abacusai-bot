@@ -103,7 +103,21 @@ export const RoutineSearch = v.object({
   run: optionalField(SessionId),
 });
 
+/**
+ * The sidebar's types, in its order: a card's kind (its badge), and any other file (an archive, a recording) with the
+ * documents, so no type is a tiny one-off.
+ */
+export const ARTIFACT_TYPES = [
+  "pages",
+  "apps",
+  "documents",
+  "slides",
+  "images",
+  "links",
+] as const;
+
 export const ArtifactsSearch = v.object({
+  type: optionalField(v.picklist(ARTIFACT_TYPES)),
   /** A chat's id: what that chat made. */
   from: optionalField(v.pipe(v.string(), v.regex(/^[A-Za-z0-9._-]{1,120}$/))),
   q: optionalField(v.pipe(v.string(), v.maxLength(200))),
