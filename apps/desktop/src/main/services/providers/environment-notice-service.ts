@@ -5,8 +5,10 @@ import { legacyOperator } from "@abacus-ai/contract/transcript/user-text";
  *
  * Connectors, MCP servers and skills are described in the system prompt, which
  * is the cached prefix of every request; rewriting it mid-chat would drop the
- * cache for one sentence. A note appended to the user's next message costs
- * nothing, is saved with the conversation, and reaches the model once.
+ * cache for one sentence. A note ahead of the user's next message costs
+ * nothing, is saved with the conversation, and reaches the model once. Ahead
+ * of their words, not after: the free model answered a note in English that
+ * came last, opening "I'll start by…" to someone writing Portuguese.
  */
 
 /** Names are capped so a large install cannot crowd out the user's message. */
@@ -38,13 +40,12 @@ const formatGroup = (label: string, names: string[]): string => {
   return `${label} (${names.length}): ${shown.join(", ")}${suffix}`;
 };
 
-/** The note itself. Read by a model: a reminder that reads like an error is worse than none. */
-export const formatEnvironmentNotice = (
+/** The note itself, without its tags. Read by a model: a reminder that reads like an error is worse than none. */
+export const environmentNoticeText = (
   snapshot: EnvironmentSnapshot,
   kind: NoticeKind = "update"
 ): string =>
   [
-    "<system_reminder>",
     kind === "initial"
       ? "This is what you are connected to in this session:"
       : "The tools and resources available to you changed after this conversation started. This is the current state:",
@@ -53,34 +54,26 @@ export const formatEnvironmentNotice = (
     formatGroup("MCP servers and connectors configured", snapshot.mcpServers),
     formatGroup("Skills available", snapshot.skills),
     'Everything listed is available to you right now. Use it when it is relevant instead of saying you lack access. A connector listed as connected needs no connecting, and the account named beside it is the user\'s own: that is who they mean by "me", so do not ask them for it. A service NOT listed can usually still be attached: call connect_connector for it instead of reporting no access or asking whether to connect. This note is automatic; do not mention it to the user.',
-    "</system_reminder>",
   ].join("\n");
 
-/** Appends the note to a user message, leaving the user's own words first. */
-export const appendEnvironmentNotice = (
-  message: string,
-  notice: string
-): string => `${message}\n\n${notice}`;
-
 /**
- * The message to actually send: the user's words, plus the note when this
- * session's conversation has not been told about the latest change.
+ * The request to actually send: the note as a system reminder ahead of the
+ * user's words when this session's conversation has not been told about the
+ * latest change, else the request as it was.
  */
-export const messageWithEnvironmentNotice = (
+export const requestWithEnvironmentNotice = (
   notices: EnvironmentNoticeService,
-  sessionId: string,
-  message: string,
+  request: SendAgentMessageRequest,
   snapshot: EnvironmentSnapshot
-): string =>
-  notices.isPending(sessionId)
-    ? appendEnvironmentNotice(
-        message,
-        formatEnvironmentNotice(
+): SendAgentMessageRequest =>
+  notices.isPending(request.sessionId)
+    ? prependSystemReminder(request, [
+        environmentNoticeText(
           snapshot,
-          notices.hasBeenTold(sessionId) ? "update" : "initial"
-        )
-      )
-    : message;
+          notices.hasBeenTold(request.sessionId) ? "update" : "initial"
+        ),
+      ])
+    : request;
 
 /**
  * Which sessions still owe their conversation a note.
@@ -126,27 +119,6 @@ export class EnvironmentNoticeService {
 
 /** One instance for the process, so config services need no dependency. */
 export const environmentNoticeService = new EnvironmentNoticeService();
-
-/** The notice is a trailing system_reminder. Preserve an existing prefix's offset. */
-export const tagEnvironmentNotice = (
-  request: SendAgentMessageRequest,
-  message: string
-): SendAgentMessageRequest =>
-  message === request.message
-    ? request
-    : {
-        ...request,
-        message,
-        userText: {
-          ...request.userText,
-          systemReminder: true,
-          operator: request.userText?.operator ??
-            legacyOperator(request.message) ?? {
-              kind: "environment-notice",
-              visibleFrom: 0,
-            },
-        },
-      };
 
 /**
  * `notes` as a system reminder ahead of the user's words, with every offset
