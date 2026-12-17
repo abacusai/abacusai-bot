@@ -13,13 +13,13 @@ Never write your own `<style>` for fonts or sizes. Add a few lines of layout CSS
 <!doctype html>
 <html lang="en-GB" data-accent="teal">   <!-- lang = the document's language (pt-BR, bn, en-IN…); accent: teal, indigo, green, orange, plum, slate, red -->
 <head><meta charset="utf-8"><title>…</title><link rel="stylesheet" href="system.css"></head>
-<body class="doc"> … </body>             <!-- doc = A4 pages; deck = slides; doc bleed = one poster page -->
+<body class="doc"> … </body>             <!-- doc = pages; deck = slides; doc bleed = one poster page -->
 </html>
 ```
 Pick the accent to suit the subject. Use one accent. A document also takes a look on `<html>`: `data-look="editorial"` (serif, for essays, notes and reports to read), `bold` (strong bars, for plans and pitches), `minimal` (quiet and technical), `warm` (serif headings, terracotta, for community, food and personal documents), `midnight` (navy, for tech and finance; on a deck it is dark slides, the look for "make it darker"); leave it out for the classic look. For reports and notes, prefer indigo or plum, the palettes users liked best; a quiz or worksheet prints in black ink whatever you pick.
 
 ## Documents (`<body class="doc">`)
-A4 with margins and page numbers added by the printer. Content flows across pages.
+The user's paper (named at the end of this guide) with margins and page numbers added by the printer. Content flows across pages.
 - **Opening:**
   - Either a header block: `<div class="doc-head"><div><p class="kicker">Oakline Furniture</p><h1>Q3 2026 Sales Report</h1></div><div class="meta">July–September 2026<br>Prepared 15 Nov 2026</div></div>`.
   - Or a cover page, when one is asked for or the document is long (6+ pages): `<div class="cover"><div class="top"><div class="logo"><img src="…the user's logo…" alt="…"></div><p class="kicker">School</p><h1>Title</h1><p class="lead">Subtitle</p></div><div class="meta-grid"><div><span>Time</span><b>30 minutes</b></div>…</div><div class="fields"><div class="field">Name</div><div class="field">Class</div></div><p class="small muted">Instructions…</p></div>`. The `.top` prints as a solid accent band down to the details; the logo (only one the user gave) sits on a white tile in it.
@@ -51,7 +51,7 @@ Only the person's own facts: no invented achievements, figures or referees.
 
 Asked for a résumé with no details of the person, or only the role and years ("a resume for a fresher software engineer", "main ek teacher hoon 5 saal ka experience"): write a finished one-page sample for that profile, with no fill-in lines and no brackets. The name reads `Your Name`, the contact line `City · you@example.com · phone`; the profile, skills, two or three short typical projects and the education (degree and subject, no grades, years or college name) are written out in full as a sample to edit, specific to that job (a teacher: the subjects, classes and methods; a marketer: the campaigns and channels), two bullets an entry. Fill the page; no figures.
 
-## Certificate (`<body class="doc bleed landscape">`, one A4 sheet sideways)
+## Certificate (`<body class="doc bleed landscape">`, one sheet sideways)
 ```html
 <div class="certificate"><div class="frame">
   <div class="logo"><img src="…the user's logo…" alt="…"></div>   <!-- only if the user gave one -->

@@ -65,7 +65,7 @@ td.num, th.num, .data .num { text-align: right; font-variant-numeric: tabular-nu
 .down { color: var(--bad); }
 
 /* ------------------------------------------------------------------ */
-/* Documents: A4, printed with 15 mm margins and a page number.        */
+/* Documents: the user's paper, with margins and a page number.       */
 /* ------------------------------------------------------------------ */
 body.doc { font-size: calc(10.5pt * var(--fit)); line-height: 1.5; }
 body.doc h1 { font-size: calc(24pt * var(--fit)); line-height: 1.15; margin: 0 0 3mm; font-weight: 700; letter-spacing: -0.01em; }
@@ -153,7 +153,7 @@ body.doc .timeline .when { font-weight: 700; color: var(--accent); font-size: ca
 .letter .closing { break-inside: avoid; break-before: avoid; margin-top: 4mm; }
 .letter .signature { margin-top: 12mm; }
 
-/* Posters: flyers and notices (body.bleed, one A4 page to the edge). */
+/* Posters: flyers and notices (body.bleed, one page to the edge).    */
 body.bleed .poster { width: 210mm; height: 297mm; overflow: hidden; display: flex; flex-direction: column; font-size: calc(14pt * var(--fit)); line-height: 1.35; }
 body.bleed .poster .band { background: var(--accent); color: #fff; padding: 16mm 16mm 12mm; }
 body.bleed .poster .band .kicker { color: #fff; opacity: 0.85; font-size: calc(12pt * var(--fit)); }
@@ -423,7 +423,7 @@ body.doc.plain .cover .fields .field { grid-template-columns: 26mm 1fr; font-siz
 .dash > .panel .tiles { margin: 0; }
 .dash > .panel > :last-child { margin-bottom: 0; }
 
-/* Certificate: one A4 sheet turned sideways (body class "doc bleed landscape"). */
+/* Certificate: one sheet turned sideways (body class "doc bleed landscape"). */
 body.bleed.landscape .certificate { width: 297mm; height: 210mm; padding: 12mm; overflow: hidden; }
 .certificate .frame { height: 100%; border: 2.5pt solid var(--accent); outline: 0.75pt solid var(--accent); outline-offset: -4mm; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 14mm 24mm; gap: 3mm; }
 .certificate .logo img { height: 20mm; width: auto; }

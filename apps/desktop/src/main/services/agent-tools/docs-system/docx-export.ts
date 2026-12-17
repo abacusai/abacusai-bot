@@ -25,6 +25,8 @@ import {
   WidthType,
 } from "docx";
 
+import { type Paper, SHEETS } from "../paper";
+
 export type Run = { text: string; bold?: boolean; italic?: boolean };
 export type Block =
   | { t: "h"; level: 1 | 2 | 3; runs: Run[] }
@@ -326,7 +328,11 @@ const runs = (
   );
 
 /** The .docx, in code, from the blocks. */
-export const buildDocx = async (blocks: Block[]): Promise<Buffer> => {
+export const buildDocx = async (
+  blocks: Block[],
+  paper: Paper = "A4"
+): Promise<Buffer> => {
+  const sheet = SHEETS[paper].inches;
   const accent = "0f6e6a";
   const running =
     blocks.find((b): b is Extract<Block, { t: "running" }> => b.t === "running")
@@ -426,8 +432,11 @@ export const buildDocx = async (blocks: Block[]): Promise<Buffer> => {
       );
     else if (b.t === "picture") {
       if (b.data != null && b.w != null && b.h != null && b.w > 0) {
-        // Px as printed; no wider than the text column (6.5 in at 96 dpi).
-        const width = Math.min(624, Math.round(b.w));
+        // Px as printed; no wider than the text column (the sheet less 1 in each side, at 96 dpi).
+        const width = Math.min(
+          Math.floor((sheet.width - 2) * 96),
+          Math.round(b.w)
+        );
         const height = Math.round((b.h * width) / b.w);
         children.push(
           new Paragraph({
@@ -553,7 +562,13 @@ export const buildDocx = async (blocks: Block[]): Promise<Buffer> => {
     },
     sections: [
       {
-        properties: {},
+        // The user's paper, with Word's usual 1 in margins (docx's default sheet is A4 whatever the country).
+        properties: {
+          page: {
+            size: SHEETS[paper].twips,
+            margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
+          },
+        },
         // A header asked for ("the society name in the header"): the page's
         // running line, on every page (bug hunt f17: Word had none).
         ...(running != null

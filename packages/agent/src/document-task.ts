@@ -356,7 +356,9 @@ export const buildDraftTools = (
   outputPath: string,
   hostServices: HostServiceClient,
   /** The fixed form the brief asks for; its first section is refused once. */
-  formKind: FormKind | null = null
+  formKind: FormKind | null = null,
+  /** The paper size the user named; the region's when not given. */
+  paper?: string
 ): PiToolDefinitionLike[] => {
   let pointedAtForm = false;
   let standinsChecked = false;
@@ -599,6 +601,7 @@ export const buildDraftTools = (
             theme: draft.theme,
             textSize: draft.textSize,
             ...(draft.language != null ? { language: draft.language } : {}),
+            ...(paper != null ? { paper } : {}),
             sections: draft.form == null ? draft.sections : [],
             ...(draft.form != null ? { form: draft.form } : {}),
           })) as {
@@ -673,7 +676,9 @@ export async function runDocumentTask(
   emit: (event: AgentEvent) => void,
   signal?: AbortSignal,
   /** A look the user asked for by name, from the bot's document call. */
-  requested?: string
+  requested?: string,
+  /** The paper size the user named; the region's when not given. */
+  paper?: string
 ): Promise<DocumentResult> {
   let run: SubagentRunResult;
 
@@ -742,7 +747,8 @@ export async function runDocumentTask(
           draft,
           outputPath,
           context.hostServices,
-          formKindOf(brief)
+          formKindOf(brief),
+          paper
         ),
       ] as never,
       // Capabilities choices apply here too, or the shell comes back off-

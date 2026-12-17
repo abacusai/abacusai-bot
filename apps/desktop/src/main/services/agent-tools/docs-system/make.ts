@@ -16,7 +16,9 @@ import { resourcePath } from "#main/resources";
 
 import { exportDeckPdf } from "../deck-pdf";
 import { shootRegion } from "../deck-pptx-export";
-import { exportDocumentPdf } from "../document-pdf";
+import { exportDocumentPdf, authoredSize } from "../document-pdf";
+import { type Paper, paperMeta, PAPERS } from "../paper";
+import { documentPaper } from "../paper-here";
 import type { Ask } from "./ask";
 import { drawCharts, missingChart } from "./charts";
 import { DOC_TYPES, designsOf, docTypeOf, type DocType } from "./designs";
@@ -40,6 +42,7 @@ import {
 } from "./fit";
 import {
   PAGE_NUMBERS_CSS,
+  sheetCss,
   bundledOnly,
   fontsInPdf,
   foreignFonts,
@@ -60,6 +63,8 @@ import { applySums, type SumsReport } from "./sums";
 import { correctWeekdays } from "./weekdays";
 
 export type MakeResult = {
+  /** The sheet it printed on (paper.ts). */
+  paper: Paper;
   pdfPath: string | null;
   pptxPath: string | null;
   docxPath: string | null;
@@ -156,6 +161,7 @@ type Prepared = {
   /** Weekdays corrected from their dates (weekdays.ts). */
   weekdaysFixed: string[];
   blocks: Block[] | null;
+  paper: Paper;
   bleed: boolean;
   landscape: boolean;
   dropped: string[];
@@ -266,14 +272,23 @@ const prepare = async (
     inlineBlanks?: boolean;
     /** Today, for the weekdays of dates without a year. */
     today?: string;
+    paper: Paper;
   }
 ): Promise<Prepared> => {
   const { fit, wantBlocks } = o;
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
-    width: kind === "deck" ? 1280 : 794,
-    height: kind === "deck" ? 720 : 1123,
+    width:
+      kind === "deck"
+        ? 1280
+        : pageFor({ bleed: true, landscape: false, paper: o.paper }).window
+            .width,
+    height:
+      kind === "deck"
+        ? 720
+        : pageFor({ bleed: true, landscape: false, paper: o.paper }).window
+            .height,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
   const timeout = setTimeout(() => {
@@ -282,6 +297,13 @@ const prepare = async (
   try {
     await win.loadFile(sourcePath);
     await win.webContents.executeJavaScript(READY);
+    const size = kind === "doc" && (await authoredSize(win.webContents));
+    const named =
+      size &&
+      PAPERS.find((p) =>
+        size.toLowerCase().split(/\s+/).includes(p.toLowerCase())
+      );
+    const paper = named || o.paper;
     const run = <T>(
       fn: (...a: never[]) => unknown,
       ...args: unknown[]
@@ -468,7 +490,7 @@ const prepare = async (
       );
     // Only the app's own fonts: the model's own font choices become the
     // bundled stacks (live F: Arial and sans-serif fell to VM fonts).
-    // Measure at the printed column's width (A4 less 0.75 in each side), not
+    // Measure at the printed column's width (the sheet less 0.75 in each side), not
     // the window's: a tile that fits on screen overflowed in print (live F2).
     if (kind === "doc") {
       const [bleedPage, landscapePage] =
@@ -478,6 +500,7 @@ const prepare = async (
       const { window: size } = pageFor({
         bleed: bleedPage,
         landscape: landscapePage,
+        paper,
       });
       win.setContentSize(size.width, size.height);
       await win.webContents.executeJavaScript(
@@ -491,11 +514,13 @@ const prepare = async (
     await run<number>(spaceGluedWords as never);
     // An agenda's numbers as text, for the .pptx (overnight).
     await run<number>(numberAgenda as never);
-    // A document draws its own page numbers, in Inter (not Chromium's footer).
-    if (kind === "doc")
+    // A document draws its own page numbers, in Inter (not Chromium's footer);
+    // a page with its own sheet size keeps it.
+    if (kind === "doc") {
       await win.webContents.executeJavaScript(
-        `document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${PAGE_NUMBERS_CSS}</style>`)})`
+        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(paper)}<style id="sheet">${size && !named ? "" : sheetCss(paper)}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${PAGE_NUMBERS_CSS}</style>`)})`
       );
+    }
     const sums = await run<SumsReport>(applySums as never, {
       totalMarks: ask.totalMarks,
       briefNumbers: o.briefNumbers,
@@ -612,6 +637,7 @@ const prepare = async (
       })()`
     )) as string[];
     return {
+      paper,
       fonts,
       sums,
       charts,
@@ -657,7 +683,13 @@ export const makeDocument = async (opts: {
   today: string;
   /** The last attempt: leave out blocks holding numbers nobody gave. */
   dropUnsupported?: boolean;
+  /** The sheet the user named (the model passes it). */
+  paper?: Paper;
 }): Promise<MakeResult> => {
+  const paper =
+    opts.kind === "deck"
+      ? "A4"
+      : await documentPaper(opts.htmlPath, opts.outBase, opts.paper);
   const dir = path.dirname(opts.htmlPath);
   await placeSystem(dir);
   const printPath = path.join(dir, `${path.basename(opts.outBase)}.print.html`);
@@ -723,6 +755,7 @@ export const makeDocument = async (opts: {
   const isCv = pageType === "resume" || sampleCv;
   const again = (): Promise<Prepared> =>
     prepare(opts.htmlPath, printPath, opts.kind, opts.ask, {
+      paper,
       fit,
       wantBlocks: wantDocx,
       briefNumbers,
@@ -776,6 +809,7 @@ export const makeDocument = async (opts: {
           ...pageFor({
             bleed: prepared.bleed,
             landscape: prepared.landscape,
+            paper: prepared.paper,
           }).print,
         });
       }
@@ -841,7 +875,10 @@ export const makeDocument = async (opts: {
   let docxPath: string | null = null;
   if (wantDocx && prepared.blocks) {
     docxPath = `${opts.outBase}.docx`;
-    await fs.writeFile(docxPath, await buildDocx(prepared.blocks));
+    await fs.writeFile(
+      docxPath,
+      await buildDocx(prepared.blocks, prepared.paper)
+    );
   }
 
   // Every font in the PDF must be one the app ships.
@@ -977,6 +1014,7 @@ export const makeDocument = async (opts: {
         await fs.rm(path.join(fontsDir, name), { force: true });
   }
   return {
+    paper: prepared.paper,
     pdfPath: wantPdf && failed.length === 0 ? pdfPath : null,
     pptxPath: failed.length === 0 ? pptxPath : null,
     docxPath: failed.length === 0 ? docxPath : null,

@@ -7,16 +7,23 @@ import fs from "fs/promises";
 import path from "path";
 
 import { modelPath } from "@abacus-ai/agent/model-path";
-import { BrowserWindow } from "electron";
+import { BrowserWindow, type WebContents } from "electron";
 
-import { FILL_PAGE } from "./document-fill";
+import { fillPage } from "./document-fill";
+import { type Paper, paperOfPage, SHEETS } from "./paper";
+import { paperHereSettled } from "./paper-here";
 
 export type DocumentPdfOptions = {
   /** Absolute path to the document's HTML file. */
   htmlPath: string;
   /** Where to write the PDF; defaults to the HTML path with a .pdf suffix. */
   outputPath?: string;
-  pageSize?: "A4" | "Letter";
+  /**
+   * The sheet the user named. Not given: the sheet the page says it printed
+   * on before (a reprint keeps its size), else the region's (paper.ts). A
+   * page's own `@page { size }` is kept whatever is given: it is the author's.
+   */
+  pageSize?: Paper;
   /**
    * No page margins; the document's own padding sets the inset. The only way
    * to print a background colour edge to edge, since Chromium paints the margin
@@ -48,6 +55,53 @@ export type DocumentPdfResult = {
 };
 
 const EXPORT_TIMEOUT_MS = 120_000;
+
+/**
+ * Whether the page's own stylesheets set a sheet size (`@page { size: … }`),
+ * at the top, inside a print rule (`@media print`, `@supports`) or in a
+ * stylesheet it imports (each sheet read once, so an import cycle ends).
+ */
+const OWN_PAGE_SIZE = `(() => {
+  const seen = new Set()
+  const printed = (media) => !media.mediaText || !/^screen\\b(?!.*,)/i.test(media.mediaText)
+  const inSheet = (sheet) => {
+    if (sheet == null || seen.has(sheet)) return false
+    seen.add(sheet)
+    let rules
+    try { rules = sheet.cssRules } catch { return false }
+    return sets(rules)
+  }
+  const sets = (rules) => {
+    for (const rule of rules) {
+      if (rule instanceof CSSPageRule && rule.style.getPropertyValue("size").trim() !== "") return rule.style.getPropertyValue("size")
+      if (rule instanceof CSSImportRule) {
+        const size = printed(rule.media) && inSheet(rule.styleSheet)
+        if (size) return size
+        continue
+      }
+      if (rule instanceof CSSMediaRule && !printed(rule.media)) continue
+      const size = rule.cssRules && sets(rule.cssRules)
+      if (size) return size
+    }
+    return false
+  }
+  for (const sheet of document.styleSheets) {
+    if (sheet.disabled || !printed(sheet.media)) continue
+    const size = inSheet(sheet)
+    if (size) return size
+  }
+  return false
+})()`;
+
+/**
+ * Read a named sheet for the layout and Word copy. Chromium resolves the
+ * full print cascade, including custom sizes, for the PDF.
+ */
+export const authoredSize = async (
+  contents: WebContents
+): Promise<string | false> => contents.executeJavaScript(OWN_PAGE_SIZE);
+export const hasOwnPageSize = async (contents: WebContents): Promise<boolean> =>
+  Boolean(await authoredSize(contents));
 
 /** Wait for webfonts and images, which otherwise silently ruin a capture. */
 const AWAIT_READY = `(async () => {
@@ -116,13 +170,16 @@ export const exportDocumentPdf = async (
     options.outputPath ?? `${htmlPath.replace(/\.[^./\\]+$/, "")}.pdf`
   );
 
+  const source = await fs.readFile(htmlPath, "utf8").catch(() => "");
+  const paper =
+    options.pageSize ?? paperOfPage(source) ?? (await paperHereSettled());
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
     // Roughly a page wide, so the on-screen layout the model's HTML produces is
     // close to what gets printed.
-    width: 794,
-    height: 1123,
+    width: SHEETS[paper].px.width,
+    height: SHEETS[paper].px.height,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
 
@@ -135,34 +192,45 @@ export const exportDocumentPdf = async (
     await win.webContents.executeJavaScript(AWAIT_READY);
 
     const bleed = options.fullBleed === true;
-    // A one-page form grows to use its page; measured for A4's margins.
-    if (!bleed && (options.pageSize ?? "A4") === "A4")
-      await win.webContents.executeJavaScript(FILL_PAGE);
+    // The sheet's sides, for a page drawn to its edges (a certificate).
+    const { width: short, height: long } = SHEETS[paper].inches;
+    await win.webContents.executeJavaScript(
+      `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="sheet-size">:root { --sheet-short: ${short}in; --sheet-long: ${long}in; }</style>`)})`
+    );
+    // A page that sets its own size (its author's @page) keeps it.
+    const ownSize = await hasOwnPageSize(win.webContents);
+    // A one-page form grows to use its page, measured for its margins; a page
+    // with its own size (an A5 form on a Letter machine) is not fitted to ours.
+    if (!bleed && !ownSize)
+      await win.webContents.executeJavaScript(fillPage(paper));
     const sheet = {
-      pageSize: options.pageSize ?? "A4",
+      pageSize: paper,
       landscape: options.landscape === true,
+      preferCSSPageSize: true,
       printBackground: true,
     };
     const data = await win.webContents.printToPDF(
-      !bleed && options.cssPageNumbers === true
-        ? { ...sheet, preferCSSPageSize: true, displayHeaderFooter: false }
-        : {
-            ...sheet,
-            // Room for the page number, which prints inside the margin. Zero when
-            // bleeding; see `fullBleed`.
-            margins: bleed
-              ? { top: 0, bottom: 0, left: 0, right: 0 }
-              : { top: 0.7, bottom: 0.6, left: 0.75, right: 0.75 },
-            displayHeaderFooter: !bleed,
-            // An empty header, not an absent one: leaving the template out brings
-            // back Chromium's default title-and-date line.
-            ...(bleed
-              ? {}
-              : {
-                  headerTemplate: "<span></span>",
-                  footerTemplate: FOOTER_TEMPLATE,
-                }),
-          }
+      ownSize
+        ? sheet
+        : !bleed && options.cssPageNumbers === true
+          ? { ...sheet, preferCSSPageSize: true, displayHeaderFooter: false }
+          : {
+              ...sheet,
+              // Room for the page number, which prints inside the margin. Zero when
+              // bleeding; see `fullBleed`.
+              margins: bleed
+                ? { top: 0, bottom: 0, left: 0, right: 0 }
+                : { top: 0.7, bottom: 0.6, left: 0.75, right: 0.75 },
+              displayHeaderFooter: !bleed,
+              // An empty header, not an absent one: leaving the template out brings
+              // back Chromium's default title-and-date line.
+              ...(bleed
+                ? {}
+                : {
+                    headerTemplate: "<span></span>",
+                    footerTemplate: FOOTER_TEMPLATE,
+                  }),
+            }
     );
 
     await fs.writeFile(pdfPath, data);

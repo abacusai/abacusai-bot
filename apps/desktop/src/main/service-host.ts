@@ -4576,9 +4576,35 @@ export class ServiceHost {
         const fsp = await import("fs/promises");
         const { designsGuide } =
           await import("./services/agent-tools/docs-system/designs");
-        return (
+        const guide =
           (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +
-          designsGuide()
+          designsGuide();
+        if ((payload as { kind?: string } | null)?.kind === "deck")
+          return guide;
+        const { SHEETS, isPaper } =
+          await import("./services/agent-tools/paper");
+        const named = (payload as { paper?: unknown } | null)?.paper;
+        const { documentPaper, paperHereSettled } =
+          await import("./services/agent-tools/paper-here");
+        const at = (payload ?? {}) as {
+          htmlPath?: string;
+          outBase?: string;
+          kind?: string;
+        };
+        // The sheet the print will use: named, else the one it printed on before, else the region's.
+        const sheet =
+          SHEETS[
+            at.htmlPath != null && at.outBase != null
+              ? await documentPaper(
+                  at.htmlPath,
+                  at.outBase,
+                  isPaper(named) ? named : null
+                )
+              : await paperHereSettled(isPaper(named) ? named : null)
+          ].name;
+        return (
+          guide +
+          `\n\n## Paper\nThis document prints on ${sheet}. Use this size when describing the document.\n`
         );
       }
       case "render_docs": {
@@ -4598,7 +4624,10 @@ export class ServiceHost {
           slides?: number;
           word?: boolean;
           howTo?: boolean;
+          paper?: string;
         };
+        const { isPaper: namedSheet } =
+          await import("./services/agent-tools/paper");
         const ask = readAsk(p.brief);
         if (p.slides != null) ask.slides = p.slides;
         ask.howTo = p.howTo === true;
@@ -4616,8 +4645,11 @@ export class ServiceHost {
           ...(p.request != null ? { request: p.request } : {}),
           today: p.today,
           dropUnsupported: p.last,
+          ...(namedSheet(p.paper) ? { paper: p.paper } : {}),
         });
+        const { SHEETS } = await import("./services/agent-tools/paper");
         return {
+          ...(p.kind === "doc" ? { paper: SHEETS[made.paper].name } : {}),
           pdfPath: made.pdfPath,
           pptxPath: made.pptxPath,
           docxPath: made.docxPath,

@@ -26,6 +26,8 @@ import {
 import { localiseImages, rewriteImageSources } from "./document-images";
 import { labelsFor, languageOf } from "./document-labels";
 import { exportDocumentPdf } from "./document-pdf";
+import { isPaper, paperMeta, paperOfPage, withPaperMeta } from "./paper";
+import { paperHereSettled } from "./paper-here";
 
 /** More than this is a book, not a brief. */
 const MAX_SECTIONS = 15;
@@ -146,6 +148,8 @@ export type RenderDocumentRequest = {
   form?: DocumentForm;
   /** The document's language ("tr", "de-DE"): its labels, dates and money. */
   language?: string;
+  /** The sheet the user named; the region's when not given (paper.ts). */
+  paper?: string;
 };
 
 export type RenderDocumentResult = {
@@ -186,6 +190,15 @@ const bodyClasses = (
  */
 const wantsFullBleed = (html: string): boolean =>
   /<body[^>]*\bclass\s*=\s*("|')[^"']*\bbleed\b/i.test(html);
+
+/** A certificate this tool made (formArticle's class): one landscape sheet to its edges. */
+const isCertificate = (html: string): boolean =>
+  /<article[^>]*\bclass\s*=\s*("|')[^"']*\bform-certificate\b/i.test(html);
+
+/**
+ * Only pages written by this tool carry this editing note.
+ */
+const OWN_PAGE_NOTE = 'Edit this file and reprint it (pdf action "reprint")';
 
 // ---------------------------------------------------------------------------
 // Resources
@@ -346,6 +359,11 @@ export const renderDocument = async (
   request: RenderDocumentRequest
 ): Promise<RenderDocumentResult> => {
   const startedAt = Date.now();
+  // The sheet the user named, else the region's; written into the page so a
+  // reprint keeps it.
+  const paper = await paperHereSettled(
+    isPaper(request.paper) ? request.paper : null
+  );
 
   const title = request.title.trim().slice(0, 160);
   if (title.length === 0) throw new Error("A document needs a title.");
@@ -467,6 +485,7 @@ export const renderDocument = async (
 -->
 <head>
 <meta charset="utf-8" />
+${paperMeta(paper)}
 <title>${escapeHtml(title)}</title>
 <link rel="stylesheet" href="styles.css" />
 </head>
@@ -496,6 +515,7 @@ ${sections.map((section, index) => `  <section>\n    <h2>${escapeHtml(section.he
     exportDocumentPdf({
       htmlPath,
       outputPath: pdfPath,
+      pageSize: paper,
       ...(theme === "dark" ? { fullBleed: true } : {}),
       ...(form != null ? formPage(form.kind) : {}),
     }).catch((error: unknown) => {
@@ -564,6 +584,8 @@ const printedTo = (htmlPath: string): string => {
 export const reprintPdf = async (request: {
   htmlPath: string;
   outputPath?: string;
+  /** A sheet the user named now; else the one it printed on before. */
+  paper?: string;
 }): Promise<PdfReprintResult> => {
   const startedAt = Date.now();
   const htmlPath = path.resolve(request.htmlPath);
@@ -609,13 +631,27 @@ export const reprintPdf = async (request: {
         "Same output_path for a document made in this chat; for an earlier chat's document, make a new one unless the user asked to change that file."
     );
 
+  // The sheet: the one named now, else the one it printed on before (one of
+  // our pages from before sheets were recorded was A4); anyone else's page
+  // without a size takes the region's (exportDocumentPdf).
+  const source = await fs.readFile(htmlPath, "utf8");
+  const before = paperOfPage(source);
+  const ours = source.includes(OWN_PAGE_NOTE);
+  const paper = isPaper(request.paper)
+    ? request.paper
+    : (before ?? (ours ? "A4" : undefined));
   const exported = await exportDocumentPdf({
     htmlPath,
     outputPath: pdfPath,
-    ...(wantsFullBleed(await fs.readFile(htmlPath, "utf8"))
-      ? { fullBleed: true }
-      : {}),
+    ...(paper != null ? { pageSize: paper } : {}),
+    ...(isCertificate(source) ? formPage("certificate") : {}),
+    ...(wantsFullBleed(source) ? { fullBleed: true } : {}),
   });
+  // Our page printed to its own PDF keeps the sheet it printed on, so the next
+  // reprint does not go back; a copy to another path, or anyone else's page,
+  // changes nothing.
+  if (ours && paper != null && paper !== before && pdfPath === fallback)
+    await fs.writeFile(htmlPath, withPaperMeta(source, paper), "utf8");
 
   return {
     pdfPath: exported.pdfPath,
