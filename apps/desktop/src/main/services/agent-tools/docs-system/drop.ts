@@ -6,7 +6,11 @@
  * derived figure in a pitch.
  * Self-contained: serialised with Function.prototype.toString.
  */
-export function dropNumbers(doc: Document, numbers: string[]): string[] {
+export function dropNumbers(
+  doc: Document,
+  numbers: string[],
+  poster = false
+): string[] {
   const dropped: string[] = [];
   const squash = (s: string): string => s.replace(/[\u00a0\u202f]/g, " ");
   const clip = (s: string, max: number): string => {
@@ -104,10 +108,41 @@ export function dropNumbers(doc: Document, numbers: string[]): string[] {
     const whole = new RegExp(`(?<![\\d.,])${escaped}(?![\\d]|[.,]\\d)`);
     const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
     const hits: Element[] = [];
+    const emptyPrices = new Set<Element>();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (whole.test(squash(node.textContent || "")) && node.parentElement)
-        hits.push(node.parentElement);
+      const el = node.parentElement;
+      if (!el || !whole.test(squash(node.textContent || ""))) continue;
+      const offer = poster && el.closest(".offers > *, .menu .item");
+      if (!offer) {
+        hits.push(el);
+        continue;
+      }
+      // Keep the offer and its other figures. Ambiguous prices go back
+      // for correction instead of costing the whole item.
+      if (el.closest("[data-calc], [data-cell], [data-ref]")) continue;
+      const price = el.closest(".price");
+      const amount = new RegExp(
+        `(?:\\p{Sc}|\\b(?:Rs|INR|USD|EUR|GBP)\\.?)\\s*${escaped}(?![\\d]|[.,]\\d)(?:\\s*\\/-)?|(?<![\\d.,])${escaped}\\s*\\p{Sc}(?!\\s*\\d)`,
+        "gu"
+      );
+      const text = (node as Text).data;
+      // A space may separate thousands. Never strip a fragment of a price.
+      if (
+        new RegExp(escaped + "\\s\\d{3}\\b|\\d\\s" + escaped + "\\b").test(text)
+      )
+        continue;
+      const rest = text.replace(amount, "");
+      const bare = price && text.trim() === n;
+      if (rest !== text || bare) {
+        const item = offer.querySelector(".name") ?? offer;
+        dropped.push(
+          entry(`a price from "${clip(item.textContent || "", 80)}"`, offer, n)
+        );
+        (node as Text).data = bare ? "" : rest.replace(/\s+[–—|·•-]?\s*$/u, "");
+        if (price && !price.textContent?.trim()) emptyPrices.add(price);
+      }
     }
+    for (const price of emptyPrices) price.remove();
     for (const el of hits) {
       const block =
         el.closest(".tile, li, tr, p, figcaption, .card, h3, h2, td, div") ??

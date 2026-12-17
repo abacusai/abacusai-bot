@@ -166,9 +166,27 @@ const scheduleTimes = (given: string): Set<string> => {
   return out;
 };
 
+/** Only a GST rate can authorize a split, never a discount or growth rate. */
+export const gstRates = (given: string): number[] =>
+  [
+    ...given
+      .normalize("NFKC")
+      .matchAll(
+        /\bGST\s*(?:at|@|:|of)?\s*(\d+(?:[.,]\d+)?)\s*%|(?<![\d.,])(\d+(?:[.,]\d+)?)\s*%\s*GST\b/gi
+      ),
+  ].map((match) => Number((match[1] ?? match[2]!).replace(",", ".")));
+
 export const unsupportedNumbers = (
   printed: string,
-  ctx: { brief: string; computed: number[]; today: string; figure?: boolean }
+  ctx: {
+    brief: string;
+    computed: number[];
+    invoice?: boolean;
+    poster?: boolean;
+    computedWords?: string[];
+    today: string;
+    figure?: boolean;
+  }
 ): string[] => {
   // The facts end with what the bot read, after READ_MARK (request-facts.ts):
   // a number from there counts only as written, never as near one.
@@ -187,6 +205,20 @@ export const unsupportedNumbers = (
     ...tokens(ctx.today).flatMap(values),
   ]);
   const digitStrings = new Set(tokens(given).map((t) => t.replace(/\D/g, "")));
+  // Only split a CSV row when a header establishes the field count.
+  // A standalone grouped price such as ₹4,500 never supplies ₹500.
+  if (ctx.poster || ctx.invoice) {
+    const rows = ctx.brief.split("\n");
+    const header = rows.find((row) => /^[^,\d]+(?:,[^,\d]+){2,}$/.test(row));
+    if (header)
+      for (const row of rows) {
+        const fields = row.split(",");
+        if (fields.length !== header.split(",").length || row.includes('"'))
+          continue;
+        for (const field of fields)
+          for (const n of tokens(field)) exact.add(Number(n));
+      }
+  }
   // A year is given or not, never near: "2025" passed as close to today's
   // 2026 on a deck's cover ("Sürüm 1.0 · Ders içeriği · 2025").
   const close = (v: number): boolean =>
@@ -201,15 +233,54 @@ export const unsupportedNumbers = (
   const out: string[] = [];
   // Times a schedule works out from the request's own start and durations.
   const times = scheduleTimes(given);
-  const text = printed
+  let text = printed
     .normalize("NFKC")
     .replace(/[\u00a0\u202f]/g, " ")
     .replace(/\b(\d{1,2}):(\d{2})\b/g, (all, h: string, m: string) =>
       times.has(`${Number(h)}:${m}`) ? " " : all
     );
+  // Only the phrases actually emitted by applySums. Their fractional
+  // numerators and denominators must not authorize unrelated figures.
+  for (const phrase of ctx.computedWords ?? [])
+    text = text.replace(new RegExp(`\\b${phrase}\\b`, "i"), " ");
+  // A supplied GST rate permits its two labeled components, never an
+  // unrelated percentage (or half of a discount or growth rate).
+  const halves = new Set(
+    ctx.invoice ? gstRates(ctx.brief).map((rate) => rate / 2) : []
+  );
+  if (halves.size) {
+    const component = /\b([CS])GST\s*(?:@|:|at)?\s*(\d+(?:[.,]\d+)?)\s*%/gi;
+    const rates = new Set(
+      [...text.matchAll(component)].map(
+        (m) => m[1]!.toUpperCase() + Number(m[2]!.replace(",", "."))
+      )
+    );
+    text = text.replace(component, (all, _label: string, raw: string) => {
+      const rate = Number(raw.replace(",", "."));
+      return halves.has(rate) && rates.has("C" + rate) && rates.has("S" + rate)
+        ? " "
+        : all;
+    });
+  }
   for (const m of text.matchAll(TOKEN)) {
     const raw = m[0].replace(/[.,]$/, "");
     const measures = MEASURES.test(text.slice(m.index! + m[0].length));
+    const price =
+      ctx.poster &&
+      /(?:\p{Sc}|\b(?:Rs|INR|USD|EUR|GBP)\.?)\s*$/iu.test(
+        text.slice(0, m.index)
+      );
+    if (price) {
+      // Counting numbers, today's date and approximate matches are not prices.
+      if (
+        !values(raw).some(
+          (v) => base.includes(v) || exact.has(v) || ctx.computed.includes(v)
+        ) &&
+        !out.includes(raw)
+      )
+        out.push(raw);
+      continue;
+    }
     for (const part of raw.split("/")) {
       if (part === "" || digitStrings.has(part.replace(/\D/g, ""))) continue;
       const vs = values(part);
