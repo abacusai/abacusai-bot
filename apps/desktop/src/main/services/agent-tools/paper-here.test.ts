@@ -131,6 +131,9 @@ describe("the sheet a document prints on", () => {
     // Printed before this release (no sheet recorded): it was A4, and stays A4.
     writeFileSync(join(dir, "flyer.print.html"), "<html><head></head></html>");
     expect(await documentPaper(source, join(dir, "flyer"))).toBe("A4");
+    // An edit copied the unprinted source over the print page.
+    writeFileSync(source, "<html><head></head></html>");
+    expect(await documentPaper(source, join(dir, "flyer"))).toBe("Letter");
     // Printed on A5 before: A5 again, unless another size is named now.
     writeFileSync(
       join(dir, "flyer.print.html"),

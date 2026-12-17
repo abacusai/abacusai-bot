@@ -106,7 +106,14 @@ export const documentPaper = async (
       path.join(path.dirname(htmlPath), `${path.basename(outBase)}.print.html`),
       "utf8"
     )
-    .then((html) => paperOfPage(html) ?? "A4")
+    .then(async (html) => {
+      const recorded = paperOfPage(html);
+      if (recorded) return recorded;
+      // A raw copy of the source has never been through the renderer.
+      // Only an actual legacy print should inherit the old A4 default.
+      const source = await fs.readFile(htmlPath, "utf8").catch(() => null);
+      return html === source ? null : ("A4" as const);
+    })
     .catch(() => null);
   return before ?? (await paperHereSettled());
 };
