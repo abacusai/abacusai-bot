@@ -218,6 +218,7 @@ const NOT_NOTES = new Set([
   "abacusai-bot-agent",
   "bot-ask",
   "debug-sync",
+  "dev-null",
   "disk",
   "grep",
   "input",

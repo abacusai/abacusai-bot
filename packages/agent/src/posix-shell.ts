@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { createLocalBashOperations } from "@earendil-works/pi-coding-agent";
 
 import { MANAGED_PYTHON_ENV } from "./child-env.js";
+import { devNullShimEnv } from "./dev-null-launcher.js";
 import { grepShimEnv } from "./grep-launcher.js";
 import { modelPath } from "./model-path.js";
 import {
@@ -81,12 +82,16 @@ export function posixShellOperations(
   };
 }
 
-/** What every agent command under the bundled shell gets: its environment, with GNU grep's launchers (grep-launcher.ts). */
+/**
+ * What every agent command under the bundled shell gets: its environment, with
+ * GNU grep's launchers (grep-launcher.ts) and curl's, which gives curl.exe NUL
+ * for /dev/null (dev-null-launcher.ts).
+ */
 export function bundledShellEnv(
   env: NodeJS.ProcessEnv,
   shell: PosixShell
 ): Record<string, string> {
-  return grepShimEnv(posixShellEnv(env, shell), shell);
+  return devNullShimEnv(grepShimEnv(posixShellEnv(env, shell), shell));
 }
 
 /** The operations for one resolved shell. */

@@ -109,6 +109,12 @@ vi.mock("./grep-launcher.js", async (importOriginal) => ({
   grepShimEnv: (env: Record<string, string>) => env,
 }));
 
+// And curl's, which dev-null-launcher.test.ts runs through a real shell.
+vi.mock("./dev-null-launcher.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./dev-null-launcher.js")>()),
+  devNullShimEnv: (env: Record<string, string>) => env,
+}));
+
 /** A child's pipe: an emitter the backend is also allowed to tear down. */
 class FakeStream extends EventEmitter {
   destroy = vi.fn();
