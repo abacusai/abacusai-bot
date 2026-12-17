@@ -37,6 +37,8 @@ export interface RequestSources {
   user: string[];
   /** What tools returned to the bot over the same turns. */
   read: string[];
+  /** Reads tied to an attachment, including its saved continuations. */
+  attachedRead?: string[];
   /** Some of what was read did not fit, so a number from it reads as not given. */
   clipped?: boolean;
 }
@@ -125,8 +127,10 @@ export const requestSources = (
   // A read of an earlier render is still model output. Track its spill
   // references as well, so a subsequent read_output cannot launder it.
   const generated = new Set<string>();
-  const outputPath = /(?:\.brief\.txt\b|-source[\\/])/i;
-  const results: Array<{ text: string; first: boolean }> = [];
+  const outputPath =
+    /(?:\.(?:brief|facts)\.txt\b|\.print\.html?\b|\.html?\.printed\b|-source[\\/])/i;
+  const results: Array<{ text: string; first: boolean; attached: boolean }> =
+    [];
   window.forEach((message, k) => {
     const role = roleOf(message);
     if (role === "assistant") {
@@ -135,10 +139,18 @@ export const requestSources = (
         const call = block as {
           type?: unknown;
           id?: unknown;
+          name?: string;
           arguments?: unknown;
         };
-        if (call?.type === "toolCall" && typeof call.id === "string")
-          calls.set(call.id, argStrings(call.arguments).map(samePath));
+        if (call?.type !== "toolCall" || typeof call.id !== "string") continue;
+        calls.set(call.id, argStrings(call.arguments).map(samePath));
+        if (call.name === "write" || call.name === "edit") {
+          const args = call.arguments as
+            | { path?: unknown; file_path?: unknown }
+            | undefined;
+          const file = args?.path ?? args?.file_path;
+          if (typeof file === "string") generated.add(samePath(file));
+        }
       }
       return;
     }
@@ -151,8 +163,14 @@ export const requestSources = (
     const text = contentText(message);
     if (text.trim().length === 0) return;
     const args = calls.get(String(toolCallId)) ?? [];
-    const ofOwnFile = args.some((arg) => own.has(arg));
+    const ofOwnFile =
+      FILE_READS.has(String(toolName)) &&
+      args.some((arg) => own.has(arg)) &&
+      args.every((arg) => own.has(arg) || !/[\\/]|\.\w+$/.test(arg));
     if (
+      // Shell output can echo a script or read an edited file under any
+      // name. Neither the command text nor the output proves its origin.
+      toolName === "bash" ||
       args.some(
         (arg) => !own.has(arg) && (generated.has(arg) || outputPath.test(arg))
       ) ||
@@ -168,7 +186,7 @@ export const requestSources = (
       for (const m of text.matchAll(SAVED_ID)) own.add(samePath(m[1]!));
     }
     const thisTurn = start + k > lastUser && FILE_READS.has(String(toolName));
-    results.push({ text, first: ofOwnFile || thisTurn });
+    results.push({ text, first: ofOwnFile || thisTurn, attached: ofOwnFile });
   });
   const keep = results.map(() => false);
   let ownSize = 0;
@@ -190,7 +208,15 @@ export const requestSources = (
     size += length;
   }
   const read = results.filter((_, k) => keep[k]).map((r) => r.text);
-  return clipped ? { user, read, clipped } : { user, read };
+  const attachedRead = results
+    .filter((r, k) => keep[k] && r.attached)
+    .map((r) => r.text);
+  return {
+    user,
+    read,
+    ...(attachedRead.length ? { attachedRead } : {}),
+    ...(clipped ? { clipped } : {}),
+  };
 };
 
 /**

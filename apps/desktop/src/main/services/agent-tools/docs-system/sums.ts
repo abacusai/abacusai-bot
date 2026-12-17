@@ -145,44 +145,84 @@ export function applySums(
         .replace(/,(?=\d{3}(?:\D|$))/g, "")
         .replace(",", ".")
     );
-  const rowRates = (row: Element, head: string[]) =>
-    Array.from(row.children).flatMap((cell, i) => {
+  const rowRates = (row: Element, head: string[]) => {
+    const labels: number[] = [];
+    const printed = Array.from(row.children).flatMap((cell, i) => {
       const label = head[i] ?? "";
       if (/discount|rebate|descuento|description|item|product/i.test(label))
         return [];
+      labels.push(...percentages(label));
       return percentages(cell.textContent ?? "");
     });
-  // Ordinary tables have no calculation hooks. Validate their extensions
-  // only from supplied quantity/unit pairs, without editing a single cell.
+    // A header can repeat the row's rate. Count one source, preserving
+    // separate components even if both have the same percentage.
+    return printed.length ? printed : labels;
+  };
+  // A typed invoice may have a currency but no line hooks. Only infer
+  // extensions from identifiable quantity and price columns with supplied inputs.
+  const inferred = new Map<Element, number>();
   if (invoice)
-    for (const table of Array.from(
-      doc.querySelectorAll<HTMLTableElement>("table:not([data-currency])")
-    )) {
+    for (const table of Array.from(doc.querySelectorAll("table"))) {
+      if (table.querySelector("tr[data-qty],tr[data-amount]")) continue;
       const head = headers(table);
       const qty = head.findIndex((h) =>
-        /^(qty\.?|quantity|cantidad)$/i.test(h)
+        /^(qty\.?|quantity|cantidad|units?)$/i.test(h)
       );
-      const unit = head.findIndex((h) =>
-        /^(?:unit(?: price| rate)?|price|precio unitario)\b/i.test(h)
+      const unit = head.findIndex(
+        (h, i) =>
+          i !== qty &&
+          /^(?:unit(?: price| rate| cost)?|price|rate|precio unitario)\b/i.test(
+            h
+          ) &&
+          !h.includes("%")
       );
       if (qty < 0 || unit < 0) continue;
-      let netSum = 0,
-        taxSum = 0;
-      for (const row of Array.from(table.rows).slice(1)) {
-        const q = cellNumber(row.cells[qty]),
-          price = cellNumber(row.cells[unit]);
-        if (
-          !ask.briefNumbers?.includes(price) ||
-          !(q === 1 || ask.briefNumbers.includes(q))
-        )
-          continue;
-        const net = round(q * price);
-        const { tax } = lineAmounts(row, net, rowRates(row, head));
-        netSum = round(netSum + net);
-        taxSum = round(taxSum + tax);
-      }
-      if (netSum) computed.push(netSum, taxSum, round(netSum + taxSum));
+      const items = Array.from(table.rows)
+        .slice(1)
+        .filter(
+          (r) => !r.hasAttribute("data-role") && r.cells.length === head.length
+        );
+      if (
+        !items.length ||
+        !items.every((row) => {
+          const q = cellNumber(row.cells[qty]);
+          return (
+            (q === 1 || ask.briefNumbers?.includes(q)) &&
+            ask.briefNumbers?.includes(cellNumber(row.cells[unit]))
+          );
+        })
+      )
+        continue;
+      for (const row of items)
+        inferred.set(
+          row,
+          round(cellNumber(row.cells[qty]) * cellNumber(row.cells[unit]))
+        );
+      if (!tables.includes(table)) tables.push(table);
     }
+  const itemsOf = (table: HTMLTableElement) =>
+    Array.from(table.rows).filter(
+      (r) => r.matches("[data-qty],[data-amount]") || inferred.has(r)
+    );
+  // A complete, separate totals table can belong to a single line table.
+  // Never combine currencies or guess between several invoices.
+  const priced = tables.filter((t) => itemsOf(t).length);
+  const summaries = tables.filter(
+    (t) => !itemsOf(t).length && t.querySelector('tr[data-role="total"]')
+  );
+  const only = priced.length === 1 ? priced[0] : undefined;
+  const candidate = summaries.length === 1 ? summaries[0] : undefined;
+  const summary =
+    invoice &&
+    only &&
+    candidate &&
+    !only.querySelector(
+      'tr[data-role="tax"], tr[data-role="total"], tr[data-role="discount"]'
+    ) &&
+    (!only.dataset.currency ||
+      only.dataset.currency === candidate.dataset.currency)
+      ? candidate
+      : undefined;
   let main: {
     lines: number;
     figures: Record<string, number>;
@@ -192,10 +232,16 @@ export function applySums(
     table: Element;
   } | null = null;
   for (const table of tables) {
-    const currency = table.getAttribute("data-currency") || "GBP";
+    if (table === summary) continue;
+    const currency = table.dataset.currency || summary?.dataset.currency || "";
     let fmt: Intl.NumberFormat;
     try {
-      fmt = new Intl.NumberFormat(lang, { style: "currency", currency });
+      fmt = new Intl.NumberFormat(
+        lang,
+        currency
+          ? { style: "currency", currency }
+          : { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+      );
     } catch {
       fmt = new Intl.NumberFormat("en-GB", {
         style: "currency",
@@ -221,9 +267,7 @@ export function applySums(
     };
 
     let subtotal = 0;
-    const lines = Array.from(table.querySelectorAll("tr")).filter(
-      (tr) => tr.hasAttribute("data-qty") || tr.hasAttribute("data-amount")
-    );
+    const lines = itemsOf(table);
     if (invoice && lines.some((line) => line.hasAttribute("data-role")))
       problems.push(
         "Keep totals, discounts and taxes separate from priced items."
@@ -244,7 +288,9 @@ export function applySums(
         );
       continue;
     }
-    const taxes = Array.from(table.querySelectorAll('tr[data-role="tax"]'));
+    const taxes = Array.from(
+      (summary ?? table).querySelectorAll('tr[data-role="tax"]')
+    );
     const rates = taxes
       .map((t) => num(t.getAttribute("data-pct")))
       .filter(Number.isFinite);
@@ -253,7 +299,9 @@ export function applySums(
     const componentSums: number[] = [];
     for (const tr of lines) {
       let amount: number;
-      if (tr.hasAttribute("data-qty")) {
+      if (inferred.has(tr)) {
+        amount = inferred.get(tr)!;
+      } else if (tr.hasAttribute("data-qty")) {
         const qty = num(tr.getAttribute("data-qty"));
         const unit = num(tr.getAttribute("data-unit"));
         if (!Number.isFinite(qty) || !Number.isFinite(unit)) {
@@ -310,7 +358,7 @@ export function applySums(
           hook !== "unit" &&
           hook !== "amount" &&
           !(
-            own.closest("tr[data-qty], tr[data-amount]") &&
+            lines.some((line) => line.contains(own)) &&
             ["tax", "gross", "tax-part"].includes(hook)
           )
         )
@@ -319,6 +367,7 @@ export function applySums(
           );
       }
     const row = (role: string): Element | null =>
+      summary?.querySelector(`tr[data-role="${role}"]`) ??
       table.querySelector(`tr[data-role="${role}"]`);
     const cell = (tr: Element | null): Element | null =>
       tr
@@ -327,6 +376,11 @@ export function applySums(
     const figures: Record<string, number> = { subtotal };
 
     set(cell(row("subtotal")), money(subtotal));
+    if (summary?.querySelector('tr[data-role="subtotal"]'))
+      set(
+        cell(table.querySelector('tr[data-role="subtotal"]')),
+        money(subtotal)
+      );
     let running = subtotal;
     const discount = row("discount");
     if (discount) {
@@ -573,9 +627,14 @@ export function applySums(
       continue;
     }
     // A rate or extended amount need not be a literal in the request.
-    // Accept only a result independently calculated for this same row.
+    // Accept only this row’s calculated figures or a verified summary result.
     const row = el.closest("tr");
-    const verified = row && lineValues.get(row)?.includes(round(value));
+    const verified =
+      row && lineValues.has(row)
+        ? lineValues.get(row)!.includes(round(value))
+        : invoice &&
+          main != null &&
+          Object.values(main.figures).includes(round(value));
     if (strange.length > 0 && !verified) {
       problems.push(
         `data-calc="${expr}" uses ${strange.join(", ")}, which is not in the brief; use the brief's own numbers.`

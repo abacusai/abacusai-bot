@@ -694,6 +694,8 @@ export const makeDocument = async (opts: {
    * the bot read; the brief when not given (request-facts.ts).
    */
   facts?: string;
+  /** Direct user messages and attachments, without general tool output. */
+  suppliedFacts?: string;
   /** The user's own words, for the chart rule (the brief when not given). */
   request?: string;
   today: string;
@@ -733,13 +735,16 @@ export const makeDocument = async (opts: {
   const invoice = opts.kind === "doc" && pageType === "invoice";
   const poster =
     opts.kind === "doc" &&
+    !invoice &&
     (pageType === "flyer" ||
-      /class=["'][^"']*\b(?:menu|offers)\b/i.test(source));
+      /\bclass\s*=\s*(?:["'][^"']*\b)?(?:menu|offers|price)\b/i.test(source));
   const checkFacts =
     invoice || poster || (opts.ask.genre !== "teaching" && !general);
-  const briefNumbers = briefValues(
-    poster || invoice ? (opts.facts ?? opts.brief) : opts.brief
-  );
+  const evidence =
+    (poster || invoice ? opts.suppliedFacts : undefined) ??
+    opts.facts ??
+    opts.brief;
+  const briefNumbers = briefValues(poster || invoice ? evidence : opts.brief);
   // A certificate or invitation always prints in a design: the plain layout
   // looked unfinished beside main's (comparison, 17 Nov).
   const fallbackDesign =
@@ -784,13 +789,11 @@ export const makeDocument = async (opts: {
       wantBlocks: wantDocx,
       suppliedRates: invoice
         ? Array.from(
-            (opts.facts ?? opts.brief)
-              .normalize("NFKC")
-              .matchAll(/(\d+(?:[.,]\d+)?)\s*%/g),
+            evidence.normalize("NFKC").matchAll(/(\d+(?:[.,]\d+)?)\s*%/g),
             (m) => Number(m[1]!.replace(",", "."))
           )
         : [],
-      gst: invoice ? gstRates(opts.facts ?? opts.brief) : [],
+      gst: invoice ? gstRates(evidence) : [],
       invoice,
       poster,
       briefNumbers,
@@ -818,7 +821,7 @@ export const makeDocument = async (opts: {
       computedWords: prepared.sums.computedWords,
       amounts: prepared.sums.computed,
       prices: prepared.prices,
-      brief: opts.facts ?? opts.brief,
+      brief: evidence,
       poster,
       computed: [
         ...prepared.sums.computed,
@@ -827,7 +830,7 @@ export const makeDocument = async (opts: {
       ],
       today: opts.today,
     });
-  if (opts.dropUnsupported === true && checkFacts) {
+  if ((poster || opts.dropUnsupported === true) && checkFacts) {
     drop = check();
     if (drop.length > 0) prepared = await again();
   }
@@ -999,10 +1002,7 @@ export const makeDocument = async (opts: {
       : []),
     ...prepared.charts.failed.map((f) => `A chart could not be drawn: ${f}.`),
     ...(() => {
-      const notGiven = sharesNotGiven(
-        prepared.charts.shares,
-        opts.facts ?? opts.brief
-      );
+      const notGiven = sharesNotGiven(prepared.charts.shares, evidence);
       return notGiven.length > 0
         ? [
             `A share chart shows ${notGiven.join(", ")} as a percentage, but the request does not give ${notGiven.length === 1 ? "it" : "them"} as one. Show counts as tiles or a bar chart, not a share.`,
@@ -1044,6 +1044,19 @@ export const makeDocument = async (opts: {
     for (const f of [wantPdf ? pdfPath : null, pptxPath, docxPath])
       if (f != null) await fs.rm(f, { force: true });
   }
+  // A later design change prints from the original HTML, which can still
+  // contain rejected prices. Keep the evidence that actually passed here.
+  if (
+    failed.length === 0 &&
+    sendBack.length === 0 &&
+    opts.request != null &&
+    (poster || invoice) &&
+    opts.suppliedFacts != null
+  )
+    await fs.writeFile(
+      path.join(dir, `${path.basename(opts.outBase)}.facts.txt`),
+      evidence
+    );
   // The source folder keeps only the fonts the page used (2 MB of faces sat
   // beside every document); a reprint copies the full set back first.
   if (prepared.fonts.length > 0) {

@@ -429,3 +429,77 @@ it("recognizes tax expressions for their own line even when only the quantities 
     Array.from(document.querySelectorAll("[data-calc]"), (c) => c.textContent)
   ).toEqual(["15.00", "315.00"]);
 });
+
+it.each(["", 'data-currency="INR"'])(
+  "verifies typed items and a separate totals table on the first pass (%s)",
+  (currency) => {
+    document.documentElement.lang = "en-IN";
+    document.body.innerHTML = `<table ${currency}>
+    <tr><th>Item</th><th>Qty.</th><th>Rate (₹)</th><th>Taxable value</th><th>IGST (5%)</th><th>Line total</th></tr>
+    <tr><td>Coffee</td><td>2</td><td>₹150</td><td>300.00</td><td>15.00</td><td>315.00</td></tr>
+    <tr><td>Sandwich</td><td>1</td><td>₹220</td><td>220.00</td><td>11.00</td><td>231.00</td></tr></table>
+    <table data-currency="INR">
+    <tr data-role="subtotal"><td>Subtotal</td><td data-cell="amount"></td></tr>
+    <tr data-role="tax" data-pct="5"><td>IGST 5%</td><td data-cell="amount"></td></tr>
+    <tr data-role="total"><td>Total</td><td data-cell="amount"></td></tr></table>
+    <p data-words="total"></p><p data-calc="300+220"></p><p data-calc="15+11"></p><p data-calc="315+231"></p>`;
+    const report = applySums(document, {
+      invoice: true,
+      totalMarks: null,
+      briefNumbers: [2, 150, 1, 220],
+      suppliedRates: [],
+    });
+    expect(report.problems).toEqual([]);
+    expect(report.total).toBe(546);
+    expect(report.assumedRate).toBe(true);
+    expect(
+      Array.from(
+        document.querySelectorAll("[data-cell]"),
+        (el) => el.textContent
+      )
+    ).toEqual(["₹520.00", "₹26.00", "₹546.00"]);
+    expect(document.querySelector("[data-words]")?.textContent).toBe(
+      "Five Hundred Forty-Six"
+    );
+    expect(
+      unsupportedNumbers(
+        "300.00 220.00 5% 15.00 11.00 315.00 231.00 520.00 26.00 546.00",
+        {
+          invoice: true,
+          brief: "2 coffees at ₹150, 1 sandwich at ₹220",
+          computed: report.computed,
+          today: "",
+        }
+      )
+    ).toEqual([]);
+  }
+);
+
+it("does not infer a total from unsupplied typed prices", () => {
+  document.body.innerHTML =
+    '<table data-currency="INR"><tr><th>Qty</th><th>Price</th><th>Tax 5%</th></tr><tr><td>2</td><td>160</td><td>16</td></tr></table>';
+  expect(
+    applySums(document, {
+      invoice: true,
+      totalMarks: null,
+      briefNumbers: [2, 150],
+    }).computed
+  ).toEqual([]);
+});
+
+it("does not double a rate repeated in a header or combine different currencies", () => {
+  document.body.innerHTML = `<table data-currency="EUR">
+ <tr><th>Item</th><th>Rate</th><th>Tax 5%</th></tr>
+ <tr data-qty="2" data-unit="150"><td>Coffee</td><td>5%</td><td data-cell="tax"></td></tr></table>
+ <table data-currency="USD"><tr data-role="total"><td>Total</td><td data-cell="amount"></td></tr></table>`;
+  const result = applySums(document, {
+    invoice: true,
+    totalMarks: null,
+    briefNumbers: [2, 150],
+  });
+  expect(result.total).toBe(315);
+  expect(result.problems.join(" ")).toContain("no priced lines");
+  expect(
+    document.querySelector('[data-role="total"] [data-cell]')?.textContent
+  ).toBe("");
+});

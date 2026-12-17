@@ -4613,6 +4613,7 @@ export class ServiceHost {
           kind: "doc" | "deck";
           brief: string;
           facts?: string;
+          suppliedFacts?: string;
           request?: string;
           today: string;
           last: boolean;
@@ -4637,6 +4638,9 @@ export class ServiceHost {
           ask,
           brief: p.brief,
           ...(p.facts != null ? { facts: p.facts } : {}),
+          ...(p.suppliedFacts != null
+            ? { suppliedFacts: p.suppliedFacts }
+            : {}),
           ...(p.request != null ? { request: p.request } : {}),
           today: p.today,
           dropUnsupported: p.last,

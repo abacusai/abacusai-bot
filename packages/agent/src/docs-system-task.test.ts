@@ -173,3 +173,29 @@ it("only accepts a sheet the user actually requested", async () => {
   expect(requestedPaper("Letter", ["En tamaño carta"])).toBe("Letter");
   expect(requestedPaper("A4", ["Use A4 portrait"])).toBe("A4");
 });
+
+it("ends an assumed-rate handoff with a required question", () => {
+  const text = docsSystemResultText(
+    {
+      text: "",
+      turns: 1,
+      stoppedBy: "completed",
+      edited: false,
+      prints: 1,
+      made: {
+        pdfPath: "/work/invoice.pdf",
+        docxPath: null,
+        pptxPath: null,
+        pages: 1,
+        sums: { total: 546, marks: null, assumedRate: true },
+        sendBack: [],
+        dropped: [],
+      },
+    },
+    "doc"
+  );
+  expect(text.split("\n").at(-1)).toMatch(
+    /^Required in your final reply.*draft.*confirm.*rate.*\?/
+  );
+  expect(text).not.toContain("passed the app");
+});

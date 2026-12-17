@@ -8,6 +8,7 @@ import path from "path";
 
 import { readAsk } from "./ask";
 import { designsOf, docTypeOf } from "./designs";
+import { READ_MARK } from "./faithful";
 import { DOC_LOOKS, makeDocument } from "./make";
 
 const exists = (file: string): Promise<boolean> =>
@@ -104,6 +105,9 @@ export const relookDocument = async (
     ...(look != null ? { look } : {}),
     ...(design != null ? { design } : {}),
     ...(facts != null ? { facts } : {}),
+    // Legacy fact files can include unrelated tool results after the marker.
+    // A missing sidecar must not make the generated brief proof of a price.
+    suppliedFacts: facts?.split(READ_MARK)[0] ?? "",
     today: new Date().toLocaleDateString("en-GB", {
       weekday: "long",
       day: "numeric",

@@ -8,7 +8,12 @@ import fs from "fs/promises";
 
 export const docsSystemBrief = async (
   htmlPath: string
-): Promise<string | null> =>
-  fs
-    .readFile(htmlPath.replace(/\.html?$/i, ".brief.txt"), "utf8")
-    .catch(() => null);
+): Promise<string | null> => {
+  const base = htmlPath.replace(/\.html?$/i, "");
+  const read = (stem: string) =>
+    fs.readFile(stem + ".brief.txt", "utf8").catch(() => null);
+  const brief = await read(base);
+  return brief == null && /\.print$/i.test(base)
+    ? read(base.slice(0, -6))
+    : brief;
+};

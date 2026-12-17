@@ -398,9 +398,19 @@ export async function runDocsSystemTask(
     previous != null
       ? await fs.readFile(factsFileFor(sourcePath), "utf8").catch(() => null)
       : null;
+  const attachments = await readAttached(attachedPaths(sources?.user ?? []));
+  // A generated brief, edited source, shell output or mutable facts file
+  // cannot establish a price. Keep the user's evidence separate from research.
+  const suppliedFacts = sources?.user.length
+    ? [
+        requestWords(sources, ""),
+        ...attachments,
+        ...(sources.attachedRead ?? []),
+      ].join("\n\n")
+    : undefined;
   const facts = factsForChecks({
     sources,
-    files: await readAttached(attachedPaths(sources?.user ?? [])),
+    files: attachments,
     brief,
     original: keptFacts,
   });
@@ -463,6 +473,7 @@ export async function runDocsSystemTask(
         kind,
         brief: checkBrief,
         facts,
+        ...(suppliedFacts != null ? { suppliedFacts } : {}),
         request: requestWords(sources, checkBrief),
         today,
         last,
@@ -927,11 +938,6 @@ export const docsSystemResultText = (
     ...(m.pptxPath ? [`PowerPoint (editable): ${modelPath(m.pptxPath)}`] : []),
     ...(m.pdfPath ? [`PDF: ${modelPath(m.pdfPath)}`] : []),
     ...(m.docxPath ? [`Word: ${modelPath(m.docxPath)}`] : []),
-    ...(m.sums.assumedRate
-      ? [
-          "The tax calculation uses an assumed rate. Hand over the draft and ask the user to confirm the applicable rate before use.",
-        ]
-      : []),
     ...(m.sums.marks != null
       ? [`Marks, added up by the app: ${m.sums.marks}.`]
       : []),
@@ -966,6 +972,11 @@ export const docsSystemResultText = (
     ...(m.pdfPath
       ? [
           `Page numbers and page breaks exist only in the PDF: a preview image is one screen of the page and shows neither. Do not judge the file by the PDF's extracted text either: Bengali, Devanagari and other shaped scripts always read back garbled, but print correctly. If something is wrong, call ${kind === "deck" ? "ppt" : "document"} again with the change.`,
+        ]
+      : []),
+    ...(m.sums.assumedRate
+      ? [
+          "Required in your final reply: call this a draft and ask the user directly in their language, “Can you confirm the assumed tax rate before using this invoice?”",
         ]
       : []),
   ];

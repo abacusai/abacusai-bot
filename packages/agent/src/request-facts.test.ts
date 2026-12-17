@@ -41,11 +41,11 @@ const tool = (
     },
   ];
 };
-/** A command's output of the given size, with figures of its own. */
+/** A search result of the given size, with figures of its own. */
 const output = (n: number, size = 25_000): unknown[] =>
   tool(
-    "bash",
-    { command: `node dump.cjs sheet-${n}` },
+    "search",
+    { query: `sheet-${n}` },
     `row ${n}: 9${n}.111,${n} | `.repeat(size / 20).slice(0, size)
   );
 
@@ -57,7 +57,7 @@ const ATTACHED = "/home/u/Downloads/Manifestacao_88.pdf";
 const MANIFESTACAO =
   "Contrato nº 012/2024/SEAD/DAF. Processo SEI nº 31200.004512/2024.17. " +
   "Manifestação nº 88 (SEI nº 30112233). Lei nº 8.666/1993, art. 65.";
-/** A long multi-file turn: the user's file first, then 30 large command outputs. */
+/** A long multi-file turn: the user's file first, then 30 large search results. */
 const longTurn = (): unknown[] => [
   user(`Check this rebalancing claim.\n\n@${ATTACHED}`),
   ...tool("pdf", { action: "read", path: ATTACHED }, page(MANIFESTACAO)),
@@ -137,6 +137,7 @@ describe("the user's own files in a long turn", () => {
     ]);
     expect(sources.read).toContain(page("Valor R$ 58.410.207,19"));
     expect(sources.read).toContain(page("Item 3.1 do 2º Termo"));
+    expect(sources.attachedRead).toContain(page("Item 3.1 do 2º Termo"));
   });
 
   it("keeps this turn's file reads ahead of its other output", () => {
@@ -204,6 +205,7 @@ describe("what a summary took out of view", () => {
   it("is still checked against", () => {
     const sources = requestSources(factsHistory(session));
     expect(sources.read).toContain(MANIFESTACAO);
+    expect(sources.attachedRead).toContain(MANIFESTACAO);
     expect(sources.user[0]).toContain(ATTACHED);
     // A PDF the user attached reaches the page through the brief: it counts.
     const facts = factsForChecks({
@@ -257,4 +259,28 @@ describe("earlier generated document files", () => {
     expect(sources.read).toEqual(["Coffee ₹77"]);
     expect(sources.user[0]).toContain("₹42");
   });
+});
+
+it("keeps prices from a generated script, edited page and their spills out of attachment evidence", () => {
+  const prices = "₹120 ₹80 ₹150 ₹130 ₹220 ₹160";
+  const sources = requestSources([
+    user("Repeat the menu without prices\n@/data/catalog.csv"),
+    ...tool("write", { path: "/work/change.py", content: prices }, "ok"),
+    ...tool("read", { path: "/work/change.py" }, prices),
+    ...tool(
+      "bash",
+      { command: "python change.py" },
+      prices + ' read_output id "out-77"'
+    ),
+    ...tool("read_output", { id: "out-77" }, prices),
+    ...tool("read", { path: "menu.print.html" }, prices),
+    ...tool("read", { path: "menu.html.printed" }, prices),
+    ...tool("read", { path: "menu.facts.txt" }, prices),
+    ...tool("edit", { path: "/work/copy.csv" }, "ok"),
+    ...tool("read", { path: "/work/copy.csv" }, prices),
+    ...tool("read", { path: "/data/catalog.csv" }, "Tea ₹42"),
+    ...tool("read", { path: "/work/unknown.csv" }, "Coffee ₹88"),
+  ]);
+  expect(sources.read).toEqual(["Tea ₹42", "Coffee ₹88"]);
+  expect(sources.attachedRead).toEqual(["Tea ₹42"]);
 });

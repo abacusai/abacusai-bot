@@ -625,7 +625,10 @@ export const reprintPdf = async (request: {
   // A design-system page changes only through the document tool, where the
   // sums, charts and checks run: a new chat edited an earlier chat's guide by
   // hand and reprinted it, unchecked (Windows, 30 Nov).
-  if ((await docsSystemBrief(htmlPath)) != null)
+  if (
+    /-source[\\/][^\\/]+\.print\.html?$/i.test(htmlPath) ||
+    (await docsSystemBrief(htmlPath)) != null
+  )
     throw new Error(
       "This document was made by the document tool, which checks it: change it with the document tool, not by editing its HTML. " +
         "Same output_path for a document made in this chat; for an earlier chat's document, make a new one unless the user asked to change that file."

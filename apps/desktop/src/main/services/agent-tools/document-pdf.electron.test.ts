@@ -106,6 +106,14 @@ app.whenReady().then(async () => {
     await exportDocumentPdf({htmlPath:byId, pageSize:"Letter", cssPageNumbers:true});
     // Reprints (this machine's region is Letter: TZ and LANG below).
     const { reprintPdf } = require(path.join(dir, "pdf-agent.cjs"));
+    const checked = page("invoice.print", "", "<p>Edited</p>");
+    fs.writeFileSync(path.join(dir, "invoice.brief.txt"), "Invoice");
+    const edited = path.join(dir, "menu-source", "menu.print.html");
+    fs.mkdirSync(path.dirname(edited));
+    fs.writeFileSync(edited, "<html><body>Edited</body></html>");
+    for (const htmlPath of [checked, edited]) {
+      await require("node:assert/strict").rejects(reprintPdf({htmlPath}), /document tool/);
+    }
     const note = '<!-- Edit this file and reprint it (pdf action "reprint") to change the document. -->';
     const source = (name, head, body) => { const d = path.join(dir, name + "-source"); fs.mkdirSync(d); const p = path.join(d, "document.html"); fs.writeFileSync(p, "<!doctype html><html>" + note + "<head><meta charset=utf-8>" + head + "</head><body>" + body + "</body></html>"); return p; };
     const mine = (name, body) => { const p = path.join(dir, name + ".html"); fs.writeFileSync(p, "<!doctype html><html><head><meta charset=utf-8></head><body>" + body + "</body></html>"); return p; };
