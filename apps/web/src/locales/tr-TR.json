@@ -1553,7 +1553,8 @@
       "public": "Bağlantıya sahip herkes",
       "publicHint": "Giriş yapmadan çalışır.",
       "publish": "Bağlantı oluştur",
-      "update": "Bağlantıyı güncelle"
+      "update": "Bağlantıyı güncelle",
+      "forgets": "Bağlantıda, bu sayfanın tarayıcıya kaydettikleri sayfa yeniden yüklenince kaybolabilir ve formları olağan şekilde gönderilmez. Sayfanın kendi kodu çalışmaya devam eder ve veri gönderebilir."
     }
   },
   "routines": {

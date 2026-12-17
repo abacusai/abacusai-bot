@@ -1553,7 +1553,8 @@
       "public": "Siapa pun yang memiliki tautan",
       "publicHint": "Berfungsi tanpa perlu masuk.",
       "publish": "Buat tautan",
-      "update": "Perbarui tautan"
+      "update": "Perbarui tautan",
+      "forgets": "Di tautan, apa yang disimpan halaman ini di browser bisa hilang saat dimuat ulang, dan formulirnya tidak terkirim seperti biasa. Kode halaman itu sendiri tetap berjalan dan bisa mengirim data."
     }
   },
   "routines": {

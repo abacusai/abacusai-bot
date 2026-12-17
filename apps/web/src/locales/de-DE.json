@@ -1553,7 +1553,8 @@
       "public": "Alle mit dem Link",
       "publicHint": "Funktioniert ohne Anmeldung.",
       "publish": "Link erstellen",
-      "update": "Link aktualisieren"
+      "update": "Link aktualisieren",
+      "forgets": "Über den Link kann verloren gehen, was diese Seite im Browser speichert, sobald sie neu geladen wird, und ihre Formulare werden nicht wie üblich gesendet. Der eigene Code der Seite läuft weiter und kann Daten senden."
     }
   },
   "routines": {

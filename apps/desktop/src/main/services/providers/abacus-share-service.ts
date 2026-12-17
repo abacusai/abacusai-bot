@@ -22,7 +22,7 @@ import {
 
 import { scrubKeys } from "../diagnostics/scrub";
 import { abacusApiCall } from "./abacus-connector-service";
-import { bundlePage } from "./share-bundle";
+import { bundleLivePage } from "./share-bundle";
 
 /**
  * Public links to files the bot made. The platform renders and hosts them;
@@ -185,30 +185,33 @@ const pageTitle = (html: string): string =>
 const bundledPage = async (
   filePath: string
 ): Promise<
-  | { ok: true; content: string; sourceKey: string }
+  | { ok: true; content: string; forgets: boolean; sourceKey: string }
   | { ok: false; code: ShareRefusal }
 > => {
   if (!isLivePage(filePath)) return { ok: false, code: "UNSUPPORTED" };
   const read = await readShareFile(filePath);
   if (read.ok === false) return read;
   let content: string;
+  let forgets: boolean;
   try {
-    content = await bundlePage(
+    ({ html: content, interactive: forgets } = await bundleLivePage(
       Buffer.from(read.file.contentBase64, "base64").toString("utf8"),
       path.dirname(await fs.realpath(filePath)),
       scrubForShare
-    );
+    ));
   } catch {
     return { ok: false, code: "FAILED" };
   }
   if (Buffer.byteLength(content, "utf8") > SHARE_MAX_BYTES)
     return { ok: false, code: "TOO_LARGE" };
-  return { ok: true, content, sourceKey: read.file.sourceKey };
+  return { ok: true, content, forgets, sourceKey: read.file.sourceKey };
 };
 
 export const previewPage = async (filePath: string): Promise<PagePreview> => {
   const page = await bundledPage(filePath);
-  return page.ok === false ? page : { ok: true, document: page.content };
+  return page.ok === false
+    ? page
+    : { ok: true, document: page.content, forgets: page.forgets };
 };
 
 export const publishArtifact = async (

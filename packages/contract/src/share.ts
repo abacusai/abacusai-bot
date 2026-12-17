@@ -95,7 +95,16 @@ export type ArtifactPublished =
 
 /** A web page as its live link will show it, files beside it folded in. */
 export type PagePreview =
-  | { ok: true; document: string }
+  | {
+      ok: true;
+      document: string;
+      /**
+       * The page has a script, a form or an inline handler: the dialog says
+       * that on the link what it saves in the browser can be lost on reload,
+       * forms don't submit the usual way, and its code still runs.
+       */
+      forgets: boolean;
+    }
   | { ok: false; code: ShareRefusal };
 
 /** A page shared live, as the platform lists it. */

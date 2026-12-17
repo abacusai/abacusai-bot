@@ -1553,7 +1553,8 @@
       "public": "Qualquer pessoa com o link",
       "publicHint": "Funciona sem fazer login.",
       "publish": "Criar link",
-      "update": "Atualizar link"
+      "update": "Atualizar link",
+      "forgets": "No link, o que esta página salva no navegador pode se perder ao recarregar, e os formulários dela não são enviados do jeito normal. O código da própria página continua rodando e pode enviar dados."
     }
   },
   "routines": {

@@ -1553,7 +1553,8 @@
       "public": "Iedereen met de link",
       "publicHint": "Werkt zonder in te loggen.",
       "publish": "Link maken",
-      "update": "Link bijwerken"
+      "update": "Link bijwerken",
+      "forgets": "Via de link kan wat deze pagina in de browser opslaat verloren gaan als de pagina opnieuw wordt geladen, en de formulieren worden niet op de gewone manier verzonden. De eigen code van de pagina draait nog steeds en kan gegevens versturen."
     }
   },
   "routines": {

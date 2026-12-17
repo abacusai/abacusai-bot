@@ -1553,7 +1553,8 @@
       "public": "Cualquiera con el enlace",
       "publicHint": "Funciona sin iniciar sesión.",
       "publish": "Crear enlace",
-      "update": "Actualizar enlace"
+      "update": "Actualizar enlace",
+      "forgets": "En el enlace, lo que esta página guarda en el navegador puede perderse al recargarla, y sus formularios no se envían de la forma habitual. El código propio de la página sigue funcionando y puede enviar datos."
     }
   },
   "routines": {

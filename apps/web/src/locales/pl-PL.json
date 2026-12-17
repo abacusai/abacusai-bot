@@ -1569,7 +1569,8 @@
       "public": "Każdy, kto ma link",
       "publicHint": "Działa bez logowania.",
       "publish": "Utwórz link",
-      "update": "Zaktualizuj link"
+      "update": "Zaktualizuj link",
+      "forgets": "Pod linkiem to, co ta strona zapisuje w przeglądarce, może zniknąć po ponownym załadowaniu, a jej formularze nie są wysyłane w zwykły sposób. Własny kod strony nadal działa i może wysyłać dane."
     }
   },
   "routines": {

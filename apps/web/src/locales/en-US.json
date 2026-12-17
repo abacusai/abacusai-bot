@@ -1553,7 +1553,8 @@
       "public": "Anyone with the link",
       "publicHint": "Works without signing in.",
       "publish": "Create link",
-      "update": "Update link"
+      "update": "Update link",
+      "forgets": "On the link, what this page saves in the browser can be lost when it is reloaded, and its forms don't submit the usual way. The page's own code still runs and can send data."
     }
   },
   "routines": {
