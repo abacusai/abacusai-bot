@@ -346,6 +346,7 @@ import {
 import {
   ensureShellPython,
   managedPythonEnv,
+  warmShellPython,
 } from "./services/agent-tools/python-env";
 import {
   mintAttemptId,
@@ -4073,7 +4074,17 @@ export class ServiceHost {
       ),
     }),
     resolveUnattended: (sessionId: string) => this.heldPolicy(sessionId),
-    resolveManagedPython: () => managedPythonEnv(),
+    resolveManagedPython: async () => {
+      const python = await managedPythonEnv();
+      // Set up ahead of the first command that needs it, not mid-turn; a
+      // machine that is offline is left to set it up on demand.
+      if (python != null)
+        warmShellPython({
+          canStart: () =>
+            net.isOnline() && this.connectivity.state !== "offline",
+        });
+      return python;
+    },
     emitStateUpdated: (workspaceId, sessionId, state) => {
       if (state.status === "starting" || state.pid == null)
         this.modelSwitches.invalidate(sessionId);
