@@ -77,6 +77,7 @@ import {
   type RoutineFacts,
 } from "@abacus-ai/contract/routines/same-routine";
 import {
+  PAID_FEATURE_TOOL,
   PAID_FEATURES,
   PHONE_HANDOFF_FEATURES,
 } from "@abacus-ai/contract/toolsets";
@@ -1917,7 +1918,8 @@ export class McpAgentToolsServer extends McpHttpServer {
 
   async analyze(
     args: Record<string, unknown>,
-    kind: "image" | "video"
+    kind: "image" | "video",
+    callerSession?: string
   ): Promise<ToolResult> {
     const source = String(args.source ?? "").trim();
 
@@ -1930,9 +1932,21 @@ export class McpAgentToolsServer extends McpHttpServer {
         ? "Describe this image in detail."
         : "Describe what happens in this video.");
 
-    const { provider, answer } = await analyze(source, prompt, kind);
+    const { provider, answer } = await analyze(source, prompt, kind, () => {
+      const listed = new Set(
+        this.listTools(callerSession).map((tool) => tool.name)
+      );
+      return {
+        listed,
+        videoOnPaidPlan:
+          listed.has(PAID_FEATURE_TOOL) &&
+          this.hostCapabilities(callerSession).withheldFeatures.some(
+            (feature) => feature.feature === "video"
+          ),
+      };
+    });
 
-    // No provider means setup guidance, not an answer; flag it as an error.
+    // No provider means guidance (setup, or another tool), not an answer; flag it as an error.
     if (provider == null) return this.err(answer);
 
     return this.ok(`${answer}\n\n(via ${provider})`);

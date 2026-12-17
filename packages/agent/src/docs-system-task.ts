@@ -100,6 +100,8 @@ export interface DocsSystemResult {
   made?: MadeFile;
   edited: boolean;
   prints: number;
+  /** Some of what was read did not fit the facts, so a left-out part may hold a real figure. */
+  factsClipped?: boolean;
 }
 
 /** Where a document's HTML source lives: beside the file, in `<name>-source/`. */
@@ -741,6 +743,7 @@ export async function runDocsSystemTask(
     ...(made != null ? { made } : {}),
     edited: previous != null,
     prints: attempts.length,
+    ...(sources?.clipped === true ? { factsClipped: true } : {}),
   };
 }
 
@@ -873,6 +876,17 @@ export async function runDocsSystemTool(
 }
 
 /**
+ * The parts the last print left out, each named: asked for one line, a reply
+ * summed them up and the user never learned which sections were missing.
+ */
+const leftOutText = (dropped: readonly string[], clipped = false): string =>
+  [
+    `Left out of the file, because a number in each was not in what the user gave or in what was read for them (${dropped.length} ${dropped.length === 1 ? "part" : "parts"}):`,
+    ...dropped.map((d, i) => `${i + 1}. ${d}`),
+    `Tell the user plainly that the file is missing ${dropped.length === 1 ? "this part" : `these ${dropped.length} parts`} and why: name every one, with its section, not a summary. Offer to put them back if they confirm the figures or say which file they come from.${clipped ? " Some of what was read was too long to check in full, so a figure from the user's own files may be among them: say so." : ""}`,
+  ].join("\n");
+
+/**
  * What the bot is told: the files, the checked facts (so its handover repeats
  * them rather than its own sums), anything still open, and how to change it.
  */
@@ -890,11 +904,7 @@ export const docsSystemResultText = (
     ...(m.sums.marks != null
       ? [`Marks, added up by the app: ${m.sums.marks}.`]
       : []),
-    ...(m.dropped.length > 0
-      ? [
-          `Left out because a number in it was not in the request: ${m.dropped.join("; ")}. Tell the user what was left out and why, in one line, and offer to add it back if they give the figure.`,
-        ]
-      : []),
+    ...(m.dropped.length > 0 ? [leftOutText(m.dropped, r.factsClipped)] : []),
     // Weekdays are the app's to get right: corrected, and said, so the reply
     // does not repeat the wrong ones (a rota printed 2025's calendar).
     ...((m.weekdaysFixed ?? []).length > 0
