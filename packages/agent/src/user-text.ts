@@ -146,6 +146,11 @@ export const isAppTurnForPerson = (
   return FOR_PERSON_NOTE.test(stripSystemReminders(text).trim());
 };
 
+/** A bot's first run: the app's "[first run]" note, the turn it introduces itself in. */
+export const isKickstart = (text: string, tags?: UserTextTags): boolean =>
+  (tags?.operator ?? legacyOperator(stripSystemReminders(text).trimStart()))
+    ?.kind === "kickstart";
+
 /** A routine firing: the message is hidden entirely in the old UI. */
 export const isRoutineFire = (text: string): boolean =>
   ROUTINE_FIRE.test(stripSystemReminders(text).trim());

@@ -1,6 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { pathToFileURL } from "url";
 
 import { GOAL_MISSION } from "@abacus-ai/contract/bots/check-in";
 import { BOT_TEMPLATES } from "@abacus-ai/contract/bots/templates";
@@ -761,6 +762,26 @@ describe("an edit the bot should hear about", () => {
 });
 
 describe("the persona", () => {
+  it("opens with the bot's name, which the agent reads to show a first run's greeting once", async () => {
+    const service = new BotService(makeCallbacks());
+    const bot = service.create({
+      name: "Chief of Staff",
+      description: "Keep my inbox moving.",
+    });
+
+    const persona = fs.readFileSync(personaPath(bot.id), "utf8");
+    const { botNameFromPersona } = (await import(
+      pathToFileURL(
+        path.resolve(
+          import.meta.dirname,
+          "../../../../../../packages/agent/src/repeated-greeting.ts"
+        )
+      ).href
+    )) as { botNameFromPersona: (persona: string) => string | null };
+
+    expect(botNameFromPersona(persona)).toBe("Chief of Staff");
+  });
+
   it("tells a bot that a scheduled mission is a routine to create", () => {
     const service = new BotService(makeCallbacks());
     const bot = service.create({
