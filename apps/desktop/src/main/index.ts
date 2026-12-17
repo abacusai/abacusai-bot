@@ -160,6 +160,7 @@ import {
 import { createLoginItem } from "./services/config/login-item";
 import {
   appLanguage,
+  nativeLocaleTag,
   nativeT,
   osLanguages,
   setNativeLanguage,
@@ -1112,7 +1113,7 @@ async function createWindow(restored?: RecreatedWindowState) {
       // Same scheme check as an explicit "open externally" click.
       else if (isSafeExternalUrl(details.url))
         void shell.openExternal(
-          withUpgradeReturn(details.url, abacusAppHost())
+          withUpgradeReturn(details.url, abacusAppHost(), nativeLocaleTag())
         );
       else console.warn("[Shell] Refused to open a window for", details.url);
       return { action: "deny" };
@@ -1595,7 +1596,9 @@ const appOperations: AppOperations = {
       console.warn("[Shell] Refused to open", url);
       return;
     }
-    await shell.openExternal(withUpgradeReturn(url, abacusAppHost()));
+    await shell.openExternal(
+      withUpgradeReturn(url, abacusAppHost(), nativeLocaleTag())
+    );
   },
 
   openFilePath: openLocalPath,
