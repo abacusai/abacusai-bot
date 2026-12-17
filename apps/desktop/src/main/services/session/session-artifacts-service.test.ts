@@ -18,7 +18,9 @@ const { SessionArtifactsService } = await import("./session-artifacts-service");
 
 let dir: string;
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-"));
+  dir = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), "ledger-"))
+  );
   stored.clear();
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));

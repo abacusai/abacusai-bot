@@ -20,7 +20,10 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) await fs.rm(dir, { recursive: true });
 });
 const folder = async (files: string[]): Promise<string> => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "thumbs-"));
+  // Windows can spell the temp directory with an 8.3 user name.
+  const dir = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), "thumbs-"))
+  );
   dirs.push(dir);
   for (const file of files) {
     await fs.mkdir(path.dirname(path.join(dir, file)), { recursive: true });
@@ -73,6 +76,37 @@ describe("what is drawn for a card", () => {
     });
   });
 
+  it("resolves a folder alias for the source, title and drawing boundary", async () => {
+    const dir = await folder(["report.pdf", "report-source/report.html"]);
+    const source = path.join(dir, "report-source", "report.html");
+    await fs.writeFile(source, "<title>Annual report</title>");
+    const parent = await folder(["outside.css"]);
+    const alias = path.join(parent, "report folder");
+    await fs.symlink(dir, alias, "junction");
+    const filePath = path.join(alias, "report.pdf");
+    expect((await pageToDraw(filePath))?.page).toBe(source);
+    const { artifactTitles } = await import("./thumbnails");
+    expect(
+      await artifactTitles([
+        { filePath, hostRoot: dir },
+        { filePath: path.join(dir, "report.pdf"), hostRoot: alias },
+      ])
+    ).toEqual(["Annual report", "Annual report"]);
+    const root = path.dirname(source);
+    expect(
+      await drawRequestAllowed(
+        root,
+        pathToFileURL(path.join(alias, "report-source", "report.html")).href
+      )
+    ).toBe(true);
+    expect(
+      await drawRequestAllowed(
+        root,
+        pathToFileURL(path.join(parent, "outside.css")).href
+      )
+    ).toBe(false);
+  });
+
   it("draws a deck from its deck page", async () => {
     const dir = await folder(["pitch.pptx", "pitch-deck/deck.html"]);
     expect(await pageToDraw(path.join(dir, "pitch.pptx"))).toMatchObject({
@@ -90,7 +124,7 @@ describe("what is drawn for a card", () => {
 const { drawRequestAllowed } = await import("./thumbnails");
 describe("what a page being drawn may load", () => {
   it("its own folder, inline data and a few font and library hosts only", async () => {
-    const root = await fs.realpath(await folder(["index.html", "css/app.css"]));
+    const root = await folder(["index.html", "css/app.css"]);
     const url = (file: string) => pathToFileURL(path.join(root, file)).href;
     expect(await drawRequestAllowed(root, url("index.html"))).toBe(true);
     expect(await drawRequestAllowed(root, url("css/app.css"))).toBe(true);

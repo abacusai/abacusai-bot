@@ -231,7 +231,8 @@ export const artifactAppLinkInArgv = (argv: readonly string[]): string | null =>
 
 const realDir = (dir: string): string => {
   try {
-    return realpathSync(resolve(dir));
+    // Match the native long paths used by the ledger and asynchronous readers.
+    return realpathSync.native(resolve(dir));
   } catch {
     // A deleted folder keeps the id of the path it had.
     return resolve(dir);
