@@ -68,7 +68,7 @@ describe("planPitch", () => {
   it("lists every line of the plan, the apps line with the plan's projects a month", () => {
     expect(planPitch(t, billing(BASIC_FEATURES), "en-US")).toEqual([
       'outcome.pitch.credits {"credits":"20,000","times":"10"}',
-      'outcome.pitch.models {"models":"Model A, Model B, Model C, Model D"}',
+      'outcome.pitch.models {"models":"Model A, Model B, Model C, and Model D"}',
       "outcome.pitch.media",
       "outcome.pitch.agents",
       "outcome.pitch.connectors",
@@ -76,14 +76,28 @@ describe("planPitch", () => {
     ]);
   });
 
-  it.each(["zh-CN", "zh-TW"])(
-    "keeps the model names apart in %s, whose unit list has no separator",
-    (locale) => {
-      expect(planPitch(t, billing(BASIC_FEATURES), locale)).toContain(
-        'outcome.pitch.models {"models":"Model A、Model B、Model C、Model D"}'
-      );
-    }
-  );
+  // Their unit lists have no separator: the names ran together (tr 11 Dec).
+  // Every shipped language, each with its own "and".
+  it.each([
+    ["de-DE", "Model A, Model B, Model C und Model D"],
+    ["es-419", "Model A, Model B, Model C y Model D"],
+    ["es-ES", "Model A, Model B, Model C y Model D"],
+    ["fr-FR", "Model A, Model B, Model C et Model D"],
+    ["id-ID", "Model A, Model B, Model C, dan Model D"],
+    ["it-IT", "Model A, Model B, Model C e Model D"],
+    ["nl-NL", "Model A, Model B, Model C en Model D"],
+    ["pl-PL", "Model A, Model B, Model C i Model D"],
+    ["pt-BR", "Model A, Model B, Model C e Model D"],
+    ["tr-TR", "Model A, Model B, Model C ve Model D"],
+    ["ja-JP", "Model A、Model B、Model C、Model D"],
+    ["ko-KR", "Model A, Model B, Model C 및 Model D"],
+    ["zh-CN", "Model A、Model B、Model C和Model D"],
+    ["zh-TW", "Model A、Model B、Model C和Model D"],
+  ])("keeps the model names apart in %s", (locale, models) => {
+    expect(planPitch(t, billing(BASIC_FEATURES), locale)).toContain(
+      `outcome.pitch.models ${JSON.stringify({ models })}`
+    );
+  });
 
   it("keeps the apps line without a count when the plan names none", () => {
     const lines = planPitch(

@@ -221,7 +221,7 @@ describe("SuccessPitchRow", () => {
       )
     ).toEqual([
       "Build and deploy powerful apps on the web, including mobile apps",
-      "Top models: Model A, Model B, Model C, Model D",
+      "Top models: Model A, Model B, Model C, and Model D",
       "Image and video generation",
       "20,000 credits a month (10x the free plan)",
       "Personal agents in Abacus AI Agent on the web that run 24/7, even with your computer off: WhatsApp, Discord and Telegram auto-replies, all your routines, and everything your bot does",

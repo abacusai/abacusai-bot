@@ -456,7 +456,7 @@
       "pause": "Jeda balasan otomatis",
       "resume": "Lanjutkan",
       "paused": "Check-in dijeda.",
-      "senderReadOnly": "Percakapan balas-otomatis: {{bot}} menjawab {{sender}} di sini atas nama Anda. Anda bisa melihat tetapi tidak mengetik; untuk mengubah cara membalas, beri tahu {{bot}} di obrolannya sendiri.",
+      "senderReadOnly": "{{bot}} membalas {{sender}} di sini.",
       "openError": "Tidak dapat membuka obrolan bot.",
       "senderReadOnlyFallback": "{{bot}} membalas dalam percakapan ini.",
       "sessionOfferHeading": "Bangun ini di sesi",
