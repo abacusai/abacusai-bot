@@ -9,7 +9,8 @@
 export function dropNumbers(
   doc: Document,
   numbers: string[],
-  poster = false
+  poster = false,
+  invoice = false
 ): string[] {
   const dropped: string[] = [];
   const squash = (s: string): string => s.replace(/[\u00a0\u202f]/g, " ");
@@ -112,7 +113,63 @@ export function dropNumbers(
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const el = node.parentElement;
       if (!el || !whole.test(squash(node.textContent || ""))) continue;
+      // A field is a position, not a disposable block. Preserve even empty
+      // cells, spanning headers, labels and adjacent values in the same field.
       const offer = poster && el.closest(".offers > *, .menu .item");
+      const field = el.closest(
+        "td, th, dt, dd, .field, .value, .kv, .pair, .meta, address, [data-role]"
+      );
+      const line = field ?? el.closest("p, li, div");
+      const labeled =
+        line &&
+        (/^[^:\n]{1,80}:/.test(line.textContent ?? "") ||
+          line.firstElementChild?.matches("label, .label") ||
+          (line.children.length >= 2 &&
+            !Array.from(line.childNodes).some(
+              (child) => child.nodeType === 3 && child.textContent?.trim()
+            ) &&
+            line.firstElementChild?.matches("strong, b, span") &&
+            !line.querySelector("p, div, li")));
+      if (
+        !offer &&
+        (field ||
+          labeled ||
+          invoice ||
+          (line?.matches("li") && line.children.length >= 2))
+      ) {
+        const t = (node as Text).data;
+        // Never blank a monetary input, calculation or rate on an invoice
+        // and still hand over its total. Leave unresolved money to fail closed.
+        if (
+          invoice &&
+          (el.closest(
+            "table[data-currency], [data-calc], [data-ref], [data-words], .num, .price"
+          ) ||
+            /[\p{Sc}%]/u.test(t) ||
+            (!/\p{L}/u.test(line?.textContent ?? t) && !field))
+        )
+          continue;
+        const target = line ?? el;
+        const value = new RegExp(
+          `(?<![\\d.,])${escaped}(?![\\d]|[.,]\\d)(?:[ \\t]*%)?`,
+          "gu"
+        );
+        const rest = t.replace(value, "");
+        const label = target.matches("td, th")
+          ? target.closest("tr")?.cells[0]
+          : target;
+        dropped.push(
+          entry(
+            `a value from "${clip(label?.textContent || target.textContent || "", 80)}"`,
+            target,
+            n
+          )
+        );
+        (node as Text).data = /^[\p{Sc}\s+−–—-]*$/u.test(rest)
+          ? ""
+          : rest.replace(/\(\s*\)/g, "");
+        continue;
+      }
       if (!offer) {
         hits.push(el);
         continue;
@@ -170,7 +227,12 @@ export function dropNumbers(
         !next.querySelector("img, svg")
       )
         next = next.nextElementSibling;
-      if (next == null || /^H[1-3]$/.test(next.tagName)) h.remove();
+      if (
+        !invoice &&
+        !h.closest("td, th, dt, dd, .field, .pair, .kv") &&
+        (next == null || /^H[1-3]$/.test(next.tagName))
+      )
+        h.remove();
     }
   return dropped;
 }

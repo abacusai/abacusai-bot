@@ -283,3 +283,49 @@ it("discounts once before splitting tax and distinguishes tax from a nearby disc
     Array.from(document.querySelectorAll("[data-ref]"), (r) => r.textContent)
   ).toEqual(["₹163.80", "₹81.90"]);
 });
+
+it.each([
+  [2.5, 2],
+  [5, 1],
+])(
+  "checks café invoice components at %s percent against their base",
+  (rate, count) => {
+    const brief = "2 coffees at ₹150, 1 sandwich at ₹220";
+    document.documentElement.lang = "en-IN";
+    document.body.innerHTML = `<table data-currency="INR">
+    <tr data-qty="2" data-unit="150"><td>Coffee</td><td data-cell="amount"></td></tr>
+    <tr data-qty="1" data-unit="220"><td>Sandwich</td><td data-cell="amount"></td></tr>
+    <tr data-role="subtotal"><td>Subtotal</td><td data-cell="amount"></td></tr>
+    ${Array.from({ length: count }, (_, i) => `<tr data-role="tax" data-pct="${rate}"><td>${count === 1 ? "IGST" : i ? "SGST" : "CGST"} ${rate}%</td><td data-cell="amount"></td></tr>`).join("")}
+    <tr><td>Total tax 5%</td><td data-ref="tax"></td></tr>
+    <tr data-role="total"><td>Total</td><td data-cell="amount"></td></tr></table>`;
+    const sums = applySums(document, { invoice: true, totalMarks: null });
+    expect(sums.total).toBe(546);
+    expect(sums.problems).toEqual([]);
+    const printed = Array.from(
+      document.querySelectorAll("td"),
+      (c) => c.textContent
+    ).join(" ");
+    expect(
+      unsupportedNumbers(printed, {
+        invoice: true,
+        brief,
+        computed: sums.computed,
+        today: "",
+      })
+    ).toEqual([]);
+  }
+);
+
+it("keeps an unsourced rate provisional even if its arithmetic balances", () => {
+  document.documentElement.lang = "es";
+  document.body.innerHTML =
+    '<table data-currency="INR"><tr data-amount="520"><td data-cell="amount"></td></tr><tr data-role="tax" data-pct="5"><td>Impuesto 5%</td><td data-cell="amount"></td></tr></table>';
+  const sums = applySums(document, {
+    invoice: true,
+    totalMarks: null,
+    suppliedRates: [],
+  });
+  expect(sums.assumedRate).toBe(true);
+  expect(document.querySelector("p")?.textContent).toContain("Borrador");
+});
