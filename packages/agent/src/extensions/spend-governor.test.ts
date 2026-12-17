@@ -340,6 +340,118 @@ describe("a chat the user is in has no per-turn credit stop", () => {
   });
 });
 
+describe("the last credits: a close-out the model words itself", () => {
+  const SECOND = 1_000;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime((stamp += 60 * SECOND));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  /** One model call that bills `credits` as it ends, after the last balance read. */
+  const call = async (
+    pi: ReturnType<typeof fakePi>,
+    credits: number,
+    ctx: unknown = billed
+  ) => {
+    vi.setSystemTime((stamp += SECOND));
+    await pi.fire("turn_start", {}, ctx);
+    noteBilledCredits(credits);
+  };
+  const bash = (pi: ReturnType<typeof fakePi>) =>
+    pi.fire("tool_call", {
+      toolName: "bash",
+      toolCallId: "b",
+      input: { command: "ls" },
+    });
+  const begin = async (pi: ReturnType<typeof fakePi>, text = "build") => {
+    await pi.fire("input", { text, source: "interactive" });
+    await pi.fire("agent_start", {});
+  };
+  const PAYWALL = /upgrade|buy|purchase|subscri|top.?up|pay/i;
+
+  it("finishes or undoes the change in progress, then always writes a closing message, before the credits run out", async () => {
+    await balance(300);
+    const { pi, hits, governor } = governed("attended");
+    await begin(pi);
+    // Ten credits a call: 50 left covers the close-out (five calls).
+    for (let i = 0; i < 25; i++) await call(pi, 10);
+    expect(closeOuts(pi)).toEqual([]);
+    await call(pi, 10);
+    expect(closeOuts(pi)).toHaveLength(1);
+    const content = String(closeOuts(pi)[0]!.content);
+    expect(content).toContain("almost out of credits (about 50 left");
+    expect(content).toMatch(/finish just that change or undo it/);
+    expect(content).toContain("never leave it half edited");
+    expect(content).toContain("closing message");
+    expect(content).toContain("how to undo");
+    expect(content).not.toMatch(PAYWALL);
+    expect(hits).toEqual([]);
+
+    // Two more calls may still work; then only the hand-over and the message.
+    await hearCloseOut(pi);
+    expect(await bash(pi)).toBeUndefined();
+    await call(pi, 10);
+    await call(pi, 10);
+    expect(await bash(pi)).toBeUndefined();
+    await call(pi, 10);
+    expect(await bash(pi)).toMatchObject({ block: true });
+    expect(governor.closing()).toBe(true);
+  });
+
+  it("stops a run that ignores it, saying a file may be half edited", async () => {
+    await balance(300);
+    const aborts: number[] = [];
+    const ctx = ctxOn(billedModel, aborts);
+    const { pi } = governed("attended");
+    await begin(pi);
+    for (let i = 0; i < 26; i++) await call(pi, 10, ctx);
+    await hearCloseOut(pi);
+    for (let i = 0; i < 5; i++) {
+      await call(pi, 1, ctx);
+      await bash(pi);
+    }
+    expect(aborts).toHaveLength(1);
+    expect(spendStopReason()).toContain("half edited");
+  });
+
+  it("reads what was billed since the host's last read, on a paid plan too, and a fresh read starts over", async () => {
+    await balance(1000, 20_000, 20_000, true);
+    const { pi, governor } = governed("attended");
+    await begin(pi);
+    // A hundred a call: 500 left is five calls.
+    for (let i = 0; i < 5; i++) await call(pi, 100);
+    expect(closeOuts(pi)).toEqual([]);
+    await call(pi, 100);
+    expect(closeOuts(pi)).toHaveLength(1);
+    expect(String(closeOuts(pi)[0]!.content)).toContain("about 500 left");
+    // A top-up: the host's next read counts everything billed so far.
+    await balance(5_000, 20_000, 20_000, true);
+    await begin(pi, "go on");
+    await call(pi, 100);
+    await call(pi, 100);
+    expect(closeOuts(pi)).toHaveLength(1);
+    expect(governor.closing()).toBe(false);
+  });
+
+  it("waits for a call's cost before judging, and leaves memory upkeep and other lanes alone", async () => {
+    await balance(20);
+    const fresh = governed("attended");
+    await begin(fresh.pi);
+    vi.setSystemTime((stamp += SECOND));
+    await fresh.pi.fire("turn_start", {}, billed);
+    expect(closeOuts(fresh.pi)).toEqual([]);
+
+    const own = governed("attended", "own-key");
+    await begin(own.pi);
+    for (let i = 0; i < 3; i++) await call(own.pi, 5);
+    expect(closeOuts(own.pi)).toEqual([]);
+  });
+});
+
 describe("near the end of the credits (reserve)", () => {
   const reserves = (pi: ReturnType<typeof fakePi>) =>
     pi.messages.filter((m) => m.customType === "abacusai-bot-credits-reserve");
@@ -355,6 +467,7 @@ describe("near the end of the credits (reserve)", () => {
     const content = String(reserves(pi)[0]!.content);
     expect(content).toContain("150 credits left");
     expect(content).toContain("Do what the user asks");
+    expect(content).toContain("Keep the user's project building and working");
     expect(content).toContain("present_deliverable");
     expect(content).not.toMatch(
       /do not start new work|stops mid-step|wrap up/i
