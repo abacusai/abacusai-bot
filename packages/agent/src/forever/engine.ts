@@ -223,6 +223,7 @@ import { ToolHeartbeat } from "../tool-heartbeat.js";
 import { mcpToolAllowed, type UnattendedPolicy } from "../tool-policy.js";
 import { TOOLS_ARRIVED_TYPE, toolsArrivedPrompt } from "../tools-arrived.js";
 import { setTrashMover, TRASH_TIMEOUT_MS } from "../trash.js";
+import { TurnLanguageCue } from "../turn-language-cue.js";
 import {
   EMPTY_REPLY_FAILURE,
   endedEmpty,
@@ -471,6 +472,8 @@ export class ForeverEngine {
   private readonly wordsLanguage = new WordsLanguage();
   /** Keeps the saved reply language with the language the user writes in. */
   private readonly languageFollower = new LanguageFollower();
+  /** The turn's language, named once more right after the user's message. */
+  private readonly languageCue = new TurnLanguageCue();
   /** The app started this turn for the person: judged against their saved language. */
   private appTurn = false;
   /** A progress note between tool calls drifted and the model was told; once per turn. */
@@ -764,6 +767,11 @@ export class ForeverEngine {
               ]);
             });
           },
+        },
+        // Last: its line follows every other note on the turn.
+        {
+          name: "abacusai-bot-turn-language",
+          factory: this.languageCue.extension,
         },
       ],
     });
@@ -1161,7 +1169,19 @@ export class ForeverEngine {
           turn?.settled?.();
           return;
         }
-        await session.prompt(routineFireAsInstructed(text, turn?.userText));
+        // Only in the user's own chat: a sender writes in their own language.
+        if (this.speaksForUser())
+          this.languageCue.arm(words, [
+            ...this.userWords.recent,
+            readStandingInstructions(),
+            readPersona(),
+          ]);
+        try {
+          await session.prompt(routineFireAsInstructed(text, turn?.userText));
+        } finally {
+          // Unspent when the prompt never started: no later prompt takes it.
+          this.languageCue.clear();
+        }
       }
       await this.continuePastRecoverableFailures();
       this.reportTurnFailure();

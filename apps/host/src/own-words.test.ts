@@ -36,8 +36,8 @@ import {
   senderLabel,
 } from "#main/services/messaging/messaging-gateway-service";
 import {
-  appendEnvironmentNotice,
-  formatEnvironmentNotice,
+  EnvironmentNoticeService,
+  requestWithEnvironmentNotice,
 } from "#main/services/providers/environment-notice-service";
 
 import { nudgeNotes } from "./nudge-agenda";
@@ -45,12 +45,18 @@ import { phoneTurnText } from "./phone-lane";
 
 const WORDS = "کل صبح کی میٹنگ کب ہے؟";
 const label = senderLabel("whatsapp", { userName: "Sam", userId: "u1" });
-const notice = formatEnvironmentNotice({
-  connectors: ["whatsapp"],
-  accountConnectors: [],
-  mcpServers: [],
-  skills: [],
-} as never);
+/** A message as the app sends it with its environment notice. */
+const withNotice = (message: string): string =>
+  requestWithEnvironmentNotice(
+    new EnvironmentNoticeService(),
+    { workspaceId: "w", sessionId: "s", message },
+    {
+      connectors: ["whatsapp"],
+      accountConnectors: [],
+      mcpServers: [],
+      skills: [],
+    }
+  ).message;
 const job = {
   id: "r1",
   name: "Brief",
@@ -93,7 +99,7 @@ describe("ownWords", () => {
       frameChannelMessage(label, "[attachment: a.jpg saved to /tmp/a.jpg]"),
       "",
     ],
-    ["an environment notice", appendEnvironmentNotice(WORDS, notice), WORDS],
+    ["an environment notice", withNotice(WORDS), WORDS],
     [
       "a vault note ahead of the words",
       `<system_reminder>\nSaved cards: 1\n</system_reminder>\n\n${WORDS}`,
@@ -177,7 +183,7 @@ describe("ownWords", () => {
   it("a first run, with its notice, is all the app's", async () => {
     const note = kickstartMessage(bot, "Urdu", await channelWords("en-US"));
     expect(ownWords(note)).toBe("");
-    expect(ownWords(appendEnvironmentNotice(note, notice))).toBe("");
+    expect(ownWords(withNotice(note))).toBe("");
   });
 
   it("takes the tags' boundary where the turn carries them", () => {
@@ -191,7 +197,7 @@ describe("ownWords", () => {
       })
     ).toBe(WORDS);
     expect(
-      ownWords(`${notice}`, {
+      ownWords(withNotice(""), {
         systemReminder: true,
         operator: { kind: "environment-notice" },
       })

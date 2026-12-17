@@ -248,6 +248,7 @@ import { ToolHeartbeat } from "./tool-heartbeat.js";
 import { type ToolOrigin, type UnattendedPolicy } from "./tool-policy.js";
 import { TOOLS_ARRIVED_TYPE, toolsArrivedPrompt } from "./tools-arrived.js";
 import { setTrashMover, TRASH_TIMEOUT_MS } from "./trash.js";
+import { TurnLanguageCue } from "./turn-language-cue.js";
 import {
   classifyAttempt,
   EMPTY_REPLY_FAILURE,
@@ -938,6 +939,8 @@ export class AbacusBotSession {
   private readonly wordsLanguage = new WordsLanguage();
   /** Keeps the saved reply language with the language the user writes in. */
   private readonly languageFollower = new LanguageFollower();
+  /** The turn's language, named once more right after the user's message. */
+  private readonly languageCue = new TurnLanguageCue();
   /** The app started this turn for the person: judged against their saved language. */
   private appTurn = false;
   /** A progress note between tool calls drifted and the model was told; once per turn. */
@@ -1289,6 +1292,11 @@ export class AbacusBotSession {
               factory: createBudgets({
                 closing: () => this.governor.closing(),
               }) as unknown as (pi: ExtensionAPI) => void,
+            },
+            // Last: its line follows every other note on the turn.
+            {
+              name: "abacusai-bot-turn-language",
+              factory: this.languageCue.extension,
             },
           ]) satisfies InlineExtension[],
     });
@@ -1710,7 +1718,19 @@ export class AbacusBotSession {
             { customType: MEMORY_CONTEXT_TYPE, content: news, display: false },
             { deliverAs: "nextTurn" }
           );
-        await session.prompt(routineFireAsInstructed(text, turn?.userText));
+        // A sender writes in their own language, which the user's is not.
+        if (!isSenderChat())
+          this.languageCue.arm(words, [
+            ...this.userWords.recent,
+            readStandingInstructions(),
+            readPersona(),
+          ]);
+        try {
+          await session.prompt(routineFireAsInstructed(text, turn?.userText));
+        } finally {
+          // Unspent when the prompt never started: no later prompt takes it.
+          this.languageCue.clear();
+        }
       }
       await this.settleRun();
       await this.verifyTurn(owned);

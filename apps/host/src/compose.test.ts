@@ -251,8 +251,16 @@ describe("connectors connected elsewhere", () => {
     );
     vi.spyOn(sh.agentCommunicationService, "sendMessage").mockImplementation(
       (request: any) => {
-        // The message itself; any environment notice rides below it.
-        order.push(request.message.split("\n")[0]);
+        // The message itself; the notes ahead of it (the environment
+        // notice, a vault outcome) are system reminders, read past here.
+        order.push(
+          request.message
+            .replace(
+              /^(?:<system_reminder>\n[\s\S]*?\n<\/system_reminder>\n\n)+/,
+              ""
+            )
+            .split("\n")[0]
+        );
         return true;
       }
     );

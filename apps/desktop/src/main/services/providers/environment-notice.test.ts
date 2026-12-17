@@ -33,12 +33,11 @@ process.env.ABACUSAI_BOT_HOME = HOME;
 // directory once, at load.
 const {
   EnvironmentNoticeService,
-  appendEnvironmentNotice,
   environmentNoticeService,
-  formatEnvironmentNotice,
-  messageWithEnvironmentNotice,
-  tagEnvironmentNotice,
+  environmentNoticeText,
+  requestWithEnvironmentNotice,
 } = await import("./environment-notice-service");
+const { visibleUserText } = await import("@abacus-ai/agent/user-text");
 const { McpConfigService } = await import("../mcp/mcp-config-service");
 const messagingConfig = await import("../messaging/messaging-config-service");
 const { SkillsService } = await import("../workspace/skills-service");
@@ -48,16 +47,14 @@ afterAll(() => {
 });
 
 describe("the note itself", () => {
-  it("lists what is connected now, in one block, after the user text", () => {
-    const notice = formatEnvironmentNotice({
+  it("lists what is connected now, in one block", () => {
+    const notice = environmentNoticeText({
       connectors: ["slack", "whatsapp"],
       accountConnectors: [],
       mcpServers: ["github"],
       skills: ["pdf", "dataviz"],
     });
 
-    expect(notice.startsWith("<system_reminder>")).toBe(true);
-    expect(notice.endsWith("</system_reminder>")).toBe(true);
     expect(notice).toContain(
       "Messaging platforms connected (2): slack, whatsapp"
     );
@@ -65,13 +62,6 @@ describe("the note itself", () => {
       "MCP servers and connectors configured (1): github"
     );
     expect(notice).toContain("Skills available (2): pdf, dataviz");
-
-    const message = appendEnvironmentNotice(
-      "what can you do with github?",
-      notice
-    );
-    expect(message.startsWith("what can you do with github?")).toBe(true);
-    expect(message).toContain(notice);
   });
 
   it("opens differently for a conversation being told for the first time", () => {
@@ -82,15 +72,15 @@ describe("the note itself", () => {
       skills: [],
     };
 
-    expect(formatEnvironmentNotice(snapshot, "initial")).toContain(
+    expect(environmentNoticeText(snapshot, "initial")).toContain(
       "This is what you are connected to in this session:"
     );
-    expect(formatEnvironmentNotice(snapshot, "update")).toContain(
+    expect(environmentNoticeText(snapshot, "update")).toContain(
       "changed after this conversation started"
     );
     // The list itself is the same either way.
-    expect(formatEnvironmentNotice(snapshot, "initial")).toContain("github");
-    expect(formatEnvironmentNotice(snapshot, "update")).toContain("github");
+    expect(environmentNoticeText(snapshot, "initial")).toContain("github");
+    expect(environmentNoticeText(snapshot, "update")).toContain("github");
   });
 
   /**
@@ -101,7 +91,7 @@ describe("the note itself", () => {
    * read that said otherwise, nor who the account belonged to.
    */
   it("names the account connectors, and who each is connected as", () => {
-    const notice = formatEnvironmentNotice({
+    const notice = environmentNoticeText({
       connectors: [],
       accountConnectors: ["Gmail (gmailuser), as Gmail - ada@example.com"],
       mcpServers: ["abacus-connectors"],
@@ -117,7 +107,7 @@ describe("the note itself", () => {
   });
 
   it("says none rather than leaving a group blank", () => {
-    const notice = formatEnvironmentNotice({
+    const notice = environmentNoticeText({
       connectors: [],
       accountConnectors: [],
       mcpServers: [],
@@ -130,7 +120,7 @@ describe("the note itself", () => {
 
   it("keeps the note short when a great many skills are installed", () => {
     const skills = Array.from({ length: 60 }, (_, i) => `skill-${i}`);
-    const notice = formatEnvironmentNotice({
+    const notice = environmentNoticeText({
       connectors: [],
       accountConnectors: [],
       mcpServers: [],
@@ -149,63 +139,86 @@ describe("what the session is actually sent", () => {
     mcpServers: ["github"],
     skills: ["pdf"],
   };
+  const request = (message: string) => ({
+    workspaceId: "w",
+    sessionId: "chat",
+    message,
+  });
 
   it("leaves a message alone once the conversation has been told", () => {
     const notices = new EnvironmentNoticeService();
     notices.markAnnounced("chat");
-    expect(
-      messageWithEnvironmentNotice(notices, "chat", "hello", snapshot)
-    ).toBe("hello");
+    const sent = request("hello");
+    expect(requestWithEnvironmentNotice(notices, sent, snapshot)).toBe(sent);
   });
 
   it("states what is connected on a conversation's first message", () => {
     const notices = new EnvironmentNoticeService();
     notices.markSessionStarted("chat");
-    const sent = messageWithEnvironmentNotice(
+    const sent = requestWithEnvironmentNotice(
       notices,
-      "chat",
-      "can you use playwright?",
+      request("can you use playwright?"),
       snapshot
     );
 
-    expect(sent.startsWith("can you use playwright?")).toBe(true);
-    expect(sent).toContain(
+    expect(sent.message).toContain(
       "This is what you are connected to in this session:"
     );
-    expect(sent).toContain("MCP servers and connectors configured (1): github");
+    expect(sent.message).toContain(
+      "MCP servers and connectors configured (1): github"
+    );
+    expect(visibleUserText(sent.message, sent.userText)).toBe(
+      "can you use playwright?"
+    );
   });
 
-  it("carries the note behind the user words when something changes later", () => {
+  it("carries the note with the user words when something changes later", () => {
     const notices = new EnvironmentNoticeService();
     notices.markAnnounced("chat");
     notices.markChanged();
-    const sent = messageWithEnvironmentNotice(
+    const sent = requestWithEnvironmentNotice(
       notices,
-      "chat",
-      "list my github repos",
+      request("list my github repos"),
       snapshot
     );
-    expect(sent.startsWith("list my github repos")).toBe(true);
-    expect(sent).toContain("MCP servers and connectors configured (1): github");
+    expect(sent.message).toContain("changed after this conversation started");
+    expect(visibleUserText(sent.message, sent.userText)).toBe(
+      "list my github repos"
+    );
   });
 
   /**
-   * The note is a suffix on a fresh message, never an edit to the system
-   * prompt: the prompt is the cached prefix every request in the conversation
-   * reuses, and rewriting it to add a sentence would throw that cache away.
+   * The user's words come last, right before the model answers: with the
+   * note after them, the free model answered the note, in English ("I'll
+   * start by…"), to users writing Portuguese or Turkish.
+   */
+  it("puts the note ahead of the user's words, so their words come last", () => {
+    const notices = new EnvironmentNoticeService();
+    const sent = requestWithEnvironmentNotice(
+      notices,
+      request("Analise meu projeto"),
+      snapshot
+    );
+    expect(sent.message.startsWith("<system_reminder>\n")).toBe(true);
+    expect(
+      sent.message.endsWith("</system_reminder>\n\nAnalise meu projeto")
+    ).toBe(true);
+    expect(sent.userText).toEqual({ systemReminder: true });
+  });
+
+  /**
+   * The note is on a fresh message, never an edit to the system prompt: the
+   * prompt is the cached prefix every request in the conversation reuses,
+   * and rewriting it to add a sentence would throw that cache away.
    */
   it("never touches anything the request already sent", () => {
     const notices = new EnvironmentNoticeService();
     notices.markAnnounced("chat");
     notices.markChanged();
-    const sent = messageWithEnvironmentNotice(
-      notices,
-      "chat",
-      "hello",
-      snapshot
-    );
-    expect(sent.indexOf("hello")).toBe(0);
-    expect(sent.indexOf("<system_reminder>")).toBeGreaterThan("hello".length);
+    const original = request("hello");
+    const sent = requestWithEnvironmentNotice(notices, original, snapshot);
+    expect(original.message).toBe("hello");
+    expect(sent).not.toBe(original);
   });
 });
 
@@ -385,46 +398,41 @@ describe("every way the environment changes raises the flag", () => {
   });
 });
 
-it("tags the trailing environment notice without replacing an operator prefix", () => {
-  const request = { workspaceId: "w", sessionId: "s", message: "hello" };
-  expect(tagEnvironmentNotice(request, "hello")).toBe(request);
-  expect(
-    tagEnvironmentNotice(
-      request,
-      "hello\n\n<system_reminder>tools</system_reminder>"
-    ).userText
-  ).toEqual({
-    systemReminder: true,
-    operator: { kind: "environment-notice", visibleFrom: 0 },
-  });
-  const tagged = {
-    ...request,
-    userText: { operator: { kind: "kickstart" as const } },
+it("keeps where an operator's words start, and an operator that hides the turn", () => {
+  const snapshot = {
+    connectors: [],
+    accountConnectors: [],
+    mcpServers: [],
+    skills: [],
   };
-  expect(
-    tagEnvironmentNotice(tagged, "hello plus notice").userText?.operator
-  ).toBe(tagged.userText.operator);
   const prefixed = {
-    ...request,
+    workspaceId: "w",
+    sessionId: "s",
+    message: "[auto-reply] rules\n\nhello",
     userText: {
-      operator: { kind: "auto-reply-intro" as const, visibleFrom: 12 },
+      operator: { kind: "auto-reply-intro" as const, visibleFrom: 20 },
     },
   };
-  expect(
-    tagEnvironmentNotice(prefixed, "hello plus notice").userText?.operator
-  ).toBe(prefixed.userText.operator);
-});
+  const sent = requestWithEnvironmentNotice(
+    new EnvironmentNoticeService(),
+    prefixed,
+    snapshot
+  );
+  expect(visibleUserText(sent.message, sent.userText)).toBe("hello");
 
-it("keeps a legacy operator hidden when an environment notice is appended", () => {
-  const request = {
+  const kickstart = {
     workspaceId: "w",
     sessionId: "s",
     message: "[first run] Introduce yourself",
   };
-  expect(
-    tagEnvironmentNotice(
-      request,
-      `${request.message}\n\n<system_reminder>tools</system_reminder>`
-    ).userText
-  ).toEqual({ systemReminder: true, operator: { kind: "kickstart" } });
+  const told = requestWithEnvironmentNotice(
+    new EnvironmentNoticeService(),
+    kickstart,
+    snapshot
+  );
+  expect(told.userText).toEqual({
+    systemReminder: true,
+    operator: { kind: "kickstart" },
+  });
+  expect(visibleUserText(told.message, told.userText)).toBe("");
 });

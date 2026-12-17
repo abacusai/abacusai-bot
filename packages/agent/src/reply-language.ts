@@ -364,6 +364,67 @@ const languagesNamedIn = (text: string): string[] =>
     return code == null ? [] : [code];
   });
 
+/** Every language's name in one language ("inglês" in "pt"), to its code. Built once per language. */
+const localPatterns = new Map<
+  string,
+  { pattern: RegExp; codes: Map<string, string> } | null
+>();
+const localNames = (
+  language: string
+): { pattern: RegExp; codes: Map<string, string> } | null => {
+  const cached = localPatterns.get(language);
+  if (cached !== undefined) return cached;
+  let built: { pattern: RegExp; codes: Map<string, string> } | null = null;
+  try {
+    namedLanguages();
+    const display = new Intl.DisplayNames([language], { type: "language" });
+    const codes = new Map<string, string>();
+    for (const code of new Set(languageCodes.values())) {
+      const name = display.of(code)?.toLowerCase();
+      if (name != null && name !== code) codes.set(name, code);
+    }
+    built =
+      codes.size === 0
+        ? null
+        : {
+            codes,
+            pattern: new RegExp(
+              `(?<![\\p{L}\\p{M}])(${[...codes.keys()]
+                .sort((a, b) => b.length - a.length)
+                .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+                .join("|")})(?![\\p{L}\\p{M}])`,
+              "giu"
+            ),
+          };
+  } catch {
+    // A code Intl does not know has no names to offer.
+  }
+  localPatterns.set(language, built);
+  return built;
+};
+
+/**
+ * The codes of the languages a text names in English, in their own names,
+ * or in one of `languages`: "responda em inglês" names "en" to a
+ * Portuguese writer.
+ */
+export const languagesNamedInAny = (
+  text: string,
+  languages: readonly string[]
+): string[] => {
+  const named = languagesNamedIn(text);
+  const lower = text.toLowerCase();
+  for (const language of languages) {
+    const local = localNames(language);
+    if (local == null) continue;
+    for (const match of lower.matchAll(local.pattern)) {
+      const code = local.codes.get(match[1] ?? "");
+      if (code != null) named.push(code);
+    }
+  }
+  return named;
+};
+
 const textOf = (message: unknown): string => {
   const content = (message as { content?: unknown } | undefined)?.content;
   if (typeof content === "string") return content;

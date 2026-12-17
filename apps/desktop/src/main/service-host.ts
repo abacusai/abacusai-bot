@@ -648,9 +648,8 @@ import {
 } from "./services/providers/credit-wall";
 import {
   environmentNoticeService,
-  messageWithEnvironmentNotice,
   prependSystemReminder,
-  tagEnvironmentNotice,
+  requestWithEnvironmentNotice,
 } from "./services/providers/environment-notice-service";
 import {
   backendStatuses,
@@ -6439,12 +6438,15 @@ export class ServiceHost {
     // Into a running agent too: the turn runs on the plan's model.
     this.moveSessionPinToTier(request.workspaceId, request.sessionId);
     const reports = this.userMessageNotes(request.sessionId, request.userText);
-    const vaulted = await this.withVaultNotes(request);
-    const noted =
+    // The environment notice first, so it sits next to the user's words and
+    // the notes about this message (a vault outcome, a routine report) stay
+    // at the top; all of them ahead of the words, which come last.
+    const noticedRequest = await this.withEnvironmentNotice(request);
+    const vaulted = await this.withVaultNotes(noticedRequest);
+    const delivered =
       reports.notes.length === 0
         ? vaulted
         : prependSystemReminder(vaulted, reports.notes);
-    const delivered = await this.withEnvironmentNotice(noted);
     // Sent while its agent is being stopped (an idle stop, say): written to
     // the dying process it would be lost, so it waits for that one to go and
     // starts a fresh one.
@@ -6477,7 +6479,7 @@ export class ServiceHost {
     });
     // Taken only once the message reached the agent.
     if (outcome !== "undeliverable") reports.taken();
-    return { noticed: delivered !== noted, outcome };
+    return { noticed: noticedRequest !== request, outcome };
   }
 
   /**
@@ -6596,13 +6598,11 @@ export class ServiceHost {
     if (this.isUnattendedSession(request.sessionId)) return request;
     if (!environmentNoticeService.isPending(request.sessionId)) return request;
     try {
-      const message = messageWithEnvironmentNotice(
+      return requestWithEnvironmentNotice(
         environmentNoticeService,
-        request.sessionId,
-        request.message,
+        request,
         await this.describeEnvironment(request.workspaceId, request.sessionId)
       );
-      return tagEnvironmentNotice(request, message);
     } catch (err) {
       // A note is a nicety; it must never cost the user their message.
       console.error(
