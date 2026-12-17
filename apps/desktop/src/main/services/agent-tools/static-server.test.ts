@@ -12,6 +12,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  containedPath,
   listServed,
   serveDirectory,
   stopAllServed,
@@ -123,6 +124,44 @@ describe("serving a directory", () => {
     });
 
     expect([403, 404]).toContain(response.status);
+  });
+
+  it("checks both the temp path and its native spelling against the same folder", async () => {
+    const root = await workspace({ "long folder name/app.js": "ok" });
+    const file = path.join(root, "long folder name", "app.js");
+    // The runner's temp path can contain a Windows 8.3 short name.
+    const native = await fs.realpath(file);
+    expect(await containedPath(root, file)).toBe(native);
+    expect(await containedPath(root, native)).toBe(native);
+    expect(
+      await containedPath(root, file, (name) => name === native)
+    ).toBeNull();
+  });
+
+  it("serves links through an aliased parent but keeps sibling folders out", async () => {
+    const top = await workspace({
+      "real/site/build/app.js": "ok",
+      "real/other/secret.js": "secret",
+    });
+    const alias = path.join(top, "alias");
+    await fs.symlink(path.join(top, "real"), alias, "junction");
+    const site = path.join(alias, "site");
+    await fs.symlink(
+      path.join(site, "build"),
+      path.join(site, "assets"),
+      "junction"
+    );
+    await fs.symlink(
+      path.join(alias, "other"),
+      path.join(site, "outside"),
+      "junction"
+    );
+    const served = await serveDirectory(site);
+    const response = await fetch(served.url + "/assets/app.js");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/javascript/);
+    expect(await response.text()).toBe("ok");
+    expect((await fetch(served.url + "/outside/secret.js")).status).toBe(404);
   });
 
   it.skipIf(process.platform === "win32")(

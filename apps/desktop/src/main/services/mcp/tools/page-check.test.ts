@@ -161,7 +161,10 @@ describe.skipIf(process.platform === "win32")(
       const { pageRequestPasses } = await import("./page-check");
       const top = fs.mkdtempSync(path.join(os.tmpdir(), "page-scope-"));
       try {
-        const site = path.join(top, "site");
+        const alias = path.join(top, "alias");
+        fs.mkdirSync(path.join(top, "real"));
+        fs.symlinkSync(path.join(top, "real"), alias);
+        const site = path.join(alias, "site");
         const other = path.join(top, "other");
         fs.mkdirSync(path.join(site, "img"), { recursive: true });
         fs.mkdirSync(other);

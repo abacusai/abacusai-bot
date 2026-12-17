@@ -94,10 +94,24 @@ export const containedPath = async (
   if (denied?.(target)) return null;
   const realRoot = (await pinRoot(root, denied))?.real;
   if (realRoot == null) return null;
-  const full = path.resolve(target);
-  const rel = [path.resolve(root), realRoot]
-    .map((base) => path.relative(base, full))
-    .find(insideRel);
+  return walkInside(root, realRoot, target, denied, onMissing);
+};
+
+// Absolute links can use the original folder spelling (e.g. /var or a
+// Windows short name) even when the request starts at the pinned real path.
+// Translate only that prefix, then inspect every child from the real root.
+const walkInside = async (
+  root: string,
+  realRoot: string,
+  target: string,
+  denied?: (file: string) => boolean,
+  onMissing?: () => void
+): Promise<string | null> => {
+  const relative = (file: string) =>
+    [path.resolve(root), realRoot]
+      .map((base) => path.relative(base, file))
+      .find(insideRel);
+  const rel = relative(path.resolve(target));
   if (rel == null) return null;
   const parts = rel === "" ? [] : rel.split(path.sep);
   let at = realRoot;
@@ -111,13 +125,26 @@ export const containedPath = async (
     });
     if (stat == null) return null;
     if (!stat.isSymbolicLink()) {
-      at = next;
+      // Expand 8.3 names only after ruling out a link or junction.
+      const real =
+        process.platform === "win32"
+          ? await fs.realpath(next).catch(() => null)
+          : next;
+      if (
+        real == null ||
+        !insideRel(path.relative(realRoot, real)) ||
+        denied?.(real)
+      )
+        return null;
+      at = real;
       continue;
     }
     const link = await fs.readlink(next).catch(() => null);
     if (link == null || ++links > 40 || /^(\\\\|\/\/)/.test(link)) return null;
-    const back = path.relative(realRoot, path.resolve(at, link));
-    if (!insideRel(back)) return null;
+    const destination = path.resolve(at, link);
+    if (denied?.(destination)) return null;
+    const back = relative(destination);
+    if (back == null) return null;
     parts.unshift(...(back === "" ? [] : back.split(path.sep)));
     at = realRoot;
   }
@@ -140,7 +167,7 @@ export interface PinnedRoot {
 }
 
 /** The folder pinned for serving; null when it is not a local folder (a share, or a link to one, is refused before it is followed). */
-const pinRoot = async (
+export const pinRoot = async (
   root: string,
   denied?: (file: string) => boolean
 ): Promise<PinnedRoot | null> => {
@@ -268,7 +295,7 @@ const handle = async (
 
   // Where it really is: a link in the folder may lead out of it, and is not
   // followed there.
-  const real = await containedPath(root, resolved);
+  const real = await walkInside(directory, root, resolved);
   if (real == null)
     return send(response, 404, "Not found", "text/plain; charset=utf-8");
 
@@ -282,7 +309,7 @@ const handle = async (
   if (typeof entry !== "string")
     return send(response, 200, entry.listing, "text/html; charset=utf-8");
   // The page a folder opens on is held to the folder the same way.
-  const file = entry === real ? real : await containedPath(root, entry);
+  const file = entry === real ? real : await walkInside(directory, root, entry);
   const contents =
     file == null ? null : await fs.readFile(file).catch(() => null);
 

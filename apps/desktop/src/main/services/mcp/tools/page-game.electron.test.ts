@@ -263,6 +263,7 @@ describe.skipIf(!availability.usable)(
       expect(found.cut_plenty!.took).toBeLessThan(GAME_MIN_MS);
     });
     it("plays a game already running in less than GAME_RUNNING_MIN_MS", () => {
+      console.info(`[page-game] running play: ${found.cut_running!.took} ms`);
       expect(kinds("cut_running")).toEqual([]);
       expect(found.cut_running!.took).toBeLessThan(GAME_RUNNING_MIN_MS);
     });

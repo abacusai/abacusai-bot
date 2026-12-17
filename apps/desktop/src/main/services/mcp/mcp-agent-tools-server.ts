@@ -136,6 +136,7 @@ import {
   containedPath,
   htmlPagesIn,
   listServed,
+  pinRoot,
   servedPin,
   stillPinned,
 } from "../agent-tools/static-server";
@@ -2660,10 +2661,31 @@ export class McpAgentToolsServer extends McpHttpServer {
       if (denied(item.target)) return null;
       // Match file preview's narrowest chat folder. A newly made file
       // elsewhere previews under its own directory.
-      const root =
-        roots
-          .filter((dir) => isWithin(item.target, dir))
-          .sort((a, b) => b.length - a.length)[0] ?? path.dirname(item.target);
+      const parent = path.dirname(item.target);
+      const pins = await Promise.all(
+        roots.map((root) => pinRoot(root, denied))
+      );
+      // Find the nearest authorized ancestor in the file's own spelling.
+      // Resolving just the final parent can lose the boundary when a child
+      // junction leads outside and make that child look like a new root.
+      let root = parent;
+      while (roots.length > 0) {
+        if (roots.some((dir) => path.relative(dir, root) === "")) break;
+        const folder = await pinRoot(root, denied);
+        if (folder == null) return null;
+        if (
+          pins.some(
+            (pin) => pin != null && path.relative(pin.real, folder.real) === ""
+          )
+        )
+          break;
+        const above = path.dirname(root);
+        if (above === root) {
+          root = parent;
+          break;
+        }
+        root = above;
+      }
       return { file: item.target, url: null, root };
     }
     const url = new URL(item.target);

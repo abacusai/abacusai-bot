@@ -94,7 +94,6 @@ const fake = (g: FakeGame): GameDriver => {
       if (expression.includes("document.readyState")) return "complete" as T;
       if (expression === "window.__pageCheckOld = true") return true as T;
       if (name === "countFrames") return undefined as T;
-      if (expression === "window.__pageCheckPaint()") return undefined as T;
       if (expression.includes("scrollTo(")) return undefined as T;
       throw new Error(`unexpected ${expression.slice(0, 40)}`);
     },
@@ -377,7 +376,7 @@ describe("the hand-over of a played game", () => {
     let position = 0;
     let painted = 0;
     driver.key = async (code) => {
-      if (code === "ArrowRight") painted = ++position;
+      if (code === "ArrowRight" || code === "ArrowLeft") painted = ++position;
       if (code === "ArrowDown") position++;
     };
     driver.shot = async () => {

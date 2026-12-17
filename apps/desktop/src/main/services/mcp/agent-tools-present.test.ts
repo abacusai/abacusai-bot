@@ -588,6 +588,55 @@ describe("a page this chat made, looked at before it is handed over", () => {
     fs.rmSync(dir, { recursive: true });
   });
 
+  it.each(["folder", "file"])(
+    "rechecks shared CSS when the %s uses an alias",
+    async (which) => {
+      const { dir, page } = made();
+      const alias = dir + "-alias";
+      try {
+        fs.symlinkSync(dir, alias, "junction");
+        fs.mkdirSync(path.join(dir, "pages"));
+        fs.renameSync(page, path.join(dir, "pages", "index.html"));
+        const file = path.join(
+          which === "file" ? alias : dir,
+          "pages",
+          "index.html"
+        );
+        fs.writeFileSync(file, '<link rel="stylesheet" href="../style.css">');
+        const look = vi.fn(async () => ({ problems: [], ms: 1 }));
+        const present = looking(look, {
+          pageRoots: () => [which === "folder" ? alias : dir],
+        });
+        await present(file);
+        expect(look).toHaveBeenCalledTimes(1);
+        fs.appendFileSync(path.join(dir, "style.css"), "body{}");
+        await present(file);
+        expect(look).toHaveBeenCalledTimes(2);
+      } finally {
+        fs.rmSync(alias, { force: true });
+        fs.rmSync(dir, { recursive: true });
+      }
+    }
+  );
+
+  it("does not make an escaping junction the preview root under an alias", async () => {
+    const { dir } = made();
+    const other = made();
+    const alias = dir + "-alias";
+    try {
+      fs.symlinkSync(dir, alias, "junction");
+      fs.symlinkSync(other.dir, path.join(dir, "out"), "junction");
+      const look = vi.fn(async () => ({ problems: [], ms: 1 }));
+      const present = looking(look, { pageRoots: () => [dir] });
+      await present(path.join(alias, "out", "index.html"));
+      expect(look).not.toHaveBeenCalled();
+    } finally {
+      fs.rmSync(alias, { force: true });
+      fs.rmSync(dir, { recursive: true });
+      fs.rmSync(other.dir, { recursive: true });
+    }
+  });
+
   it.each(["sync", "async"])(
     "separates file, server URL and %s authorized root and rechecks shared CSS",
     async (mode) => {

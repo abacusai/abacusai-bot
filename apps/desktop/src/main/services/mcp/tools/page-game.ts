@@ -103,7 +103,15 @@ export function countFrames(): void {
     // Let the game draw and the browser present that frame. Use the original
     // scheduler so the check itself never counts as a running game loop.
     w.__pageCheckPaint = () =>
-      new Promise<void>((resolve) => raf(() => raf(() => resolve())));
+      new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("No game frame")), 250);
+        raf(() =>
+          raf(() => {
+            clearTimeout(timer);
+            resolve();
+          })
+        );
+      });
     w.requestAnimationFrame = (cb: FrameRequestCallback) => {
       w.__pageCheckRaf = (w.__pageCheckRaf ?? 0) + 1;
       return raf(cb);
@@ -630,9 +638,11 @@ export const playGame = async (
       probe.canvas != null
         ? driver.shot(probe.canvas)
         : driver.eval<string>(`(${domState.toString()})()`);
+    // Cancel default key scrolling and wait for the next painted frame in
+    // one renderer call. A stalled renderer cannot supply reliable evidence.
     const look = async (): Promise<Shot | string | null> => {
       await driver.eval(
-        `(async () => { let last = ""; for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 30)); const now = scrollX + "," + scrollY; if (now === last) break; last = now; } scrollTo({ left: ${at[0]}, top: ${at[1]}, behavior: "instant" }); })()`
+        `(() => { scrollTo({ left: ${at[0]}, top: ${at[1]}, behavior: "instant" }); return window.__pageCheckPaint(); })()`
       );
       return snapshot();
     };
@@ -646,14 +656,17 @@ export const playGame = async (
     const uptime = await driver
       .eval<number>("performance.now()")
       .catch(() => Date.now() - loadedAt);
-    const wait = RUNNING_AFTER_MS - uptime;
+    // A page with no frames since reload can be observed during the last
+    // part of startup. Give an intro loop the full time to finish first.
+    const idleMs = 800;
+    const wait = RUNNING_AFTER_MS - uptime - (early === 0 ? idleMs : 0);
     if (wait > 0) await sleep(wait);
     // With nothing pressed: still looping, still changing?
     const errorsIdle = driver.errors().length;
     const c0 = await driver.eval<number>(`(${rafCalls.toString()})()`);
-    const a = await look();
-    await sleep(800);
-    const b = await look();
+    const a = await snapshot();
+    await sleep(idleMs);
+    const b = await snapshot();
     const c1 = await driver.eval<number>(`(${rafCalls.toString()})()`);
     play.seen = a != null && b != null;
     play.animating = differ(a, b);
@@ -679,17 +692,21 @@ export const playGame = async (
     // until something starts it moving on its own (then nothing is the keys').
     let prev = b;
     const moved = new Set<string>();
-    const pressed = async (what: string) => {
-      let after = await look();
+    const pressed = async (what: string, lastInGroup: boolean) => {
+      // Once it moves on its own, further pictures cannot tell us which
+      // keys work. Still send every key and collect its script errors.
       if (play.animating || play.startedBy != null || signal?.aborted) return;
-      // A capture can still show the frame before key-up. Even when this
-      // group already moved, finish its repaint before starting the next key.
-      // A newly moving group gets the longer idle check below instead.
-      if (moved.has(what) || !differ(prev, after)) {
-        await driver.eval("window.__pageCheckPaint()");
-        if (signal?.aborted) return;
+      if (moved.has(what) && !lastInGroup) return;
+      let after = await look();
+      // On a slow compositor even the first capture can be stale. Confirm
+      // the baseline at group boundaries so the next group gets no credit
+      // for a late frame. Within a group only the group result matters.
+      if (
+        lastInGroup &&
+        (moved.has(what) || !differ(prev, after)) &&
+        !signal?.aborted
+      )
         after = await snapshot();
-      }
       if (!differ(prev, after)) return void (prev = after);
       play.answered = true;
       // Started moving on its own? Asked once per group: a game starts on its first.
@@ -706,14 +723,18 @@ export const playGame = async (
       );
       await sleep(50);
       failedOn("a click on it", mark);
-      await pressed("a click on it");
+      await pressed("a click on it", true);
     }
-    for (const code of GAME_KEYS) {
+    for (const [i, code] of GAME_KEYS.entries()) {
       if (signal?.aborted) break;
       mark = driver.errors().length;
       await driver.key(code, KEY_HOLD_MS);
       failedOn(KEY_NAMES[code] ?? code, mark);
-      await pressed(KEY_GROUP[code] ?? code);
+      const next = GAME_KEYS[i + 1];
+      await pressed(
+        KEY_GROUP[code] ?? code,
+        next == null || KEY_GROUP[next] !== KEY_GROUP[code]
+      );
     }
     play.moved = GROUPS.filter((g) => moved.has(g));
     await sleep(150);
