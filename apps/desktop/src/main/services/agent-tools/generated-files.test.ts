@@ -1,5 +1,6 @@
 /**
- * The SSRF guard on generated-asset downloads.
+ * The SSRF guard on generated-asset downloads, and what a file's bytes say it
+ * is (images, which vision_analyze takes, against video, audio and PDF).
  *
  * The URL comes back in a provider response, so it is attacker-influenceable,
  * and this fetch runs in the main process. A permissive check turns it into a
@@ -14,7 +15,11 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { assertPublicHttpsUrl } from "./generated-files";
+import {
+  assertPublicHttpsUrl,
+  mediaFamily,
+  mediaTypeForPath,
+} from "./generated-files";
 
 const rejects = (url: string): boolean => {
   try {
@@ -100,5 +105,89 @@ describe("loopback wearing a different encoding", () => {
   it("is case-insensitive about the host", () => {
     expect(rejects("https://LOCALHOST/a")).toBe(true);
     expect(rejects("https://API.LocalHost/a")).toBe(true);
+  });
+});
+
+const bytes = (...parts: Array<string | number[]>): Buffer =>
+  Buffer.concat(
+    parts.map((part) =>
+      typeof part === "string" ? Buffer.from(part, "latin1") : Buffer.from(part)
+    )
+  );
+
+/** An ISO-BMFF `ftyp` box with these brands, then the start of the next box. */
+const ftyp = (major: string, ...compatible: string[]): Buffer =>
+  bytes(
+    [0, 0, 0, 16 + compatible.length * 4],
+    "ftyp",
+    major,
+    [0, 0, 0, 0],
+    compatible.join(""),
+    [0, 0, 0, 8],
+    "free"
+  );
+
+const OCTET = "application/octet-stream";
+
+describe("mediaFamily", () => {
+  it.each([
+    ["png", bytes([0x89], "PNG\r\n\x1a\n")],
+    ["jpeg", bytes([0xff, 0xd8, 0xff, 0xe0, 0, 0x10], "JFIF")],
+    ["gif", bytes("GIF89a", [1, 0, 1, 0])],
+    ["webp", bytes("RIFF", [0, 0, 0, 0], "WEBPVP8 ")],
+    ["heic", ftyp("heic", "mif1", "heic")],
+    ["avif", ftyp("avif", "avif", "mif1", "miaf")],
+    ["heic sequence naming only mp42", ftyp("msf1", "mp42")],
+    ["canon cr3", ftyp("crx ", "crx ", "isom")],
+    ["bmp", bytes("BM", [0x36, 0, 0, 0])],
+    ["tiff", bytes("II*\0", [8, 0, 0, 0])],
+  ])("reads %s as an image, whatever its name says", (_name, head) => {
+    expect(mediaFamily("video/mp4", head)).toBe("image");
+    expect(mediaFamily(OCTET, head)).toBe("image");
+  });
+
+  it.each([
+    ["mp4", ftyp("isom", "isom", "iso2", "avc1", "mp41")],
+    ["mov", ftyp("qt  ", "qt  ")],
+    ["3gp", ftyp("3gp5", "3gp5", "isom")],
+    ["webm or mkv", bytes([0x1a, 0x45, 0xdf, 0xa3, 0x9f])],
+    ["avi", bytes("RIFF", [0, 0, 0, 0], "AVI LIST")],
+  ])("reads %s as video, even named .png", (_name, head) => {
+    expect(mediaFamily("image/png", head)).toBe("video");
+  });
+
+  it.each([
+    ["m4a", ftyp("M4A ", "M4A ", "mp42", "isom")],
+    ["mp3 with a tag", bytes("ID3", [4, 0, 0])],
+    ["bare mp3 frame", bytes([0xff, 0xfb, 0x90, 0x64])],
+    ["wav", bytes("RIFF", [0, 0, 0, 0], "WAVEfmt ")],
+    ["flac", bytes("fLaC", [0, 0, 0, 0x22])],
+  ])("reads %s as audio", (_name, head) => {
+    expect(mediaFamily(OCTET, head)).toBe("audio");
+  });
+
+  it("reads a PDF", () => {
+    expect(mediaFamily(OCTET, bytes("%PDF-1.7\n"))).toBe("pdf");
+  });
+
+  it("falls back to the media type when the bytes match nothing it knows", () => {
+    const unknown = bytes("<svg xmlns=");
+    expect(mediaFamily("video/mp4", unknown)).toBe("video");
+    expect(mediaFamily("audio/mpeg", unknown)).toBe("audio");
+    expect(mediaFamily("application/pdf", unknown)).toBe("pdf");
+    expect(mediaFamily("image/svg+xml", unknown)).toBe("image");
+    expect(mediaFamily(OCTET, unknown)).toBeNull();
+    expect(mediaFamily(OCTET, Buffer.alloc(0))).toBeNull();
+    expect(mediaFamily(OCTET, ftyp("zzzz", "zzzz"))).toBeNull();
+  });
+});
+
+describe("mediaTypeForPath", () => {
+  it("maps the extensions it knows, any case, and nothing else", () => {
+    expect(mediaTypeForPath("/a/B.JPG")).toBe("image/jpeg");
+    expect(mediaTypeForPath("a.png")).toBe("image/png");
+    expect(mediaTypeForPath("a.webp")).toBe("image/webp");
+    expect(mediaTypeForPath("teaser.mp4")).toBe("video/mp4");
+    expect(mediaTypeForPath("a.heic")).toBe(OCTET);
   });
 });
