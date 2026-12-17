@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { JSDOM } from "jsdom";
 import { beforeAll, expect, it } from "vitest";
 
-import { bundleLivePage } from "./share-bundle";
+import { bundleLivePage, bundlePage } from "./share-bundle";
 
 const live = (html: string) => bundleLivePage(html, tmpdir(), (text) => text);
 
@@ -174,3 +174,112 @@ const SHIM_TAG = (out: string): string => {
   const at = out.indexOf("<script>(function(){");
   return out.slice(at, out.indexOf("</script>", at) + "</script>".length);
 };
+
+it("keeps the form fallback out of a saved copy", async () => {
+  const html = "<!doctype html><form><button>Add</button></form>";
+  expect(await bundlePage(html, tmpdir(), (text) => text)).toBe(html);
+});
+
+it("replaces each submit action once with a cancelable event and its submitter", () => {
+  const win = page(true);
+  const { document } = win;
+  document.body.innerHTML = `
+    <button form="todo" id="add"><span>Add</span></button>
+    <form id="todo"><input id="task"><textarea></textarea>
+      <button type="reset"></button><button type="button"></button>
+      <input type="submit" id="send">
+    </form>`;
+  const form = document.forms[0]!;
+  const task = document.querySelector("input")!;
+  const send = document.querySelector<HTMLInputElement>("#send")!;
+  const events: SubmitEvent[] = [];
+  document.addEventListener("submit", (event) => {
+    events.push(event);
+    event.preventDefault();
+  });
+  const enter = (el: Element) =>
+    el.dispatchEvent(
+      new win.KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  document.querySelector("span")!.click();
+  expect(enter(task)).toBe(false);
+  expect(enter(document.querySelector("textarea")!)).toBe(true);
+  form.querySelectorAll("button").forEach((button) => button.click());
+  send.click();
+  form.requestSubmit(send);
+  form.requestSubmit();
+  form.submit();
+  expect(events.map((e) => e.submitter?.id ?? null)).toEqual([
+    "add",
+    "add",
+    "send",
+    "send",
+    null,
+    null,
+  ]);
+  expect(
+    events.every((e) => e.cancelable && e.bubbles && e.defaultPrevented)
+  ).toBe(true);
+  expect(() => form.requestSubmit(form.querySelector("button")!)).toThrow(
+    win.TypeError
+  );
+  const other = document.createElement("button");
+  expect(() => form.requestSubmit(other)).toThrow(/Wrong form/);
+});
+
+it("validates before submitting, honors opt-outs and respects canceled actions", () => {
+  const win = page(false);
+  win.document.body.innerHTML = `<form><input required><button>Send</button>
+    <button formnovalidate>Skip</button></form>`;
+  const form = win.document.forms[0]!;
+  const send = form.querySelector("button")!;
+  let invalid = 0;
+  let submits = 0;
+  form.addEventListener("invalid", () => invalid++, true);
+  form.addEventListener("submit", () => {
+    submits++;
+    form.submit();
+  });
+  send.click();
+  form.requestSubmit();
+  form.submit();
+  expect([invalid, submits]).toEqual([3, 0]);
+  form.querySelector<HTMLButtonElement>("[formnovalidate]")!.click();
+  form.noValidate = true;
+  send.click();
+  send.onclick = (event) => event.preventDefault();
+  send.click();
+  expect([invalid, submits]).toEqual([3, 2]);
+});
+
+it("handles dynamically created forms in open shadow roots and implicit Enter rules", () => {
+  const win = page(true);
+  const root = win.document.body.attachShadow({ mode: "open" });
+  root.innerHTML = "<form><input></form>";
+  const form = root.querySelector("form")!;
+  const submits: SubmitEvent[] = [];
+  form.addEventListener("submit", (event) => submits.push(event));
+  const enter = () =>
+    form.querySelector("input")!.dispatchEvent(
+      new win.KeyboardEvent("keydown", {
+        key: "Enter",
+        composed: true,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  enter();
+  form.append(win.document.createElement("input"));
+  enter();
+  const button = win.document.createElement("button");
+  button.disabled = true;
+  form.append(button);
+  enter();
+  button.disabled = false;
+  enter();
+  expect(submits.map((event) => event.submitter)).toEqual([null, button]);
+});

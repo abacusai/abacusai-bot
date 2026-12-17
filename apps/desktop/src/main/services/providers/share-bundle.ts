@@ -318,6 +318,74 @@ const shimOffset = (doc: DefaultTreeAdapterMap["document"]): number | null => {
 };
 
 /**
+ * Without allow-forms Chromium can block the default action before it emits
+ * submit. Replace that action, even in viewers that would emit it, so the
+ * page receives exactly one event and the browser never sends the form.
+ * Listen after the page's controls have had a chance to cancel the action.
+ */
+const FORM_SHIM = String.raw`
+var forms = HTMLFormElement.prototype;
+var submitting = new WeakSet();
+function submitButton(el) {
+  return (el instanceof HTMLButtonElement && el.type === "submit") ||
+    (el instanceof HTMLInputElement && (el.type === "submit" || el.type === "image"));
+}
+function localSubmit(form, button) {
+  if (submitting.has(form)) return;
+  submitting.add(form);
+  try {
+    if (!forms.hasAttribute.call(form, "novalidate") && !(button && button.formNoValidate) &&
+        !forms.reportValidity.call(form)) return;
+    forms.dispatchEvent.call(form, new SubmitEvent("submit", {
+      bubbles: true, cancelable: true, submitter: button || null
+    }));
+  } finally {
+    submitting.delete(form);
+  }
+}
+forms.requestSubmit = function(button) {
+  if (button != null) {
+    if (!submitButton(button)) throw new TypeError("Expected a submit button");
+    if (button.form !== this) throw new DOMException("Wrong form", "NotFoundError");
+  }
+  localSubmit(this, button);
+};
+forms.submit = function() { localSubmit(this, null); };
+window.addEventListener("click", function(event) {
+  if (event.defaultPrevented || !event.cancelable) return;
+  var button = event.composedPath().find(submitButton);
+  if (!button || !button.form || button.matches(":disabled")) return;
+  event.preventDefault();
+  localSubmit(button.form, button);
+});
+function textField(el) {
+  return el instanceof HTMLInputElement &&
+    /^(text|search|url|tel|email|password|date|month|week|time|datetime-local|number)$/.test(el.type);
+}
+window.addEventListener("keydown", function(event) {
+  if (event.key !== "Enter" || event.isComposing || event.defaultPrevented || !event.cancelable) return;
+  var field = event.composedPath()[0];
+  if (!textField(field) || !field.form || field.matches(":disabled")) return;
+  var form = field.form;
+  event.preventDefault();
+  // The default button is first in tree order, including form="..." controls.
+  // A disabled default suppresses implicit submission. With no button, only a
+  // single text field submits implicitly.
+  var controls = field.getRootNode().querySelectorAll("button,input");
+  var fields = 0;
+  for (var el of controls) {
+    if (el.form !== form) continue;
+    if (submitButton(el)) {
+      if (!el.matches(":disabled")) el.click();
+      return;
+    }
+    if (textField(el)) fields++;
+  }
+  if (fields === 1) localSubmit(form, null);
+});
+`;
+
+/**
  * Run first on a shared page: the link shows it in a sandboxed frame with
  * scripts but without same-origin, where browser storage throws. Storage that
  * throws is replaced by one in memory for the visit, shaped like the
@@ -357,6 +425,7 @@ defineProperty:function(t,p,desc){if(typeof p!=="string")return Reflect.definePr
 entries.set(store,d);
 try{Object.defineProperty(window,name,{value:store,configurable:true})}catch(e){}
 });
+${FORM_SHIM}
 var self=document.currentScript;if(self&&self.parentNode)self.parentNode.removeChild(self);
 })();</script>`;
 
@@ -370,7 +439,7 @@ export const bundlePage = (
 
 /**
  * A page as its live link shows it: folded in like `bundlePage`, and for a
- * real HTML page with code, a form or a handler, with the storage shim run
+ * real HTML page with code, a form or a handler, with the storage and form shim run
  * first. `interactive` drives the dialog's note.
  */
 export const bundleLivePage = (
