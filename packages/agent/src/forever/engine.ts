@@ -181,6 +181,7 @@ import {
   DEFAULT_MAX_OUTPUT_TOKENS,
 } from "../providers.js";
 import { ReasoningSplitter, splitReasoning } from "../reasoning-tags.js";
+import { botNameFromPersona, GreetingGate } from "../repeated-greeting.js";
 import {
   progressLanguageSteer,
   RecentOwnWords,
@@ -245,7 +246,7 @@ import {
   WordsLanguage,
 } from "../user-language.js";
 import { usageCounts } from "../user-sends.js";
-import { isAppTurnForPerson, ownWords } from "../user-text.js";
+import { isAppTurnForPerson, isKickstart, ownWords } from "../user-text.js";
 import webTools from "../web/tools.js";
 import { botComponentExtensions, botComponentTools } from "./components.js";
 import type { ForeverProfile, HiddenTurnPrompt } from "./profile.js";
@@ -300,6 +301,8 @@ export class ForeverEngine {
   );
   /** What the user-visible part of the current send answers. */
   private readonly reply = new TurnReply();
+  /** A first run's later messages lose a repeated introduction (repeated-greeting.ts). */
+  private readonly greeting = new GreetingGate();
   /** True while the router is what the user picked. See currentModelReference. */
   private openLlmActive = false;
   /** The free pool: which model runs, and what happens when it fails. See openllm-router.ts. */
@@ -1123,6 +1126,11 @@ export class ForeverEngine {
         const words = ownWords(text, turn?.userText);
         this.appTurn =
           words.length === 0 && isAppTurnForPerson(text, turn?.userText);
+        this.greeting.beginTurn(
+          isKickstart(text, turn?.userText)
+            ? botNameFromPersona(readPersona())
+            : null
+        );
         this.taskTurn = turn?.userText?.operator?.kind === "bot-task";
         this.userWords.beginTurn(words);
         this.turnOwnWords = words;
@@ -2612,6 +2620,7 @@ export class ForeverEngine {
         if (isAssistantMessage(event.message)) {
           this.rawStreamed = "";
           this.sanitizer.reset();
+          this.greeting.beginMessage();
           this.currentMessageId = `msg-${++this.messageCounter}`;
           this.toolCallStream.reset();
           if (!this.hiddenTurn) {
@@ -2636,6 +2645,9 @@ export class ForeverEngine {
         };
 
         if (stream.type.startsWith("toolcall_")) {
+          // The text before a call is whole: what was held is shown first.
+          if (stream.type === "toolcall_start" && !this.hiddenTurn)
+            this.streamText(this.greeting.endText());
           const internals = this.toolCallStream.handle(stream);
 
           if (!this.hiddenTurn) {
@@ -2656,7 +2668,7 @@ export class ForeverEngine {
           if (thinking.length > 0)
             this.emitAgentEvent({ type: "thinking_delta", content: thinking });
 
-          if (text.length > 0) this.streamText(text);
+          if (text.length > 0) this.streamText(this.greeting.text(text));
         } else if (stream.type === "thinking_delta" && stream.delta) {
           if (!this.hiddenTurn)
             this.emitAgentEvent({
@@ -2694,7 +2706,8 @@ export class ForeverEngine {
                 content: reasoning,
               });
 
-            if (cleaned.length > 0) this.streamText(cleaned);
+            if (cleaned.length > 0)
+              this.streamText(this.greeting.text(cleaned));
           } else if (full.startsWith(this.rawStreamed)) {
             // Streamed, with a remainder the stream never delivered.
             const { text, thinking } = this.sanitizer.push(
@@ -2710,12 +2723,14 @@ export class ForeverEngine {
                 content: reasoning,
               });
 
-            if (remainder.length > 0) this.streamText(remainder);
+            if (remainder.length > 0)
+              this.streamText(this.greeting.text(remainder));
           } else {
             // An extension replaced the message (tool-call repair); nothing
             // new is owed.
             this.sanitizer.reset();
           }
+          this.streamText(this.greeting.endMessage());
         }
 
         if (!this.hiddenTurn && this.currentMessageId != null) {
@@ -3325,6 +3340,7 @@ export class ForeverEngine {
   }
 
   private streamText(content: string): void {
+    if (content.length === 0) return;
     this.reply.textStreamed(content);
     this.emitAgentEvent({
       type: "text_delta",
