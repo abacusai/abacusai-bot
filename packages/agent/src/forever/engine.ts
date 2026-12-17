@@ -184,7 +184,7 @@ import {
   replyLanguageRepairPrompt,
   type ReplyLanguageMismatch,
 } from "../reply-language.js";
-import { requestSources } from "../request-facts.js";
+import { factsHistory, requestSources } from "../request-facts.js";
 import { createResourceLoader } from "../resource-loader.js";
 import { mediaCheckFrom } from "../send-media-tool.js";
 import { MEDIA_CHECK_TOOL_NAME } from "../send-media.js";
@@ -816,7 +816,7 @@ export class ForeverEngine {
         model: () => this.session?.model ?? model.model,
         hostServices: this.hostServices,
         // A document's numbers are checked against the person, not the bot.
-        requestSources: () => requestSources(this.session?.messages ?? []),
+        requestSources: () => requestSources(factsHistory(this.session)),
       },
       (event) => this.emitAgentEvent(event)
     );

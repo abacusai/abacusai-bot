@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   chatOf,
+  docsSystemResultText,
   htmlOf,
   pathForChat,
   printFailure,
@@ -85,5 +86,52 @@ describe("pathForChat", () => {
     await rm(path.join(dir, "guide-source", "guide.chat.txt"));
     expect(await chatOf(pdf)).toBe("");
     expect(await pathForChat(pdf, "A", "")).toBe(path.join(dir, "guide-2.pdf"));
+  });
+});
+
+// A Word note lost ten sections to the number check, and the reply named
+// three small defects: told to sum it up in one line, the bot never listed them.
+describe("parts the number check left out", () => {
+  const dropped = [
+    'a sentence: "Processo SEI nº 31200.004512/2024.17." (under "Identificação", number 31200.004512)',
+    '"O que foi encontrado. Os percentuais de tributos (9,512%…" (under "1. Base de cálculo", number 9,512)',
+    '"O que foi encontrado. A mediana dos três menores preços…" (under "6. Preços unitários", number 41,15)',
+  ];
+  const result = (factsClipped?: boolean) =>
+    docsSystemResultText(
+      {
+        text: "",
+        turns: 3,
+        stoppedBy: "completed",
+        edited: false,
+        prints: 2,
+        made: {
+          pdfPath: null,
+          pptxPath: null,
+          docxPath: "/w/nota.docx",
+          pages: 0,
+          sums: { total: null, marks: null },
+          sendBack: [],
+          dropped,
+        },
+        ...(factsClipped != null ? { factsClipped } : {}),
+      },
+      "doc"
+    );
+
+  it("are each named, with their section, and the bot must list every one", () => {
+    const text = result();
+    for (const [i, d] of dropped.entries())
+      expect(text).toContain(`${i + 1}. ${d}`);
+    expect(text).toContain("(3 parts)");
+    expect(text).toMatch(/name every one, with its section, not a summary/);
+    expect(text).not.toMatch(/in one line/);
+    expect(text).not.toMatch(/too long to check in full/);
+  });
+
+  it("say when part of what was read could not be checked", () => {
+    expect(result(true)).toMatch(
+      /too long to check in full, so a figure from the user's own files may be among them/
+    );
   });
 });
