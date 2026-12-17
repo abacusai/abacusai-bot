@@ -9,6 +9,11 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import {
+  getLatestCompactionEntry,
+  type SessionEntry,
+} from "@earendil-works/pi-coding-agent";
+
 import { textOf } from "./compaction-anchor.js";
 import { SOURCE_FILE_HEAD } from "./source-file.js";
 import { userTurnText } from "./user-text.js";
@@ -32,12 +37,23 @@ export interface RequestSources {
   user: string[];
   /** What tools returned to the bot over the same turns. */
   read: string[];
+  /** Some of what was read did not fit, so a number from it reads as not given. */
+  clipped?: boolean;
 }
 
 /** User turns looked back over: the request and a few follow-ups. */
 const TURNS = 6;
-/** Enough for long notes or a few search results; past this it is noise. */
+/** Other reads, newest first: enough for long notes or a few search results. */
 const MAX_CHARS = 400_000;
+/**
+ * Reads of the files the user attached, and this turn's file reads, kept
+ * ahead of the rest: newest-first alone let a long multi-file turn push the
+ * user's own files out, and their figures were then dropped as made up.
+ */
+const OWN_FILES_MAX_CHARS = 1_200_000;
+
+/** Tools that read one file's text; this turn's calls of them are kept first. */
+const FILE_READS = new Set(["read", "pdf", "batch_file_read", "read_output"]);
 
 /**
  * Tools whose results are the bot's own making, not something it read: a
@@ -61,30 +77,132 @@ const OWN_MAKING = new Set([
  */
 export const READ_MARK = "\n\n\u2063read\u2063\n\n";
 
-/** The last few user turns of a session, and the tool results among them. */
+/** The spill notice of a long result (extensions/spill.ts): its file and id. */
+const SAVED_FILE = /Full output saved to (.+?) \(\d+ lines\)/g;
+const SAVED_ID = /read_output id "(out-\d+)"/g;
+
+/** A path as compared: one slash, one case (Windows paths come either way). */
+const samePath = (p: string): string =>
+  p.trim().replace(/\\/g, "/").toLowerCase();
+
+/** Every string in a tool call's arguments, a path list included. */
+const argStrings = (value: unknown, depth = 0): string[] => {
+  if (typeof value === "string") return [value];
+  if (depth > 3 || value == null || typeof value !== "object") return [];
+  return Object.values(value).flatMap((v) => argStrings(v, depth + 1));
+};
+
+const roleOf = (message: unknown): unknown =>
+  (message as { role?: unknown } | null)?.role;
+
+/**
+ * The last few user turns of a session, and the tool results among them. The
+ * user's words are all kept; then the reads of their attached files (and the
+ * saved rest of a long one) and this turn's file reads, oldest first; then the
+ * other results, newest first, while they fit.
+ */
 export const requestSources = (
   messages: readonly unknown[]
 ): RequestSources => {
-  const user: string[] = [];
-  const read: string[] = [];
-  let size = 0;
-  for (let i = messages.length - 1; i >= 0 && user.length < TURNS; i--) {
-    const role = (messages[i] as { role?: unknown } | null)?.role;
-    if (role !== "user" && role !== "toolResult") continue;
-    if (
-      role === "toolResult" &&
-      OWN_MAKING.has(String((messages[i] as { toolName?: unknown }).toolName))
-    )
-      continue;
-    const text =
-      role === "user"
-        ? userTurnText(contentText(messages[i]))
-        : contentText(messages[i]);
-    if (text.trim().length === 0 || size + text.length > MAX_CHARS) continue;
-    size += text.length;
-    (role === "user" ? user : read).unshift(text);
+  // The window starts at the oldest of the last TURNS user messages with words.
+  let start = 0;
+  let lastUser = -1;
+  let turns = 0;
+  for (let i = messages.length - 1; i >= 0 && turns < TURNS; i--) {
+    if (roleOf(messages[i]) !== "user") continue;
+    if (userTurnText(contentText(messages[i])).trim().length === 0) continue;
+    if (lastUser < 0) lastUser = i;
+    start = i;
+    turns++;
   }
-  return { user, read };
+  const window = messages.slice(start);
+  const user = window
+    .filter((m) => roleOf(m) === "user")
+    .map((m) => userTurnText(contentText(m)))
+    .filter((t) => t.trim().length > 0);
+  const own = new Set(attachedPaths(user).map(samePath));
+  const calls = new Map<string, string[]>();
+  const results: Array<{ text: string; first: boolean }> = [];
+  window.forEach((message, k) => {
+    const role = roleOf(message);
+    if (role === "assistant") {
+      const content = (message as { content?: unknown }).content;
+      for (const block of Array.isArray(content) ? content : []) {
+        const call = block as {
+          type?: unknown;
+          id?: unknown;
+          arguments?: unknown;
+        };
+        if (call?.type === "toolCall" && typeof call.id === "string")
+          calls.set(call.id, argStrings(call.arguments).map(samePath));
+      }
+      return;
+    }
+    if (role !== "toolResult") return;
+    const { toolName, toolCallId } = message as {
+      toolName?: unknown;
+      toolCallId?: unknown;
+    };
+    if (OWN_MAKING.has(String(toolName))) return;
+    const text = contentText(message);
+    if (text.trim().length === 0) return;
+    const ofOwnFile =
+      calls.get(String(toolCallId))?.some((arg) => own.has(arg)) === true;
+    // A long read of the user's file is cut short; its saved rest is theirs too.
+    if (ofOwnFile) {
+      for (const m of text.matchAll(SAVED_FILE)) own.add(samePath(m[1]!));
+      for (const m of text.matchAll(SAVED_ID)) own.add(samePath(m[1]!));
+    }
+    const thisTurn = start + k > lastUser && FILE_READS.has(String(toolName));
+    results.push({ text, first: ofOwnFile || thisTurn });
+  });
+  const keep = results.map(() => false);
+  let ownSize = 0;
+  results.forEach((r, k) => {
+    if (!r.first || ownSize + r.text.length > OWN_FILES_MAX_CHARS) return;
+    keep[k] = true;
+    ownSize += r.text.length;
+  });
+  let size = 0;
+  let clipped = false;
+  for (let k = results.length - 1; k >= 0; k--) {
+    if (keep[k]) continue;
+    const length = results[k]!.text.length;
+    if (size + length > MAX_CHARS) {
+      clipped = true;
+      continue;
+    }
+    keep[k] = true;
+    size += length;
+  }
+  const read = results.filter((_, k) => keep[k]).map((r) => r.text);
+  return clipped ? { user, read, clipped } : { user, read };
+};
+
+/**
+ * The session's messages, with what a summary took out of view put back in
+ * front: the files a user attached before a compaction are still theirs, and
+ * the check would otherwise drop every figure that came from them.
+ */
+export const factsHistory = (
+  session:
+    | {
+        readonly messages: readonly unknown[];
+        readonly sessionManager?: { getBranch(): SessionEntry[] };
+      }
+    | null
+    | undefined
+): readonly unknown[] => {
+  if (session == null) return [];
+  const branch = session.sessionManager?.getBranch() ?? [];
+  const compaction = getLatestCompactionEntry(branch);
+  if (compaction == null) return session.messages;
+  const kept = branch.findIndex((e) => e.id === compaction.firstKeptEntryId);
+  const end = kept >= 0 ? kept : branch.indexOf(compaction);
+  const before = branch
+    .slice(0, end)
+    .flatMap((e) => (e.type === "message" ? [e.message as unknown] : []));
+  return [...before, ...session.messages];
 };
 
 /** Files the user attached: "@/path" lines (desktop) and "[attachment: path]" (channels). */
