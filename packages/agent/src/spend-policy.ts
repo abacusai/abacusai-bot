@@ -59,6 +59,34 @@ export const reserveStarts = (
   medianTurn: number
 ): boolean => remaining < Math.max(planCredits * 0.1, medianTurn * 3);
 
+/**
+ * Model calls a run closing on its last credits needs: the one already on
+ * its way, two to finish or undo the change in progress, the hand-over and
+ * the closing message.
+ */
+export const LAST_CREDITS_CALLS = 5;
+
+/**
+ * Whether what is left covers no more than a close-out: LAST_CREDITS_CALLS
+ * at the median of the recent calls' cost, or three of the costliest recent
+ * one (the history grows, so the next call costs more). False before any
+ * call's cost is known.
+ */
+export const lastCredits = (
+  remaining: number,
+  recentCalls: readonly number[]
+): boolean => {
+  if (recentCalls.length === 0) return false;
+  const sorted = [...recentCalls].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median =
+    sorted.length % 2 === 1
+      ? sorted[mid]!
+      : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  const latest = Math.max(...recentCalls.slice(-3));
+  return remaining <= Math.max(LAST_CREDITS_CALLS * median, 3 * latest);
+};
+
 /** Whole turns the balance covers at the session's typical cost; null before any is known. */
 export const turnsLeft = (
   remaining: number,
