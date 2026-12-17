@@ -343,3 +343,34 @@ it("marks every session nobody is in, and no chat", async () => {
   expect(await envOf(ask.id)).toBe("1");
   expect(await envOf(chat.id)).toBeUndefined();
 });
+
+it("starts messaging and bot sessions on the phone budget, keeping routine priority", async () => {
+  const { host, internals } = await harness({ creditsExhaustedAt: null });
+  const sessions = internals.agentSessionManagerService;
+  const env = (id: string) => host.buildAdditionalConfigEnv("code", id);
+  const owner = { kind: "bot", botId: "b", role: "sender", key: "s" };
+  for (const platform of [
+    "whatsapp",
+    "telegram",
+    "discord",
+    "bot",
+    "bot-channel",
+  ]) {
+    const sender = sessions.create("w", null, { ...owner, platform });
+    expect((await env(sender.id)).ABACUSAI_BOT_PHONE_RUN).toBe("1");
+  }
+  const phone = sessions.laneSession("phone", "w", "auto");
+  expect((await env(phone.id)).ABACUSAI_BOT_PHONE_RUN).toBe("1");
+  const chat = sessions.create("w");
+  expect((await env(chat.id)).ABACUSAI_BOT_PHONE_RUN).toBeUndefined();
+  await internals.messagingGatewayService.options.startSession(
+    "w",
+    chat.id,
+    "auto"
+  );
+  expect((await env(chat.id)).ABACUSAI_BOT_PHONE_RUN).toBe("1");
+  const routine = sessions.create("w", null, { ...owner, role: "routine" });
+  const run = await env(routine.id);
+  expect(run.ABACUSAI_BOT_ROUTINE_RUN).toBe("1");
+  expect(run.ABACUSAI_BOT_PHONE_RUN).toBeUndefined();
+});

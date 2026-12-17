@@ -522,14 +522,9 @@ export class ForeverEngine {
     private readonly options: ForeverEngineOptions,
     private readonly profile: ForeverProfile
   ) {
-    // Here, not as a field: the kind reads the profile.
+    // Both bot and phone loops keep the usual ceiling, even on paid Opus.
     this.governor = new SpendGovernor({
-      kind:
-        process.env.ABACUSAI_BOT_ROUTINE_RUN === "1"
-          ? "routine"
-          : this.profile.checkIns != null
-            ? "phone"
-            : "attended",
+      kind: process.env.ABACUSAI_BOT_ROUTINE_RUN === "1" ? "routine" : "phone",
       laneOf: (model) => laneOfModel(model, this.openLlmActive),
       onCreditsLow: (left) =>
         this.emitAgentEvent({

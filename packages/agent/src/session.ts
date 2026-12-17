@@ -839,7 +839,12 @@ export class AbacusBotSession {
   });
   /** What a turn may spend, and the context it may carry; see spend-governor.ts. */
   private readonly governor = new SpendGovernor({
-    kind: process.env.ABACUSAI_BOT_ROUTINE_RUN === "1" ? "routine" : "attended",
+    kind:
+      process.env.ABACUSAI_BOT_ROUTINE_RUN === "1"
+        ? "routine"
+        : process.env.ABACUSAI_BOT_PHONE_RUN === "1"
+          ? "phone"
+          : "attended",
     laneOf: (model) => laneOfModel(model, this.openLlmActive),
     onCreditsLow: (left) =>
       this.emitAgentEvent({

@@ -86,6 +86,12 @@ beforeAll(async () => {
   provider.serveModels([
     { id: "route-llm-open", pool: [OPEN] },
     {
+      id: "claude-opus-5-5",
+      display_name: "Claude Opus",
+      model_type: "text_generation",
+      context_length: 1_000_000,
+    },
+    {
       id: BILLED,
       display_name: "Abacus Premium",
       model_type: "text_generation",
@@ -118,6 +124,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete process.env.ABACUSAI_BOT_PHONE_RUN;
   delete process.env.ABACUSAI_BOT_ROUTINE_RUN;
   delete process.env.ABACUSAI_BOT_NOBODY_PRESENT;
 });
@@ -158,6 +165,73 @@ it("a routine run on billed credits finishes its job, however much it spends", a
   ).toBe(false);
   expect(JSON.stringify(agentEvents())).toContain("Checked the whole list.");
 }, 120_000);
+
+it.each([
+  ["phone", 160_000],
+  ["desktop", 400_000],
+] as const)(
+  "paid Opus on %s respects its spawn ceiling",
+  async (lane, ceiling) => {
+    if (lane === "phone") process.env.ABACUSAI_BOT_PHONE_RUN = "1";
+    writeConfig({
+      defaultModel: "abacus/claude-opus-5-5",
+      customProviders: [],
+    });
+    setHostCreditBalance({
+      remaining: 2000,
+      granted: 3000,
+      paid: true,
+      at: Date.now(),
+    });
+    provider.script(() => ({ say: "Noted." }));
+    const { session, turn, agentEvents } = await start();
+    try {
+      await turn("Hello");
+      // The reported summary point leaves 16k for the reply.
+      expect(agentEvents()).toContainEqual(
+        expect.objectContaining({
+          type: "context_used",
+          cap: ceiling - 16_000,
+        })
+      );
+    } finally {
+      await session.stop();
+    }
+  },
+  60_000
+);
+
+it("a bot inheriting the paid Opus default keeps the 160k ceiling", async () => {
+  const { BotSession } = await import("./bot/bot-session.js");
+  const { SpendGovernor } = await import("./extensions/spend-governor.js");
+  const dir = fs.mkdtempSync(path.join(home, "bot-"));
+  vi.stubEnv("ABACUSAI_BOT_BOT_DIR", dir);
+  writeConfig({ defaultModel: "abacus/claude-opus-5-5", customProviders: [] });
+  setHostCreditBalance({
+    remaining: 2000,
+    granted: 3000,
+    paid: true,
+    at: Date.now(),
+  });
+  provider.script(() => ({ say: "Noted." }));
+  const cap = vi.spyOn(SpendGovernor.prototype, "contextCapFor");
+  const bot = new BotSession({
+    cwd: dir,
+    mode: AgentMode.Yolo,
+    emit: () => {},
+  });
+  try {
+    await bot.start();
+    await bot.send("Hello");
+    await bot.send("Continue");
+    expect(cap).toHaveReturnedWith(160_000);
+    expect(cap).not.toHaveReturnedWith(400_000);
+  } finally {
+    cap.mockRestore();
+    vi.unstubAllEnvs();
+    await bot.stop();
+  }
+}, 60_000);
 
 it("a billed chat never sends more than 160k tokens, however long it grows", async () => {
   writeConfig({ defaultModel: `abacus/${BILLED}`, customProviders: [] });
