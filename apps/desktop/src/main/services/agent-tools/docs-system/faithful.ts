@@ -182,6 +182,10 @@ export const unsupportedNumbers = (
     brief: string;
     computed: number[];
     invoice?: boolean;
+    /** Only calculated amounts, excluding speculative row combinations. */
+    amounts?: number[];
+    /** Explicit menu price fields may omit the currency sign. */
+    prices?: string[];
     poster?: boolean;
     computedWords?: string[];
     today: string;
@@ -231,6 +235,12 @@ export const unsupportedNumbers = (
       ));
 
   const out: string[] = [];
+  const listed = new Set([...base, ...exact]);
+  if (ctx.poster)
+    for (const field of ctx.prices ?? [])
+      for (const raw of tokens(field))
+        if (!values(raw).some((v) => listed.has(v)) && !out.includes(raw))
+          out.push(raw);
   // Times a schedule works out from the request's own start and durations.
   const times = scheduleTimes(given);
   let text = printed
@@ -243,41 +253,73 @@ export const unsupportedNumbers = (
   // numerators and denominators must not authorize unrelated figures.
   for (const phrase of ctx.computedWords ?? [])
     text = text.replace(new RegExp(`\\b${phrase}\\b`, "i"), " ");
-  // A supplied GST rate permits its two labeled components, never an
-  // unrelated percentage (or half of a discount or growth rate).
-  const halves = new Set(
-    ctx.invoice ? gstRates(ctx.brief).map((rate) => rate / 2) : []
-  );
-  if (halves.size) {
-    const component = /\b([CS])GST\s*(?:@|:|at)?\s*(\d+(?:[.,]\d+)?)\s*%/gi;
-    const rates = new Set(
-      [...text.matchAll(component)].map(
-        (m) => m[1]!.toUpperCase() + Number(m[2]!.replace(",", "."))
+  // Keep derived rates out of the general allowed set. A percentage
+  // must never justify a price, identifier, or another round of arithmetic.
+  const rates = new Set<number>();
+  const totals = new Set<number>();
+  if (ctx.invoice && !ctx.poster) {
+    const givenAmounts = briefValues(given.replace(/\d+(?:[.,]\d+)?\s*%/g, ""));
+    // Bound pair work even for a very large attachment. A long invoice
+    // still has its computed subtotal and individual component amounts.
+    const inputs = [
+      ...new Set([
+        ...givenAmounts.slice(0, 48),
+        ...(ctx.amounts ?? ctx.computed).slice(-48),
+      ]),
+    ];
+    for (const a of inputs)
+      for (const b of inputs) {
+        if (a > 0 && b > 0 && a < b) rates.add(Math.round((a / b) * 1e8) / 1e6);
+      }
+    for (const a of givenAmounts.slice(0, 48))
+      for (const b of givenAmounts.slice(0, 48)) {
+        if (a === b) continue;
+        totals.add(Math.round((a + b) * 100) / 100);
+        totals.add(Math.round(Math.abs(a - b) * 100) / 100);
+      }
+    const seen = new Map<number, number>();
+    for (const m of text.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)) {
+      const rate = Number(m[1]!.replace(",", "."));
+      seen.set(rate, (seen.get(rate) ?? 0) + 1);
+    }
+    for (const [part, count] of seen)
+      if (count >= 2 && rates.has(part * 2)) rates.add(part);
+    // Two matching components may split a supplied rate. A discount
+    // beside another rate is not evidence for the split.
+    for (const m of ctx.brief.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)) {
+      const half = Number(m[1]!.replace(",", ".")) / 2;
+      if (
+        (seen.get(half) ?? 0) >= 2 &&
+        !/^(?:discount|growth|descuento)\b/i.test(
+          ctx.brief.slice(m.index! + m[0].length).trimStart()
+        )
       )
-    );
-    text = text.replace(component, (all, _label: string, raw: string) => {
-      const rate = Number(raw.replace(",", "."));
-      return halves.has(rate) && rates.has("C" + rate) && rates.has("S" + rate)
-        ? " "
-        : all;
-    });
+        rates.add(half);
+    }
   }
   for (const m of text.matchAll(TOKEN)) {
     const raw = m[0].replace(/[.,]$/, "");
-    const measures = MEASURES.test(text.slice(m.index! + m[0].length));
+    const after = text.slice(m.index! + m[0].length);
+    const measures = MEASURES.test(after);
+    if (/^\s*%/.test(after) && rates.has(Number(raw.replace(",", "."))))
+      continue;
+    if (
+      totals.size &&
+      /\b(?:sub)?total(?:s)?\s*[:=]?\s*\p{Sc}?\s*$/iu.test(
+        text.slice(Math.max(0, m.index! - 32), m.index)
+      ) &&
+      values(raw).some((v) => totals.has(v))
+    )
+      continue;
     const price =
       ctx.poster &&
-      /(?:\p{Sc}|\b(?:Rs|INR|USD|EUR|GBP)\.?)\s*$/iu.test(
-        text.slice(0, m.index)
-      );
+      (/^\s*\p{Sc}(?!\s*\d)/u.test(after) ||
+        /(?:\p{Sc}|\b(?:Rs|INR|USD|EUR|GBP)\.?)\s*$/iu.test(
+          text.slice(0, m.index)
+        ));
     if (price) {
       // Counting numbers, today's date and approximate matches are not prices.
-      if (
-        !values(raw).some(
-          (v) => base.includes(v) || exact.has(v) || ctx.computed.includes(v)
-        ) &&
-        !out.includes(raw)
-      )
+      if (!values(raw).some((v) => listed.has(v)) && !out.includes(raw))
         out.push(raw);
       continue;
     }

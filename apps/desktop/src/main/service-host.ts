@@ -4652,6 +4652,7 @@ export class ServiceHost {
           sums: {
             total: made.sums.total,
             marks: made.sums.marks,
+            assumedRate: made.sums.assumedRate,
           },
           sendBack: made.sendBack,
           failed: made.failed,

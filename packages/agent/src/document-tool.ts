@@ -22,6 +22,32 @@ import { resolveInWorkspace } from "./workspace-path.js";
 /** Paper sizes the printers know (apps/desktop paper.ts). */
 const PAPERS = ["A4", "Letter", "Legal", "A3", "A5"] as const;
 
+/** Only the user's own words can override the printer's regional default.
+ * Ignore attachment names and distinguish a letter from Letter paper. */
+export const requestedPaper = (value: unknown, messages: readonly string[]) => {
+  const requested = PAPERS.find((p) => p === value);
+  if (!requested) return null;
+  for (const message of [...messages].reverse()) {
+    const text = message
+      .normalize("NFKC")
+      .replace(/^\s*(?:@|\[attachment:).*$/gim, "");
+    const sizes = [
+      ...text.matchAll(
+        /\bA[ -]?[345]\b|A[345](?=サイズ|用紙)|\bUS[ -]?(?:Letter|Legal)\b|\b(?:Letter|Legal)\b(?=[ -]*(?:paper|size|format|portrait|landscape|boyutunda))|\b(?:on|use|in|to) (?:Letter|Legal)\b|^(?:Letter|Legal)$|\b(?:size|paper|format|tamaño|papel|formato)\s*:?\s*(?:letter|legal|carta|oficio)\b/gi
+      ),
+    ];
+    const match = sizes.at(-1)?.[0];
+    if (!match) continue;
+    const named = /letter|carta/i.test(match)
+      ? "Letter"
+      : /legal|oficio/i.test(match)
+        ? "Legal"
+        : match.toUpperCase().replace(/[ -]/g, "");
+    return named === requested ? requested : null;
+  }
+  return null;
+};
+
 /** Off with its toolset, like every other tool the panel can withhold. */
 /** Turns whose brief was sent back for its language (once a turn). */
 const languageSent = new Set<string>();
@@ -144,7 +170,10 @@ export function buildDocumentTool(
       }
 
       const given = typeof params.brief === "string" ? params.brief.trim() : "";
-      const paper = PAPERS.find((p) => p === params.paper) ?? null;
+      const paper = requestedPaper(
+        params.paper,
+        context.requestSources?.().user ?? []
+      );
       const requestedPath =
         typeof params.output_path === "string" ? params.output_path.trim() : "";
       // Resolved here: the host's cwd is `/` in a packaged app.
