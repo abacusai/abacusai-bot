@@ -699,29 +699,36 @@ describe("progress updates", () => {
     }
   });
 
-  /** Rows: what the model does after each reminder, and the reminders a long turn gets. */
-  const caps: [
-    name: string,
-    answer: (n: number) => boolean,
-    minutes: number,
-    count: number,
-  ][] = [
-    ["two ignored in a row stop it", () => false, 60, 2],
+  /**
+   * Rows: what the model does after each reminder, and the half-minute rounds
+   * of a 30-minute turn at which it gets one. Two ignored in a row, or 8 in a
+   * turn, slow them to one every 5 working minutes (10 rounds); they never
+   * stop, so a long turn is never left silent for good.
+   */
+  const caps: [name: string, answer: (n: number) => boolean, at: number[]][] = [
     [
-      "answered ones keep coming, at least 90 seconds apart, at most 8 a turn",
-      () => true,
-      60,
-      8,
+      "two ignored in a row slow them to one every 5 minutes",
+      () => false,
+      [3, 6, 16, 26, 36, 46, 56],
     ],
-    ["an answer after one ignored resets the count", (n) => n % 2 === 0, 60, 8],
+    [
+      "answered ones come at least 90 seconds apart, and past 8 every 5 minutes",
+      () => true,
+      [3, 6, 9, 12, 15, 18, 21, 24, 34, 44, 54],
+    ],
+    [
+      "an answer after one ignored resets the count",
+      (n) => n % 2 === 0,
+      [3, 6, 9, 12, 15, 18, 21, 24, 34, 44, 54],
+    ],
   ];
-  it.each(caps)("caps: %s", async (_name, answer, minutes, count) => {
+  it.each(caps)("caps: %s", async (_name, answer, expected) => {
     process.env.ABACUSAI_BOT_RUN_CAP_MS = String(120 * MINUTE);
     try {
       const pi = await started();
       const at: number[] = [];
       let seen = 0;
-      for (let i = 0; i < minutes; i++) {
+      for (let i = 0; i < 60; i++) {
         // The model's next message after a reminder is its answer, or not.
         const replying = reminders(pi).length > seen;
         if (replying) at.push(i);
@@ -733,11 +740,7 @@ describe("progress updates", () => {
               : "",
         });
       }
-      expect(reminders(pi)).toHaveLength(count);
-      // Answered reminders are 75 silent seconds past the answer, and never
-      // under 90 seconds (three rounds) apart.
-      for (let k = 1; k < at.length; k++)
-        expect(at[k]! - at[k - 1]!).toBeGreaterThanOrEqual(3);
+      expect(at).toEqual(expected);
     } finally {
       delete process.env.ABACUSAI_BOT_RUN_CAP_MS;
     }
@@ -745,7 +748,8 @@ describe("progress updates", () => {
 
   it("starts the count over with the user's next message", async () => {
     const pi = await started();
-    await silent(pi, 20);
+    // Two ignored: the next would wait 5 minutes.
+    await silent(pi, 4);
     expect(reminders(pi)).toHaveLength(2);
     await pi.fire("input", {});
     await pi.fire("agent_start", {});

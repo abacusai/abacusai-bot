@@ -90,13 +90,14 @@ describe("a long silent turn", () => {
       // Every kill carries the faster-way advice, never "re-run larger".
       expect(count(calls[3]!, FASTER)).toBe(3);
       expect(text(calls[3]!)).not.toContain("Re-run it with a larger");
-      // A reminder after the first and second silent kills; two unanswered stop them.
+      // A reminder after each silent round: two unanswered slow them to one
+      // every 5 working minutes, never stop them, and each call here takes 5.
       expect(
         calls.map((call) => count(call, FIRST_REMINDER) + count(call, REMINDER))
-      ).toEqual([0, 1, 2, 2, 2]);
+      ).toEqual([0, 1, 2, 3, 4]);
       expect(count(calls[1]!, FIRST_REMINDER)).toBe(1);
       // Each reminder is the request's last message: appended, never inserted.
-      for (const index of [1, 2]) {
+      for (const index of [1, 2, 3, 4]) {
         const messages = calls[index]!.body.messages as unknown[];
         expect(JSON.stringify(messages.at(-1))).toContain(
           index === 1 ? FIRST_REMINDER : REMINDER

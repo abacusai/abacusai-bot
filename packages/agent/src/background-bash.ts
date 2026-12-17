@@ -9,6 +9,7 @@ import { Type } from "typebox";
 import {
   type BackgroundJob,
   listBackgroundJobs,
+  onUserMessageWaiting,
   startBackgroundJob,
 } from "./background-processes.js";
 import { screenText } from "./terminal-progress.js";
@@ -107,6 +108,71 @@ export const leadingSleepSeconds = (command: string): number | null => {
   const unit = { "": 1, s: 1, m: 60, h: 3_600, d: 86_400 }[match[2] ?? ""] ?? 1;
   return Number(match[1]) * unit;
 };
+
+/**
+ * The longest a leading sleep runs when nothing of ours is in the background.
+ * A sleep shows the user nothing, and the progress reminder and a message the
+ * user sends can only land between calls, so a `sleep 600` meant ten minutes
+ * of silence with their message unanswered. A longer one is cut here, and the
+ * model is told to say where things stand before it waits again.
+ */
+export const BLIND_SLEEP_MAX_SECONDS = 120;
+
+/**
+ * A command that opens with a sleep the agent can wait out itself: the
+ * optional `cd ... &&` before it, the seconds, and the rest after a `;`, `&&`
+ * or line break. Null when the sleep is joined some other way (`&`, `|`,
+ * `||`), where taking it out would change what the rest does.
+ */
+export const splitLeadingSleep = (
+  command: string
+): { before: string; seconds: number; rest: string } | null => {
+  const match =
+    /^(\s*(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)\s*)?)sleep\s+(\d+(?:\.\d+)?)([smhd]?)[ \t]*(?:$|(?:;|&&|\r?\n)([\s\S]*)$)/.exec(
+      command
+    );
+  if (match == null) return null;
+  const unit = { "": 1, s: 1, m: 60, h: 3_600, d: 86_400 }[match[3] ?? ""] ?? 1;
+  return {
+    before: match[1] ?? "",
+    seconds: Number(match[2]) * unit,
+    rest: (match[4] ?? "").trim(),
+  };
+};
+
+/** Why the agent's own wait for a sleep ended. */
+type SleepEnd = "time" | "user" | "stopped";
+
+/** Waits `ms`, ending early when the user writes or the call is stopped. */
+const sleepUnlessInterrupted = (
+  ms: number,
+  signal: AbortSignal | undefined
+): Promise<SleepEnd> =>
+  new Promise((resolve) => {
+    if (signal?.aborted === true) {
+      resolve("stopped");
+      return;
+    }
+    const cleanups: Array<() => void> = [];
+    const end = (why: SleepEnd): void => {
+      for (const cleanup of cleanups.splice(0)) cleanup();
+      resolve(why);
+    };
+    const timer = setTimeout(() => end("time"), ms);
+    cleanups.push(() => clearTimeout(timer));
+    cleanups.push(onUserMessageWaiting(() => end("user")));
+    if (signal != null) {
+      const stop = (): void => end("stopped");
+      signal.addEventListener("abort", stop, { once: true });
+      cleanups.push(() => signal.removeEventListener("abort", stop));
+    }
+  });
+
+/** What the model is told when its sleep was cut. */
+const sleepCutNote = (asked: number): string =>
+  `[The ${asked}s sleep was cut to ${BLIND_SLEEP_MAX_SECONDS}s: nothing runs in the background for it to ` +
+  "wait on, and a sleep shows the user nothing and holds their messages. If what you are waiting for is " +
+  "not ready, tell the user in one line where it stands before you wait again.]";
 
 /** Words that say nothing about which job a check is for. */
 const CHECK_WORDS = new Set(
@@ -249,6 +315,70 @@ export function withBackgroundOption<T extends BashLikeDefinition>(
         // `background` and `label` are dropped, not forwarded: pi validates
         // its own schema.
         const { background: _background, label: _label, ...forwarded } = params;
+
+        // A long sleep with nothing of ours to wait on: waited out here, where
+        // a message from the user ends it, and cut at BLIND_SLEEP_MAX_SECONDS.
+        // One its own timeout would kill first is left to pi, which reports
+        // the timeout as it always has.
+        const split =
+          sleep != null && sleep >= POLL_SLEEP_SECONDS
+            ? splitLeadingSleep(command)
+            : null;
+        const seconds =
+          split != null ? Math.min(split.seconds, BLIND_SLEEP_MAX_SECONDS) : 0;
+        const deadline =
+          typeof params.timeout === "number" && params.timeout > 0
+            ? params.timeout
+            : Number.POSITIVE_INFINITY;
+        if (split != null && seconds < deadline) {
+          const startedAt = Date.now();
+          const why = await sleepUnlessInterrupted(seconds * 1_000, signal);
+          if (why === "stopped") throw new Error("Command aborted");
+          if (why === "user") {
+            const waited = Math.round((Date.now() - startedAt) / 1_000);
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text:
+                    `Waited ${waited}s of the ${split.seconds}s sleep: the user wrote while you waited. ` +
+                    "Answer them now." +
+                    (split.rest.length > 0
+                      ? ` What came after the sleep was not run (${split.rest}); run it afterwards if the work still needs it.`
+                      : ""),
+                },
+              ],
+              details: {},
+            };
+          }
+          const cut =
+            split.seconds > seconds ? sleepCutNote(split.seconds) : null;
+          if (split.rest.length === 0)
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text: cut ?? `Waited ${seconds}s.`,
+                },
+              ],
+              details: {},
+            };
+          const result = collapsedResult(
+            await definition.execute(
+              toolCallId,
+              { ...forwarded, command: `${split.before}${split.rest}` },
+              signal,
+              onUpdate,
+              ctx
+            )
+          ) as ResultLike;
+          return cut == null || !Array.isArray(result.content)
+            ? result
+            : {
+                ...result,
+                content: [...result.content, { type: "text", text: cut }],
+              };
+        }
 
         return collapsedResult(
           await definition.execute(toolCallId, forwarded, signal, onUpdate, ctx)
