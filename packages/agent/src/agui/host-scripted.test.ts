@@ -26,6 +26,7 @@ import {
   type Answer,
   type Scripted,
 } from "./__tests__/scripted-session.js";
+import { BoundedSet, RUN_IDS_KEPT } from "./bounded.js";
 import { isRunScoped } from "./event.js";
 import { newestUserMessage } from "./host.js";
 import { allowedDecisions } from "./permissions.js";
@@ -1243,4 +1244,92 @@ describe("one idle per turn", () => {
       }
     });
   }
+});
+
+describe("turn_sent: each message the user sends counts once", () => {
+  const runWith = (
+    runId: string,
+    id: string,
+    text: string,
+    forwardedProps: Record<string, unknown> = {}
+  ) => ({
+    type: "run",
+    input: {
+      threadId: "t-1",
+      runId,
+      messages: [{ id, role: "user", content: text }],
+      tools: [],
+      context: [],
+      state: {},
+      forwardedProps,
+    },
+  });
+
+  it("a message queued while busy, then retried with its id, counts once; a resend, a regenerate or a continue not at all", async () => {
+    let api: Parameters<Parameters<typeof scripted>[0]>[0] | undefined;
+    const s = await scripted(async (turn) => {
+      if (turn.index === 1) {
+        api = turn;
+        await turn.gate("release");
+      }
+      turn.settled();
+    });
+    try {
+      s.send(runWith("r1", "m1", "first"));
+      await s.waitFor(() => api != null, "first turn held");
+      // A cut-off reply picked up while the turn runs: the busy path skips it.
+      s.send(runWith("r1c", "m1c", "first", { intent: "continue" }));
+      s.send(runWith("r2", "m2", "queued"));
+      await s.waitFor(() => s.session.counted.length === 2, "queued counted");
+      s.session.open("release");
+      await s.waitFor(() => !s.session.isRunning(), "idle");
+      // Retry of the queued message: the same id.
+      s.send(runWith("r3", "m2", "queued"));
+      // The app sending the user's last message again in a new chat.
+      s.send(runWith("r4", "m4", "first", { intent: "resend" }));
+      // The newest message answered again.
+      s.send(runWith("r5", "m5", "first", { intent: "regenerate" }));
+      await s.waitFor(() => s.session.sent.length >= 4, "all ran");
+
+      expect(s.session.counted).toEqual(["first", "queued"]);
+    } finally {
+      s.session.open("release");
+      await s.close();
+    }
+  });
+
+  it("a run cancelled while its model switches counts at admission, once, and its retry (a resend after the echo) not again", async () => {
+    const s = await scripted(async (turn) => turn.settled());
+    let hold: (() => void) | undefined;
+    (s.session as { setModel: () => Promise<void> }).setModel = () =>
+      new Promise<void>((resolve) => (hold = resolve));
+    try {
+      s.send(runWith("r1", "m1", "hello", { model: "fake/other" }));
+      await s.waitFor(() => hold != null, "preparing");
+      s.send({ type: "cancel", runId: "r1" });
+      hold!();
+      await s.waitFor(
+        () => s.events().some((event) => event.type === "RUN_FINISHED"),
+        "cancelled"
+      );
+      // The user sent it: counted before the echo, so a stop loses nothing.
+      expect(s.session.counted).toEqual(["hello"]);
+      // The ids kept for that are bounded: a days-long chat does not grow them.
+      expect(
+        (s.host as unknown as { countedIds: BoundedSet<string> }).countedIds
+          .limit
+      ).toBe(RUN_IDS_KEPT);
+      (s.session as { setModel: () => Promise<void> }).setModel =
+        async () => {};
+      // The app saw the echo, so its retry is a resend: not counted again.
+      s.send(
+        runWith("r2", "m1", "hello", { model: "fake/other", intent: "resend" })
+      );
+      await s.waitFor(() => s.session.sent.length === 1, "retried");
+      expect(s.session.counted).toEqual(["hello"]);
+    } finally {
+      hold?.();
+      await s.close();
+    }
+  });
 });

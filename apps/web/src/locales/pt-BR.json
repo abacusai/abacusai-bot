@@ -25,22 +25,11 @@
     "title": "Modelos"
   },
   "artifacts": {
-    "columns": {
-      "location": "Local",
-      "session": "Sessão",
-      "title": "Título / Nome"
-    },
     "copied": "Copiado",
     "copyPath": "Copiar caminho",
     "copyUrl": "Copiar URL",
     "emptyDescription": "Arquivos que o agente escreve e páginas que ele abre são reunidos aqui.",
     "emptyTitle": "Ainda não há artefatos",
-    "filters": {
-      "all": "Tudo",
-      "files": "Arquivos",
-      "images": "Imagens",
-      "links": "Ligações"
-    },
     "itemCount_one": "Item {{count}}",
     "itemCount_other": "{{count}} itens",
     "missingFile": "Este arquivo não está mais no disco.",
@@ -53,23 +42,48 @@
     "unknownSession": "Sessão excluída",
     "page": {
       "emptyTitle": "Nada criado ainda",
-      "emptyDescription": "Documentos, apresentações, imagens e códigos criados pelo agente ficam reunidos aqui."
+      "emptyDescription": "As páginas, os documentos, as apresentações e as imagens que o agente cria ficam reunidos aqui."
     },
     "sidebar": {
-      "label": "Artefatos",
-      "type": "Tipo",
-      "source": "Origem",
-      "all": "Todos",
+      "label": "Artefatos"
+    },
+    "gallery": {
+      "search": "Buscar por nome ou chat",
+      "everything": "Tudo",
+      "byChat": "Por chat",
+      "byType": "Por tipo",
       "types": {
-        "document": "Documentos",
-        "deck": "Apresentações",
-        "image": "Imagens",
-        "code": "Código",
-        "other": "Outros"
+        "pages": "Páginas",
+        "apps": "Apps e jogos",
+        "documents": "Documentos",
+        "slides": "Slides",
+        "images": "Imagens",
+        "links": "Links"
       },
-      "sources": {
-        "bots": "De bots",
-        "sessions": "De sessões"
+      "open": "Abrir",
+      "openAs": "Abrir como {{format}}",
+      "goChat": "Ir para o chat",
+      "share": "Compartilhar uma cópia",
+      "save": "Salvar uma cópia…",
+      "showInFolder": "Mostrar na pasta",
+      "more": "Mais para {{title}}",
+      "opened": "Aberto {{when}}",
+      "found_one": "{{count}} resultado para “{{q}}”",
+      "found_other": "{{count}} resultados para “{{q}}”",
+      "sections": {
+        "today": "Hoje",
+        "yesterday": "Ontem",
+        "thisWeek": "No início desta semana",
+        "lastWeek": "Semana passada"
+      },
+      "kinds": {
+        "page": "Página",
+        "app": "Aplicativo",
+        "document": "Documento",
+        "slides": "Slides",
+        "image": "Imagem",
+        "link": "Link",
+        "file": "Arquivo"
       }
     }
   },
@@ -456,7 +470,7 @@
       "pause": "Pausar resposta automática",
       "resume": "Retomar",
       "paused": "Check-ins pausados.",
-      "senderReadOnly": "Conversa de resposta automática: {{bot}} responde a {{sender}} aqui em seu nome. Você pode acompanhar, mas não digitar; para mudar as respostas, fale com {{bot}} no chat dele.",
+      "senderReadOnly": "{{bot}} responde a {{sender}} aqui.",
       "openError": "Não foi possível abrir o chat do bot.",
       "senderReadOnlyFallback": "{{bot}} responde nesta conversa.",
       "sessionOfferHeading": "Crie isso em uma sessão",
@@ -1553,7 +1567,8 @@
       "public": "Qualquer pessoa com o link",
       "publicHint": "Funciona sem fazer login.",
       "publish": "Criar link",
-      "update": "Atualizar link"
+      "update": "Atualizar link",
+      "forgets": "No link, o que esta página salva no navegador pode se perder ao recarregar, e os formulários dela não são enviados do jeito normal. O código da própria página continua rodando e pode enviar dados."
     }
   },
   "routines": {
@@ -2938,7 +2953,7 @@
       "viewTranscript": "Veja a transcrição completa deste subagente",
       "working": "trabalhando"
     },
-    "switchModel": "Modelo de troca",
+    "switchModel": "Trocar modelo",
     "terminal": {
       "closeTab": "Fechar guia do terminal",
       "hide": "Ocultar terminal",
@@ -4435,7 +4450,6 @@
     "approve": "Aprovar",
     "artifactGone": "Este arquivo não está mais no disco.",
     "artifactPreview": "Prévia do artefato",
-    "artifactView": "Visualização do artefato",
     "auto": "Automático",
     "category": "Categoria",
     "closePreview": "Fechar prévia",
@@ -4468,18 +4482,13 @@
     "followWorkspace": "Seguir o espaço de trabalho",
     "fullAccess": "Acesso total",
     "global": "Global",
-    "goSession": "Abrir como sessão",
-    "grid": "Grade",
-    "items": "{{count}} itens",
     "linkQr": "Código QR para vincular sua conta",
-    "list": "Lista",
     "marketplace": "Marketplace",
     "messagingDescription": "Escolha onde seus bots recebem e enviam mensagens.",
     "messagingEnabled": "Mensagens ativadas",
     "noBot": "Nenhum bot",
     "nothingMatches": "Nada corresponde",
     "openBrowser": "Abrir navegador",
-    "openFile": "Abrir arquivo",
     "planned": "Planejado",
     "poweredSkills": "Explorar skills.sh",
     "reject": "Recusar",
@@ -4505,7 +4514,6 @@
     "autoReplyConfirmDescription": "Seu bot responderá a esses chats como se fosse você. Toda resposta parecerá ter sido digitada por você.",
     "autoReplyTurnOn": "Ativar",
     "restartSkills": "Reinicie o aplicativo para carregar as habilidades atualizadas.",
-    "reveal": "Mostrar no local",
     "installApp": "Instalar como app",
     "uninstallApp": "Desinstalar app",
     "installedApp": "Instalado. Agora está no seu menu de apps.",
@@ -4516,14 +4524,11 @@
     "copySaved": "Cópia salva",
     "deleteApp": "Apagar app",
     "yourApps": "Seus apps",
-    "olderApps": "Mais antigos ({{count}})",
     "appInstalled": "Instalado",
-    "searchArtifacts": "Pesquisar artefatos",
     "searchConnectors": "Pesquisar conectores",
     "searchSkills": "Pesquisar skills",
     "searchTools": "Pesquisar ferramentas",
     "skillsDescription": "Instale instruções reutilizáveis para seu agente, globalmente ou para um espaço de trabalho.",
-    "sort": "Ordenar",
     "toolsDescription": "Escolha quais ferramentas o agente pode usar.",
     "uninstall": "Desinstalar",
     "uninstallSkill": "Desinstalar skill",
@@ -4586,17 +4591,13 @@
       "slides": "Apresentação",
       "markdown": "Markdown",
       "text": "Texto",
-      "archive": "Arquivo compactado",
+      "archive": "Compactado",
       "audio": "Áudio",
       "video": "Vídeo",
-      "code": "Código",
+      "file": "Arquivo",
       "image": "Imagem",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Mais recentes primeiro",
-      "oldest": "Mais antigos primeiro",
-      "name": "Nome"
+      "web": "Web",
+      "page": "Página da web"
     },
     "skillImport": {
       "folder": "Importar pasta",

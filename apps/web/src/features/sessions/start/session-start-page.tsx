@@ -66,6 +66,7 @@ import {
   optimisticSession,
   endFirstTaskHint,
   hasStartPrompt,
+  startPromptResends,
   takeStartPrompt,
   type StartSessionDeps,
   type SubmissionEnvelope,
@@ -127,6 +128,7 @@ export const QueuedPrompt = ({
 }) => {
   useEffect(() => {
     if (!ready) return;
+    const resend = startPromptResends(threadId);
     const text = takeStartPrompt(threadId);
     if (text == null) return;
     autoSent.set(threadId.replace(/^draft:/, ""), text);
@@ -134,7 +136,9 @@ export const QueuedPrompt = ({
       runId: crypto.randomUUID(),
       messageId: crypto.randomUUID(),
       parts: [{ type: "text", content: text }],
-      forwardedProps,
+      forwardedProps: resend
+        ? { ...forwardedProps, intent: "resend" }
+        : forwardedProps,
     }).catch(() => updateDraft(threadId, (draft) => ({ ...draft, text })));
   }, [ready, threadId, forwardedProps, submit]);
   return null;

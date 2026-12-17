@@ -122,6 +122,10 @@ export const requestSources = (
     .filter((t) => t.trim().length > 0);
   const own = new Set(attachedPaths(user).map(samePath));
   const calls = new Map<string, string[]>();
+  // A read of an earlier render is still model output. Track its spill
+  // references as well, so a subsequent read_output cannot launder it.
+  const generated = new Set<string>();
+  const outputPath = /(?:\.brief\.txt\b|-source[\\/])/i;
   const results: Array<{ text: string; first: boolean }> = [];
   window.forEach((message, k) => {
     const role = roleOf(message);
@@ -146,8 +150,18 @@ export const requestSources = (
     if (OWN_MAKING.has(String(toolName))) return;
     const text = contentText(message);
     if (text.trim().length === 0) return;
-    const ofOwnFile =
-      calls.get(String(toolCallId))?.some((arg) => own.has(arg)) === true;
+    const args = calls.get(String(toolCallId)) ?? [];
+    const ofOwnFile = args.some((arg) => own.has(arg));
+    if (
+      args.some(
+        (arg) => !own.has(arg) && (generated.has(arg) || outputPath.test(arg))
+      ) ||
+      (!ofOwnFile && outputPath.test(text))
+    ) {
+      for (const m of text.matchAll(SAVED_FILE)) generated.add(samePath(m[1]!));
+      for (const m of text.matchAll(SAVED_ID)) generated.add(samePath(m[1]!));
+      return;
+    }
     // A long read of the user's file is cut short; its saved rest is theirs too.
     if (ofOwnFile) {
       for (const m of text.matchAll(SAVED_FILE)) own.add(samePath(m[1]!));

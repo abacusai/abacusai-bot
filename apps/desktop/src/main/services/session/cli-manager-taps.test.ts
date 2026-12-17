@@ -373,7 +373,14 @@ for (const name of ["plain-text", "tool-bash", "permission-accept"]) {
           .join("");
         expect(
           maskVolatile(bytes.split(root).join(GOLDEN_ROOT), provider.port)
-        ).toBe(readGolden(`${name}.ndjson`));
+        ).toBe(
+          // turn_sent is counted by main, never passed on (and a legacy send is
+          // the app's own, not counted at all).
+          readGolden(`${name}.ndjson`)
+            .split("\n")
+            .filter((line) => !line.startsWith('{"type":"turn_sent"'))
+            .join("\n")
+        );
       } finally {
         await service.dispose();
         restore();

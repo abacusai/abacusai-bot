@@ -34,7 +34,7 @@ import type {
   StopAgentSessionResult,
 } from "@abacus-ai/contract/contracts";
 import { WORKSPACE_MISSING_ERROR } from "@abacus-ai/contract/contracts";
-import { chatSummarizedDetail } from "@abacus-ai/contract/funnel";
+import { chatSummarizedDetail, funnelDetail } from "@abacus-ai/contract/funnel";
 
 import { agentVendorDir } from "#main/resources";
 
@@ -485,6 +485,11 @@ export class AgentManagerService {
     }
     this.runtimes.clear();
     return Promise.all(exits).then(() => undefined);
+  }
+
+  /** The model a running session's agent says it runs on, or null. */
+  getSessionModel(sessionId: string): string | null {
+    return this.runtimes.get(sessionId)?.state.model ?? null;
   }
 
   /**
@@ -1292,6 +1297,15 @@ export class AgentManagerService {
         runtime.backgroundLive = desktopEvent.live;
       if (desktopEvent.type === "context_summarized")
         reportFunnelStep("chat_summarized", chatSummarizedDetail(desktopEvent));
+      // Counted here; the app has nothing to show.
+      if (
+        desktopEvent.type === "turn_sent" ||
+        desktopEvent.type === "user_complaint" ||
+        desktopEvent.type === "credit_question"
+      ) {
+        reportFunnelStep(desktopEvent.type, funnelDetail(desktopEvent.group));
+        return;
+      }
       this.options.emitNdjson(
         runtime.workspaceId,
         runtime.sessionId,

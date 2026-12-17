@@ -332,9 +332,9 @@ describe("RetryOfferRow on a paying plan", () => {
     expect(h.moved).toEqual([]);
     expect(upgradeDialogStore.state.request).toBeNull();
     expect(h.steps).toEqual([
-      { step: "retry_offer_shown", detail: "complaint_paid" },
-      { step: "retry_offer_tapped", detail: "complaint_paid" },
-      { step: "retry_offer_resumed", detail: "complaint_paid" },
+      { step: "retry_offer_shown", detail: "complaint_paid", chat: "t-1" },
+      { step: "retry_offer_tapped", detail: "complaint_paid", chat: "t-1" },
+      { step: "retry_offer_resumed", detail: "complaint_paid", chat: "t-1" },
     ]);
   });
 

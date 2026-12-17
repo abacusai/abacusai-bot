@@ -201,7 +201,8 @@ export interface SuccessPitchDeps {
   turnOpen: (sessionId: string) => boolean;
   /** The pitch in the user's own chat app, right after `sessionId`'s turn there; whether it went. */
   tellInChat: (sessionId: string) => Promise<boolean>;
-  funnel: (step: FunnelStep, detail: string) => void;
+  /** With `sessionId`, the detail also names the group of the chat's model. */
+  funnel: (step: FunnelStep, detail: string, sessionId?: string) => void;
   /** Results end on a next step, which takes the card's place (off on the hosted computer). */
   nextStep: () => boolean;
   /**
@@ -617,7 +618,11 @@ export class SuccessPitchWatch {
         ? "artifact"
         : facts.delivered;
     if (made != null)
-      this.deps.funnel("result_made", clean ? made : `${made}_rough`);
+      this.deps.funnel(
+        "result_made",
+        clean ? made : `${made}_rough`,
+        record.sessionId
+      );
     // What this turn left on, else what an earlier one left that was offered
     // now: a clean result with nothing on would clear that mark.
     const carriedKeep = carried[0]?.keep ?? null;
@@ -628,7 +633,8 @@ export class SuccessPitchWatch {
         settled ? (this.keepOf(facts) ?? carriedKeep) : carriedKeep
       );
     const nextStep = this.deps.nextStep();
-    if (clean && made != null) this.deps.funnel("result_delivered", made);
+    if (clean && made != null)
+      this.deps.funnel("result_delivered", made, record.sessionId);
     const signals: Signal[] = [];
     // Asked about plans, with nothing else on screen: the plan's card, ahead of the rest.
     if (facts.planAsked && !facts.troubled && where === "app")

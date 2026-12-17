@@ -62,11 +62,13 @@ export interface DocsSystemContext {
 
 /** What the desktop's make step reports (docs-system/make.ts). */
 export interface MadeFile {
+  /** The sheet it printed on, as a person names it ("US Letter", "A4"). */
+  paper?: string;
   pdfPath: string | null;
   pptxPath: string | null;
   docxPath: string | null;
   pages: number;
-  sums: { total: number | null; marks: number | null };
+  sums: { total: number | null; marks: number | null; assumedRate?: boolean };
   sendBack: string[];
   dropped: string[];
   /** Charts of two values, printed as the numbers or left out (their captions). */
@@ -221,7 +223,7 @@ export const pageAsk = (
   if (/\b(menu|price ?list)\b/i.test(brief))
     return 'a menu or price list on one poster page (<body class="doc bleed">, a .menu inside .poster)';
   if (/\bcertificate\b/i.test(brief))
-    return 'a certificate on one A4 sheet turned sideways (<body class="doc bleed landscape">, a .certificate)';
+    return 'a certificate on one sheet turned sideways (<body class="doc bleed landscape">, a .certificate)';
   if (/\b(flyer|poster|notice)\b/i.test(brief))
     return 'a one-page poster (<body class="doc bleed">)';
   if (/\b(cv|resume|résumé)\b/i.test(brief))
@@ -358,6 +360,8 @@ export type DocsSystemOptions = {
   /** The bot wrote it from general knowledge: its general numbers stay. */
   howTo?: boolean;
   chat?: string;
+  /** The paper size the user named ("A4", "Letter", …); the region's when not given. */
+  paper?: string;
 };
 
 export async function runDocsSystemTask(
@@ -368,7 +372,7 @@ export async function runDocsSystemTask(
   emit: (event: AgentEvent) => void,
   options: DocsSystemOptions = {}
 ): Promise<DocsSystemResult> {
-  const { signal, slides, word, howTo, chat } = options;
+  const { signal, slides, word, howTo, chat, paper } = options;
   const sourcePath = sourceFor(outputPath);
   const outBase = outputPath.replace(/\.(pdf|pptx|docx)$/i, "");
   // A change starts from the source as it was last printed: after a refused
@@ -398,7 +402,7 @@ export async function runDocsSystemTask(
     sources,
     files: await readAttached(attachedPaths(sources?.user ?? [])),
     brief,
-    original: keptFacts ?? original,
+    original: keptFacts,
   });
   const forwardTools = forwardChildToolEvents("doc", emit);
   const today = new Date().toLocaleDateString("en-GB", {
@@ -410,7 +414,14 @@ export async function runDocsSystemTask(
 
   let guide = "";
   try {
-    guide = String(await context.hostServices.request("docs_guide", {}));
+    guide = String(
+      await context.hostServices.request("docs_guide", {
+        htmlPath: sourcePath,
+        outBase,
+        kind,
+        ...(paper != null ? { paper } : {}),
+      })
+    );
   } catch (error) {
     return {
       text: `The design guide could not be read: ${error instanceof Error ? error.message : String(error)}`,
@@ -458,6 +469,7 @@ export async function runDocsSystemTask(
         ...(slides != null ? { slides } : {}),
         ...(word === true ? { word: true } : {}),
         howTo: howTo === true,
+        ...(paper != null ? { paper } : {}),
       },
       RENDER_DOCS_TIMEOUT_MS
     )) as MadeFile;
@@ -491,6 +503,9 @@ export async function runDocsSystemTask(
     return made;
   };
 
+  // The sheet named in the model's words, so its reply names the one printed.
+  const sheet = (m: MadeFile): string =>
+    kind === "doc" && m.paper != null ? `, ${m.paper} paper` : "";
   const files = (m: MadeFile): string =>
     [m.pptxPath, m.pdfPath, m.docxPath]
       .filter((f): f is string => f != null)
@@ -567,7 +582,7 @@ export async function runDocsSystemTask(
           content: [
             {
               type: "text" as const,
-              text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}). This print has only ${words} words; if this is a test page, print the full document now. If the request is for a page this short (a certificate, a sign, a title card), it is done: stop and say in one line what you made.`,
+              text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}${sheet(made)}). This print has only ${words} words; if this is a test page, print the full document now. If the request is for a page this short (a certificate, a sign, a title card), it is done: stop and say in one line what you made.`,
             },
           ],
           details: {},
@@ -601,7 +616,7 @@ export async function runDocsSystemTask(
         content: [
           {
             type: "text" as const,
-            text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}).${made.sendBack.length > 0 ? ` Still open: ${made.sendBack.join(" ")}` : ""} Stop here and say in one line what you made.`,
+            text: `Printed: ${files(made)} (${made.pages} ${kind === "deck" ? "slides" : "pages"}${sheet(made)}).${made.sendBack.length > 0 ? ` Still open: ${made.sendBack.join(" ")}` : ""} Stop here and say in one line what you made.`,
           },
         ],
         details: {},
@@ -693,8 +708,27 @@ export async function runDocsSystemTask(
     };
   }
 
-  // A run that printed once and stopped without the second print keeps the first.
   let made = final ?? attempts[attempts.length - 1]?.made;
+  // A child may stop instead of taking its requested retry. Run the same
+  // final checks before handing over that draft, including price removal.
+  const draft = attempts.at(-1);
+  if (
+    final == null &&
+    draft &&
+    draft.made.sendBack.length > 0 &&
+    run.stoppedBy !== "aborted"
+  )
+    try {
+      made = await make(draft.html, true);
+    } catch {
+      return {
+        text: "The final print could not be checked. Do not hand over the draft.",
+        turns: run.turns,
+        stoppedBy: "error",
+        edited: previous != null,
+        prints: attempts.length,
+      };
+    }
   // Stopped after a first print that still drew text over text, or with an
   // image that did not load: that is a failed print too, and its files go.
   const broken = [...(made?.images ?? []), ...(made?.layout ?? [])];
@@ -765,6 +799,7 @@ export async function runDocsSystemTool(
     slides?: number;
     word?: boolean;
     howTo?: boolean;
+    paper?: string;
   },
   ev: {
     emit: (event: AgentEvent) => void;
@@ -812,6 +847,7 @@ export async function runDocsSystemTool(
         ...(o.slides != null ? { slides: o.slides } : {}),
         ...(o.word != null ? { word: o.word } : {}),
         ...(o.howTo != null ? { howTo: o.howTo } : {}),
+        ...(o.paper != null ? { paper: o.paper } : {}),
         ...(chat != null ? { chat } : {}),
       }
     );
@@ -837,6 +873,8 @@ export async function runDocsSystemTool(
   // comparison e4). Its reply says what is not right; the user asks again.
   if (
     made.made.pdfPath != null &&
+    !made.made.sums.assumedRate &&
+    made.made.dropped.length === 0 &&
     (made.made.sendBack.length === 0 || o.kind === "doc")
   )
     markPassed(turn, o.kind);
@@ -866,7 +904,7 @@ const leftOutText = (dropped: readonly string[], clipped = false): string =>
   [
     `Left out of the file, because a number in each was not in what the user gave or in what was read for them (${dropped.length} ${dropped.length === 1 ? "part" : "parts"}):`,
     ...dropped.map((d, i) => `${i + 1}. ${d}`),
-    `Tell the user plainly that the file is missing ${dropped.length === 1 ? "this part" : `these ${dropped.length} parts`} and why: name every one, with its section, not a summary. Offer to put them back if they confirm the figures or say which file they come from.${clipped ? " Some of what was read was too long to check in full, so a figure from the user's own files may be among them: say so." : ""}`,
+    `For blank cells name the exact row and column. Tell the user plainly that the file is missing ${dropped.length === 1 ? "this part" : `these ${dropped.length} parts`} and why: name every one, with its section, not a summary. Offer to put them back if they confirm the figures or say which file they come from.${clipped ? " Some of what was read was too long to check in full, so a figure from the user's own files may be among them: say so." : ""}`,
   ].join("\n");
 
 /**
@@ -881,9 +919,19 @@ export const docsSystemResultText = (
   const unit = kind === "deck" ? "slides" : "pages";
   const lines = [
     `${r.edited ? "Changed and printed again" : "Made"}: ${m.pages} ${unit}.`,
+    ...(kind === "doc" && m.paper
+      ? [
+          `Actual printed paper: ${m.paper}. Name this size in your reply, even if a brief or earlier message names a different size.`,
+        ]
+      : []),
     ...(m.pptxPath ? [`PowerPoint (editable): ${modelPath(m.pptxPath)}`] : []),
     ...(m.pdfPath ? [`PDF: ${modelPath(m.pdfPath)}`] : []),
     ...(m.docxPath ? [`Word: ${modelPath(m.docxPath)}`] : []),
+    ...(m.sums.assumedRate
+      ? [
+          "The tax calculation uses an assumed rate. Hand over the draft and ask the user to confirm the applicable rate before use.",
+        ]
+      : []),
     ...(m.sums.marks != null
       ? [`Marks, added up by the app: ${m.sums.marks}.`]
       : []),
@@ -908,12 +956,12 @@ export const docsSystemResultText = (
         ]
       : []),
     "",
-    ...(m.sendBack.length === 0
+    ...(m.sendBack.length === 0 && !m.sums.assumedRate && m.dropped.length === 0
       ? [
           `It passed the app's print checks (layout, fit, numbers, pictures): it is done. Hand it over now. Do not render, screenshot or inspect it yourself, and do not call ${kind === "deck" ? "ppt" : "document"} again in this turn to polish it.`,
         ]
       : []),
-    `Hand over the format the user asked for with present_deliverable. Describe only what is listed here; the numbers above were checked by the app.`,
+    `Hand over the format the user asked for with present_deliverable. Only describe confirmed output. Never quote figures from omissions, failed checks or drafts as printed amounts. Do not infer totals or change decimal separators.`,
     `When the user asks for a change, call ${kind === "deck" ? "ppt" : "document"} again with the same output_path and the change ("change slide 3's title to …", "add a cover"); the app edits its own source and prints again. Do not edit or rebuild the files yourself.`,
     ...(m.pdfPath
       ? [

@@ -160,6 +160,7 @@ import {
 import { createLoginItem } from "./services/config/login-item";
 import {
   appLanguage,
+  nativeLocaleTag,
   nativeT,
   osLanguages,
   setNativeLanguage,
@@ -1116,7 +1117,7 @@ async function createWindow(restored?: RecreatedWindowState) {
       // Same scheme check as an explicit "open externally" click.
       else if (isSafeExternalUrl(details.url))
         void shell.openExternal(
-          withUpgradeReturn(details.url, abacusAppHost())
+          withUpgradeReturn(details.url, abacusAppHost(), nativeLocaleTag())
         );
       else console.warn("[Shell] Refused to open a window for", details.url);
       return { action: "deny" };
@@ -1484,6 +1485,28 @@ const openLocalPath = async (filePath: string): Promise<OpenFilePathResult> => {
  */
 const appOperations: AppOperations = {
   ...nodeFileOperations,
+  async artifactThumbnail(args, signal) {
+    if (!args?.filePath || !args?.hostRoot)
+      return { success: false, error: "filePath and hostRoot are required" };
+    try {
+      const { artifactThumbnail } =
+        await import("./services/artifact-apps/thumbnails");
+      return {
+        success: true,
+        ...(await artifactThumbnail(args.filePath, args.hostRoot, signal)),
+      };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  },
+  async artifactTitles(files) {
+    const { artifactTitles } =
+      await import("./services/artifact-apps/thumbnails");
+    return artifactTitles(files);
+  },
   async relookDocument(path, look, design) {
     const { relookDocument } =
       await import("./services/agent-tools/docs-system/relook");
@@ -1599,7 +1622,9 @@ const appOperations: AppOperations = {
       console.warn("[Shell] Refused to open", url);
       return;
     }
-    await shell.openExternal(withUpgradeReturn(url, abacusAppHost()));
+    await shell.openExternal(
+      withUpgradeReturn(url, abacusAppHost(), nativeLocaleTag())
+    );
   },
 
   openFilePath: openLocalPath,
@@ -1850,7 +1875,8 @@ const appOperations: AppOperations = {
     installKept: (id) => installKeptApp(id),
     uninstall: (id) => uninstallApp(id),
     remove: (id) => deleteApp(id),
-    sendCopy: (target) => sendCopy({ page: target }),
+    sendCopy: (target) =>
+      sendCopy(typeof target === "string" ? { page: target } : target),
     open: (id) => void openInstalledAppWindow(id, "chat"),
   },
 
@@ -2195,6 +2221,11 @@ app
 
     app.setAppUserModelId("ai.abacus.bot");
     if (legacyInstall && process.platform === "linux") seedLinuxNativeFrame();
+
+    // Card pictures on the Artifacts page, by URL (thumbnails.ts).
+    void import("./services/artifact-apps/thumbnails").then((pictures) =>
+      pictures.handlePictureScheme()
+    );
 
     // Serve the renderer CSP as a response header too (see renderer-csp.ts).
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

@@ -25,22 +25,11 @@
     "title": "Modellen"
   },
   "artifacts": {
-    "columns": {
-      "location": "Locatie",
-      "session": "Sessie",
-      "title": "Titel / naam"
-    },
     "copied": "Gekopieerd",
     "copyPath": "Pad kopiëren",
     "copyUrl": "URL kopiëren",
     "emptyDescription": "Bestanden die de agent schrijft en pagina's die hij opent, worden hier verzameld.",
     "emptyTitle": "Nog geen artefacten",
-    "filters": {
-      "all": "Alles",
-      "files": "Bestanden",
-      "images": "Afbeeldingen",
-      "links": "Links"
-    },
     "itemCount_one": "{{count}} item",
     "itemCount_other": "{{count}} items",
     "missingFile": "Dit bestand staat niet meer op de schijf.",
@@ -53,23 +42,48 @@
     "unknownSession": "Verwijderde sessie",
     "page": {
       "emptyTitle": "Nog niets gemaakt",
-      "emptyDescription": "Documenten, presentaties, afbeeldingen en code die de agent maakt, komen hier terecht."
+      "emptyDescription": "Pagina’s, documenten, presentaties en afbeeldingen die de agent maakt, komen hier terecht."
     },
     "sidebar": {
-      "label": "Artefacten",
-      "type": "Type",
-      "source": "Bron",
-      "all": "Alles",
+      "label": "Artefacten"
+    },
+    "gallery": {
+      "search": "Zoek op naam of chat",
+      "everything": "Alles",
+      "byChat": "Per chat",
+      "byType": "Op soort",
       "types": {
-        "document": "Documenten",
-        "deck": "Presentaties",
-        "image": "Afbeeldingen",
-        "code": "Code",
-        "other": "Overig"
+        "pages": "Pagina's",
+        "apps": "Apps en games",
+        "documents": "Documenten",
+        "slides": "Dia’s",
+        "images": "Afbeeldingen",
+        "links": "Links"
       },
-      "sources": {
-        "bots": "Van bots",
-        "sessions": "Van sessies"
+      "open": "Openen",
+      "openAs": "Openen als {{format}}",
+      "goChat": "Naar de chat",
+      "share": "Een kopie delen",
+      "save": "Een kopie opslaan…",
+      "showInFolder": "In map tonen",
+      "more": "Meer voor {{title}}",
+      "opened": "Geopend {{when}}",
+      "found_one": "{{count}} gevonden voor ‘{{q}}’",
+      "found_other": "{{count}} gevonden voor ‘{{q}}’",
+      "sections": {
+        "today": "Vandaag",
+        "yesterday": "Gisteren",
+        "thisWeek": "Eerder deze week",
+        "lastWeek": "Vorige week"
+      },
+      "kinds": {
+        "page": "Pagina",
+        "app": "App",
+        "document": "Document",
+        "slides": "Dia’s",
+        "image": "Afbeelding",
+        "link": "Link",
+        "file": "Bestand"
       }
     }
   },
@@ -1553,7 +1567,8 @@
       "public": "Iedereen met de link",
       "publicHint": "Werkt zonder in te loggen.",
       "publish": "Link maken",
-      "update": "Link bijwerken"
+      "update": "Link bijwerken",
+      "forgets": "Via de link kan wat deze pagina in de browser opslaat verloren gaan als de pagina opnieuw wordt geladen, en de formulieren worden niet op de gewone manier verzonden. De eigen code van de pagina draait nog steeds en kan gegevens versturen."
     }
   },
   "routines": {
@@ -4435,7 +4450,6 @@
     "approve": "Goedkeuren",
     "artifactGone": "Dit bestand staat niet meer op de schijf.",
     "artifactPreview": "Voorbeeld van artefact",
-    "artifactView": "Artefactweergave",
     "auto": "Auto",
     "category": "Categorie",
     "closePreview": "Voorbeeld sluiten",
@@ -4468,18 +4482,13 @@
     "followWorkspace": "Werkruimte volgen",
     "fullAccess": "Volledige toegang",
     "global": "Globaal",
-    "goSession": "Openen als sessie",
-    "grid": "Raster",
-    "items": "{{count}} items",
     "linkQr": "QR-code om je account te koppelen",
-    "list": "Lijst",
     "marketplace": "Marketplace",
     "messagingDescription": "Kies waar je bots berichten ontvangen en versturen.",
     "messagingEnabled": "Berichten ingeschakeld",
     "noBot": "Geen bot",
     "nothingMatches": "Geen resultaten",
     "openBrowser": "Browser openen",
-    "openFile": "Bestand openen",
     "planned": "Gepland",
     "poweredSkills": "Blader door skills.sh",
     "reject": "Afwijzen",
@@ -4505,7 +4514,6 @@
     "autoReplyConfirmDescription": "Je bot beantwoordt deze chats namens jou. Elk antwoord leest alsof jij het hebt getypt.",
     "autoReplyTurnOn": "Inschakelen",
     "restartSkills": "Start de app opnieuw om de bijgewerkte skills te laden.",
-    "reveal": "Tonen",
     "installApp": "Installeren als app",
     "uninstallApp": "App verwijderen",
     "installedApp": "Geïnstalleerd. Hij staat nu in je appmenu.",
@@ -4516,14 +4524,11 @@
     "copySaved": "Kopie opgeslagen",
     "deleteApp": "App wissen",
     "yourApps": "Je apps",
-    "olderApps": "Ouder ({{count}})",
     "appInstalled": "Geïnstalleerd",
-    "searchArtifacts": "Artefacten zoeken",
     "searchConnectors": "Connectors zoeken",
     "searchSkills": "Skills zoeken",
     "searchTools": "Tools zoeken",
     "skillsDescription": "Installeer herbruikbare instructies voor je agent, globaal of voor een workspace.",
-    "sort": "Sorteren",
     "toolsDescription": "Kies welke tools de agent mag gebruiken.",
     "uninstall": "Verwijderen",
     "uninstallSkill": "Skill verwijderen",
@@ -4589,14 +4594,10 @@
       "archive": "Archief",
       "audio": "Audio",
       "video": "Video",
-      "code": "Code",
+      "file": "Bestand",
       "image": "Afbeelding",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Nieuwste eerst",
-      "oldest": "Oudste eerst",
-      "name": "Naam"
+      "web": "Web",
+      "page": "Webpagina"
     },
     "skillImport": {
       "folder": "Map importeren",

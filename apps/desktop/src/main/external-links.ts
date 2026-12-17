@@ -57,18 +57,28 @@ const BOT_UPGRADE_PATH = "/bot/link/upgrade";
 /**
  * The URL to hand the OS for `url`: the bot's upgrade page on `appHost` gets
  * `back=desktop`, so once paid the page opens the app again by its
- * abacusaibot:// link instead of the web app. Every way out of the app (a
- * button, a link in a chat reply, a routine's notice) passes here, so each
- * comes back. Anything else is returned unchanged.
+ * abacusaibot:// link instead of the web app, and `ui_lang`, the app's UI
+ * language, so the upgrade and pay pages speak it (chatweb botLinkLang.ts).
+ * Every way out of the app (a button, a link in a chat reply, a routine's
+ * notice) passes here, so each comes back. Anything else is returned unchanged.
  */
-export const withUpgradeReturn = (url: string, appHost: string): string => {
+export const withUpgradeReturn = (
+  url: string,
+  appHost: string,
+  uiLanguage?: string
+): string => {
   if (!URL.canParse(url) || !URL.canParse(appHost)) return url;
   const parsed = new URL(url);
   if (
     parsed.origin !== new URL(appHost).origin ||
-    !parsed.pathname.endsWith(BOT_UPGRADE_PATH)
+    // The page itself (abacus-upgrade.ts builds it from the host's root), one
+    // trailing slash allowed; never another product's path ending the same.
+    // Compared whole, so a long path costs one string comparison.
+    (parsed.pathname !== BOT_UPGRADE_PATH &&
+      parsed.pathname !== `${BOT_UPGRADE_PATH}/`)
   )
     return url;
   parsed.searchParams.set("back", "desktop");
+  if (uiLanguage) parsed.searchParams.set("ui_lang", uiLanguage);
   return parsed.toString();
 };

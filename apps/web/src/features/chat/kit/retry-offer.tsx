@@ -239,6 +239,7 @@ export const RetryOfferRow = ({
       .funnelStep({
         step,
         detail: paying ? `${reason}_paid` : reason,
+        chat: session.threadId,
       })
       .catch(() => undefined);
   };

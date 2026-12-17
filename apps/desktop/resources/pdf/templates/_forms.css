@@ -238,8 +238,9 @@
 /* The exporter prints it landscape with no margins (formPage); the sheet's own
    inset and frame stand in for them. `html body` outranks `body.bleed .doc`. */
 html body .doc.form-certificate {
-  width: 297mm;
-  height: 209mm;
+  /* The printed sheet turned sideways (exportDocumentPdf sets the sides). */
+  width: var(--sheet-long, 297mm);
+  height: calc(var(--sheet-short, 210mm) - 1mm);
   padding: 11mm;
   margin: 0;
   overflow: hidden;

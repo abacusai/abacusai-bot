@@ -38,6 +38,10 @@ import {
   BROWSER_CHECKOUT_TOOL_NAME,
   withCheckoutToken,
 } from "../checkout-run.js";
+import {
+  CHILD_SAFETY_REFUSAL,
+  requestsSexualContentWithMinor,
+} from "../child-safety.js";
 import { anchorCompactions } from "../compaction-anchor.js";
 import {
   agentDir,
@@ -164,6 +168,7 @@ import {
   type SessionActionResult,
   type ToolRequest,
   type TurnOutcome,
+  type UserTextTags,
 } from "../protocol.js";
 import {
   createModelRuntime,
@@ -239,6 +244,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "../user-language.js";
+import { usageCounts } from "../user-sends.js";
 import { isAppTurnForPerson, ownWords } from "../user-text.js";
 import webTools from "../web/tools.js";
 import { botComponentExtensions, botComponentTools } from "./components.js";
@@ -439,6 +445,20 @@ export class ForeverEngine {
   private languageRepairsThisTurn = 0;
   /** The words of whoever writes here (the user, or a sender) over recent turns. */
   private readonly userWords = new RecentOwnWords();
+  /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
+  noteUserSend(
+    text: string,
+    userText?: UserTextTags,
+    /** The model the message goes to, when it is not the current one yet. */
+    model?: string
+  ): void {
+    for (const count of usageCounts(
+      text,
+      userText,
+      model ?? this.currentModelReference()
+    ))
+      this.options.emit(count);
+  }
   /** The run a romanized candidate came from, until its check is done. */
   private languageCheckRun: {
     messages: readonly unknown[];
@@ -1059,6 +1079,19 @@ export class ForeverEngine {
       type: "status_changed",
       status: AgentStatus.Submitted,
     });
+
+    // Sexual content involving a minor, asked for in so many words, is
+    // refused here: the model never reads it, so no model can comply. A
+    // routine's run has no words of the user's; its prompt is read instead.
+    const asked = ownWords(text, turn?.userText);
+    if (requestsSexualContentWithMinor(asked.length > 0 ? asked : text)) {
+      this.sayRefusal();
+      this.finishTurn();
+      this.closeOwnedTurn(owned);
+      this.emitReply();
+      turn?.settled?.();
+      return;
+    }
 
     // Who pays, decided before the model runs. At the credit wall the turn
     // waits for the user's choice: it never runs on a weaker model they have
@@ -3279,6 +3312,23 @@ export class ForeverEngine {
   }
 
   /** The main session's words, streamed and kept as the turn's reply. */
+  /**
+   * The model began writing sexual content involving a minor into its reply:
+   * the turn stops now, as a Stop would, and the refusal is the answer.
+   */
+  /**
+   * The refusal is the turn's whole answer: shown in the chat, and the text
+   * a chat app is sent back.
+   */
+  private sayRefusal(): void {
+    this.reply.replaceWith(CHILD_SAFETY_REFUSAL);
+    this.emitAgentEvent({
+      type: "text_delta",
+      content: CHILD_SAFETY_REFUSAL,
+      messageId: this.messageId(),
+    });
+  }
+
   private streamText(content: string): void {
     this.reply.textStreamed(content);
     this.emitAgentEvent({

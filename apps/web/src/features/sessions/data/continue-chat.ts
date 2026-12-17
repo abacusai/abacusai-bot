@@ -55,6 +55,7 @@ export const continueInNewChat = async ({
     model,
     text: "",
   }));
-  if (prompt != null) queueStartPrompt(draft.id, prompt);
+  // The user's last message, sent again: not counted as a new one.
+  if (prompt != null) queueStartPrompt(draft.id, prompt, { resend: true });
   await open({ workspace: row.workspaceId, draft: draft.id });
 };

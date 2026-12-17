@@ -39,6 +39,10 @@ import { basePrompt } from "./base-prompt.js";
  * the user decides; edit diffs are computed from the on-disk "before".
  */
 import { timezonePrompt } from "./bot/bot-time-tool.js";
+import {
+  CHILD_SAFETY_REFUSAL,
+  requestsSexualContentWithMinor,
+} from "./child-safety.js";
 import { anchorCompactions } from "./compaction-anchor.js";
 import {
   agentDir,
@@ -273,6 +277,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "./user-language.js";
+import { usageCounts } from "./user-sends.js";
 import { isAppTurnForPerson, ownWords } from "./user-text.js";
 import {
   VOICE_ENDED_NOTE,
@@ -1653,6 +1658,16 @@ export class AbacusBotSession {
     // A new message is a new answer; last turn's decline does not carry over.
     this.planDeclinedThisTurn = false;
 
+    // Sexual content involving a minor, asked for in so many words, is
+    // refused here: the model never reads it, so no model can comply.
+    if (requestsSexualContentWithMinor(words.length > 0 ? words : text)) {
+      this.sayRefusal();
+      this.finishTurn();
+      this.closeOwnedTurn(owned);
+      turn?.settled?.();
+      return;
+    }
+
     // At the credit wall the turn waits for the user's choice: it never
     // starts on a weaker model they have not chosen.
     if (await this.stopAtCreditWall()) {
@@ -3022,6 +3037,21 @@ export class AbacusBotSession {
     await this.session?.waitForIdle();
   }
 
+  /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
+  noteUserSend(
+    text: string,
+    userText?: UserTextTags,
+    /** The model the message goes to, when it is not the current one yet. */
+    model?: string
+  ): void {
+    for (const count of usageCounts(
+      text,
+      userText,
+      model ?? this.currentModelReference()
+    ))
+      this.options.emit(count);
+  }
+
   /**
    * Mid-turn input. pi keeps its own steering queue; the text is remembered
    * here so its arrival (a user message_start) can be reported to the desktop.
@@ -3884,6 +3914,23 @@ export class AbacusBotSession {
       default:
         return;
     }
+  }
+
+  /**
+   * The model began writing sexual content involving a minor into its reply:
+   * the turn stops now, as a Stop would, and the refusal is the answer.
+   */
+  /**
+   * The refusal is the turn's whole answer: shown in the chat, and the text
+   * a chat app is sent back.
+   */
+  private sayRefusal(): void {
+    this.reply.replaceWith(CHILD_SAFETY_REFUSAL);
+    this.emitAgentEvent({
+      type: "text_delta",
+      content: CHILD_SAFETY_REFUSAL,
+      messageId: this.messageId(),
+    });
   }
 
   /** Text the user sees: it is also what the turn's reply is made of. */

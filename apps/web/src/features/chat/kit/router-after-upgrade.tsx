@@ -12,6 +12,7 @@
  * in memory: a restart can bring the line back under that same reply, never
  * under a later one.
  */
+import { modelGroup } from "@abacus-ai/agent/model-group";
 import { planTopModelIds } from "@abacus-ai/contract/billing-plan";
 import {
   cheaperModelOffer,
@@ -49,9 +50,14 @@ interface RouterOfferMark {
   answered?: boolean;
   /** The reply it showed under cost this many credits: the line says so. */
   costly?: number;
+  /** cost_note_shown was counted. */
+  counted?: boolean;
 }
 
-/** Per chat: the upgrade's resume and the offer's answer. */
+/**
+ * Per chat while the app runs (not kept across a restart): the upgrade's
+ * resume and the offer's answer.
+ */
 const marks = new Store<Record<string, RouterOfferMark>>({});
 
 const mark = (threadId: string, patch: RouterOfferMark): void =>
@@ -63,6 +69,15 @@ const mark = (threadId: string, patch: RouterOfferMark): void =>
 /** The upgrade is sending this chat's waiting message again on a top model. */
 export const noteTopModelResume = (threadId: string): void =>
   marks.setState((state) => ({ ...state, [threadId]: { resumed: true } }));
+
+const costNote = (
+  transport: ReturnType<typeof useAppContext>["transport"],
+  step: "cost_note_shown" | "cost_note_switched" | "cost_note_stayed",
+  detail?: string
+) =>
+  void transport.client.system
+    .funnelStep({ step, ...(detail != null ? { detail } : {}) })
+    .catch(() => {});
 
 export const RouterAfterUpgradeRow = ({
   messages,
@@ -147,13 +162,19 @@ export const RouterAfterUpgradeRow = ({
         })
       : null;
   const showing = offer != null && reply != null ? reply.id : null;
+  const currentId = offer?.current.id;
   useEffect(() => {
-    if (showing != null)
-      mark(session.threadId, {
-        replyId: showing,
-        ...(costly != null ? { costly } : {}),
-      });
-  }, [session.threadId, showing, costly]);
+    if (showing == null) return;
+    const counted = marks.state[session.threadId]?.counted === true;
+    mark(session.threadId, {
+      replyId: showing,
+      ...(costly != null ? { costly, counted: true } : {}),
+    });
+    // The cost line, counted the first time it shows in a chat (an offer
+    // shown before without it counts nothing), with the model's group.
+    if (costly != null && !counted)
+      costNote(transport, "cost_note_shown", modelGroup(currentId ?? ""));
+  }, [session.threadId, showing, costly, currentId, transport]);
   useTailCardClaim(session.threadId, showing);
   if (offer == null || showing == null) return null;
 
@@ -161,7 +182,10 @@ export const RouterAfterUpgradeRow = ({
   const switchDown = () => {
     setPreparing(true);
     void composer.onContinueInNewChat?.(target.id).then(
-      () => mark(session.threadId, { answered: true }),
+      () => {
+        mark(session.threadId, { answered: true });
+        if (costly != null) costNote(transport, "cost_note_switched");
+      },
       () => {
         // Nothing opened: the line stays for another try.
         showError(t("chat.continuation.failed"));
@@ -211,7 +235,10 @@ export const RouterAfterUpgradeRow = ({
         className="text-muted-foreground h-auto rounded-full py-1.5"
         data-action="stay"
         disabled={preparing}
-        onClick={() => mark(session.threadId, { answered: true })}
+        onClick={() => {
+          mark(session.threadId, { answered: true });
+          if (costly != null) costNote(transport, "cost_note_stayed");
+        }}
       >
         {t("chat.routerAfterUpgrade.stay", { model: current.label })}
       </Button>

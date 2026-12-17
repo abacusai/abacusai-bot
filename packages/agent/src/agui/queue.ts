@@ -389,6 +389,9 @@ export class HostCore {
         if (!isPrompt(command.message)) {
           return;
         }
+        // The chat's queued send: the user's message the moment they send it.
+        if (command.hidden !== true)
+          this.session.noteUserSend(command.message, command.userText);
 
         await this.runTurn(command.message, "enqueue", {
           userText: command.userText,

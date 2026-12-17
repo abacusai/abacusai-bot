@@ -95,7 +95,16 @@ export type ArtifactPublished =
 
 /** A web page as its live link will show it, files beside it folded in. */
 export type PagePreview =
-  | { ok: true; document: string }
+  | {
+      ok: true;
+      document: string;
+      /**
+       * The page has a script, a form or an inline handler: the dialog says
+       * that on the link what it saves in the browser can be lost on reload,
+       * forms don't submit the usual way, and its code still runs.
+       */
+      forgets: boolean;
+    }
   | { ok: false; code: ShareRefusal };
 
 /** A page shared live, as the platform lists it. */
@@ -107,8 +116,8 @@ export interface LivePage {
   updatedAt: string;
 }
 
-/** Where Share was opened: a files card row, the chat's header, or the card under a reply. */
-export const SHARE_ENTRIES = ["row", "header", "card"] as const;
+/** Where Share was opened: a files card row, the chat's header, the card under a reply, or the Artifacts page. */
+export const SHARE_ENTRIES = ["row", "header", "card", "artifacts"] as const;
 export type ShareEntry = (typeof SHARE_ENTRIES)[number];
 
 /**

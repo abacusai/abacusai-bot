@@ -332,7 +332,7 @@ describe("the plan's credit milestone card", () => {
       ].map((item) => item.textContent)
     ).toEqual([
       "20,000 credits a month (10x the free plan)",
-      "Top models: Model A, Model B, Model C, Model D",
+      "Top models: Model A, Model B, Model C, and Model D",
       "Image and video generation",
       "Personal agents in Abacus AI Agent on the web that run 24/7, even with your computer off: WhatsApp, Discord and Telegram auto-replies, all your routines, and everything your bot does",
       "100+ connectors: Gmail, Google Calendar, Slack, Drive, Notion and more",
@@ -1096,7 +1096,7 @@ describe("the plan's credit milestone card", () => {
       ).toEqual(
         [
           "20,000 credits a month (10x the free plan)",
-          "Top models: Model A, Model B, Model C, Model D",
+          "Top models: Model A, Model B, Model C, and Model D",
           "Image and video generation",
           "Personal agents in Abacus AI Agent on the web that run 24/7, even with your computer off: WhatsApp, Discord and Telegram auto-replies, all your routines, and everything your bot does",
           "100+ connectors: Gmail, Google Calendar, Slack, Drive, Notion and more",

@@ -1,21 +1,42 @@
+import { type Paper, SHEETS } from "../paper";
+
 /**
- * The sheet a document prints on, and the window it is laid out in: A4 with
- * margins and page numbers; a poster to the edge (body.bleed); a certificate
- * to the edge and turned sideways (body.bleed.landscape). Laid out at the
- * printed width (A4 less the margins, or the whole sheet).
+ * The sheet a document prints on, and the window it is laid out in: the
+ * user's paper (paper.ts) with margins and page numbers; a poster to the edge
+ * (body.bleed); a certificate to the edge and turned sideways
+ * (body.bleed.landscape). Laid out at the printed width (the sheet less the
+ * margins, or the whole sheet).
  */
 export const pageFor = (o: {
   bleed: boolean;
   landscape: boolean;
+  paper: Paper;
 }): {
-  print: { cssPageNumbers?: true; fullBleed?: true; landscape?: true };
+  print: {
+    cssPageNumbers?: true;
+    fullBleed?: true;
+    landscape?: true;
+    pageSize: Paper;
+  };
   window: { width: number; height: number };
-} =>
-  !o.bleed
-    ? { print: { cssPageNumbers: true }, window: { width: 650, height: 1123 } }
+} => {
+  const { px, inches } = SHEETS[o.paper];
+  return !o.bleed
+    ? {
+        print: { cssPageNumbers: true, pageSize: o.paper },
+        // Less 0.75 in each side, the margins the page prints with.
+        window: {
+          width: Math.round((inches.width - 1.5) * 96),
+          height: px.height,
+        },
+      }
     : o.landscape
       ? {
-          print: { fullBleed: true, landscape: true },
-          window: { width: 1123, height: 794 },
+          print: { fullBleed: true, landscape: true, pageSize: o.paper },
+          window: { width: px.height, height: px.width },
         }
-      : { print: { fullBleed: true }, window: { width: 794, height: 1123 } };
+      : {
+          print: { fullBleed: true, pageSize: o.paper },
+          window: { width: px.width, height: px.height },
+        };
+};

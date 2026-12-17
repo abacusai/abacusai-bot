@@ -479,7 +479,9 @@ export class ThreadSession {
 
   /**
    * Retry after a failed or cancelled run (§3.7): a new run id with the last
-   * user message's id and text.
+   * user message's id and text. One the agent already had (it echoed the id)
+   * goes as a resend, not a new message for the usage count; one whose first
+   * try never reached it goes as a send, counted once by its id.
    */
   async retry(
     forwardedProps?: Record<string, unknown>,
@@ -503,10 +505,13 @@ export class ThreadSession {
     // Retry is a click, not voice mode's turn: its reply is not spoken back.
     const { voice: _voice, ...tags } = (last.metadata?.abacus?.userText ??
       {}) as UserTextTags;
+    const reached = (this.#live?.client?.getMessages() ?? []).some(
+      (message) => message.id === last.id
+    );
     return submitAdmission(
       this.#admission,
       text,
-      forwardedProps,
+      { ...(reached ? { intent: "resend" } : {}), ...forwardedProps },
       last.id,
       Object.keys(tags).length > 0 ? tags : undefined
     ).result;

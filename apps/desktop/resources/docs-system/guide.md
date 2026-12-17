@@ -13,13 +13,13 @@ Never write your own `<style>` for fonts or sizes. Add a few lines of layout CSS
 <!doctype html>
 <html lang="en-GB" data-accent="teal">   <!-- lang = the document's language (pt-BR, bn, en-IN…); accent: teal, indigo, green, orange, plum, slate, red -->
 <head><meta charset="utf-8"><title>…</title><link rel="stylesheet" href="system.css"></head>
-<body class="doc"> … </body>             <!-- doc = A4 pages; deck = slides; doc bleed = one poster page -->
+<body class="doc"> … </body>             <!-- doc = pages; deck = slides; doc bleed = one poster page -->
 </html>
 ```
 Pick the accent to suit the subject. Use one accent. A document also takes a look on `<html>`: `data-look="editorial"` (serif, for essays, notes and reports to read), `bold` (strong bars, for plans and pitches), `minimal` (quiet and technical), `warm` (serif headings, terracotta, for community, food and personal documents), `midnight` (navy, for tech and finance; on a deck it is dark slides, the look for "make it darker"); leave it out for the classic look. For reports and notes, prefer indigo or plum, the palettes users liked best; a quiz or worksheet prints in black ink whatever you pick.
 
 ## Documents (`<body class="doc">`)
-A4 with margins and page numbers added by the printer. Content flows across pages.
+The user's paper (named at the end of this guide) with margins and page numbers added by the printer. Content flows across pages.
 - **Opening:**
   - Either a header block: `<div class="doc-head"><div><p class="kicker">Oakline Furniture</p><h1>Q3 2026 Sales Report</h1></div><div class="meta">July–September 2026<br>Prepared 15 Nov 2026</div></div>`.
   - Or a cover page, when one is asked for or the document is long (6+ pages): `<div class="cover"><div class="top"><div class="logo"><img src="…the user's logo…" alt="…"></div><p class="kicker">School</p><h1>Title</h1><p class="lead">Subtitle</p></div><div class="meta-grid"><div><span>Time</span><b>30 minutes</b></div>…</div><div class="fields"><div class="field">Name</div><div class="field">Class</div></div><p class="small muted">Instructions…</p></div>`. The `.top` prints as a solid accent band down to the details; the logo (only one the user gave) sits on a white tile in it.
@@ -51,7 +51,7 @@ Only the person's own facts: no invented achievements, figures or referees.
 
 Asked for a résumé with no details of the person, or only the role and years ("a resume for a fresher software engineer", "main ek teacher hoon 5 saal ka experience"): write a finished one-page sample for that profile, with no fill-in lines and no brackets. The name reads `Your Name`, the contact line `City · you@example.com · phone`; the profile, skills, two or three short typical projects and the education (degree and subject, no grades, years or college name) are written out in full as a sample to edit, specific to that job (a teacher: the subjects, classes and methods; a marketer: the campaigns and channels), two bullets an entry. Fill the page; no figures.
 
-## Certificate (`<body class="doc bleed landscape">`, one A4 sheet sideways)
+## Certificate (`<body class="doc bleed landscape">`, one sheet sideways)
 ```html
 <div class="certificate"><div class="frame">
   <div class="logo"><img src="…the user's logo…" alt="…"></div>   <!-- only if the user gave one -->
@@ -64,7 +64,7 @@ Asked for a résumé with no details of the person, or only the role and years (
 Sign-off lines only for people the user named.
 
 ## Menu or price list (a poster: `<body class="doc bleed">`)
-Inside the poster's `.body`: `<div class="menu"><section><h2>Breakfast</h2><div class="item"><span class="name">Full English</span><span class="price">£9.50</span><p class="desc">…</p></div>…</section>…</div>`. Code draws the dotted line to each price; prices exactly as the user gave them.
+Inside the poster's `.body`: `<div class="menu"><section><h2>Breakfast</h2><div class="item"><span class="name">Full English</span><span class="price">£9.50</span><p class="desc">…</p></div>…</section>…</div>`. Code draws the dotted line to each price; prices exactly as the user gave them. A price the user did not give is left out with its `.price` span (no blank, no currency sign), and then no line about prices anywhere on the poster (samples, taxes, "to be filled in").
 
 ## Numbers you work out: never type them
 Any number that is not written in the brief, but worked out from it (a share, a change, a total, a per-month or per-unit figure), goes in `data-calc` as arithmetic on the brief's own numbers. Code computes and formats it:
@@ -89,11 +89,11 @@ Any number that is not written in the brief, but worked out from it (a share, a 
 </table>
 <p>Total à vista: <b data-ref="total"></b></p>     <!-- data-ref="subtotal|discount|tax|total" repeats a figure anywhere -->
 ```
-Several taxes are several tax rows, each with its own `data-pct`, all in the same table above the total: Indian GST at 18% within a state is `<tr data-role="tax" data-pct="9">…CGST 9%…` and `<tr data-role="tax" data-pct="9">…SGST 9%…` (IGST 18% across states). Never put tax in a separate table.
+Several taxes are several tax rows, each with its own `data-pct`, all in the same table above the total: Indian GST at 18% within a state is `<tr data-role="tax" data-pct="9">…CGST 9%…` and `<tr data-role="tax" data-pct="9">…SGST 9%…` (IGST 18% across states). Never put tax in a separate table, and never work out a tax amount with `data-calc`: each rate is its own tax row, and code fills its amount. Write no state code, GSTIN or phone number the user did not give (a blank like `[GSTIN]`). On a PDF invoice, label each repeated `data-ref="tax"` row CGST or SGST for that component, or Total GST for the combined tax. For an English PDF invoice in rupees, use `<span data-words="total"></span>` for the amount in words.
 
 Use a `data-currency` table only for priced line items (a quote, an invoice, a price list). Figures in a report go in an ordinary `table.data`.
 
-`data-qty`, `data-unit`, `data-amount` and `data-pct` are plain numbers (`28`, not `R$ 28,00`). Leave the cells empty; code fills them, formatted for the document's language.
+`data-qty`, `data-unit`, `data-amount` and `data-pct` are plain numbers (`28`, not `R$ 28,00`). Leave calculated cells empty. Code fills them in the document's language. In an invoice line, use `data-cell="amount"` for the taxable base, `data-cell="tax"` for that line's combined tax, or one `data-cell="tax-part"` per component in tax-row order, and `data-cell="gross"` for the line total including tax. Keep rates numeric. Use a compact table that fits the sheet. Never replace a supplied line total with its pre-tax base.
 
 ## Marks: never type a marks total
 ```html

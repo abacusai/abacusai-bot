@@ -25,22 +25,11 @@
     "title": "Modeller"
   },
   "artifacts": {
-    "columns": {
-      "location": "Konum",
-      "session": "Oturum",
-      "title": "Başlık / Ad"
-    },
     "copied": "Kopyalandı",
     "copyPath": "Yolu kopyala",
     "copyUrl": "URL'yi kopyala",
     "emptyDescription": "Ajanın yazdığı dosyalar ve açtığı sayfalar burada toplanır.",
     "emptyTitle": "Henüz çıktı yok",
-    "filters": {
-      "all": "Tümü",
-      "files": "Dosyalar",
-      "images": "Görseller",
-      "links": "Bağlantılar"
-    },
     "itemCount_one": "{{count}} öğe",
     "itemCount_other": "{{count}} öğe",
     "missingFile": "Bu dosya artık diskte değil.",
@@ -53,23 +42,48 @@
     "unknownSession": "Silinmiş oturum",
     "page": {
       "emptyTitle": "Henüz bir şey üretilmedi",
-      "emptyDescription": "Ajanın ürettiği belgeler, sunumlar, görseller ve kodlar burada toplanır."
+      "emptyDescription": "Ajanın ürettiği sayfalar, belgeler, sunumlar ve görseller burada toplanır."
     },
     "sidebar": {
-      "label": "Çıktılar",
-      "type": "Tür",
-      "source": "Kaynak",
-      "all": "Tümü",
+      "label": "Çıktılar"
+    },
+    "gallery": {
+      "search": "Ada veya sohbete göre ara",
+      "everything": "Hepsi",
+      "byChat": "Sohbete göre",
+      "byType": "Türe göre",
       "types": {
-        "document": "Belgeler",
-        "deck": "Sunumlar",
-        "image": "Görseller",
-        "code": "Kod",
-        "other": "Diğer"
+        "pages": "Sayfalar",
+        "apps": "Uygulamalar ve oyunlar",
+        "documents": "Belgeler",
+        "slides": "Slaytlar",
+        "images": "Görseller",
+        "links": "Bağlantılar"
       },
-      "sources": {
-        "bots": "Botlardan",
-        "sessions": "Oturumlardan"
+      "open": "Aç",
+      "openAs": "{{format}} olarak aç",
+      "goChat": "Sohbetine git",
+      "share": "Bir kopyasını paylaş",
+      "save": "Bir kopyasını kaydet…",
+      "showInFolder": "Klasörde göster",
+      "more": "{{title}} için diğer",
+      "opened": "{{when}} açıldı",
+      "found_one": "“{{q}}” için {{count}} sonuç",
+      "found_other": "“{{q}}” için {{count}} sonuç",
+      "sections": {
+        "today": "Bugün",
+        "yesterday": "Dün",
+        "thisWeek": "Bu haftanın başında",
+        "lastWeek": "Geçen hafta"
+      },
+      "kinds": {
+        "page": "Sayfa",
+        "app": "Uygulama",
+        "document": "Belge",
+        "slides": "Slaytlar",
+        "image": "Görsel",
+        "link": "Bağlantı",
+        "file": "Dosya"
       }
     }
   },
@@ -1553,7 +1567,8 @@
       "public": "Bağlantıya sahip herkes",
       "publicHint": "Giriş yapmadan çalışır.",
       "publish": "Bağlantı oluştur",
-      "update": "Bağlantıyı güncelle"
+      "update": "Bağlantıyı güncelle",
+      "forgets": "Bağlantıda, bu sayfanın tarayıcıya kaydettikleri sayfa yeniden yüklenince kaybolabilir ve formları olağan şekilde gönderilmez. Sayfanın kendi kodu çalışmaya devam eder ve veri gönderebilir."
     }
   },
   "routines": {
@@ -4435,7 +4450,6 @@
     "approve": "Onayla",
     "artifactGone": "Bu dosya artık diskte değil.",
     "artifactPreview": "Çıktı önizlemesi",
-    "artifactView": "Çıktı görünümü",
     "auto": "Otomatik",
     "category": "Kategori",
     "closePreview": "Önizlemeyi kapat",
@@ -4468,18 +4482,13 @@
     "followWorkspace": "Çalışma alanını izle",
     "fullAccess": "Tam erişim",
     "global": "Genel",
-    "goSession": "Oturum olarak aç",
-    "grid": "Izgara",
-    "items": "{{count}} öğe",
     "linkQr": "Hesabını bağlamak için QR kodu",
-    "list": "Liste",
     "marketplace": "Pazar yeri",
     "messagingDescription": "Botlarının mesajları nerede alıp göndereceğini seç.",
     "messagingEnabled": "Mesajlaşma etkin",
     "noBot": "Bot yok",
     "nothingMatches": "Eşleşen bir şey yok",
     "openBrowser": "Tarayıcıyı aç",
-    "openFile": "Dosyayı aç",
     "planned": "Planlandı",
     "poweredSkills": "skills.sh'a göz at",
     "reject": "Reddet",
@@ -4505,7 +4514,6 @@
     "autoReplyConfirmDescription": "Botun bu sohbetleri sen olarak yanıtlayacak. Her yanıt sanki sen yazmışsın gibi görünür.",
     "autoReplyTurnOn": "Aç",
     "restartSkills": "Güncellenen becerileri yüklemek için uygulamayı yeniden başlat.",
-    "reveal": "Göster",
     "installApp": "Uygulama olarak yükle",
     "uninstallApp": "Uygulamayı kaldır",
     "installedApp": "Yüklendi. Artık uygulamalar menünde.",
@@ -4516,14 +4524,11 @@
     "copySaved": "Kopya kaydedildi",
     "deleteApp": "Uygulamayı sil",
     "yourApps": "Uygulamaların",
-    "olderApps": "Daha eski ({{count}})",
     "appInstalled": "Yüklü",
-    "searchArtifacts": "Çıktılarda ara",
     "searchConnectors": "Bağlayıcılarda ara",
     "searchSkills": "Becerilerde ara",
     "searchTools": "Araçlarda ara",
     "skillsDescription": "Ajanın için genel olarak ya da bir çalışma alanı için yeniden kullanılabilir talimatlar yükle.",
-    "sort": "Sırala",
     "toolsDescription": "Ajanın hangi araçları kullanabileceğini seç.",
     "uninstall": "Kaldır",
     "uninstallSkill": "Beceriyi kaldır",
@@ -4589,14 +4594,10 @@
       "archive": "Arşiv",
       "audio": "Ses",
       "video": "Video",
-      "code": "Kod",
+      "file": "Dosya",
       "image": "Görsel",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Önce en yeni",
-      "oldest": "Önce en eski",
-      "name": "Ad"
+      "web": "Web",
+      "page": "Web sayfası"
     },
     "skillImport": {
       "folder": "Klasör içe aktar",

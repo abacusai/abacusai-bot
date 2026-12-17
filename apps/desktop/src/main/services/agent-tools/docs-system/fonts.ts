@@ -4,6 +4,8 @@
  * user's machine does not, so the PDF depends on where it was printed.
  */
 
+import { type Paper, SHEETS } from "../paper";
+
 /** Font names (as a PDF records them) the app ships with the design system. */
 const BUNDLED_FONTS = [
   "Inter",
@@ -149,6 +151,16 @@ export function bundledOnly(doc: Document): number {
 /**
  * Margins and the page number for a document, drawn by the page itself (a CSS
  * margin box) in the bundled Inter: the same margins Chromium's footer used.
+ * Leave the size to the printer or the author's @page rule.
  */
 export const PAGE_NUMBERS_CSS =
-  '@page { size: A4; margin: 0.7in 0.75in 0.6in; @bottom-right { content: counter(page) "/" counter(pages); font-family: "Inter"; font-size: 9px; color: #8b9099; } }';
+  '@page { margin: 0.7in 0.75in 0.6in; @bottom-right { content: counter(page) "/" counter(pages); font-family: "Inter"; font-size: 9px; color: #8b9099; } }';
+
+/** Scale the fixed spacing as well as the type on half-size flyers. */
+export const sheetCss = (paper: Paper): string => {
+  const { width, height } = SHEETS[paper].inches;
+  const zoom = paper === "A5" ? 0.707 : 1;
+  const sides = (w: number, h: number) =>
+    `width: ${w / zoom}in; height: ${h / zoom}in;${zoom === 1 ? "" : " zoom: " + zoom + ";"}`;
+  return `body.bleed .poster { ${sides(width, height)} } body.bleed.landscape .certificate { ${sides(height, width)} }`;
+};

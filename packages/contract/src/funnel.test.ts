@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   chatSummarizedDetail,
+  funnelDetail,
   FUNNEL_STEPS,
   modelProviderDetail,
+  withModelGroup,
 } from "./funnel";
+import { RATING_TASK_TYPES } from "./rating-prompt";
 
 describe("feature usage steps", () => {
   it("says who summarized a chat and its model's group, short enough to send whole", () => {
@@ -44,5 +47,25 @@ describe("feature usage steps", () => {
       "default_model_changed",
     ])
       expect(FUNNEL_STEPS).toContain(step);
+  });
+});
+
+describe("withModelGroup", () => {
+  it("ends a step's detail on the group of the chat's model, and leaves it when none runs", () => {
+    expect(withModelGroup("complaint_paid", "abacus/claude-opus-5-5")).toBe(
+      "complaint_paid_opus_gpt"
+    );
+    expect(withModelGroup("site_rough", "openllm/auto")).toBe(
+      "site_rough_router"
+    );
+    expect(
+      withModelGroup("good", "abacus/deepseek-ai/DeepSeek-V4.1-Flash-1017")
+    ).toBe("good_deepseek");
+    expect(withModelGroup("up", null)).toBe("up");
+    // The longest detail it ends still keeps its group whole within funnelDetail's cut.
+    for (const task of RATING_TASK_TYPES)
+      expect(
+        funnelDetail(withModelGroup(task, "abacus/claude-opus-5-5"))
+      ).toMatch(/_opus_gpt$/);
   });
 });

@@ -278,12 +278,12 @@ const planTopModels = (
         )
       : listed;
   if (names.length === 0) return null;
-  // Chinese's unit list has no separator at all: names would run together.
-  return locale.startsWith("zh")
-    ? names.join("、")
-    : new Intl.ListFormat(locale, { style: "short", type: "unit" }).format(
-        names
-      );
+  // A list with "and": the unit list has no separator in Turkish, Japanese,
+  // Korean and Chinese, so the names ran together there.
+  return new Intl.ListFormat(locale, {
+    style: "long",
+    type: "conjunction",
+  }).format(names);
 };
 
 const APP_PROJECTS_FEATURE = " projects a month";

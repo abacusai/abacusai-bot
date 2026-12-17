@@ -79,6 +79,16 @@ describe("reading a config file that is not what it should be", () => {
     expect(readSettings()).toEqual({});
   });
 
+  it("says when the settings cannot be known, and no file yet is the defaults", async () => {
+    const { readSettingsOrNull } = await load();
+    expect(readSettingsOrNull()).toEqual({});
+    writeConfig("{ broken");
+    expect(readSettingsOrNull()).toBeNull();
+    fs.rmSync(configPath());
+    fs.mkdirSync(configPath());
+    expect(readSettingsOrNull()).toBeNull();
+  });
+
   it("still answers every question a corrupt file cannot", async () => {
     // The whole point of the tolerance: a broken file degrades to defaults
     // instead of taking the app down on launch.

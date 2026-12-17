@@ -210,7 +210,7 @@ import type {
   BackendId,
   BackendStatus,
 } from "@abacus-ai/contract/exec-backends";
-import { funnelId } from "@abacus-ai/contract/funnel";
+import { funnelId, withModelGroup } from "@abacus-ai/contract/funnel";
 import {
   githubEventLine,
   type GithubWatchWords,
@@ -1698,7 +1698,11 @@ export class ServiceHost {
     },
     tellInChat: (sessionId) =>
       this.messagingGatewayService.tellSuccessPitch(sessionId),
-    funnel: (step, detail) => reportFunnelStep(step, detail),
+    funnel: (step, detail, sessionId) =>
+      reportFunnelStep(
+        step,
+        sessionId == null ? detail : this.chatFunnelDetail(sessionId, detail)
+      ),
     nextStep: nextStepOn,
     // Another person writing to the user's bot is not the user coming back,
     // and a bot's turn in a channel answers the channel, which the user left.
@@ -3604,7 +3608,7 @@ export class ServiceHost {
    * chat made and the files the user attached. Derived here, never from the
    * renderer; a draft has only its checkout.
    */
-  previewSources(key: ConversationKey): PreviewSources {
+  async previewSources(key: ConversationKey): Promise<PreviewSources> {
     const ref = conversationRefFromKey(key);
     const sessionId = ref?.kind === "session" ? ref.sessionId : null;
     const none: PreviewSources = {
@@ -3627,13 +3631,7 @@ export class ServiceHost {
     return {
       chatFolder,
       folders: this.agentSessionManagerService.folders(sessionId),
-      made: this.sessionArtifactsService
-        .list()
-        .filter(
-          (artifact) =>
-            artifact.sessionId === sessionId && artifact.kind !== "link"
-        )
-        .map((artifact) => artifact.location),
+      made: await this.sessionArtifactsService.madeFiles(sessionId),
       attached: this.agentSessionManagerService.attachedFiles(sessionId),
     };
   }
@@ -3649,7 +3647,8 @@ export class ServiceHost {
   ): Promise<ResolvedFolder> {
     const resolved = await resolveSessionFolder(input);
     if (resolved.ok === false) return resolved;
-    const own = this.previewSources(this.sessionKey(sessionId)).chatFolder;
+    const own = (await this.previewSources(this.sessionKey(sessionId)))
+      .chatFolder;
     const ownReal =
       own == null ? null : await fs.promises.realpath(own).catch(() => null);
     if (ownReal != null && isInsideRoot(ownReal, resolved.folder))
@@ -4581,9 +4580,35 @@ export class ServiceHost {
         const fsp = await import("fs/promises");
         const { designsGuide } =
           await import("./services/agent-tools/docs-system/designs");
-        return (
+        const guide =
           (await fsp.readFile(resourcePath("docs-system/guide.md"), "utf8")) +
-          designsGuide()
+          designsGuide();
+        if ((payload as { kind?: string } | null)?.kind === "deck")
+          return guide;
+        const { SHEETS, isPaper } =
+          await import("./services/agent-tools/paper");
+        const named = (payload as { paper?: unknown } | null)?.paper;
+        const { documentPaper, paperHereSettled } =
+          await import("./services/agent-tools/paper-here");
+        const at = (payload ?? {}) as {
+          htmlPath?: string;
+          outBase?: string;
+          kind?: string;
+        };
+        // The sheet the print will use: named, else the one it printed on before, else the region's.
+        const sheet =
+          SHEETS[
+            at.htmlPath != null && at.outBase != null
+              ? await documentPaper(
+                  at.htmlPath,
+                  at.outBase,
+                  isPaper(named) ? named : null
+                )
+              : await paperHereSettled(isPaper(named) ? named : null)
+          ].name;
+        return (
+          guide +
+          `\n\n## Paper\nThis document prints on ${sheet}. Use this size when describing the document.\n`
         );
       }
       case "render_docs": {
@@ -4603,7 +4628,10 @@ export class ServiceHost {
           slides?: number;
           word?: boolean;
           howTo?: boolean;
+          paper?: string;
         };
+        const { isPaper: namedSheet } =
+          await import("./services/agent-tools/paper");
         const ask = readAsk(p.brief);
         if (p.slides != null) ask.slides = p.slides;
         ask.howTo = p.howTo === true;
@@ -4621,8 +4649,11 @@ export class ServiceHost {
           ...(p.request != null ? { request: p.request } : {}),
           today: p.today,
           dropUnsupported: p.last,
+          ...(namedSheet(p.paper) ? { paper: p.paper } : {}),
         });
+        const { SHEETS } = await import("./services/agent-tools/paper");
         return {
+          ...(p.kind === "doc" ? { paper: SHEETS[made.paper].name } : {}),
           pdfPath: made.pdfPath,
           pptxPath: made.pptxPath,
           docxPath: made.docxPath,
@@ -4630,6 +4661,7 @@ export class ServiceHost {
           sums: {
             total: made.sums.total,
             marks: made.sums.marks,
+            assumedRate: made.sums.assumedRate,
           },
           sendBack: made.sendBack,
           failed: made.failed,
@@ -6138,10 +6170,30 @@ export class ServiceHost {
       []) as TranscriptSegment[];
   }
 
+  /**
+   * A funnel detail, then the group of the chat's model (withModelGroup): the
+   * one its agent runs on, else, with no agent running, the one it is set to
+   * (its own, the app's default, the plan's router), so a step keeps one form.
+   */
+  chatFunnelDetail(sessionId: string, detail: string): string {
+    return withModelGroup(
+      detail,
+      this.agentManagerService.getSessionModel(sessionId) ??
+        this.agentSessionManagerService.get(sessionId)?.model ??
+        readSettings().defaultModel ??
+        OPENLLM_ID
+    );
+  }
+
   async submitTurnFeedback(
     feedback: TurnFeedbackInput
   ): Promise<TurnFeedbackOutcome> {
     const outcome = await this.feedbackService.submit(feedback);
+    if (outcome.ok && feedback.rating !== "clear")
+      reportFunnelStep(
+        "reply_thumbs",
+        this.chatFunnelDetail(feedback.sessionId, feedback.rating)
+      );
     // A thumbs-up on a reply is praise for the success pitch.
     if (outcome.ok && feedback.rating === "up")
       void this.successPitch.reacted(feedback.sessionId);

@@ -6,6 +6,8 @@
  * over a page is set up to 12% smaller so it stays on one.
  */
 
+import { type Paper, SHEETS } from "./paper";
+
 /**
  * The zoom for a form whose printed height at a given zoom is `heightAt`, on a
  * page `page` high. Self-contained: it is also sent to the page as source.
@@ -44,25 +46,28 @@ export function chooseFillZoom(
   return best;
 }
 
-/** A4's printable area at the margins `exportDocumentPdf` prints with, in CSS px. */
-const A4_PRINTABLE = { width: (8.27 - 1.5) * 96, height: (11.69 - 1.3) * 96 };
+/** The paper's printable area at the margins `exportDocumentPdf` prints with, in CSS px. */
+const printable = (paper: Paper) => ({
+  width: (SHEETS[paper].inches.width - 1.5) * 96,
+  height: (SHEETS[paper].inches.height - 1.3) * 96,
+});
 
 /**
  * Runs in the page before it prints: measures a `[data-fill-page]` form at the
  * printed width and sets its zoom. Returns the zoom chosen.
  */
-export const FILL_PAGE = `(() => {
+export const fillPage = (paper: Paper): string => `(() => {
   const form = document.querySelector('[data-fill-page]')
   if (!form) return 1
   const root = document.documentElement
   const width = root.style.width
-  root.style.width = '${Math.floor(A4_PRINTABLE.width)}px'
+  root.style.width = '${Math.floor(printable(paper).width)}px'
   const heightAt = (zoom) => {
     form.style.zoom = String(zoom)
     return document.body.getBoundingClientRect().height
   }
   const floor = Number(form.getAttribute('data-fill-min')) || 0.88
-  const zoom = (${chooseFillZoom.toString()})(heightAt, ${Math.floor(A4_PRINTABLE.height)}, floor)
+  const zoom = (${chooseFillZoom.toString()})(heightAt, ${Math.floor(printable(paper).height)}, floor)
   form.style.zoom = String(zoom)
   root.style.width = width
   return zoom

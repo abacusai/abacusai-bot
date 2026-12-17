@@ -3,6 +3,8 @@
  * funnel-beacon.ts). A fixed list, so nothing but these names ever leaves the
  * machine, whichever process asks.
  */
+import { modelGroup } from "@abacus-ai/agent/model-group";
+
 export const FUNNEL_STEPS = [
   // Main process.
   "app_opened",
@@ -74,6 +76,7 @@ export const FUNNEL_STEPS = [
   "result_delivered",
   // Any result handed over in the user's own chat, clean or not (`_rough`: a
   // tool failed or the turn was troubled); result_delivered counts clean ones.
+  // Both end on the chat's model group (chatFunnelDetail): site_rough_opus_gpt.
   "result_made",
   "next_step_shown",
   "next_step_tapped",
@@ -96,6 +99,26 @@ export const FUNNEL_STEPS = [
   // not fit, or the agent's own threshold), then router, opus_gpt, deepseek
   // or other, e.g. auto_router. Never the model.
   "chat_summarized",
+  // A message the user sent in a desktop chat (normal or a bot's; not a
+  // retry or the app's own turn); detail: the model's group, e.g. opus_gpt.
+  // Counted when sent (a queued one when queued, with the model of that
+  // moment), each message on its own: one stopped before it ran still
+  // counts. Never the text, the model or an id.
+  "turn_sent",
+  // Each message turn_sent counts that asks what this app spends ("why so
+  // many credits", "how much does this cost me"), on any plan, by word rules
+  // on this computer (usage-words.ts). Detail: the model's group. Never the text.
+  "credit_question",
+  // Each message turn_sent counts that complains about the result ("still
+  // doesn't work", "mesmo erro"), by word rules on this computer
+  // (complaint.ts), on any model. Detail: the model's group.
+  "user_complaint",
+  // The cost line under a top model's costly reply (router-after-upgrade.tsx),
+  // once per chat; detail: the model's group (modelGroup). Then the
+  // switch to the plan's router taken, or Stay.
+  "cost_note_shown",
+  "cost_note_switched",
+  "cost_note_stayed",
   // A model picked in a chat's picker, and Settings' model for new chats
   // changed; detail: the model's provider (abacus, openrouter, ...), never the model.
   "chat_model_picked",
@@ -113,16 +136,21 @@ export const FUNNEL_STEPS = [
   "resume_card_dismissed",
   // The retry on a top model (retry-offer.ts). The line, by why it showed
   // (with _paid on a paying plan); a tap and a close; and the message sent
-  // again on the model, once switched.
+  // again on the model, once switched. Each ends on the chat's model group
+  // (chatFunnelDetail), e.g. complaint_paid_deepseek.
   "retry_offer_shown",
   "retry_offer_tapped",
   "retry_offer_dismissed",
   // The rating line (rating-prompt.ts): shown (detail: the chat's task kind),
-  // answered (the rating), a comment sent with it (the rating), closed.
+  // answered (the rating), a comment sent with it (the rating), closed. Each
+  // ends on the chat's model group (chatFunnelDetail), e.g. good_router.
   "rating_prompt_shown",
   "rating_prompt_answered",
   "rating_prompt_commented",
   "rating_prompt_dismissed",
+  // A thumbs up or down on a reply (TurnFeedbackInput); detail: up or down,
+  // then the chat's model group, e.g. down_deepseek.
+  "reply_thumbs",
   "retry_offer_resumed",
   // A paying plan's chat on its low-cost router: the top-model hint
   // (top-model-hint.ts). Shown (detail: the plan tier); a button tapped
@@ -275,7 +303,7 @@ export const FUNNEL_STEPS = [
   "site_deploy_retry",
   "site_deploy_dismissed",
   // A public link to a file the bot made (share.ts); share_opened's detail is
-  // where it was opened (row, header or card), share_failed's the refusal.
+  // where it was opened (row, header, card or artifacts), share_failed's the refusal.
   // The "Send it to anyone" card under a reply: shown and Not now.
   "share_opened",
   "share_created",
@@ -416,6 +444,13 @@ export const featureIntroAccountStep = (
 /** A template or connector id as a detail: "abacus-gmailuser" is gmailuser, "personal-admin" personal_admin. */
 export const funnelId = (id: string): string =>
   id.replace(/^abacus-/, "").replace(/-/g, "_");
+
+/**
+ * A step's detail, then the group of the chat's model (`model`: the one its
+ * agent runs on, else the one it is set to): complaint_opus_gpt.
+ */
+export const withModelGroup = (detail: string, model: string | null): string =>
+  model == null ? detail : `${detail}_${modelGroup(model)}`;
 
 /** chat_summarized's detail: who, then the model's group when the agent says it. */
 export const chatSummarizedDetail = (event: {

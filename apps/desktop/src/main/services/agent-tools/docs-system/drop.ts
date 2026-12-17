@@ -6,7 +6,12 @@
  * derived figure in a pitch.
  * Self-contained: serialised with Function.prototype.toString.
  */
-export function dropNumbers(doc: Document, numbers: string[]): string[] {
+export function dropNumbers(
+  doc: Document,
+  numbers: string[],
+  poster = false,
+  invoice = false
+): string[] {
   const dropped: string[] = [];
   const squash = (s: string): string => s.replace(/[\u00a0\u202f]/g, " ");
   const clip = (s: string, max: number): string => {
@@ -104,10 +109,95 @@ export function dropNumbers(doc: Document, numbers: string[]): string[] {
     const whole = new RegExp(`(?<![\\d.,])${escaped}(?![\\d]|[.,]\\d)`);
     const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
     const hits: Element[] = [];
+    const emptyPrices = new Set<Element>();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (whole.test(squash(node.textContent || "")) && node.parentElement)
-        hits.push(node.parentElement);
+      const el = node.parentElement;
+      if (!el || !whole.test(squash(node.textContent || ""))) continue;
+      // A field is a position, not a disposable block. Preserve even empty
+      // cells, spanning headers, labels and adjacent values in the same field.
+      const offer = poster && el.closest(".offers > *, .menu .item");
+      const field = el.closest(
+        "td, th, dt, dd, .field, .value, .kv, .pair, .meta, address, [data-role]"
+      );
+      const line = field ?? el.closest("p, li, div");
+      const labeled =
+        line &&
+        (/^[^:\n]{1,80}:/.test(line.textContent ?? "") ||
+          line.firstElementChild?.matches("label, .label") ||
+          (line.children.length >= 2 &&
+            !Array.from(line.childNodes).some(
+              (child) => child.nodeType === 3 && child.textContent?.trim()
+            ) &&
+            line.firstElementChild?.matches("strong, b, span") &&
+            !line.querySelector("p, div, li")));
+      if (
+        !offer &&
+        (field ||
+          labeled ||
+          invoice ||
+          (line?.matches("li") && line.children.length >= 2))
+      ) {
+        const t = (node as Text).data;
+        // Never blank a monetary input, calculation or rate on an invoice
+        // and still hand over its total. Leave unresolved money to fail closed.
+        if (
+          invoice &&
+          (el.closest(
+            "table[data-currency], [data-calc], [data-ref], [data-words], .num, .price"
+          ) ||
+            /[\p{Sc}%]/u.test(t) ||
+            (!/\p{L}/u.test(line?.textContent ?? t) && !field))
+        )
+          continue;
+        const target = line ?? el;
+        const value = new RegExp(
+          `(?<![\\d.,])${escaped}(?![\\d]|[.,]\\d)(?:[ \\t]*%)?`,
+          "gu"
+        );
+        const rest = t.replace(value, "");
+        const cell = el.closest<HTMLTableCellElement>("td, th");
+        const row = cell?.closest("tr");
+        const header = cell?.closest("table")?.rows[0]?.cells[cell.cellIndex];
+        const label =
+          row && cell
+            ? `row ${row.rowIndex + 1} "${clip(row.cells[0]?.textContent ?? "", 50)}", column ${cell.cellIndex + 1} "${clip(header?.textContent ?? "", 50)}"`
+            : `"${clip(target.textContent || "", 80)}"`;
+        dropped.push(entry(`a value from ${label}`, target, n));
+        (node as Text).data = /^[\p{Sc}\s+−–—-]*$/u.test(rest)
+          ? ""
+          : rest.replace(/\(\s*\)/g, "");
+        continue;
+      }
+      if (!offer) {
+        hits.push(el);
+        continue;
+      }
+      // Keep the offer and its other figures. Ambiguous prices go back
+      // for correction instead of costing the whole item.
+      if (el.closest("[data-calc], [data-cell], [data-ref]")) continue;
+      const price = el.closest(".price");
+      const amount = new RegExp(
+        `(?:\\p{Sc}|\\b(?:Rs|INR|USD|EUR|GBP)\\.?)\\s*${escaped}(?![\\d]|[.,]\\d)(?:\\s*\\/-)?|(?<![\\d.,])${escaped}\\s*\\p{Sc}(?!\\s*\\d)`,
+        "gu"
+      );
+      const text = (node as Text).data;
+      // A space may separate thousands. Never strip a fragment of a price.
+      if (
+        new RegExp(escaped + "\\s\\d{3}\\b|\\d\\s" + escaped + "\\b").test(text)
+      )
+        continue;
+      const rest = text.replace(amount, "");
+      const bare = price && text.trim() === n;
+      if (rest !== text || bare) {
+        const item = offer.querySelector(".name") ?? offer;
+        dropped.push(
+          entry(`a price from "${clip(item.textContent || "", 80)}"`, offer, n)
+        );
+        (node as Text).data = bare ? "" : rest.replace(/\s+[–—|·•-]?\s*$/u, "");
+        if (price && !price.textContent?.trim()) emptyPrices.add(price);
+      }
     }
+    for (const price of emptyPrices) price.remove();
     for (const el of hits) {
       const block =
         el.closest(".tile, li, tr, p, figcaption, .card, h3, h2, td, div") ??
@@ -135,7 +225,12 @@ export function dropNumbers(doc: Document, numbers: string[]): string[] {
         !next.querySelector("img, svg")
       )
         next = next.nextElementSibling;
-      if (next == null || /^H[1-3]$/.test(next.tagName)) h.remove();
+      if (
+        !invoice &&
+        !h.closest("td, th, dt, dd, .field, .pair, .kv") &&
+        (next == null || /^H[1-3]$/.test(next.tagName))
+      )
+        h.remove();
     }
   return dropped;
 }

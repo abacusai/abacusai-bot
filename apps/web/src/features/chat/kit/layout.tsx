@@ -54,6 +54,7 @@ import { PermissionList, PermissionTray } from "./permissions/permission-list";
 import { present } from "./permissions/presenters";
 import { QueueSlot } from "./queue-slot";
 import { RunningStrip } from "./running-strip";
+import { SelectionReply } from "./selection-reply";
 import { failureLine, type TurnFailureView } from "./status/failure-line";
 import { NoticeRow } from "./status/status";
 
@@ -494,6 +495,7 @@ export const ChatLayout = ({ Messages, Input }: LayoutProps<unknown>) => {
         </div>
         <Announcer />
         <StopHotkey />
+        <SelectionReply root={layoutRef} />
       </div>
     </MessageScrollerProvider>
   );

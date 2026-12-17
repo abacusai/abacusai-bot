@@ -141,6 +141,19 @@ export interface AppOperations {
     sizeBytes?: number;
     error?: string;
   }>;
+  /** A card picture (services/artifact-apps/thumbnails.ts); null for no page to draw. */
+  artifactThumbnail(
+    args: HostFileArgs,
+    signal?: AbortSignal
+  ): Promise<{
+    success: boolean;
+    url?: string | null;
+    error?: string;
+  }>;
+  /** What each file's page calls itself (thumbnails.ts), in order. */
+  artifactTitles(
+    files: Array<{ filePath: string; hostRoot: string }>
+  ): Promise<Array<string | null>>;
   readFileAsText(args: HostFileArgs & { maxBytes?: number }): Promise<{
     success: boolean;
     content?: string;
@@ -166,18 +179,23 @@ export interface AppOperations {
   takeOpenLink?(): OpenLink | null;
   /** Pages installed as apps (artifact-apps.ts); desktop only. */
   artifactApps?: {
-    list(): Array<{
-      id: string;
-      title: string;
-      installed: boolean;
-      page: string;
-      sessionId: string | null;
-      installedAt: string;
-      updatedAt: string;
-      detached: boolean;
-      kind: "app" | "site";
-      openedAt: string | null;
-    }>;
+    list(): Promise<
+      Array<{
+        id: string;
+        title: string;
+        installed: boolean;
+        page: string;
+        sessionId: string | null;
+        installedAt: string;
+        updatedAt: string;
+        detached: boolean;
+        kind: "app" | "site";
+        openedAt: string | null;
+        gone: boolean;
+        copy: string;
+        realPage: string | null;
+      }>
+    >;
     status(
       target: string,
       sessionId?: string | null
@@ -196,7 +214,7 @@ export interface AppOperations {
     installKept(id: string): Promise<boolean>;
     uninstall(id: string): Promise<boolean>;
     remove(id: string): Promise<boolean>;
-    sendCopy(target: string): Promise<boolean>;
+    sendCopy(target: string | { id: string }): Promise<boolean>;
     open(id: string): void;
   };
 }

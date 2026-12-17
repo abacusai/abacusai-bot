@@ -16,7 +16,9 @@ import { resourcePath } from "#main/resources";
 
 import { exportDeckPdf } from "../deck-pdf";
 import { shootRegion } from "../deck-pptx-export";
-import { exportDocumentPdf } from "../document-pdf";
+import { exportDocumentPdf, authoredSize } from "../document-pdf";
+import { type Paper, paperMeta, PAPERS } from "../paper";
+import { documentPaper } from "../paper-here";
 import type { Ask } from "./ask";
 import { drawCharts, missingChart } from "./charts";
 import { DOC_TYPES, designsOf, docTypeOf, type DocType } from "./designs";
@@ -24,6 +26,7 @@ import { buildDocx, collectBlocks, type Block } from "./docx-export";
 import { dropNumbers } from "./drop";
 import {
   briefFigures,
+  gstRates,
   READ_MARK,
   briefValues,
   rowDerivations,
@@ -40,6 +43,7 @@ import {
 } from "./fit";
 import {
   PAGE_NUMBERS_CSS,
+  sheetCss,
   bundledOnly,
   fontsInPdf,
   foreignFonts,
@@ -56,10 +60,12 @@ import {
 } from "./layout";
 import { pageFor } from "./page";
 import { readBack } from "./readback";
-import { applySums, type SumsReport } from "./sums";
+import { applySums, dropPriceNotes, type SumsReport } from "./sums";
 import { correctWeekdays } from "./weekdays";
 
 export type MakeResult = {
+  /** The sheet it printed on (paper.ts). */
+  paper: Paper;
   pdfPath: string | null;
   pptxPath: string | null;
   docxPath: string | null;
@@ -151,11 +157,13 @@ type Prepared = {
   text: string;
   /** Numbers each table row works out from its own cells (faithful.ts). */
   rowDerived: number[];
+  prices: string[];
   /** Blanks to fill in: marked ones and bracketed marks like "[•]". */
   blanks: number;
   /** Weekdays corrected from their dates (weekdays.ts). */
   weekdaysFixed: string[];
   blocks: Block[] | null;
+  paper: Paper;
   bleed: boolean;
   landscape: boolean;
   dropped: string[];
@@ -250,6 +258,10 @@ const prepare = async (
   o: {
     fit: number;
     wantBlocks: boolean;
+    invoice: boolean;
+    gst: number[];
+    suppliedRates: number[];
+    poster: boolean;
     briefNumbers: number[];
     drop: string[];
     dropFailedCharts: boolean;
@@ -266,14 +278,23 @@ const prepare = async (
     inlineBlanks?: boolean;
     /** Today, for the weekdays of dates without a year. */
     today?: string;
+    paper: Paper;
   }
 ): Promise<Prepared> => {
   const { fit, wantBlocks } = o;
   const win = new BrowserWindow({
     show: false,
     useContentSize: true,
-    width: kind === "deck" ? 1280 : 794,
-    height: kind === "deck" ? 720 : 1123,
+    width:
+      kind === "deck"
+        ? 1280
+        : pageFor({ bleed: true, landscape: false, paper: o.paper }).window
+            .width,
+    height:
+      kind === "deck"
+        ? 720
+        : pageFor({ bleed: true, landscape: false, paper: o.paper }).window
+            .height,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
   const timeout = setTimeout(() => {
@@ -282,6 +303,14 @@ const prepare = async (
   try {
     await win.loadFile(sourcePath);
     await win.webContents.executeJavaScript(READY);
+    const size = kind === "doc" && (await authoredSize(win.webContents));
+    const named =
+      size &&
+      PAPERS.find((p) =>
+        size.toLowerCase().split(/\s+/).includes(p.toLowerCase())
+      );
+    // A named size in generated HTML is not an explicit user choice.
+    const paper = o.paper;
     const run = <T>(
       fn: (...a: never[]) => unknown,
       ...args: unknown[]
@@ -468,7 +497,7 @@ const prepare = async (
       );
     // Only the app's own fonts: the model's own font choices become the
     // bundled stacks (live F: Arial and sans-serif fell to VM fonts).
-    // Measure at the printed column's width (A4 less 0.75 in each side), not
+    // Measure at the printed column's width (the sheet less 0.75 in each side), not
     // the window's: a tile that fits on screen overflowed in print (live F2).
     if (kind === "doc") {
       const [bleedPage, landscapePage] =
@@ -478,6 +507,7 @@ const prepare = async (
       const { window: size } = pageFor({
         bleed: bleedPage,
         landscape: landscapePage,
+        paper,
       });
       win.setContentSize(size.width, size.height);
       await win.webContents.executeJavaScript(
@@ -491,24 +521,34 @@ const prepare = async (
     await run<number>(spaceGluedWords as never);
     // An agenda's numbers as text, for the .pptx (overnight).
     await run<number>(numberAgenda as never);
-    // A document draws its own page numbers, in Inter (not Chromium's footer).
-    if (kind === "doc")
+    // A document draws its own page numbers, in Inter (not Chromium's footer);
+    // a page with its own sheet size keeps it.
+    if (kind === "doc") {
       await win.webContents.executeJavaScript(
-        `document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${PAGE_NUMBERS_CSS}</style>`)})`
+        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(paper)}<style id="sheet">${size && !named ? "" : sheetCss(paper)}${named && named !== paper ? `@page {size: ${paper} ${/landscape/i.test(size || "") ? "landscape" : "portrait"} !important;}` : ""}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${PAGE_NUMBERS_CSS}</style>`)})`
       );
+    }
     const sums = await run<SumsReport>(applySums as never, {
       totalMarks: ask.totalMarks,
       briefNumbers: o.briefNumbers,
+      invoice: o.invoice,
+      gst: o.gst,
+      suppliedRates: o.suppliedRates,
     });
     const charts = await run<ChartsReport>(drawCharts as never);
     const weekdaysFixed =
       o.today != null
         ? await run<string[]>(correctWeekdays as never, o.today)
         : [];
+    // Empty comparison columns go, mostly empty ones are sent back; before the Word copy.
+    const { sparse } = await run<{ dropped: string[]; sparse: string[] }>(
+      tableColumns as never
+    );
     const dropped =
       o.drop.length > 0
-        ? await run<string[]>(dropNumbers as never, o.drop)
+        ? await run<string[]>(dropNumbers as never, o.drop, o.poster, o.invoice)
         : [];
+    if (o.poster) await run<number>(dropPriceNotes as never);
     // The last attempt: a diagram that still contradicts its own lines is left
     // out (round 3: an equilibrium marked off the supply line, twice).
     if (o.dropFailedCharts)
@@ -517,10 +557,6 @@ const prepare = async (
           "[...document.querySelectorAll('figure[data-chart-failed]')].map((f) => { const t = (f.querySelector('figcaption')?.textContent || 'a diagram').trim(); f.remove(); return 'chart: ' + t; })"
         )) as string[])
       );
-    // Empty comparison columns go, mostly empty ones are sent back; before the Word copy.
-    const { sparse } = await run<{ dropped: string[]; sparse: string[] }>(
-      tableColumns as never
-    );
     let blocks = wantBlocks ? await run<Block[]>(collectBlocks as never) : null;
     const fitted = await run<ReturnType<typeof fitInWindow>>(
       fitInWindow as never,
@@ -612,12 +648,18 @@ const prepare = async (
       })()`
     )) as string[];
     return {
+      paper,
       fonts,
       sums,
       charts,
       fitted,
       text,
       rowDerived,
+      prices: o.poster
+        ? ((await win.webContents.executeJavaScript(
+            "[...document.querySelectorAll('.menu .price,.offers .price')].map(p => p.innerText)"
+          )) as string[])
+        : [],
       blanks,
       weekdaysFixed,
       blocks,
@@ -657,7 +699,13 @@ export const makeDocument = async (opts: {
   today: string;
   /** The last attempt: leave out blocks holding numbers nobody gave. */
   dropUnsupported?: boolean;
+  /** The sheet the user named (the model passes it). */
+  paper?: Paper;
 }): Promise<MakeResult> => {
+  const paper =
+    opts.kind === "deck"
+      ? "A4"
+      : await documentPaper(opts.htmlPath, opts.outBase, opts.paper);
   const dir = path.dirname(opts.htmlPath);
   await placeSystem(dir);
   const printPath = path.join(dir, `${path.basename(opts.outBase)}.print.html`);
@@ -671,7 +719,6 @@ export const makeDocument = async (opts: {
   let fit = 1;
   let relief = 0;
   let prints = 0;
-  const briefNumbers = briefValues(opts.brief);
   // A how-to the bot writes from general knowledge keeps its general numbers
   // (a router's address, its bands), unless the user's own words or files
   // give a figure. What the bot read never counts here: it lists folders
@@ -680,10 +727,19 @@ export const makeDocument = async (opts: {
     opts.ask.howTo &&
     briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
       .length === 0;
-  const checkFacts = opts.ask.genre !== "teaching" && !general;
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);
+  const invoice = opts.kind === "doc" && pageType === "invoice";
+  const poster =
+    opts.kind === "doc" &&
+    (pageType === "flyer" ||
+      /class=["'][^"']*\b(?:menu|offers)\b/i.test(source));
+  const checkFacts =
+    invoice || poster || (opts.ask.genre !== "teaching" && !general);
+  const briefNumbers = briefValues(
+    poster || invoice ? (opts.facts ?? opts.brief) : opts.brief
+  );
   // A certificate or invitation always prints in a design: the plain layout
   // looked unfinished beside main's (comparison, 17 Nov).
   const fallbackDesign =
@@ -723,8 +779,20 @@ export const makeDocument = async (opts: {
   const isCv = pageType === "resume" || sampleCv;
   const again = (): Promise<Prepared> =>
     prepare(opts.htmlPath, printPath, opts.kind, opts.ask, {
+      paper,
       fit,
       wantBlocks: wantDocx,
+      suppliedRates: invoice
+        ? Array.from(
+            (opts.facts ?? opts.brief)
+              .normalize("NFKC")
+              .matchAll(/(\d+(?:[.,]\d+)?)\s*%/g),
+            (m) => Number(m[1]!.replace(",", "."))
+          )
+        : [],
+      gst: invoice ? gstRates(opts.facts ?? opts.brief) : [],
+      invoice,
+      poster,
       briefNumbers,
       drop,
       dropFailedCharts: opts.dropUnsupported === true,
@@ -742,17 +810,25 @@ export const makeDocument = async (opts: {
       today: opts.today,
     });
   let prepared = await again();
-  // The last attempt leaves out what still holds a number nobody gave.
-  if (opts.dropUnsupported === true && checkFacts) {
-    drop = unsupportedNumbers(prepared.text, {
+  // Both passes must use the same evidence. Row guesses cannot establish
+  // a rate or a poster price.
+  const check = () =>
+    unsupportedNumbers(prepared.text, {
+      invoice: pageType === "invoice",
+      computedWords: prepared.sums.computedWords,
+      amounts: prepared.sums.computed,
+      prices: prepared.prices,
       brief: opts.facts ?? opts.brief,
+      poster,
       computed: [
         ...prepared.sums.computed,
         ...prepared.charts.computed,
-        ...prepared.rowDerived,
+        ...(poster ? [] : prepared.rowDerived),
       ],
       today: opts.today,
     });
+  if (opts.dropUnsupported === true && checkFacts) {
+    drop = check();
     if (drop.length > 0) prepared = await again();
   }
   let pptxPath: string | null = null;
@@ -776,6 +852,7 @@ export const makeDocument = async (opts: {
           ...pageFor({
             bleed: prepared.bleed,
             landscape: prepared.landscape,
+            paper: prepared.paper,
           }).print,
         });
       }
@@ -841,7 +918,10 @@ export const makeDocument = async (opts: {
   let docxPath: string | null = null;
   if (wantDocx && prepared.blocks) {
     docxPath = `${opts.outBase}.docx`;
-    await fs.writeFile(docxPath, await buildDocx(prepared.blocks));
+    await fs.writeFile(
+      docxPath,
+      await buildDocx(prepared.blocks, prepared.paper)
+    );
   }
 
   // Every font in the PDF must be one the app ships.
@@ -857,17 +937,7 @@ export const makeDocument = async (opts: {
         missingNumbers: [],
         emptyPages: [],
       };
-  const unsupported = checkFacts
-    ? unsupportedNumbers(prepared.text, {
-        brief: opts.facts ?? opts.brief,
-        computed: [
-          ...prepared.sums.computed,
-          ...prepared.charts.computed,
-          ...prepared.rowDerived,
-        ],
-        today: opts.today,
-      })
-    : [];
+  const unsupported = checkFacts ? check() : [];
   // A report or deck with a series of figures and no chart (round 2: a pitch's
   // traction and revenue, tiles only).
   const wantsChart = missingChart({
@@ -952,7 +1022,7 @@ export const makeDocument = async (opts: {
       : []),
     ...(!readback.ok
       ? [
-          `The printed file is missing text: ${readback.emptyPages.length ? `pages ${readback.emptyPages.join(", ")} are empty; ` : ""}${readback.missingNumbers.length ? `numbers ${readback.missingNumbers.slice(0, 8).join(", ")} did not print; ` : ""}${readback.wordsFound} of ${readback.wordsTotal} words printed.`,
+          `The printed file is missing text: ${readback.emptyPages.length ? `pages ${readback.emptyPages.join(", ")} are empty; ` : ""}${readback.missingNumbers.length ? `${readback.missingNumbers.length} numeric fields could not be matched in the PDF; ` : ""}${readback.wordsFound} of ${readback.wordsTotal} words printed.`,
         ]
       : []),
   ];
@@ -961,7 +1031,14 @@ export const makeDocument = async (opts: {
   // broken image the bot would call embedded.
   const failed =
     opts.dropUnsupported === true
-      ? [...prepared.images, ...prepared.layout]
+      ? [
+          ...prepared.images,
+          ...prepared.layout,
+          ...(invoice ? prepared.sums.problems : []),
+          ...(invoice || poster
+            ? unsupported.map((n) => `Could not verify the figure ${n}.`)
+            : []),
+        ]
       : [];
   if (failed.length > 0) {
     for (const f of [wantPdf ? pdfPath : null, pptxPath, docxPath])
@@ -977,6 +1054,7 @@ export const makeDocument = async (opts: {
         await fs.rm(path.join(fontsDir, name), { force: true });
   }
   return {
+    paper: prepared.paper,
     pdfPath: wantPdf && failed.length === 0 ? pdfPath : null,
     pptxPath: failed.length === 0 ? pptxPath : null,
     docxPath: failed.length === 0 ? docxPath : null,

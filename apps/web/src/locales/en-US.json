@@ -25,22 +25,11 @@
     "title": "Models"
   },
   "artifacts": {
-    "columns": {
-      "location": "Location",
-      "session": "Session",
-      "title": "Title / Name"
-    },
     "copied": "Copied",
     "copyPath": "Copy path",
     "copyUrl": "Copy URL",
     "emptyDescription": "Files the agent writes and pages it opens are collected here.",
     "emptyTitle": "No artifacts yet",
-    "filters": {
-      "all": "All",
-      "files": "Files",
-      "images": "Images",
-      "links": "Links"
-    },
     "itemCount_one": "{{count}} item",
     "itemCount_other": "{{count}} items",
     "missingFile": "This file is no longer on disk.",
@@ -53,23 +42,48 @@
     "unknownSession": "Deleted session",
     "page": {
       "emptyTitle": "Nothing made yet",
-      "emptyDescription": "Documents, decks, images and code the agent makes collect here."
+      "emptyDescription": "Pages, documents, decks and images the agent makes collect here."
     },
     "sidebar": {
-      "label": "Artifacts",
-      "type": "Type",
-      "source": "Source",
-      "all": "All",
+      "label": "Artifacts"
+    },
+    "gallery": {
+      "search": "Search by name or chat",
+      "everything": "Everything",
+      "byChat": "By chat",
+      "byType": "By type",
       "types": {
-        "document": "Documents",
-        "deck": "Decks",
-        "image": "Images",
-        "code": "Code",
-        "other": "Other"
+        "pages": "Pages",
+        "apps": "Apps & games",
+        "documents": "Documents",
+        "slides": "Slides",
+        "images": "Images",
+        "links": "Links"
       },
-      "sources": {
-        "bots": "From bots",
-        "sessions": "From sessions"
+      "open": "Open",
+      "openAs": "Open as {{format}}",
+      "goChat": "Go to its chat",
+      "share": "Share a copy",
+      "save": "Save a copy…",
+      "showInFolder": "Show in folder",
+      "more": "More for {{title}}",
+      "opened": "Opened {{when}}",
+      "found_one": "{{count}} found for “{{q}}”",
+      "found_other": "{{count}} found for “{{q}}”",
+      "sections": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "thisWeek": "Earlier this week",
+        "lastWeek": "Last week"
+      },
+      "kinds": {
+        "page": "Page",
+        "app": "App",
+        "document": "Document",
+        "slides": "Slides",
+        "image": "Image",
+        "link": "Link",
+        "file": "File"
       }
     }
   },
@@ -1553,7 +1567,8 @@
       "public": "Anyone with the link",
       "publicHint": "Works without signing in.",
       "publish": "Create link",
-      "update": "Update link"
+      "update": "Update link",
+      "forgets": "On the link, what this page saves in the browser can be lost when it is reloaded, and its forms don't submit the usual way. The page's own code still runs and can send data."
     }
   },
   "routines": {
@@ -4435,7 +4450,6 @@
     "approve": "Approve",
     "artifactGone": "This file is no longer on disk.",
     "artifactPreview": "Artifact preview",
-    "artifactView": "Artifact view",
     "auto": "Auto",
     "category": "Category",
     "closePreview": "Close preview",
@@ -4468,18 +4482,13 @@
     "followWorkspace": "Follow workspace",
     "fullAccess": "Full access",
     "global": "Global",
-    "goSession": "Open as a session",
-    "grid": "Grid",
-    "items": "{{count}} items",
     "linkQr": "QR code to link your account",
-    "list": "List",
     "marketplace": "Marketplace",
     "messagingDescription": "Choose where your bots receive and send messages.",
     "messagingEnabled": "Messaging enabled",
     "noBot": "No bot",
     "nothingMatches": "Nothing matches",
     "openBrowser": "Open browser",
-    "openFile": "Open file",
     "planned": "Planned",
     "poweredSkills": "Browse skills.sh",
     "reject": "Reject",
@@ -4505,7 +4514,6 @@
     "autoReplyConfirmDescription": "Your bot will answer these chats as you. Every reply reads as if you typed it.",
     "autoReplyTurnOn": "Turn on",
     "restartSkills": "Restart the app to load the updated skills.",
-    "reveal": "Reveal",
     "installApp": "Install as app",
     "uninstallApp": "Uninstall app",
     "installedApp": "Installed. It is in your apps menu now.",
@@ -4516,14 +4524,11 @@
     "copySaved": "Copy saved",
     "deleteApp": "Delete app",
     "yourApps": "Your apps",
-    "olderApps": "Older ({{count}})",
     "appInstalled": "Installed",
-    "searchArtifacts": "Search artifacts",
     "searchConnectors": "Search connectors",
     "searchSkills": "Search skills",
     "searchTools": "Search tools",
     "skillsDescription": "Install reusable instructions for your agent, globally or for a workspace.",
-    "sort": "Sort",
     "toolsDescription": "Choose which tools the agent can use.",
     "uninstall": "Uninstall",
     "uninstallSkill": "Uninstall skill",
@@ -4589,14 +4594,10 @@
       "archive": "Archive",
       "audio": "Audio",
       "video": "Video",
-      "code": "Code",
+      "file": "File",
       "image": "Image",
-      "web": "Web"
-    },
-    "sorts": {
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "name": "Name"
+      "web": "Web",
+      "page": "Web page"
     },
     "skillImport": {
       "folder": "Import folder",

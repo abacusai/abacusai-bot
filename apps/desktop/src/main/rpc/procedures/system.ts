@@ -160,7 +160,11 @@ export const systemRouter = impl.system.router({
         requireMainRenderer(context);
         const apps = context.deps.app.artifactApps;
         if (!apps) throw forbidden("Saving a copy needs the desktop app.");
-        return { saved: await apps.sendCopy(input.target) };
+        return {
+          saved: await apps.sendCopy(
+            "id" in input ? { id: input.id } : input.target
+          ),
+        };
       }
     ),
     open: impl.system.artifactApps.open.handler(({ input, context }) => {
@@ -169,9 +173,16 @@ export const systemRouter = impl.system.router({
     }),
   },
   funnelStep: impl.system.funnelStep.handler(({ input, context }) => {
+    const detail =
+      input.chat == null
+        ? input.detail
+        : context.deps.serviceHost.chatFunnelDetail(
+            input.chat,
+            input.detail ?? ""
+          );
     if (input.once === true)
-      context.deps.app.reportFunnelStep(input.step, input.detail, true);
-    else context.deps.app.reportFunnelStep(input.step, input.detail);
+      context.deps.app.reportFunnelStep(input.step, detail, true);
+    else context.deps.app.reportFunnelStep(input.step, detail);
   }),
   logs: {
     save: impl.system.logs.save.handler(async ({ input, context }) => {

@@ -99,6 +99,7 @@ const mount = async (
   } = {}
 ) => {
   const continued: Array<[string, string | undefined]> = [];
+  const steps: string[] = [];
   // A chat of its own: the offer's answers are kept per chat.
   const relay = new FakeRelay({ threadId: `t-${(chats += 1)}` });
   relay.emitAll(b.sessionReady());
@@ -126,6 +127,12 @@ const mount = async (
         billingPlan: os.account.billingPlan.handler(() => BILLING),
       },
       models: { list: os.models.list.handler(() => catalog) },
+      system: {
+        funnelStep: os.system.funnelStep.handler(({ input }) => {
+          if (input.step.startsWith("cost_note_"))
+            steps.push(`${input.step} ${input.detail ?? ""}`.trim());
+        }),
+      },
       settings: {
         get: os.settings.get.handler(
           () => ({ defaultModel, apiKeys: {} }) as never
@@ -135,7 +142,7 @@ const mount = async (
   );
   if (resumed) noteTopModelResume(relay.threadId);
   await act(async () => relay.emitAll(turn(reply, credits)));
-  return { continued };
+  return { continued, steps };
 };
 
 const LINE = "Make your credits last: continue on RouteLLM in a new chat";
@@ -249,6 +256,45 @@ it("a reply past the plan's costly share on Opus says what a message costs, even
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: LINE }));
   await waitFor(() => expect(h.continued).toEqual([[ROUTER, undefined]]));
+  // Counted once, with the model's group, then the switch.
+  await waitFor(() =>
+    expect(h.steps).toEqual(["cost_note_shown opus_gpt", "cost_note_switched"])
+  );
+});
+
+it("Stay under the cost line is counted; the line without it counts nothing", async () => {
+  const costly = await mount(CLEAN, {
+    pinned: null,
+    defaultModel: OPUS,
+    credits: 650,
+  });
+  fireEvent.click(
+    await screen.findByRole(
+      "button",
+      { name: "Stay on Claude Opus 5.5" },
+      { timeout: 5000 }
+    )
+  );
+  await waitFor(() =>
+    expect(costly.steps).toEqual([
+      "cost_note_shown opus_gpt",
+      "cost_note_stayed",
+    ])
+  );
+  await current?.cleanup();
+  current = undefined;
+  const plain = await mount(CLEAN, { resumed: true });
+  fireEvent.click(
+    await screen.findByRole(
+      "button",
+      { name: "Stay on Claude Opus 5.5" },
+      { timeout: 5000 }
+    )
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: LINE })).toBeNull()
+  );
+  expect(plain.steps).toEqual([]);
 });
 
 it("a reply within the costly share: no line", async () => {

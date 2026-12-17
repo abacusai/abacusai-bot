@@ -88,12 +88,27 @@ export const rendererChangeNeedsReadiness = (
   rendererVersion !== store.committedRendererVersion ||
   store.pendingVersion !== null;
 
+/**
+ * Whether a failed check means the channel is switched off rather than broken.
+ * The publisher turns the channel off by no longer re-signing its metadata
+ * (openwork-package#37), so its timestamp lapses and tuf-js refuses it with
+ * an ExpiredMetadataError ("Final timestamp.json is expired"). tuf-js does not
+ * export that class and does not name its errors, so the message is the test.
+ * The app keeps running the UI it has; the next re-signed timestamp turns the
+ * channel back on with no app release.
+ */
+export const isChannelOff = (error: unknown): boolean =>
+  error instanceof Error &&
+  /^(Final )?[a-z]+\.json is expired$/.test(error.message);
+
 export class ExperienceUpdater {
   #checking: Promise<void> | undefined;
   #target: string | undefined;
   #refused = new RefusedTargets();
   #timer: NodeJS.Timeout | undefined;
   #warnedNoRoot = false;
+  /** Logged the off channel once; cleared when a check succeeds again. */
+  #reportedOff = false;
   readonly #deps: ExperienceUpdaterDeps;
   readonly #environment = readEnvironment();
 
@@ -109,7 +124,15 @@ export class ExperienceUpdater {
     const check = (): void => {
       this.#checking ??= this.#runCheck();
       void this.#checking.catch((error: unknown) => {
-        console.error("[experience] update check failed", error);
+        if (!isChannelOff(error)) {
+          console.error("[experience] update check failed", error);
+        } else if (!this.#reportedOff) {
+          // Off on purpose, not an error: say so once, then poll quietly.
+          this.#reportedOff = true;
+          console.log(
+            `[experience] channel is off (${(error as Error).message}); keeping the installed UI`
+          );
+        }
       });
     };
 
@@ -128,6 +151,7 @@ export class ExperienceUpdater {
   async #runCheck(): Promise<void> {
     try {
       this.#target = await this.#check();
+      this.#reportedOff = false;
     } finally {
       this.#checking = undefined;
     }
