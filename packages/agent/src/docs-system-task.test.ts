@@ -135,3 +135,41 @@ describe("parts the number check left out", () => {
     );
   });
 });
+
+it("gives the replying model the actual sheet and separates omissions from printed amounts", () => {
+  const text = docsSystemResultText(
+    {
+      text: "A4 portrait",
+      turns: 1,
+      stoppedBy: "completed",
+      edited: false,
+      prints: 1,
+      made: {
+        paper: "US Letter",
+        pdfPath: "/w/menu.pdf",
+        pptxPath: null,
+        docxPath: null,
+        pages: 1,
+        sums: { total: null, marks: null },
+        sendBack: [],
+        dropped: ["a price from Coffee"],
+      },
+    },
+    "doc"
+  );
+  expect(text).toContain("Actual printed paper: US Letter");
+  expect(text).not.toContain("A4");
+  expect(text).toContain("Never quote figures from omissions");
+  expect(text).not.toContain("passed the app");
+});
+
+it("only accepts a sheet the user actually requested", async () => {
+  const { requestedPaper } = await import("./document-tool.js");
+  expect(
+    requestedPaper("A4", ["Make a café menu", "@/files/A4.pdf"])
+  ).toBeNull();
+  expect(requestedPaper("A4", ["A4", "Actually use US Letter"])).toBeNull();
+  expect(requestedPaper("Letter", ["Write a letter."])).toBeNull();
+  expect(requestedPaper("Letter", ["En tamaño carta"])).toBe("Letter");
+  expect(requestedPaper("A4", ["Use A4 portrait"])).toBe("A4");
+});

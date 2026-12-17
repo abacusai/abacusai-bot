@@ -157,6 +157,7 @@ type Prepared = {
   text: string;
   /** Numbers each table row works out from its own cells (faithful.ts). */
   rowDerived: number[];
+  prices: string[];
   /** Blanks to fill in: marked ones and bracketed marks like "[•]". */
   blanks: number;
   /** Weekdays corrected from their dates (weekdays.ts). */
@@ -259,6 +260,7 @@ const prepare = async (
     wantBlocks: boolean;
     invoice: boolean;
     gst: number[];
+    suppliedRates: number[];
     poster: boolean;
     briefNumbers: number[];
     drop: string[];
@@ -307,7 +309,8 @@ const prepare = async (
       PAPERS.find((p) =>
         size.toLowerCase().split(/\s+/).includes(p.toLowerCase())
       );
-    const paper = named || o.paper;
+    // A named size in generated HTML is not an explicit user choice.
+    const paper = o.paper;
     const run = <T>(
       fn: (...a: never[]) => unknown,
       ...args: unknown[]
@@ -522,7 +525,7 @@ const prepare = async (
     // a page with its own sheet size keeps it.
     if (kind === "doc") {
       await win.webContents.executeJavaScript(
-        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(paper)}<style id="sheet">${size && !named ? "" : sheetCss(paper)}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${PAGE_NUMBERS_CSS}</style>`)})`
+        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(paper)}<style id="sheet">${size && !named ? "" : sheetCss(paper)}${named && named !== paper ? `@page {size: ${paper} ${/landscape/i.test(size || "") ? "landscape" : "portrait"} !important;}` : ""}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${PAGE_NUMBERS_CSS}</style>`)})`
       );
     }
     const sums = await run<SumsReport>(applySums as never, {
@@ -530,15 +533,20 @@ const prepare = async (
       briefNumbers: o.briefNumbers,
       invoice: o.invoice,
       gst: o.gst,
+      suppliedRates: o.suppliedRates,
     });
     const charts = await run<ChartsReport>(drawCharts as never);
     const weekdaysFixed =
       o.today != null
         ? await run<string[]>(correctWeekdays as never, o.today)
         : [];
+    // Empty comparison columns go, mostly empty ones are sent back; before the Word copy.
+    const { sparse } = await run<{ dropped: string[]; sparse: string[] }>(
+      tableColumns as never
+    );
     const dropped =
       o.drop.length > 0
-        ? await run<string[]>(dropNumbers as never, o.drop, o.poster)
+        ? await run<string[]>(dropNumbers as never, o.drop, o.poster, o.invoice)
         : [];
     if (o.poster) await run<number>(dropPriceNotes as never);
     // The last attempt: a diagram that still contradicts its own lines is left
@@ -549,10 +557,6 @@ const prepare = async (
           "[...document.querySelectorAll('figure[data-chart-failed]')].map((f) => { const t = (f.querySelector('figcaption')?.textContent || 'a diagram').trim(); f.remove(); return 'chart: ' + t; })"
         )) as string[])
       );
-    // Empty comparison columns go, mostly empty ones are sent back; before the Word copy.
-    const { sparse } = await run<{ dropped: string[]; sparse: string[] }>(
-      tableColumns as never
-    );
     let blocks = wantBlocks ? await run<Block[]>(collectBlocks as never) : null;
     const fitted = await run<ReturnType<typeof fitInWindow>>(
       fitInWindow as never,
@@ -651,6 +655,11 @@ const prepare = async (
       fitted,
       text,
       rowDerived,
+      prices: o.poster
+        ? ((await win.webContents.executeJavaScript(
+            "[...document.querySelectorAll('.menu .price,.offers .price')].map(p => p.innerText)"
+          )) as string[])
+        : [],
       blanks,
       weekdaysFixed,
       blocks,
@@ -710,7 +719,6 @@ export const makeDocument = async (opts: {
   let fit = 1;
   let relief = 0;
   let prints = 0;
-  const briefNumbers = briefValues(opts.brief);
   // A how-to the bot writes from general knowledge keeps its general numbers
   // (a router's address, its bands), unless the user's own words or files
   // give a figure. What the bot read never counts here: it lists folders
@@ -719,16 +727,19 @@ export const makeDocument = async (opts: {
     opts.ask.howTo &&
     briefFigures((opts.facts ?? opts.brief).split(READ_MARK)[0] ?? "")
       .length === 0;
-  const checkFacts = opts.ask.genre !== "teaching" && !general;
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);
-  const pdfOnly = opts.kind === "doc" && !wantDocx;
-  const invoice =
-    pdfOnly &&
-    pageType === "invoice" &&
-    /<table\b[^>]*\bdata-currency\s*=/i.test(source);
-  const poster = pdfOnly && pageType === "flyer";
+  const invoice = opts.kind === "doc" && pageType === "invoice";
+  const poster =
+    opts.kind === "doc" &&
+    (pageType === "flyer" ||
+      /class=["'][^"']*\b(?:menu|offers)\b/i.test(source));
+  const checkFacts =
+    invoice || poster || (opts.ask.genre !== "teaching" && !general);
+  const briefNumbers = briefValues(
+    poster || invoice ? (opts.facts ?? opts.brief) : opts.brief
+  );
   // A certificate or invitation always prints in a design: the plain layout
   // looked unfinished beside main's (comparison, 17 Nov).
   const fallbackDesign =
@@ -771,6 +782,14 @@ export const makeDocument = async (opts: {
       paper,
       fit,
       wantBlocks: wantDocx,
+      suppliedRates: invoice
+        ? Array.from(
+            (opts.facts ?? opts.brief)
+              .normalize("NFKC")
+              .matchAll(/(\d+(?:[.,]\d+)?)\s*%/g),
+            (m) => Number(m[1]!.replace(",", "."))
+          )
+        : [],
       gst: invoice ? gstRates(opts.facts ?? opts.brief) : [],
       invoice,
       poster,
@@ -791,18 +810,25 @@ export const makeDocument = async (opts: {
       today: opts.today,
     });
   let prepared = await again();
-  // Keep invoice rows intact on every fit attempt. Unverified invoices fail below.
-  if (opts.dropUnsupported === true && checkFacts && !invoice) {
-    drop = unsupportedNumbers(prepared.text, {
+  // Both passes must use the same evidence. Row guesses cannot establish
+  // a rate or a poster price.
+  const check = () =>
+    unsupportedNumbers(prepared.text, {
+      invoice: pageType === "invoice",
+      computedWords: prepared.sums.computedWords,
+      amounts: prepared.sums.computed,
+      prices: prepared.prices,
       brief: opts.facts ?? opts.brief,
       poster,
       computed: [
         ...prepared.sums.computed,
         ...prepared.charts.computed,
-        ...prepared.rowDerived,
+        ...(poster ? [] : prepared.rowDerived),
       ],
       today: opts.today,
     });
+  if (opts.dropUnsupported === true && checkFacts) {
+    drop = check();
     if (drop.length > 0) prepared = await again();
   }
   let pptxPath: string | null = null;
@@ -911,20 +937,7 @@ export const makeDocument = async (opts: {
         missingNumbers: [],
         emptyPages: [],
       };
-  const unsupported = checkFacts
-    ? unsupportedNumbers(prepared.text, {
-        brief: opts.facts ?? opts.brief,
-        invoice,
-        poster,
-        computedWords: prepared.sums.computedWords,
-        computed: [
-          ...prepared.sums.computed,
-          ...prepared.charts.computed,
-          ...prepared.rowDerived,
-        ],
-        today: opts.today,
-      })
-    : [];
+  const unsupported = checkFacts ? check() : [];
   // A report or deck with a series of figures and no chart (round 2: a pitch's
   // traction and revenue, tiles only).
   const wantsChart = missingChart({
@@ -1009,7 +1022,7 @@ export const makeDocument = async (opts: {
       : []),
     ...(!readback.ok
       ? [
-          `The printed file is missing text: ${readback.emptyPages.length ? `pages ${readback.emptyPages.join(", ")} are empty; ` : ""}${readback.missingNumbers.length ? `numbers ${readback.missingNumbers.slice(0, 8).join(", ")} did not print; ` : ""}${readback.wordsFound} of ${readback.wordsTotal} words printed.`,
+          `The printed file is missing text: ${readback.emptyPages.length ? `pages ${readback.emptyPages.join(", ")} are empty; ` : ""}${readback.missingNumbers.length ? `${readback.missingNumbers.length} numeric fields could not be matched in the PDF; ` : ""}${readback.wordsFound} of ${readback.wordsTotal} words printed.`,
         ]
       : []),
   ];

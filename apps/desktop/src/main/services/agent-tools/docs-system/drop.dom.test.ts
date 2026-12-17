@@ -183,3 +183,76 @@ it("uses the usual sentence and section report outside a poster offer", () => {
     'a sentence: "We sold 987 bags." (under "News", number 987)',
   ]);
 });
+
+it("keeps column indices, nested markup, spans and summary rows on a final print", () => {
+  const doc =
+    page(`<table class="data"><tr><th>Item</th><th>Rate</th><th>Tax</th><th>Line total</th></tr>
+    <tr><td>Coffee</td><td><b>2.5%</b></td><td>7.50</td><td>315.00</td></tr>
+    <tr><td>Sandwich</td><td>2.5%</td><td>5.50</td><td>231.00</td></tr>
+    <tr data-role="total"><th colspan="3">Total (5%)</th><td>546.00</td></tr></table>`);
+  dropNumbers(doc, ["2.5", "5"]);
+  const rows = doc.querySelectorAll("tr");
+  expect(Array.from(rows[1]!.cells, (c) => c.textContent)).toEqual([
+    "Coffee",
+    "",
+    "7.50",
+    "315.00",
+  ]);
+  expect(rows[2]!.cells[3]?.textContent).toBe("231.00");
+  expect(rows[3]!.cells[0]?.colSpan).toBe(3);
+  expect(rows[3]!.cells[1]?.textContent).toBe("546.00");
+});
+
+it("keeps the place of supply and other fields when an official code cannot be checked", () => {
+  const doc = page(
+    "<dl><dt>Place of Supply</dt><dd>Mumbai (27)</dd><dt>From</dt><dd>Bengaluru</dd></dl><p>Act 2017</p><ul><li><b>Destination</b><span>Mumbai 27</span></li></ul>"
+  );
+  dropNumbers(doc, ["27", "2017"], false, true);
+  expect(doc.querySelectorAll("dd")).toHaveLength(2);
+  expect(doc.querySelector("dd")?.textContent?.trim()).toBe("Mumbai");
+  expect(doc.querySelector("li")?.textContent).toContain("Mumbai");
+  expect(text()).not.toMatch(/27|2017/);
+});
+
+it("a no-price menu cannot reuse a calculated amount or an unrelated counter as a price", () => {
+  const ctx = {
+    poster: true,
+    brief: "Menú de café y té sin precios",
+    today: "",
+    computed: [77],
+  };
+  const bad = unsupportedNumbers("Café ₹77 Té 5€", ctx);
+  expect(bad).toEqual(["77", "5"]);
+  poster(
+    '<div class="menu"><div class="item">Café <span class="price">₹77</span></div><div class="item">Té <span class="price">5€</span></div></div>',
+    bad
+  );
+  expect(text()).toBe("Café Té");
+});
+
+it("checks even a small bare menu price without rejecting the supplied one", () => {
+  const bad = unsupportedNumbers("Coffee 7 Tea 8", {
+    poster: true,
+    prices: ["7", "8"],
+    brief: "Tea ₹8",
+    computed: [],
+    today: "",
+  });
+  expect(bad).toEqual(["7"]);
+  poster(
+    '<div class="menu"><div class="item">Coffee<span class="price">7</span></div><div class="item">Tea<span class="price">8</span></div></div>',
+    bad
+  );
+  expect(text()).toBe("CoffeeTea8");
+});
+
+it("reports the exact row and column of a cleared figure", () => {
+  expect(
+    dropNumbers(
+      page(
+        "<table><tr><th>Item</th><th>Rate</th></tr><tr><td>Coffee</td><td>37%</td></tr></table>"
+      ),
+      ["37"]
+    )[0]
+  ).toContain('row 2 "Coffee", column 2 "Rate"');
+});
