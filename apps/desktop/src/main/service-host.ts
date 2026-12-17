@@ -3844,7 +3844,11 @@ export class ServiceHost {
     },
     startSession: (workspaceId, sessionId, mode) => {
       // A chat app can't show the test repair's line, nor Stop it.
-      this.laneEnv.set(sessionId, { ABACUSAI_BOT_VERIFY_RETRIES: "0" });
+      this.laneEnv.set(sessionId, {
+        ABACUSAI_BOT_VERIFY_RETRIES: "0",
+        // Even the owner's direct messages can arrive without a bot.
+        ABACUSAI_BOT_PHONE_RUN: "1",
+      });
       return this.startAgentSession({ workspaceId, sessionId, mode });
     },
     sendMessage: (workspaceId, sessionId, message, userText, messageId) => {
@@ -10816,7 +10820,12 @@ export class ServiceHost {
       (this.agentSessionManagerService.isRoutineSession(sessionId) ||
         this.hostedRunSessions.has(sessionId))
         ? { ABACUSAI_BOT_ROUTINE_RUN: "1" }
-        : {}),
+        : // Bot ownership includes the hosted phone lane, channels and bot asks.
+          sessionId != null &&
+            (this.agentSessionManagerService.isBotSession(sessionId) ||
+              this.agentSessionManagerService.isChatAppSender(sessionId))
+          ? { ABACUSAI_BOT_PHONE_RUN: "1" }
+          : {}),
       // Nobody is in this chat: a routine's run, a bot answering a bot.
       ...(sessionId != null &&
       (this.agentSessionManagerService.isRoutineSession(sessionId) ||
