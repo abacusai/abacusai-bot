@@ -155,16 +155,14 @@ export function dropNumbers(
           "gu"
         );
         const rest = t.replace(value, "");
-        const label = target.matches("td, th")
-          ? target.closest("tr")?.cells[0]
-          : target;
-        dropped.push(
-          entry(
-            `a value from "${clip(label?.textContent || target.textContent || "", 80)}"`,
-            target,
-            n
-          )
-        );
+        const cell = el.closest<HTMLTableCellElement>("td, th");
+        const row = cell?.closest("tr");
+        const header = cell?.closest("table")?.rows[0]?.cells[cell.cellIndex];
+        const label =
+          row && cell
+            ? `row ${row.rowIndex + 1} "${clip(row.cells[0]?.textContent ?? "", 50)}", column ${cell.cellIndex + 1} "${clip(header?.textContent ?? "", 50)}"`
+            : `"${clip(target.textContent || "", 80)}"`;
+        dropped.push(entry(`a value from ${label}`, target, n));
         (node as Text).data = /^[\p{Sc}\s+−–—-]*$/u.test(rest)
           ? ""
           : rest.replace(/\(\s*\)/g, "");

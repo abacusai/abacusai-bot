@@ -327,5 +327,105 @@ it("keeps an unsourced rate provisional even if its arithmetic balances", () => 
     suppliedRates: [],
   });
   expect(sums.assumedRate).toBe(true);
-  expect(document.querySelector("p")?.textContent).toContain("Borrador");
+  expect(document.querySelector("p")).toBeNull();
+});
+
+it.each([true, false])(
+  "checks every tax and gross field and spells the inclusive total (split %s)",
+  (split) => {
+    document.documentElement.lang = "en-IN";
+    document.body.innerHTML = `<table data-currency="INR">
+    <tr><th>Item</th><th>Rate</th>${split ? "<th>Central</th><th>Local</th>" : "<th>Tax amount</th>"}<th>Line total</th></tr>
+    ${[
+      ["Coffee", 2, 150],
+      ["Sandwich", 1, 220],
+    ]
+      .map(
+        ([name, q, u]) =>
+          `<tr data-qty="${q}" data-unit="${u}"><td>${name}</td>${split ? '<td>2.5% + 2.5%</td><td data-cell="tax-part"></td><td data-cell="tax-part"></td><td data-cell="amount"></td>' : '<td>5%</td><td data-cell="tax"></td><td data-cell="gross"></td>'}</tr>`
+      )
+      .join("")}
+    ${split ? "" : '<tr data-role="tax" data-pct="5"><td>Tax 5%</td><td data-cell="amount"></td></tr>'}
+    <tr data-role="total"><td>Total</td><td data-cell="amount"></td></tr></table><p data-words="total"></p>`;
+    const report = applySums(document, {
+      invoice: true,
+      totalMarks: null,
+      suppliedRates: [],
+      briefNumbers: [2, 150, 1, 220],
+    });
+    const rows = Array.from(document.querySelectorAll("tr[data-qty]"), (r) =>
+      Array.from(r.querySelectorAll("[data-cell]"), (c) => c.textContent)
+    );
+    expect(rows).toEqual(
+      split
+        ? [
+            ["₹7.50", "₹7.50", "₹315.00"],
+            ["₹5.50", "₹5.50", "₹231.00"],
+          ]
+        : [
+            ["₹15.00", "₹315.00"],
+            ["₹11.00", "₹231.00"],
+          ]
+    );
+    expect(report.total).toBe(546);
+    expect(report.computedWords).toEqual(["Five Hundred Forty-Six"]);
+    expect(report.assumedRate).toBe(true);
+    expect(report.problems).toEqual([]);
+    expect(
+      unsupportedNumbers("Five hundred forty-six rupees only", {
+        invoice: true,
+        brief: "2 coffees at ₹150, 1 sandwich at ₹220",
+        today: "",
+        computed: report.computed,
+      })
+    ).toEqual([]);
+  }
+);
+
+it("never overwrites a populated calculation, amount, reference or amount in words", () => {
+  document.body.innerHTML =
+    '<table data-currency="INR"><tr data-qty="2" data-unit="150"><td data-cell="amount">315.00</td></tr></table><b data-ref="total">546.00</b><span data-calc="2*150">315.00</span><p data-words="total">Five hundred forty-six rupees only</p>';
+  const before = document.body.innerHTML;
+  applySums(document, {
+    invoice: true,
+    totalMarks: null,
+    briefNumbers: [2, 150],
+  });
+  expect(document.body.innerHTML).toBe(before);
+});
+
+it("checks typed amounts in an ordinary table from the supplied quantities and prices", () => {
+  document.body.innerHTML =
+    "<table><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Rate</th><th>Tax amount</th><th>Line total</th></tr><tr><td>Coffee</td><td>2</td><td>₹150</td><td>5%</td><td>15.00</td><td>315.00</td></tr><tr><td>Sandwich</td><td>1</td><td>₹220</td><td>5%</td><td>11.00</td><td>231.00</td></tr></table>";
+  const report = applySums(document, {
+    invoice: true,
+    totalMarks: null,
+    briefNumbers: [2, 150, 1, 220],
+  });
+  expect(report.computed).toEqual(
+    expect.arrayContaining([300, 220, 315, 231, 15, 11, 520, 26, 546])
+  );
+  document.querySelectorAll("tr")[1]!.cells[4]!.textContent = "";
+  expect(
+    applySums(document, {
+      invoice: true,
+      totalMarks: null,
+      briefNumbers: [2, 150, 1, 220],
+    }).problems[0]
+  ).toContain("row 2 (Coffee), column 5 (Tax amount)");
+});
+
+it("recognizes tax expressions for their own line even when only the quantities and prices were supplied", () => {
+  document.body.innerHTML =
+    '<table data-currency="INR"><tr><th>Item</th><th>Rate</th><th>Tax amount</th><th>Line total</th></tr><tr data-qty="2" data-unit="150"><td>Coffee</td><td>5%</td><td data-calc="300*5/100" data-dp="2"></td><td data-calc="300+15" data-dp="2"></td></tr></table>';
+  document.documentElement.lang = "en-IN";
+  const result = applySums(document, {
+    invoice: true,
+    totalMarks: null,
+    briefNumbers: [2, 150],
+  });
+  expect(result.problems).toEqual([]);
+  expect(
+    Array.from(document.querySelectorAll("[data-calc]"), (c) => c.textContent)
+  ).toEqual(["15.00", "315.00"]);
 });

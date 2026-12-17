@@ -309,7 +309,8 @@ const prepare = async (
       PAPERS.find((p) =>
         size.toLowerCase().split(/\s+/).includes(p.toLowerCase())
       );
-    const paper = named || o.paper;
+    // A named size in generated HTML is not an explicit user choice.
+    const paper = o.paper;
     const run = <T>(
       fn: (...a: never[]) => unknown,
       ...args: unknown[]
@@ -524,7 +525,7 @@ const prepare = async (
     // a page with its own sheet size keeps it.
     if (kind === "doc") {
       await win.webContents.executeJavaScript(
-        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(paper)}<style id="sheet">${size && !named ? "" : sheetCss(paper)}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${PAGE_NUMBERS_CSS}</style>`)})`
+        `document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`${paperMeta(paper)}<style id="sheet">${size && !named ? "" : sheetCss(paper)}${named && named !== paper ? `@page {size: ${paper} ${/landscape/i.test(size || "") ? "landscape" : "portrait"} !important;}` : ""}</style>`)}); document.body.classList.contains('bleed') || document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style id="page-numbers">${PAGE_NUMBERS_CSS}</style>`)})`
       );
     }
     const sums = await run<SumsReport>(applySums as never, {
@@ -729,10 +730,7 @@ export const makeDocument = async (opts: {
   let drop: string[] = [];
   const source = await fs.readFile(opts.htmlPath, "utf8").catch(() => "");
   const pageType = docTypeOf(source);
-  const invoice =
-    opts.kind === "doc" &&
-    pageType === "invoice" &&
-    /<table\b[^>]*\bdata-currency\s*=/i.test(source);
+  const invoice = opts.kind === "doc" && pageType === "invoice";
   const poster =
     opts.kind === "doc" &&
     (pageType === "flyer" ||
@@ -740,7 +738,7 @@ export const makeDocument = async (opts: {
   const checkFacts =
     invoice || poster || (opts.ask.genre !== "teaching" && !general);
   const briefNumbers = briefValues(
-    poster ? (opts.facts ?? opts.brief) : opts.brief
+    poster || invoice ? (opts.facts ?? opts.brief) : opts.brief
   );
   // A certificate or invitation always prints in a design: the plain layout
   // looked unfinished beside main's (comparison, 17 Nov).
@@ -964,11 +962,6 @@ export const makeDocument = async (opts: {
       ? [`${prepared.repeats.join(" ")} Show each number once on a slide.`]
       : []),
     ...prepared.sums.problems,
-    ...(prepared.sums.assumedRate
-      ? [
-          "The tax arithmetic is checked but the rate is an assumption. Keep this as a draft and ask the user to confirm the applicable rate. Do not substitute a different rate or spell it out.",
-        ]
-      : []),
     ...prepared.sparse,
     // The slide count is an ask like a marks total ("8 slides", or a "Slide N:" outline).
     ...(opts.kind === "deck" &&

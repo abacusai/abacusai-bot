@@ -245,3 +245,14 @@ it("checks even a small bare menu price without rejecting the supplied one", () 
   );
   expect(text()).toBe("CoffeeTea8");
 });
+
+it("reports the exact row and column of a cleared figure", () => {
+  expect(
+    dropNumbers(
+      page(
+        "<table><tr><th>Item</th><th>Rate</th></tr><tr><td>Coffee</td><td>37%</td></tr></table>"
+      ),
+      ["37"]
+    )[0]
+  ).toContain('row 2 "Coffee", column 2 "Rate"');
+});

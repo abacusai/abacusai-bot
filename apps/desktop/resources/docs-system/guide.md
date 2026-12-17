@@ -93,7 +93,7 @@ Several taxes are several tax rows, each with its own `data-pct`, all in the sam
 
 Use a `data-currency` table only for priced line items (a quote, an invoice, a price list). Figures in a report go in an ordinary `table.data`.
 
-`data-qty`, `data-unit`, `data-amount` and `data-pct` are plain numbers (`28`, not `R$ 28,00`). Leave the cells empty; code fills them, formatted for the document's language.
+`data-qty`, `data-unit`, `data-amount` and `data-pct` are plain numbers (`28`, not `R$ 28,00`). Leave calculated cells empty. Code fills them in the document's language. In an invoice line, use `data-cell="amount"` for the taxable base, `data-cell="tax"` for that line's combined tax, or one `data-cell="tax-part"` per component in tax-row order, and `data-cell="gross"` for the line total including tax. Keep rates numeric. Use a compact table that fits the sheet. Never replace a supplied line total with its pre-tax base.
 
 ## Marks: never type a marks total
 ```html

@@ -68,7 +68,7 @@ export interface MadeFile {
   pptxPath: string | null;
   docxPath: string | null;
   pages: number;
-  sums: { total: number | null; marks: number | null };
+  sums: { total: number | null; marks: number | null; assumedRate?: boolean };
   sendBack: string[];
   dropped: string[];
   /** Charts of two values, printed as the numbers or left out (their captions). */
@@ -873,6 +873,8 @@ export async function runDocsSystemTool(
   // comparison e4). Its reply says what is not right; the user asks again.
   if (
     made.made.pdfPath != null &&
+    !made.made.sums.assumedRate &&
+    made.made.dropped.length === 0 &&
     (made.made.sendBack.length === 0 || o.kind === "doc")
   )
     markPassed(turn, o.kind);
@@ -902,7 +904,7 @@ const leftOutText = (dropped: readonly string[], clipped = false): string =>
   [
     `Left out of the file, because a number in each was not in what the user gave or in what was read for them (${dropped.length} ${dropped.length === 1 ? "part" : "parts"}):`,
     ...dropped.map((d, i) => `${i + 1}. ${d}`),
-    `Tell the user plainly that the file is missing ${dropped.length === 1 ? "this part" : `these ${dropped.length} parts`} and why: name every one, with its section, not a summary. Offer to put them back if they confirm the figures or say which file they come from.${clipped ? " Some of what was read was too long to check in full, so a figure from the user's own files may be among them: say so." : ""}`,
+    `For blank cells name the exact row and column. Tell the user plainly that the file is missing ${dropped.length === 1 ? "this part" : `these ${dropped.length} parts`} and why: name every one, with its section, not a summary. Offer to put them back if they confirm the figures or say which file they come from.${clipped ? " Some of what was read was too long to check in full, so a figure from the user's own files may be among them: say so." : ""}`,
   ].join("\n");
 
 /**
@@ -925,6 +927,11 @@ export const docsSystemResultText = (
     ...(m.pptxPath ? [`PowerPoint (editable): ${modelPath(m.pptxPath)}`] : []),
     ...(m.pdfPath ? [`PDF: ${modelPath(m.pdfPath)}`] : []),
     ...(m.docxPath ? [`Word: ${modelPath(m.docxPath)}`] : []),
+    ...(m.sums.assumedRate
+      ? [
+          "The tax calculation uses an assumed rate. Hand over the draft and ask the user to confirm the applicable rate before use.",
+        ]
+      : []),
     ...(m.sums.marks != null
       ? [`Marks, added up by the app: ${m.sums.marks}.`]
       : []),
@@ -949,7 +956,7 @@ export const docsSystemResultText = (
         ]
       : []),
     "",
-    ...(m.sendBack.length === 0
+    ...(m.sendBack.length === 0 && !m.sums.assumedRate && m.dropped.length === 0
       ? [
           `It passed the app's print checks (layout, fit, numbers, pictures): it is done. Hand it over now. Do not render, screenshot or inspect it yourself, and do not call ${kind === "deck" ? "ppt" : "document"} again in this turn to polish it.`,
         ]

@@ -160,4 +160,16 @@ it("gives the replying model the actual sheet and separates omissions from print
   expect(text).toContain("Actual printed paper: US Letter");
   expect(text).not.toContain("A4");
   expect(text).toContain("Never quote figures from omissions");
+  expect(text).not.toContain("passed the app");
+});
+
+it("only accepts a sheet the user actually requested", async () => {
+  const { requestedPaper } = await import("./document-tool.js");
+  expect(
+    requestedPaper("A4", ["Make a café menu", "@/files/A4.pdf"])
+  ).toBeNull();
+  expect(requestedPaper("A4", ["A4", "Actually use US Letter"])).toBeNull();
+  expect(requestedPaper("Letter", ["Write a letter."])).toBeNull();
+  expect(requestedPaper("Letter", ["En tamaño carta"])).toBe("Letter");
+  expect(requestedPaper("A4", ["Use A4 portrait"])).toBe("A4");
 });
