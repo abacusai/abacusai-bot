@@ -49,16 +49,18 @@ const parseSettings = (text: string): AbacusBotSettings | null => {
 };
 
 /**
- * A file whose bytes do not parse (a crash can leave it NUL-filled) is put
- * back from its last good copy rather than read as `{}`, which the next save
- * would write over the keys it held.
+ * The settings, or null when they cannot be known: the file is there but
+ * cannot be read, or does not parse and has no good copy. No file yet is the
+ * defaults (`{}`). A file whose bytes do not parse (a crash can leave it
+ * NUL-filled) is put back from its last good copy rather than read as `{}`,
+ * which the next save would write over the keys it held.
  */
-export const readSettings = (): AbacusBotSettings => {
+export const readSettingsOrNull = (): AbacusBotSettings | null => {
   let text: string;
   try {
     text = fs.readFileSync(configPath(), "utf8");
-  } catch {
-    return {};
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? {} : null;
   }
   const parsed = parseSettings(text);
   if (parsed !== null) return parsed;
@@ -67,12 +69,15 @@ export const readSettings = (): AbacusBotSettings => {
     (backup) => parseSettings(backup) !== null,
     { restrict: true }
   );
-  if (restored === null) return {};
+  if (restored === null) return null;
   console.warn(
     "[settings] config.json did not parse; restored it from its last good copy"
   );
-  return parseSettings(restored) ?? {};
+  return parseSettings(restored);
 };
+
+/** The settings; the defaults (`{}`) when they cannot be read. */
+export const readSettings = (): AbacusBotSettings => readSettingsOrNull() ?? {};
 
 const writeSettings = (settings: AbacusBotSettings): AbacusBotSettings => {
   // Merged, never replaced: the file is hand-editable and holds provider

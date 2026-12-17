@@ -169,9 +169,16 @@ export const systemRouter = impl.system.router({
     }),
   },
   funnelStep: impl.system.funnelStep.handler(({ input, context }) => {
+    const detail =
+      input.chat == null
+        ? input.detail
+        : context.deps.serviceHost.chatFunnelDetail(
+            input.chat,
+            input.detail ?? ""
+          );
     if (input.once === true)
-      context.deps.app.reportFunnelStep(input.step, input.detail, true);
-    else context.deps.app.reportFunnelStep(input.step, input.detail);
+      context.deps.app.reportFunnelStep(input.step, detail, true);
+    else context.deps.app.reportFunnelStep(input.step, detail);
   }),
   logs: {
     save: impl.system.logs.save.handler(async ({ input, context }) => {

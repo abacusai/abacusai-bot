@@ -13,10 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const home = vi.hoisted(() => ({ current: "" }));
 const settings = vi.hoisted(() => ({
-  current: {} as {
-    serverDebugSync?: boolean;
-    apiKeys?: Record<string, string>;
-  },
+  /** null: the settings could not be read; "throw": the read throws. */
+  current: {} as
+    | {
+        serverDebugSync?: boolean;
+        apiKeys?: Record<string, string>;
+      }
+    | null
+    | "throw",
 }));
 
 vi.mock("electron", () => ({
@@ -25,7 +29,14 @@ vi.mock("electron", () => ({
 vi.mock("../../paths", () => ({ abacusBotHome: () => home.current }));
 vi.mock("../../profile-home", () => ({ profileBaseDir: () => home.current }));
 vi.mock("../config/settings", () => ({
-  readSettings: () => settings.current,
+  readSettings: () =>
+    settings.current === null || settings.current === "throw"
+      ? {}
+      : settings.current,
+  readSettingsOrNull: () => {
+    if (settings.current === "throw") throw new Error("EACCES");
+    return settings.current;
+  },
 }));
 vi.mock("../providers/abacus-host", () => ({
   abacusAppHost: () => "https://apps.example.test",
@@ -124,6 +135,40 @@ describe("reportFunnelStep", () => {
     reportFunnelStep("app_opened");
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("never writes a message count, a thumbs or the cost note's answer to the log, off or on", () => {
+    const steps = [
+      "turn_sent",
+      "user_complaint",
+      "credit_question",
+      "reply_thumbs",
+      "cost_note_shown",
+      "cost_note_switched",
+      "cost_note_stayed",
+    ] as const;
+    const log = vi.mocked(console.log);
+    log.mockClear();
+    settings.current = { serverDebugSync: false };
+    for (const step of steps) reportFunnelStep(step, "down_deepseek");
+    expect(fetchMock).not.toHaveBeenCalled();
+    settings.current = { serverDebugSync: true };
+    for (const step of steps) reportFunnelStep(step, "down_deepseek");
+    expect(fetchMock).toHaveBeenCalledTimes(steps.length);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("stays home when the settings cannot be read, and reports again once they can", () => {
+    for (const unreadable of [null, "throw"] as const) {
+      settings.current = unreadable;
+      reportFunnelStep("user_complaint", "deepseek");
+      reportFunnelStep("app_opened");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Read again and never turned off: on, the default.
+    settings.current = {};
+    reportFunnelStep("user_complaint", "deepseek");
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("survives a failed request", async () => {

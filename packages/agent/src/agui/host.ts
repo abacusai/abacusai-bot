@@ -242,6 +242,36 @@ export class AguiHost {
   /** The newest user message this incarnation prompted, and the run that did. */
   private lastPrompt: { messageId: string; runId: string } | undefined;
   /**
+   * Message ids counted as sent: a retry reusing one is not a new message.
+   * Bounded like `echoedUserIds`: a retry arrives within the same window.
+   */
+  private readonly countedIds = new BoundedSet<string>(RUN_IDS_KEPT);
+
+  /**
+   * A message the user sent from the chat, counted once per id (turn_sent),
+   * on the busy and the idle path alike. A resend (a message the agent
+   * already had, sent again by the app), a regenerate (the newest message
+   * answered again) and a Continue (a cut-off reply picked up) are not new.
+   */
+  private countSend(
+    text: string,
+    message: { id?: string; userText?: UserTextTags } | undefined,
+    intent: unknown,
+    model?: unknown
+  ): void {
+    if (intent === "resend" || intent === "regenerate" || intent === "continue")
+      return;
+    if (message?.id != null) {
+      if (this.countedIds.has(message.id)) return;
+      this.countedIds.add(message.id);
+    }
+    this.core.session.noteUserSend(
+      text,
+      message?.userText,
+      typeof model === "string" && model.length > 0 ? model : undefined
+    );
+  }
+  /**
    * Client user-message ids already echoed on stdout this incarnation. A
    * retry reuses its message id; echoing the text again would append it to
    * the message a continuous StreamProcessor (main's transcript, a second
@@ -649,6 +679,7 @@ export class AguiHost {
     // Busy (the two-window race, or a run pi started itself): today's
     // send-while-busy, and no run opens.
     if (this.core.turnInProgress()) {
+      this.countSend(text, newest, forwarded.intent);
       const { entry, steered } = this.core.admitNow(text, newest?.userText);
 
       this.ack(runId, "queued", {
@@ -669,6 +700,10 @@ export class AguiHost {
 
     this.ack(runId, "started");
     this.runs.open(token, runId, { serverInitiated: false });
+    // Counted at admission, before the echo the app reads as "the agent has
+    // it" (its retry then resends): a stop while the model switches must not
+    // lose the send. The group is the model it goes to.
+    this.countSend(text, newest, forwarded.intent, forwarded.model);
     // A retry reuses its message id, and its text is already on stdout.
     if (newest?.id == null || !this.echoedUserIds.has(newest.id)) {
       for (const event of this.emitter.userInput(runId, text, {

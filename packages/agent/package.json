@@ -73,6 +73,14 @@
       "types": "./dist/phone/phone-nudges.d.ts",
       "default": "./dist/phone/phone-nudges.js"
     },
+    "./complaint": {
+      "types": "./dist/complaint.d.ts",
+      "default": "./dist/complaint.js"
+    },
+    "./model-group": {
+      "types": "./dist/model-group.d.ts",
+      "default": "./dist/model-group.js"
+    },
     "./plan-asks": {
       "types": "./dist/plan-asks.d.ts",
       "default": "./dist/plan-asks.js"

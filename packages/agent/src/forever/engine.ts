@@ -164,6 +164,7 @@ import {
   type SessionActionResult,
   type ToolRequest,
   type TurnOutcome,
+  type UserTextTags,
 } from "../protocol.js";
 import {
   createModelRuntime,
@@ -239,6 +240,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "../user-language.js";
+import { usageCounts } from "../user-sends.js";
 import { isAppTurnForPerson, ownWords } from "../user-text.js";
 import webTools from "../web/tools.js";
 import { botComponentExtensions, botComponentTools } from "./components.js";
@@ -439,6 +441,20 @@ export class ForeverEngine {
   private languageRepairsThisTurn = 0;
   /** The words of whoever writes here (the user, or a sender) over recent turns. */
   private readonly userWords = new RecentOwnWords();
+  /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
+  noteUserSend(
+    text: string,
+    userText?: UserTextTags,
+    /** The model the message goes to, when it is not the current one yet. */
+    model?: string
+  ): void {
+    for (const count of usageCounts(
+      text,
+      userText,
+      model ?? this.currentModelReference()
+    ))
+      this.options.emit(count);
+  }
   /** The run a romanized candidate came from, until its check is done. */
   private languageCheckRun: {
     messages: readonly unknown[];

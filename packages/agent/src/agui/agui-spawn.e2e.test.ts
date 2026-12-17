@@ -36,6 +36,16 @@ interface Spawned {
   code: number | null;
 }
 
+/**
+ * The plain-text golden as a legacy `send` writes it: that is the app's own
+ * send (a chat app, a note), not a message typed in the chat, so no turn_sent.
+ */
+const plainTextBySend = (): string =>
+  readGolden("plain-text.ndjson")
+    .split("\n")
+    .filter((line) => !line.startsWith('{"type":"turn_sent"'))
+    .join("\n");
+
 async function runAgent(
   args: string[],
   cwd: string,
@@ -152,7 +162,7 @@ describe("dist/main.js", () => {
         incarnation: hello.value.incarnation,
       });
       expect(maskVolatile(rest.join("\n"), provider.port)).toBe(
-        readGolden("plain-text.ndjson")
+        plainTextBySend()
       );
       expect(violations(out.slice(1))).toEqual([]);
       expect(out.some((event) => event.type === "RUN_FINISHED")).toBe(true);
@@ -186,9 +196,7 @@ describe("dist/main.js", () => {
 
       expect(run.code).toBe(0);
       expect(hello.value.compat).toBe("inline");
-      expect(maskVolatile(compat, provider.port)).toBe(
-        readGolden("plain-text.ndjson")
-      );
+      expect(maskVolatile(compat, provider.port)).toBe(plainTextBySend());
       expect(violations(agui.slice(1))).toEqual([]);
     } finally {
       restore();

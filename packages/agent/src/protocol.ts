@@ -947,6 +947,15 @@ export type DesktopEvent =
       by: "auto" | "user";
       group?: "router" | "opus_gpt" | "deepseek" | "other";
     }
+  // A new message the user sent from the desktop chat (their own words, not
+  // a retry), with the group of the model it goes to; and, for the same
+  // message, that it complains about the result or asks what this app
+  // spends. Each message on its own; counted by the desktop. An older agent
+  // build never sends them.
+  | {
+      type: "turn_sent" | "user_complaint" | "credit_question";
+      group: "router" | "opus_gpt" | "deepseek" | "other";
+    }
   // A service only the desktop app can perform, requested by a tool in this
   // process and answered with `host_service_response` carrying the same
   // `requestId`: how a component reaches Chromium without living behind an MCP

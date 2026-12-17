@@ -373,6 +373,33 @@ it("retries the last visible user with its full prompt and display tags", async 
       parts: [{ type: "text", content }],
       metadata: { abacus: { userText } },
     });
+    // The agent had it: a resend, not a new message for the usage count.
+    expect(relay.stats.send[0]?.forwardedProps).toMatchObject({
+      intent: "resend",
+    });
+  } finally {
+    session.retire();
+  }
+});
+
+it("a retry of a message whose first try never reached the agent goes as a send, so it counts once", async () => {
+  const relay = new FakeRelay({ events: [] });
+  const session = new ThreadSession({ ai: relay.ai, threadId: relay.threadId });
+  try {
+    await session.load();
+    session.hostStore.setState((state) => ({
+      ...state,
+      messages: [
+        {
+          id: "u-9",
+          role: "user",
+          parts: [{ type: "text", content: "make the poster" }],
+        },
+      ],
+    }));
+    await session.retry();
+    expect(relay.stats.send[0]?.messages[0]).toMatchObject({ id: "u-9" });
+    expect(relay.stats.send[0]?.forwardedProps?.intent).toBeUndefined();
   } finally {
     session.retire();
   }

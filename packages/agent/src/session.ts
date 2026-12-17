@@ -273,6 +273,7 @@ import {
   learnUserLanguage,
   WordsLanguage,
 } from "./user-language.js";
+import { usageCounts } from "./user-sends.js";
 import { isAppTurnForPerson, ownWords } from "./user-text.js";
 import { webHostPrompt } from "./web-host-prompt.js";
 import { desktopXSearchAvailable, searchAvailable } from "./web/search.js";
@@ -2991,6 +2992,21 @@ export class AbacusBotSession {
   /** Resolves once pi has no run going, after any run its settling started. */
   async whenIdle(): Promise<void> {
     await this.session?.waitForIdle();
+  }
+
+  /** A new message the user sent from the chat (the app's wire tells it from a retry): counted. */
+  noteUserSend(
+    text: string,
+    userText?: UserTextTags,
+    /** The model the message goes to, when it is not the current one yet. */
+    model?: string
+  ): void {
+    for (const count of usageCounts(
+      text,
+      userText,
+      model ?? this.currentModelReference()
+    ))
+      this.options.emit(count);
   }
 
   /**
