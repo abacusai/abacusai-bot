@@ -25,6 +25,7 @@ export type SumsReport = {
   /** Every value the code worked out, for the faithfulness check. */
   computed: number[];
   computedWords: string[];
+  assumedRate: boolean;
   problems: string[];
 };
 
@@ -83,9 +84,11 @@ export function applySums(
     briefNumbers?: number[];
     invoice?: boolean;
     gst?: number[];
+    suppliedRates?: number[];
   }
 ): SumsReport {
   const invoice = ask.invoice === true;
+  let assumedRate = false;
   const problems: string[] = [];
   const computedWords: string[] = [];
   const computed: number[] = [];
@@ -230,6 +233,25 @@ export function applySums(
           (label && Number(label[1]!.replace(",", ".")) !== pct)
         )
           problems.push("The printed percentage must match the invoice rate.");
+      }
+      // A rate inferred from the amounts checks the arithmetic, not
+      // whether the rate applies. Keep that distinction on the sheet.
+      if (ask.suppliedRates && taxes.length) {
+        const rates = taxes.map((row) => num(row.getAttribute("data-pct")));
+        const aggregate = rates.reduce((a, b) => a + b, 0);
+        if (
+          !ask.suppliedRates.includes(aggregate) &&
+          !rates.every((rate) => ask.suppliedRates!.includes(rate))
+        ) {
+          assumedRate = true;
+          const note = doc.createElement("p");
+          note.textContent = /^es\b/i.test(lang)
+            ? "Borrador — confirme la tasa de impuesto antes de usar esta factura."
+            : /^hi\b/i.test(lang)
+              ? "मसौदा — उपयोग से पहले कर की दर की पुष्टि करें।"
+              : "Draft — confirm the applicable tax rate before using this invoice.";
+          table.before(note);
+        }
       }
       const labels = taxes.map(rowText);
       const split = labels.some((t) => /\b[CS]GST\b/i.test(t));
@@ -559,6 +581,7 @@ export function applySums(
     marks,
     computed,
     computedWords,
+    assumedRate,
     problems,
   };
 }

@@ -135,3 +135,29 @@ describe("parts the number check left out", () => {
     );
   });
 });
+
+it("gives the replying model the actual sheet and separates omissions from printed amounts", () => {
+  const text = docsSystemResultText(
+    {
+      text: "A4 portrait",
+      turns: 1,
+      stoppedBy: "completed",
+      edited: false,
+      prints: 1,
+      made: {
+        paper: "US Letter",
+        pdfPath: "/w/menu.pdf",
+        pptxPath: null,
+        docxPath: null,
+        pages: 1,
+        sums: { total: null, marks: null },
+        sendBack: [],
+        dropped: ["a price from Coffee"],
+      },
+    },
+    "doc"
+  );
+  expect(text).toContain("Actual printed paper: US Letter");
+  expect(text).not.toContain("A4");
+  expect(text).toContain("Never quote figures from omissions");
+});

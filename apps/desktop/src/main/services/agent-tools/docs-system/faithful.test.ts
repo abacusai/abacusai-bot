@@ -71,3 +71,19 @@ describe("numbers from what was read for the user", () => {
     ).toEqual(["31200.004513"]);
   });
 });
+
+it("checks amount ratios only as rates and accepts labeled sums and differences", () => {
+  const ctx = {
+    invoice: true,
+    brief: "Factura: 520 y 13",
+    today: "",
+    computed: [],
+  };
+  expect(
+    unsupportedNumbers("Impuesto 2,5% Total 533 Subtotal 507", ctx)
+  ).toEqual([]);
+  expect(unsupportedNumbers("₹2.5 y 7.7%", ctx)).toEqual(["2.5", "7.7"]);
+  expect(
+    unsupportedNumbers("Coffee ₹2.5 ₹533 ₹507", { ...ctx, poster: true })
+  ).toEqual(["2.5", "533", "507"]);
+});

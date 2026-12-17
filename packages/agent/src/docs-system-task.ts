@@ -402,7 +402,7 @@ export async function runDocsSystemTask(
     sources,
     files: await readAttached(attachedPaths(sources?.user ?? [])),
     brief,
-    original: keptFacts ?? original,
+    original: keptFacts,
   });
   const forwardTools = forwardChildToolEvents("doc", emit);
   const today = new Date().toLocaleDateString("en-GB", {
@@ -708,8 +708,27 @@ export async function runDocsSystemTask(
     };
   }
 
-  // A run that printed once and stopped without the second print keeps the first.
   let made = final ?? attempts[attempts.length - 1]?.made;
+  // A child may stop instead of taking its requested retry. Run the same
+  // final checks before handing over that draft, including price removal.
+  const draft = attempts.at(-1);
+  if (
+    final == null &&
+    draft &&
+    draft.made.sendBack.length > 0 &&
+    run.stoppedBy !== "aborted"
+  )
+    try {
+      made = await make(draft.html, true);
+    } catch {
+      return {
+        text: "The final print could not be checked. Do not hand over the draft.",
+        turns: run.turns,
+        stoppedBy: "error",
+        edited: previous != null,
+        prints: attempts.length,
+      };
+    }
   // Stopped after a first print that still drew text over text, or with an
   // image that did not load: that is a failed print too, and its files go.
   const broken = [...(made?.images ?? []), ...(made?.layout ?? [])];
@@ -898,6 +917,11 @@ export const docsSystemResultText = (
   const unit = kind === "deck" ? "slides" : "pages";
   const lines = [
     `${r.edited ? "Changed and printed again" : "Made"}: ${m.pages} ${unit}.`,
+    ...(kind === "doc" && m.paper
+      ? [
+          `Actual printed paper: ${m.paper}. Name this size in your reply, even if a brief or earlier message names a different size.`,
+        ]
+      : []),
     ...(m.pptxPath ? [`PowerPoint (editable): ${modelPath(m.pptxPath)}`] : []),
     ...(m.pdfPath ? [`PDF: ${modelPath(m.pdfPath)}`] : []),
     ...(m.docxPath ? [`Word: ${modelPath(m.docxPath)}`] : []),
@@ -930,7 +954,7 @@ export const docsSystemResultText = (
           `It passed the app's print checks (layout, fit, numbers, pictures): it is done. Hand it over now. Do not render, screenshot or inspect it yourself, and do not call ${kind === "deck" ? "ppt" : "document"} again in this turn to polish it.`,
         ]
       : []),
-    `Hand over the format the user asked for with present_deliverable. Describe only what is listed here; the numbers above were checked by the app.`,
+    `Hand over the format the user asked for with present_deliverable. Only describe confirmed output. Never quote figures from omissions, failed checks or drafts as printed amounts. Do not infer totals or change decimal separators.`,
     `When the user asks for a change, call ${kind === "deck" ? "ppt" : "document"} again with the same output_path and the change ("change slide 3's title to …", "add a cover"); the app edits its own source and prints again. Do not edit or rebuild the files yourself.`,
     ...(m.pdfPath
       ? [

@@ -226,3 +226,35 @@ describe("what a summary took out of view", () => {
     expect(factsHistory(undefined)).toEqual([]);
   });
 });
+
+describe("earlier generated document files", () => {
+  it("excludes source reads, shell output and their saved continuations", () => {
+    const sources = requestSources([
+      user("Otro menú de café sin precios"),
+      ...tool(
+        "read",
+        { path: "/work/menu-source/menu.brief.txt" },
+        'Café ₹77. Full output saved to /spill/out-7.txt (40 lines). read_output id "out-7"'
+      ),
+      ...tool("read_output", { id: "out-7" }, "Tea ₹89"),
+      ...tool("read", { path: "/spill/out-7.txt" }, "Tea ₹89"),
+      ...tool(
+        "bash",
+        { command: "cat C:\\Work\\Menu-SOURCE\\menu.html" },
+        "Tea ₹93"
+      ),
+      ...tool("read", { path: "old.BRIEF.txt" }, "Tea ₹86"),
+      ...tool("read", { path: "/data/catalog.csv" }, "Tea ₹42"),
+    ]);
+    expect(sources.read).toEqual(["Tea ₹42"]);
+  });
+  it("keeps a generated file explicitly supplied by the user", () => {
+    const path = "/work/menu-source/menu.brief.txt";
+    const sources = requestSources([
+      user("Tea ₹42\n@" + path),
+      ...tool("read", { path }, "Coffee ₹77"),
+    ]);
+    expect(sources.read).toEqual(["Coffee ₹77"]);
+    expect(sources.user[0]).toContain("₹42");
+  });
+});
