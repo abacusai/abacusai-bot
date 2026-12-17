@@ -8,8 +8,12 @@
  * - 3rd: no edit until a check has run this turn;
  * - 4th: edits are off for the turn and the reply is an honest account.
  * Within a turn, the same error three times or one file changed six times gets
- * the step-back note once each. A change that would drop many existing lines
- * the user never asked to remove is refused once; sending it again goes through.
+ * a step-back note once each. That note says what happened in the turn: the
+ * user said nothing, so it must not claim they did. A command whose non-zero
+ * exit is an answer, not a failure (grep with no match, `test` false, diff
+ * finding a difference), is not an error. A change that would drop many
+ * existing lines the user never asked to remove is refused once; sending it
+ * again goes through.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -54,6 +58,21 @@ export const STEP_BACK_NOTE = [
   "Do not say it is fixed unless you ran it and saw it work. Otherwise say what you changed and what the user should look for.",
 ].join("\n");
 
+/**
+ * The within-turn note: the agent's own tool calls keep failing or it keeps
+ * changing one file. The user has said nothing new, so unlike
+ * {@link STEP_BACK_NOTE} this one says so instead of putting words in their mouth.
+ */
+const withinTurnNote = (what: string): string =>
+  [
+    `This message comes from the app, not the user. ${what} The user has not said anything new: do not apologise to them or mention this message.`,
+    "Do not try the same thing again. Before the next attempt:",
+    "1. Re-read the error and what produces it (the command, the file, the input, where it runs from).",
+    "2. In one line: what you tried so far and what each showed.",
+    "3. Name 2-3 different causes.",
+    "4. Run one check that tells them apart. Then make the smallest change for the cause it points to.",
+  ].join("\n");
+
 export const CHECK_FIRST_NOTE = [
   "Third attempt at the same problem: edits are refused until you have run a check this turn that shows the cause (read what actually runs, run a command, add a log line).",
   STEP_BACK_NOTE,
@@ -94,16 +113,196 @@ const textOf = (content: unknown): string =>
         .join("\n")
     : String(content ?? "");
 
-/** The error's last two lines, numbers masked: the same failure with another line number matches. */
-export const errorFingerprint = (content: unknown): string =>
-  textOf(content)
+const EXIT_STATUS = /^Command exited with code (\d+)$/;
+
+/**
+ * The failure's last two lines, numbers masked: the same failure with another
+ * line number matches. For bash the exit-status line is left out (every failed
+ * command has one); when what is left says nothing (empty, a `===` separator)
+ * the command itself is the fingerprint, so unrelated commands that both print
+ * nothing are not "the same error".
+ */
+export const errorFingerprint = (content: unknown, command = ""): string => {
+  const lines = textOf(content)
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .slice(-2)
-    .join(" | ")
-    .replace(/\d+/g, "#")
-    .slice(0, 200);
+    .filter((line) => line.length > 0);
+  const status = EXIT_STATUS.exec(lines.at(-1) ?? "");
+  const tail = (status ? lines.slice(0, -1) : lines).slice(-2);
+  if (status) {
+    if (!tail.some((line) => /[\p{L}\p{N}]/u.test(line)))
+      tail.splice(0, tail.length, command.trim());
+    tail.push(`exit ${status[1]}`);
+  }
+  return tail.join(" | ").replace(/\d+/g, "#").slice(0, 200);
+};
+
+/** Shell words that only wrap the command that decides the exit status. */
+const WRAPPERS = new Set([
+  "sudo",
+  "command",
+  "builtin",
+  "exec",
+  "time",
+  "nice",
+]);
+
+/**
+ * Commands whose exit 1 is an answer, not a failure: grep/rg found no match,
+ * `test` was false, diff/cmp found a difference, `which` found nothing.
+ */
+const ANSWER_ON_EXIT_1 = new Set([
+  "grep",
+  "egrep",
+  "fgrep",
+  "zgrep",
+  "rg",
+  "ag",
+  "ack",
+  "findstr",
+  "pgrep",
+  "test",
+  "[",
+  "[[",
+  "diff",
+  "cmp",
+  "which",
+]);
+
+/** Fail only with an error line {@link REAL_FAILURE} sees (`cd` to a missing folder). */
+const SAYS_WHY = new Set([
+  "cd",
+  "pushd",
+  "echo",
+  "printf",
+  "true",
+  "export",
+  "ls",
+  "cat",
+  "head",
+  "tail",
+  "wc",
+]);
+
+/** A line another command in the chain printed when it really failed. */
+const REAL_FAILURE =
+  /no such file or directory|command not found|permission denied|not a directory|is a directory|cannot access|syntax error|traceback|exception|\berror:/i;
+
+interface ShellPart {
+  /** The last pipeline stage's words, quotes removed. */
+  words: string[];
+  /** What follows the part: `&&`, `||`, `;` or "" at the end. */
+  next: string;
+}
+
+/**
+ * A shell line split into its `&&`/`||`/`;` parts, keeping only each part's
+ * last pipeline stage (its exit status is the part's). Quotes are honoured so
+ * `grep -E "a|b"` stays one command; anything fancier only makes a part's
+ * first word unknown, which counts as a real failure.
+ */
+const shellParts = (command: string): ShellPart[] => {
+  const parts: ShellPart[] = [];
+  let words: string[] = [];
+  let word = "";
+  let quote: string | null = null;
+  const endWord = () => {
+    if (word.length > 0) words.push(word);
+    word = "";
+  };
+  const endPart = (next: string) => {
+    endWord();
+    if (words.length > 0) parts.push({ words, next });
+    words = [];
+  };
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i] ?? "";
+    const pair = command.slice(i, i + 2);
+    if (quote != null) {
+      if (ch === quote) quote = null;
+      else word += ch;
+    } else if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === "\\") word += command[++i] ?? "";
+    else if (pair === "&&" || pair === "||") {
+      endPart(pair);
+      i++;
+    } else if (
+      ch === ";" ||
+      ch === "\n" ||
+      (ch === "&" &&
+        !/[<>]/.test(command[i - 1] ?? "") &&
+        command[i + 1] !== ">")
+    )
+      endPart(";");
+    else if (ch === "|") {
+      endWord();
+      words = [];
+    } else if (/[\s()]/.test(ch)) endWord();
+    else word += ch;
+  }
+  endPart("");
+  return parts;
+};
+
+const commandName = (words: string[]): { name: string; rest: string[] } => {
+  const rest = [...words];
+  const wraps = (word: string | undefined): boolean =>
+    word != null &&
+    (WRAPPERS.has(word) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(word));
+  while (wraps(rest[0])) rest.shift();
+  const name = (rest.shift() ?? "")
+    .split(/[\\/]/)
+    .at(-1)!
+    .replace(/\.exe$/i, "");
+  return { name, rest };
+};
+
+/**
+ * What exit 1 from these words means. "answer": "no"; "diff": "they differ",
+ * with the difference printed; "says_why": it failed and printed why; null: a
+ * real failure.
+ */
+const exitOneMeans = (
+  words: string[]
+): "answer" | "diff" | "says_why" | null => {
+  const { name, rest } = commandName(words);
+  if (name === "diff" || name === "cmp") return "diff";
+  if (name === "git" && rest[0] === "grep") return "answer";
+  if (
+    name === "git" &&
+    rest[0] === "diff" &&
+    rest.some((word) => ["--quiet", "--exit-code", "--no-index"].includes(word))
+  )
+    return "diff";
+  if (ANSWER_ON_EXIT_1.has(name)) return "answer";
+  if (SAYS_WHY.has(name)) return "says_why";
+  return null;
+};
+
+/**
+ * True when a failed bash call is a command answering "no" (exit 1 from grep,
+ * rg, test, diff and the like) rather than something going wrong. Every part
+ * that could have set the status (the last, and any before an `&&`) must be
+ * such a command or one that prints why it failed; exit 1 with an error line
+ * in the output, or any other exit code, still counts.
+ */
+export const expectedExit = (command: string, content: unknown): boolean => {
+  const lines = textOf(content)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (EXIT_STATUS.exec(lines.at(-1) ?? "")?.[1] !== "1") return false;
+  const parts = shellParts(command);
+  if (parts.length === 0) return false;
+  const kinds = parts
+    .filter((part, i) => i === parts.length - 1 || part.next === "&&")
+    .map((part) => exitOneMeans(part.words));
+  if (kinds.some((kind) => kind == null)) return false;
+  if (!kinds.some((kind) => kind === "answer" || kind === "diff")) return false;
+  // diff's output is the difference, which may well quote an error line.
+  if (kinds.every((kind) => kind === "diff")) return true;
+  return !lines.slice(0, -1).some((line) => REAL_FAILURE.test(line));
+};
 
 export type StuckStage = "none" | "step_back" | "check_first" | "stop";
 
@@ -347,13 +546,25 @@ export function createStuckGuard(
       if ((EDIT_TOOLS.has(name) && !event.isError) || name === "bash")
         ranWork = true;
       let extra: string | null = null;
-      if (event.isError && !EDIT_TOOLS.has(name)) {
-        const print = `${name}:${errorFingerprint(event.content)}`;
+      const command =
+        name === "bash"
+          ? String((event.input as Record<string, unknown>)?.command ?? "")
+          : "";
+      if (
+        event.isError &&
+        !EDIT_TOOLS.has(name) &&
+        !(name === "bash" && expectedExit(command, event.content))
+      ) {
+        const print = `${name}:${errorFingerprint(event.content, command)}`;
         const count = (errors.get(print) ?? 0) + 1;
         errors.set(print, count);
         if (count >= SAME_ERROR_LIMIT && !noted.has(print)) {
           noted.add(print);
-          extra = `The same error has come back ${count} times this turn.\n${STEP_BACK_NOTE}`;
+          extra = withinTurnNote(
+            name === "bash"
+              ? `${count} commands you ran this turn failed with the same error.`
+              : `${count} of your ${name} calls this turn failed with the same error.`
+          );
         }
       }
       if (EDIT_TOOLS.has(name) && !event.isError) {
@@ -364,12 +575,18 @@ export function createStuckGuard(
         editsByFile.set(file, count);
         if (count >= SAME_FILE_EDIT_LIMIT && !noted.has(`file:${file}`)) {
           noted.add(`file:${file}`);
-          extra = `You have changed ${file} ${count} times this turn and it still is not working.\n${STEP_BACK_NOTE}`;
+          extra = withinTurnNote(
+            `You have changed ${file} ${count} times this turn.`
+          );
         }
       }
       if (extra == null) return;
       return {
-        content: [...event.content, { type: "text" as const, text: extra }],
+        // Its own paragraph: glued to "Command exited with code 1" it reads as output.
+        content: [
+          ...event.content,
+          { type: "text" as const, text: `\n\n${extra}` },
+        ],
       };
     });
 
