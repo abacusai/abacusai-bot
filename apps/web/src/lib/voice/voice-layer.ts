@@ -34,8 +34,7 @@ const KEPT = 12;
 
 /**
  * Said the moment the talker calls an action with no words of its own (its
- * prompt asks it to stay quiet with an action in English, and speak its own
- * line in other languages): the user hears at once that it is on it. Words
+ * prompt asks it to stay quiet with an action): the user hears at once that it is on it. Words
  * of the talker's that only say the same (its own "On it.") are dropped for
  * it, so it is never said twice nor late.
  */
@@ -70,7 +69,8 @@ export class VoiceLayer {
     readonly talk: Talk,
     readonly runAction: RunAction,
     readonly status: () => string,
-    readonly log: (line: string) => void = () => undefined
+    readonly log: (line: string) => void = () => undefined,
+    readonly awaitingConfirmation: () => boolean = () => false
   ) {}
 
   /** The latest entries, starting at something said (never at an action's result). */
@@ -86,6 +86,7 @@ export class VoiceLayer {
 
   /** The reply before this one: replies run one at a time, so none interleaves. */
   #previous: Promise<void> = Promise.resolve();
+  #acting: VoiceTalkMessage | null = null;
 
   /** Where the last thing said (the user's words, or news from the work) is. */
   #lastSaid(): number {
@@ -164,7 +165,7 @@ export class VoiceLayer {
             });
             // Nothing said yet (or only a stock line, held): the action's
             // own line is said now, as it arrives, not when the call ends.
-            if (!spoke) {
+            if (!spoke && !this.awaitingConfirmation()) {
               spoke = true;
               held = null;
               const line = ACTION_LINES[event.name] ?? "Okay.";
@@ -209,12 +210,14 @@ export class VoiceLayer {
             );
             return;
           }
+          this.#acting = entry;
           const result = await this.runAction(action.name, action.args).catch(
             () => (signal.aborted ? null : "That did not work.")
           );
+          this.#acting = null;
           if (result == null) return;
           if (typeof result !== "string") {
-            // The exact proposal is read by the app. No further model
+            // Only the app supplies a confirmation question. No further model
             // calls or sibling actions can change it before confirmation.
             said.actions = said.actions.slice(0, said.actions.indexOf(action));
             this.messages.push({
@@ -222,6 +225,7 @@ export class VoiceLayer {
               content: result.prompt,
               actions: [],
             });
+            yield result.prompt;
             return;
           }
 
@@ -291,9 +295,11 @@ export class VoiceLayer {
    * last thing said was not the user's (news from the work stays), or its
    * reply already did something (work handed off stays recorded).
    */
-  retract(): boolean {
+  retract(entry?: VoiceTalkMessage): boolean {
     const from = this.#lastSaid();
     if (from < 0 || this.messages[from]!.role !== "user") return false;
+    if (entry && this.messages[from] !== entry) return false;
+    if (this.messages[from] === this.#acting) return false;
     if (this.messages.slice(from).some((entry) => entry.role === "tool"))
       return false;
     this.messages.splice(from);

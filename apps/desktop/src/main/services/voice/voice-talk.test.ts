@@ -50,7 +50,11 @@ describe("voiceTalk", () => {
     );
     const events = await collect(
       voiceTalk(
-        { messages: [{ role: "event", content: "Finished" }], status: "" },
+        {
+          messages: [{ role: "event", content: "Finished" }],
+          language: "Turkish",
+          status: "",
+        },
         "key",
         fetchImpl as unknown as typeof fetch
       )
@@ -59,6 +63,9 @@ describe("voiceTalk", () => {
       fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
     )[1];
     expect(JSON.parse(String(init.body)).tools).toBeUndefined();
+    expect(JSON.parse(String(init.body)).messages[0].content).toContain(
+      "Speak only English"
+    );
     expect(events.map((e) => e.type)).toEqual(["text", "end"]);
   });
   it("streams the words, then each action whole, and sends the session as the model reads it", async () => {
@@ -292,6 +299,69 @@ describe("voiceTalk", () => {
     ).toEqual([{ type: "failed", error: "an action came in broken" }]);
   });
 
+  it("does not hedge a tool call whose arguments are still streaming", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                const send = (args: string) =>
+                  controller.enqueue(
+                    new TextEncoder().encode(
+                      "data: " +
+                        JSON.stringify({
+                          choices: [
+                            {
+                              delta: {
+                                tool_calls: [
+                                  {
+                                    index: 0,
+                                    id: "x",
+                                    function: {
+                                      name: args === "{" ? "task_status" : "",
+                                      arguments: args,
+                                    },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        }) +
+                        "\n\n"
+                    )
+                  );
+                send("{");
+                setTimeout(() => {
+                  send("}");
+                  controller.close();
+                }, 1200);
+              },
+            })
+          )
+      );
+      const result = collect(
+        voiceTalk(
+          {
+            messages: [{ role: "user", content: "How is it going?" }],
+            status: "",
+          },
+          "key",
+          fetchImpl
+        )
+      );
+      await vi.advanceTimersByTimeAsync(1300);
+      expect((await result)[0]).toMatchObject({
+        type: "action",
+        name: "task_status",
+      });
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("no first token in time: the fallback model is asked too, and the first to answer is the reply", async () => {
     vi.useFakeTimers();
     try {
@@ -315,7 +385,9 @@ describe("voiceTalk", () => {
           fetchImpl as unknown as typeof fetch
         )
       );
-      await vi.advanceTimersByTimeAsync(4_000);
+      await vi.advanceTimersByTimeAsync(799);
+      expect(models).toEqual([VOICE_TALK_MODEL]);
+      await vi.advanceTimersByTimeAsync(1);
       expect(await events).toEqual([
         { type: "text", text: "Hi there." },
         { type: "end", credits: null },

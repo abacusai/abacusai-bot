@@ -1,3 +1,7 @@
+import type {
+  VoiceTalk,
+  VoiceTalkMessage,
+} from "@abacus-ai/contract/contract/voice";
 import {
   isWhisperModel,
   MOONSHINE_MODEL_ID,
@@ -46,6 +50,7 @@ import {
   stopWhenHidden,
 } from "#renderer/lib/voice/capture-lifetime";
 import { voiceModeDownloadPercent } from "#renderer/lib/voice/download-status";
+import { englishReply, REPEAT, unclear } from "#renderer/lib/voice/english";
 import { startMicFrames, type MicFrames } from "#renderer/lib/voice/mic-frames";
 import {
   startModelWorker,
@@ -76,7 +81,9 @@ import {
 import { createVad, type Vad } from "#renderer/lib/voice/vad";
 import {
   ACK_LINES,
-  stockClip,
+  cachedAck,
+  rememberAck,
+  type Clip,
   soundTooLong,
 } from "#renderer/lib/voice/voice-clips";
 import { VoiceLayer } from "#renderer/lib/voice/voice-layer";
@@ -95,24 +102,21 @@ const rms = (samples: Float32Array): number => {
   return Math.sqrt(sum / Math.max(1, samples.length));
 };
 const silent = (samples: Float32Array): boolean => rms(samples) < SILENCE_RMS;
-/**
- * Words that may be misheard, so work waits for a yes: three words or fewer,
- * or the live words, written down while they spoke, read the start of the
- * turn otherwise (Mac, 16 Dec: "It means smile." then "Give me a small
- * study", for "a small story"; "I have." then "A bit less small app").
- */
-const heardUnsure = (heard: string, live: string): boolean => {
+// Live recognition is a rolling window, not necessarily the opening words.
+const conflicts = (heard: string, live: string): boolean => {
   const words = wordsOf(heard);
-  if (words.length <= 3) return true;
   const early = wordsOf(live);
+  if (!early.length) return false;
   const negative = (list: string[]) =>
     list.some((word) =>
       /^(no|not|never|without|cannot|dont|.*n't)$/.test(word)
     );
-  if (early.length && negative(words) !== negative(early)) return true;
-  if (early.length < 2) return false;
-  const start = new Set(words.slice(0, early.length + 1));
-  return early.filter((word) => start.has(word)).length / early.length < 0.5;
+  if (negative(words) !== negative(early)) return true;
+  const final = new Set(words);
+  return (
+    early.length >= 2 &&
+    early.filter((word) => final.has(word)).length / early.length < 0.5
+  );
 };
 
 /** How long a turn waits for cloud hearing's words before it keeps Moonshine's. */
@@ -332,6 +336,9 @@ export type VoiceModeState =
 
 /** One reply of the talker in flight: to what the user said, or to news from the work. */
 interface Turn {
+  entry: { role: "user" | "event"; content: string };
+  protected: boolean;
+  disagreed: boolean;
   text: string;
   /** What was heard may be wrong (few words, or the live words read it otherwise): work waits for a yes. */
   unsure: boolean;
@@ -370,8 +377,60 @@ const joinSegments = (before: string, after: string) => {
   }
   return [before, after].filter(Boolean).join(" ");
 };
-const confirmation = (instructions: string) =>
-  `Should I do the following? ${instructions} Say yes to confirm, or no to cancel.`;
+const CONFIRM = "Should I go ahead with that request?";
+// Only a clear, standalone build or the subject of the immediately
+// preceding app question can bypass a model round trip.
+function namedBuild(messages: VoiceTalkMessage[]): string | null {
+  const last = messages.at(-1);
+  if (last?.role !== "user") return null;
+  const text = last.content.trim();
+  if (
+    /\b(no|not|never|if|instead|cancel|stop|don't|without|or|maybe)\b/i.test(
+      text
+    )
+  )
+    return null;
+  const request =
+    /^(?:please )?(?:build|make|create) (?:me )?(?:an? |the )?([a-z][a-z0-9-]*(?: [a-z0-9-]+){0,3})[.!]?$/i.exec(
+      text
+    );
+  const subject = request?.[1] ?? "";
+  if (
+    subject &&
+    !/^(?:(?:small|simple|new|basic) )?(?:app|website|site|page|it|that|one)$/i.test(
+      subject
+    ) &&
+    (/ (?:app|game|website|site)$/i.test(subject) ||
+      /^(calculator|timer|calendar|stopwatch)$/i.test(subject))
+  )
+    return text;
+  const question = messages.at(-2);
+  const prior = messages.at(-3);
+  if (
+    question?.role === "assistant" &&
+    /\?\s*$/.test(question.content) &&
+    prior?.role === "user" &&
+    /^(?:please )?(?:build|make|create) (?:me )?(?:an? |the )?(?:small |simple )?(?:app|website|site)[.!]?$/i.test(
+      prior.content
+    ) &&
+    /^(?:an? |the )?[a-z][a-z0-9-]*(?: [a-z0-9-]+){0,2} (?:app|game|website|site)[.!]?$/i.test(
+      text
+    )
+  )
+    return prior.content + " " + text;
+  return null;
+}
+
+async function* startBuild(
+  instructions: string,
+  id: string
+): AsyncGenerator<VoiceTalk> {
+  yield { type: "action", id, name: "start_task", args: { instructions } };
+  yield { type: "end", credits: 0 };
+}
+
+const MIN_ONSET = 0.009;
+const CLEAR_LEVEL = 0.017;
 
 class VoiceLoop {
   alive = true;
@@ -396,6 +455,14 @@ class VoiceLoop {
   readonly #capture = new AbortController();
   /** Words of a turn the user went on with before its reply made a sound. */
   #carry = "";
+  #withdrawn = false;
+  #holdUntil = 0;
+  #localCall = 0;
+  #queued = "";
+  #peak = 0;
+  #prob = 0;
+  #tail: Speaker | null = null;
+  #unclear = false;
   /** Speech to text, in a worker. */
   #listener: ModelWorker | null = null;
   /** The in-app voice (MMS), in a worker: the cloud voice's stand-in where the system has no English voice. */
@@ -467,11 +534,30 @@ class VoiceLoop {
     // On the click: the reply's sound plays without another gesture.
     void this.#output.resume();
     this.#layer = new VoiceLayer(
-      (input, signal) =>
-        this.transport.client.voice.converse(
-          { ...input, language: VOICE_LANGUAGE },
-          { signal }
-        ),
+      async (input, signal) => {
+        const turn = this.#turn;
+        const build = namedBuild(input.messages);
+        if (
+          build &&
+          !input.final &&
+          !turn?.disagreed &&
+          !this.#store().runs.active &&
+          !this.#store().permissions.items.length
+        ) {
+          if (turn) turn.unsure = false;
+          return startBuild(build, `build-${++this.#localCall}`);
+        }
+        return englishReply(
+          await this.transport.client.voice.converse(
+            { ...input, language: VOICE_LANGUAGE },
+            { signal }
+          ),
+          () => {
+            if (turn) turn.firstText ??= performance.now();
+          },
+          turn?.unsure === true
+        );
+      },
 
       (name, args) => {
         const turn = this.#turn;
@@ -480,7 +566,8 @@ class VoiceLoop {
         return this.#act(name, args);
       },
       () => this.#status(),
-      (line) => this.#log(line)
+      (line) => this.#log(line),
+      () => this.#turn?.unsure === true
     );
   }
 
@@ -719,6 +806,8 @@ class VoiceLoop {
     if (this.#turn) this.#layer.cut(this.#turn.speaker.heard());
     if (this.#inChat) {
       const entries = this.#layer.transcript();
+      const pending = [this.#queued, this.#carry].filter(Boolean).join(" ");
+      if (pending) entries.push({ role: "user", text: pending.slice(0, 8000) });
       void this.session
         .voiceSession({
           sessionId: this.#sessionId,
@@ -798,16 +887,13 @@ class VoiceLoop {
   ): AsyncGenerator<{ audio: Float32Array; rate: number }> {
     const voice = this.deps.voice();
     if (signal.aborted || !this.alive) return;
-    if (this.#cloudOn() && ACK_LINES.has(text)) {
-      const clip = await stockClip(this.transport, voice, text, signal).catch(
-        () => null
-      );
-      if (signal.aborted) return;
+    if (this.#cloudOn()) {
+      const clip = cachedAck(voice, text);
       if (clip) {
         yield* clip;
         return;
       }
-    } else if (this.#cloudOn()) {
+      const ack: Clip | null = ACK_LINES.has(text) ? [] : null;
       const asked = performance.now();
       let sound = 0;
 
@@ -825,8 +911,10 @@ class VoiceLoop {
               rate: event.rate,
             };
 
+            ack?.push(chunk);
             yield chunk;
           } else if (event.type === "end") {
+            if (ack && !signal.aborted) rememberAck(voice, text, ack);
             this.#log(
               `cloud voice (${voice}): ${text.length} chars, ${sound.toFixed(1)} s of sound in ${Math.round(performance.now() - asked)} ms, credits ${event.credits ?? "not given"}${event.replayed ? ", the router's second copy cut off" : ""}`
             );
@@ -873,8 +961,11 @@ class VoiceLoop {
       this.#unduck();
       return;
     }
+    const speaker = this.#turn?.speaker ?? this.#notice;
+    if (!speaker) return;
     void this.#listenIn(audio)
       .then((heard) => {
+        if (speaker !== (this.#turn?.speaker ?? this.#notice)) return;
         if (heard === "") {
           this.#log(`over the reply: no words in ${speechMs} ms of speech`);
           this.#unduck();
@@ -892,7 +983,12 @@ class VoiceLoop {
           return;
         }
         this.#frames = this.#frames.then(() => {
-          if (!this.alive || !this.#turns.cutIn(from)) return;
+          if (
+            !this.alive ||
+            speaker !== (this.#turn?.speaker ?? this.#notice) ||
+            !this.#turns.cutIn(from)
+          )
+            return;
           this.#beginSpeech();
           this.#takeFloor();
           this.#set("hearing");
@@ -916,6 +1012,8 @@ class VoiceLoop {
     this.#notice = null;
     this.#takeFloor();
     this.#carry = "";
+    this.#queued = "";
+    this.#withdrawn = false;
     this.#frames = this.#frames.then(() => this.#listen());
   }
 
@@ -930,10 +1028,24 @@ class VoiceLoop {
     const turn = this.#turn;
     const held = this.#held;
     this.#held = false;
+    this.#holdUntil = 0;
     if (turn == null) return heard;
     const theirs =
       heard !== "" &&
       (!held || userWords(heard, this.#said, this.#turns.duckOnSpeech));
+    if (
+      theirs &&
+      turn.protected &&
+      turn.speaker.firstSoundAt() == null &&
+      !onlyStop(heard)
+    ) {
+      // One withdrawal per reply. Later fragments wait in order for its end.
+      this.#queued = [this.#queued, heard].filter(Boolean).join(" ");
+      turn.speaker.release();
+      this.#set(turn.speaker.busy() ? "speaking" : "thinking");
+      this.#log("continuation queued until reply ends");
+      return "";
+    }
     if (theirs) {
       this.#takeFloor();
       return heard;
@@ -954,11 +1066,22 @@ class VoiceLoop {
     const turn = this.#turn;
     if (turn == null) return null;
     this.#turn = null;
+    this.#holdUntil = 0;
+    if (this.#queued) {
+      this.#carry = [this.#queued, this.#carry].filter(Boolean).join(" ");
+      this.#queued = "";
+    }
     const heard = turn.speaker.heard();
     turn.abort.abort();
     turn.speaker.stop();
-    if (turn.speaker.firstSoundAt() == null && this.#layer.retract()) {
-      this.#carry = [this.#carry, turn.text].filter(Boolean).join(" ");
+    this.#tail = turn.speaker;
+    if (
+      turn.speaker.firstSoundAt() == null &&
+      (this.#layer.retract(turn.entry) ||
+        (turn.text !== "" && !this.#layer.messages.includes(turn.entry)))
+    ) {
+      this.#withdrawn = true;
+      this.#carry = [turn.text, this.#carry].filter(Boolean).join(" ");
       this.#log("went on before it was said: one turn");
     } else {
       this.#layer.cut(heard);
@@ -1009,9 +1132,19 @@ class VoiceLoop {
     speechEnd: number
   ): Promise<void> {
     const generation = this.#generation;
+    const live = this.#liveHeard;
     const called = performance.now();
+    const segments = this.#segments;
+    this.#segments = Promise.resolve("");
+    const segmented = this.#segmented;
+    this.#segmented = false;
+    const weak = this.#peak < CLEAR_LEVEL || this.#prob < 0.75;
+    this.#peak = this.#prob = 0;
     let heard = mine;
-    if (this.deps.cloudHearing() && !silent(audio) && this.alive) {
+    let engine = "Moonshine";
+    let rejected = false;
+    if (!weak && this.deps.cloudHearing() && !silent(audio) && this.alive) {
+      engine = "Moonshine (cloud fallback)";
       const abort = new AbortController();
       this.#hearing = abort;
       const timer = setTimeout(() => abort.abort(), CLOUD_HEARING_MS);
@@ -1027,9 +1160,18 @@ class VoiceLoop {
             })
           ),
         ]);
-        if (!abort.signal.aborted && result && !result.error && result.text) {
+        if (
+          !abort.signal.aborted &&
+          result &&
+          !result.error &&
+          result.text != null
+        ) {
           const cloud = cleanTranscript(result.text);
-          if (hasWords(cloud)) heard = cloud;
+          rejected = !hasWords(cloud);
+          if (hasWords(cloud)) {
+            heard = cloud;
+            engine = "Gemini";
+          }
         }
       } catch {
         /* Local recognition remains available. */
@@ -1038,17 +1180,42 @@ class VoiceLoop {
         if (this.#hearing === abort) this.#hearing = null;
       }
     }
-    const prefix = await this.#segments;
-    if (!this.alive || generation !== this.#generation) return;
-    this.#segments = Promise.resolve("");
-    this.#disagreed =
-      this.#segmented || !sameWords(mine, heard) || /[?…]$/.test(mine);
-    this.#segmented = false;
-    await this.#send(
-      this.#decide(joinSegments(prefix, heard)),
-      speechEnd,
-      called
+    const prefix = await segments;
+    if (!this.alive) return;
+    this.#log(
+      `hearing: ${segmented ? "Moonshine + " : ""}${engine}, peak ${weak ? "weak" : "clear"}`
     );
+    const words = joinSegments(prefix, heard);
+    if (generation !== this.#generation) {
+      // A fresh onset aborted cloud recognition after the previous pause
+      // had settled. Its local words belong before the next stretch.
+      if (
+        words &&
+        !weak &&
+        !rejected &&
+        !unclear(words) &&
+        !conflicts(heard, live) &&
+        (!this.#held || userWords(words, this.#said, this.#turns.duckOnSpeech))
+      )
+        this.#carry = [this.#carry, words].filter(Boolean).join(" ");
+      return;
+    }
+    this.#disagreed = !sameWords(mine, heard);
+    this.#unclear =
+      weak ||
+      rejected ||
+      unclear(words) ||
+      conflicts(heard, live) ||
+      (mine !== "" && conflicts(heard, mine));
+    if (this.#unclear && this.#turn) {
+      this.#holdUntil = 0;
+      this.#turn.speaker.release();
+      this.#held = false;
+      if (this.#turn)
+        this.#set(this.#turn.speaker.busy() ? "speaking" : "thinking");
+      return;
+    }
+    await this.#send(this.#decide(words), speechEnd, called);
   }
 
   #store() {
@@ -1074,6 +1241,7 @@ class VoiceLoop {
     name: string,
     args: Record<string, string>
   ): Promise<string | { prompt: string }> {
+    if (this.#turn?.disagreed) return { prompt: REPEAT };
     const active = this.#store().runs.active;
     const start = async (instructions: string) => {
       if (instructions.trim() === "") return "Nothing to do was given.";
@@ -1081,8 +1249,8 @@ class VoiceLoop {
       if (turn?.unsure) {
         if (instructions.length > 800)
           return "Please ask the user to enter this long task in the chat.";
-        turn.proposal = instructions;
-        return { prompt: confirmation(instructions) };
+        turn.proposal = turn.text;
+        return { prompt: CONFIRM };
       }
       const sent = await this.deps
         .send()(instructions)
@@ -1092,6 +1260,12 @@ class VoiceLoop {
       this.#task = sent.runId;
       return "Started. The work agent is on it; a work update comes when it ends.";
     };
+    if (
+      this.#turn?.unsure &&
+      active &&
+      ["steer_task", "stop_task", "show_preview"].includes(name)
+    )
+      return { prompt: REPEAT };
     const steer = async (message: string) =>
       (await this.deps
         .steer()(message)
@@ -1138,11 +1312,7 @@ class VoiceLoop {
    * The talker could not answer: the voice says `line` (that it could not
    * reach it, or the news it was to tell, plainly), then listening.
    */
-  #noticeLine(
-    line = NO_TALKER_LINE,
-    card?: SpokenCard,
-    proposal?: string
-  ): void {
+  #noticeLine(line = NO_TALKER_LINE, card?: SpokenCard): void {
     if (line === NO_TALKER_LINE) this.deps.error("not-sent");
     this.#notice?.stop();
     if (this.#mute) {
@@ -1152,15 +1322,14 @@ class VoiceLoop {
     }
     // Card contents are read locally, never by a remote talker or TTS.
     const notice = createSpeaker(
-      () => (card ? this.#fallback : this.#voiceFor()),
+      () => (card || line === REPEAT ? this.#fallback : this.#voiceFor()),
       this.#output
     );
     this.#notice = notice;
     notice.onIdle(() => {
       if (this.#notice !== notice || !this.alive) return;
       this.#notice = null;
-      if (proposal && !this.#cardKey && notice.heard() === line)
-        this.#proposal = proposal;
+      this.#tail = notice;
       if (
         card &&
         notice.heard() === line &&
@@ -1203,21 +1372,41 @@ class VoiceLoop {
         // The microphone's first moments (its gain settling, the click of
         // it opening) are not speech.
         if (++this.#micFrames <= MIC_SETTLE_FRAMES) return;
-        const probability = await this.#vad.probability(frame);
+        const raw = await this.#vad.probability(frame);
+        const level = rms(frame);
+        const probability =
+          this.#turns.phase === "waiting" && level < MIN_ONSET ? 0 : raw;
+        if (probability >= this.#turns.options.on) {
+          this.#peak = Math.max(this.#peak, level);
+          this.#prob = Math.max(this.#prob, probability);
+        } else if (this.#turns.phase === "waiting") this.#peak = this.#prob = 0;
         if (!this.alive) return;
         const mic = this.#heardMic;
         mic.judged++;
-        mic.level = Math.max(mic.level, rms(frame));
-        mic.speech = Math.max(mic.speech, probability);
+        mic.level = Math.max(mic.level, level);
+        mic.speech = Math.max(mic.speech, raw);
         const turn = this.#turn;
+        // Even an uninterrupted stretch (no pause to decide it) must
+        // eventually let an already requested answer start.
+        if (turn && this.#holdUntil && performance.now() >= this.#holdUntil) {
+          this.#holdUntil = 0;
+          turn.protected = true;
+          turn.speaker.release();
+        }
         // Any sound voice mode makes (a reply, a notice) is not the user;
         // a piece still being made is silence, and speech in it is theirs.
-        const sounding =
+        const playing =
           turn?.speaker.sounding() === true ||
           this.#notice?.sounding() === true;
+        const tailOnly = !playing && this.#tail?.sounding() === true;
+        const sounding = playing || tailOnly;
         this.deps.level(sounding ? 0 : levelOf(frame));
         this.#liveWords(probability);
-        for (const event of this.#turns.frame(probability, frame, sounding)) {
+        // A finished speaker cannot be barged into. Keep its echo out of
+        // onset detection without suppressing speech already in progress.
+        const onset =
+          tailOnly && this.#turns.phase === "waiting" ? 0 : probability;
+        for (const event of this.#turns.frame(onset, frame, sounding)) {
           if (event.type === "duck" || event.type === "unduck") {
             turn?.speaker.duck(event.type === "duck");
             this.#notice?.duck(event.type === "duck");
@@ -1225,7 +1414,8 @@ class VoiceLoop {
             continue;
           }
           if (event.type === "barge-in") {
-            this.#log("over the reply: the user, cut");
+            this.#held = turn != null;
+            this.#log("over the reply: checking louder speech");
             continue;
           }
           if (event.type === "overheard") {
@@ -1247,11 +1437,16 @@ class VoiceLoop {
             continue;
           }
           if (event.type === "speech-start") {
-            mic.starts++;
-            this.#log("speech started");
             // A turn in flight holds its sound until the pause decides (over
             // its sound only past the echo margin: the barge-in before this).
-            turn?.speaker.hold();
+            if (
+              turn &&
+              (!turn.protected || turn.speaker.firstSoundAt() != null)
+            ) {
+              turn.speaker.hold();
+              if (turn.speaker.firstSoundAt() == null)
+                this.#holdUntil = performance.now() + 1200;
+            }
             this.#beginSpeech();
             this.#set("hearing");
           } else if (event.type === "segment") {
@@ -1307,10 +1502,15 @@ class VoiceLoop {
   }
 
   #beginSpeech(): void {
+    this.#heardMic.starts++;
+    this.#log(
+      `speech started: peak level ${this.#peak.toFixed(3)}, probability ${this.#prob.toFixed(2)}`
+    );
     this.#generation++;
     this.#hearing?.abort();
     this.#hearing = null;
     this.#notice?.stop();
+    if (this.#notice) this.#tail = this.#notice;
     this.#notice = null;
     this.#speechVersion = this.#cardVersion;
     this.#speechCard = this.#announced;
@@ -1341,6 +1541,7 @@ class VoiceLoop {
 
   async #send(heard: string, speechEnd: number, called: number): Promise<void> {
     const transcribed = performance.now();
+    if (!heard && this.#turn) return;
     const text = [this.#carry, heard.trim()].filter(Boolean).join(" ");
     this.#carry = "";
     if (!this.alive) return;
@@ -1361,7 +1562,8 @@ class VoiceLoop {
       return;
     }
     // Only "stop": the talker has stopped (the user took the floor), and nothing is said back.
-    if (onlyStop(heard)) {
+    if (onlyStop(heard) && !this.#unclear) {
+      this.#withdrawn = false;
       this.#proposal = null;
       this.#frames = this.#frames.then(() => {
         if (this.#turn == null) this.#listen();
@@ -1381,11 +1583,23 @@ class VoiceLoop {
     const card = spokenCard(items);
     const proposal = this.#proposal;
     this.#proposal = null;
-    // Live recognition often covers just the beginning of an utterance.
-    // A conflicting word anywhere in that prefix requires another answer.
+    // Cloud corrections can resolve a factual question. Conflicting
+    // transcripts never authorize actions, approvals or confirmations.
+    if (
+      this.#unclear ||
+      (this.#disagreed &&
+        !items.length &&
+        !proposal &&
+        !/^(what|why|when|who|where|how)\b/i.test(text))
+    ) {
+      this.#withdrawn = false;
+      this.#noticeLine(REPEAT);
+      return;
+    }
     const finalWords = wordsOf(text);
     const uncertain =
       this.#disagreed ||
+      /[?…]$/.test(text) ||
       wordsOf(this.#liveHeard).some(
         (word, index) => finalWords[index] !== word
       );
@@ -1425,7 +1639,7 @@ class VoiceLoop {
     if (proposal && /^(yes|yes please|confirm)[.!]?$/i.test(text)) {
       this.#layer.messages.push({ role: "user", content: text });
       if (uncertain) {
-        this.#noticeLine(confirmation(proposal), undefined, proposal);
+        this.#noticeLine(REPEAT);
         return;
       }
       const result = this.#store().runs.active
@@ -1445,6 +1659,10 @@ class VoiceLoop {
       this.#noticeLine("Cancelled.");
       return;
     }
+    if (!proposal && /^(yes|yes please|confirm)[.!]?$/i.test(text)) {
+      this.#noticeLine("What would you like me to do?");
+      return;
+    }
     void this.#talk(
       { role: "user", content: text },
       { speechEnd, called, transcribed }
@@ -1459,17 +1677,32 @@ class VoiceLoop {
     fallback?: string
   ): Promise<void> {
     const turn: Turn = {
+      entry,
+      protected: this.#withdrawn,
+      disagreed: this.#disagreed,
       text: entry.role === "user" ? entry.content : "",
       unsure:
         entry.role === "user" &&
-        (this.#disagreed || heardUnsure(entry.content, this.#liveHeard)),
+        (this.#disagreed ||
+          (wordsOf(entry.content).length <= 3 &&
+            !/^(?:please )?(?:build|create|make|open|show|find|write) (?!it\b|that\b|(?:small |simple )?app\b)/i.test(
+              entry.content
+            ) &&
+            !/^stop the (?:build|task|work)[.!]?$/i.test(entry.content))),
       ...times,
-      speaker: createSpeaker(() => this.#voiceFor(), this.#output),
+      speaker: createSpeaker(
+        () => this.#voiceFor(),
+        this.#output,
+        this.#cloudOn() && systemEnglishVoice() != null
+          ? times.speechEnd + 1650
+          : undefined
+      ),
       abort: new AbortController(),
       firstText: null,
       firstClause: null,
       ended: false,
     };
+    this.#withdrawn = false;
     turn.speaker.onIdle(() => {
       if (this.#turn === turn && turn.ended) this.#finish(turn);
     });
@@ -1498,12 +1731,14 @@ class VoiceLoop {
         say(splitter.push(words));
       }
       say(splitter.flush());
-      if (turn.proposal && this.#turn === turn)
-        this.#say(turn.speaker, confirmation(turn.proposal));
     } catch {
       if (turn.abort.signal.aborted || this.#turn !== turn) return;
       this.#turn = null;
       turn.speaker.stop();
+      if (this.#queued) {
+        this.#resumeQueue();
+        return;
+      }
       this.#noticeLine(fallback);
       return;
     }
@@ -1578,12 +1813,26 @@ class VoiceLoop {
     );
   }
 
+  #resumeQueue(): boolean {
+    if (this.#queued) {
+      this.#carry = [this.#queued, this.#carry].filter(Boolean).join(" ");
+      this.#queued = "";
+      if (this.#turns.phase === "waiting" && !this.#hearing) {
+        this.#proposal = null;
+        this.#speechCard = null;
+        void this.#send("", performance.now(), performance.now());
+        return true;
+      }
+    }
+    return false;
+  }
+
   #finish(turn: Turn): void {
     if (
       turn.proposal &&
       this.#turns.phase === "waiting" &&
       !this.#cardKey &&
-      turn.speaker.heard().endsWith(confirmation(turn.proposal))
+      turn.speaker.heard().endsWith(CONFIRM)
     )
       this.#proposal = turn.proposal;
     const first = turn.speaker.firstSoundAt();
@@ -1593,7 +1842,10 @@ class VoiceLoop {
       this.#log(
         `turn: called ${ms(turn.called)}, transcript ${ms(turn.transcribed)}, first text ${ms(turn.firstText)}, first clause ${ms(turn.firstClause)}, first sound ${ms(first)} after the end of speech`
       );
+    this.#holdUntil = 0;
+    this.#tail = turn.speaker;
     if (this.#turn === turn) this.#turn = null;
+    if (this.#resumeQueue()) return;
     this.#frames = this.#frames.then(() => {
       this.#listen();
       this.#tell();

@@ -776,7 +776,7 @@ import {
 import { WorkspaceRuntimeService } from "./services/workspace/workspace-runtime-service";
 import { WorkspaceService } from "./services/workspace/workspace-service";
 import { WorktreeMaterializer } from "./services/workspace/worktree-materialize";
-import { agentProxyEnv } from "./system-network";
+import { agentProxyEnv, preconnectMain } from "./system-network";
 
 type EventDispatcher = (event: IpcEvent) => void;
 
@@ -10877,6 +10877,8 @@ export class ServiceHost {
     input: VoiceTalkInput,
     signal?: AbortSignal
   ): AsyncGenerator<VoiceTalk> {
+    // A voice stream can start while the talk request is still open.
+    if (!signal?.aborted) preconnectMain(abacusRoutellmV1());
     return voiceTalk(input, credentialFor("ABACUS_API_KEY"), fetch, signal);
   }
 

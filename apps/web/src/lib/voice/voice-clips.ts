@@ -18,6 +18,22 @@ export type Clip = { audio: Float32Array; rate: number }[];
 const CLIPS = new Map<string, Clip>();
 const clipKey = (voice: VoiceName, text: string): string => `${voice}:${text}`;
 
+/** A cold acknowledgment streams just like ordinary speech. Keep it only
+ * after a successful end, never cache arbitrary replies or a partial clip. */
+export const cachedAck = (voice: VoiceName, text: string) =>
+  ACK_LINES.has(text) ? CLIPS.get(clipKey(voice, text)) : undefined;
+export function rememberAck(voice: VoiceName, text: string, clip: Clip): void {
+  if (
+    ACK_LINES.has(text) &&
+    clip.length &&
+    !soundTooLong(
+      text,
+      clip.reduce((n, c) => n + c.audio.length / c.rate, 0)
+    )
+  )
+    CLIPS.set(clipKey(voice, text), clip);
+}
+
 /** Letters that take about as long to say as a short word (CJK, kana, Hangul). */
 const WIDE =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;

@@ -11,7 +11,8 @@ import { abacusRoutellmV1 } from "../providers/abacus-host";
 
 export const CLOUD_HEARING_MODEL = "gemini-3.1-flash-lite-preview";
 export const CLOUD_HEARING_RATE = 16_000;
-const PROMPT = "Transcribe this audio exactly. Reply with only the words said.";
+const PROMPT =
+  "Transcribe only clear foreground English speech verbatim. Ignore background voices. For silence or unclear speech return an empty string. Never guess, translate or answer.";
 /** The page waits less (1.5 s); this only stops a call nobody reads. */
 const TIMEOUT_MS = 8_000;
 

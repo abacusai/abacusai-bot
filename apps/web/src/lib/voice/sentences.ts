@@ -44,7 +44,7 @@ export class SentenceSplitter {
     this.#pending += this.#outside(text);
     const out: string[] = [];
     if (this.#first) {
-      const comma = /^([^.!?\n]{20,}?[,;:—–])\s/u.exec(this.#pending);
+      const comma = /^([^.!?\n]{8,}?[,;:—–])\s/u.exec(this.#pending);
       if (comma != null) {
         const piece = spoken(comma[1]!);
         if (piece !== "") out.push(piece);

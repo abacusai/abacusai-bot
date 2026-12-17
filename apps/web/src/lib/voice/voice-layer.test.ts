@@ -305,6 +305,7 @@ describe("the voice layer", () => {
     );
     await tick();
     cutting.abort();
+    expect(layer.retract()).toBe(false);
     layer.cut("");
     running.resolve("Credits left: 120.");
     await first;

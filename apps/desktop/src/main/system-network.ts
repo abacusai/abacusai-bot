@@ -17,6 +17,15 @@ type Fetch = typeof globalThis.fetch;
 /** In memory and apart from the windows: no cookies shared either way, like Node's fetch. */
 const PARTITION = "main-fetch";
 
+/** Warm the same Chromium pool as fetch, without sending an HTTP request. */
+export function preconnectMain(url: string): void {
+  try {
+    session.fromPartition(PARTITION).preconnect({ url, numSockets: 1 });
+  } catch {
+    // A connection hint must never break the request.
+  }
+}
+
 /**
  * Stays on Node: a caller's own undici `dispatcher` (the web tool's SSRF
  * pinning, MCP's long-call agent) means nothing to Chromium, loopback needs no

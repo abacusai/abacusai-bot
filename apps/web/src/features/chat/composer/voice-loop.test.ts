@@ -254,10 +254,10 @@ const transport = {
   },
 } as unknown as Transport;
 
-const frames = async (p: number, count: number) => {
+const frames = async (p: number, count: number, level = 0.1) => {
   for (let i = 0; i < count; i++) {
     mocked.p = p;
-    mocked.onFrame?.(new Float32Array(FRAME_SAMPLES).fill(0.1));
+    mocked.onFrame?.(new Float32Array(FRAME_SAMPLES).fill(level));
     // Each frame's VAD step is async: let it run before the next.
     await act(async () => {
       for (let tick = 0; tick < 4; tick++) await Promise.resolve();
@@ -364,6 +364,114 @@ describe("voice mode's loop", () => {
     );
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps faint background out and asks locally about borderline speech", async () => {
+    mocked.prefs = { voiceCloudHearing: true };
+    const hook = await mount();
+    await frames(0.99, 10, 0.004);
+    await frames(0.05, 14);
+    expect(mocked.asrCalls).toBe(0);
+    mocked.heard.push("Build a calculator.");
+    await frames(0.98, 4, 0.012);
+    await frames(0.05, 14);
+    await settle();
+    expect(mocked.cloudCalls).toBe(0);
+    expect(talker.calls).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(mocked.speakers.at(-1)?.said).toEqual(["Could you repeat that?"]);
+    hook.unmount();
+  });
+
+  it("rejects garbled input before a call and checks streamed output before speech, actions and history", async () => {
+    const hook = await mount();
+    await speak("Blarp flirp zork baz.");
+    await settle();
+    expect(talker.calls).toEqual([]);
+    expect(mocked.speakers.at(-1)?.said).toEqual(["Could you repeat that?"]);
+    await idle();
+    talker.replies.push([
+      { type: "text", text: "Mer" },
+      { type: "text", text: "haba, nasıl yardımcı olabilirim? " },
+      ...act_("start_task", { instructions: "Hidden work." }),
+    ]);
+    await speak("What can you do?");
+    await settle();
+    expect(talker.calls[0]?.language).toBe("English");
+    expect(mocked.speakers.at(-1)?.said).toEqual(["Could you repeat that?"]);
+    expect(sent).toEqual([]);
+    hook.unmount();
+    expect(JSON.stringify(voiceRecords)).not.toContain("Merhaba");
+  });
+
+  it("starts a clearly named short build without another yes", async () => {
+    started("m", "r");
+    talker.replies.push(say("Started."));
+    const hook = await mount();
+    await speak("Build a calculator.");
+    await settle();
+    expect(sent).toEqual(["Build a calculator."]);
+    expect(mocked.speakers.at(-1)?.said.join(" ")).not.toContain("?");
+    hook.unmount();
+  });
+
+  it("uses the subject given after a build question without asking again", async () => {
+    started("m", "r");
+    talker.replies.push(say("What kind of app?"), say("Started."));
+    const hook = await mount();
+    await speak("Build me an app.");
+    await idle();
+    await speak("A chess app.");
+    await settle();
+    expect(sent).toEqual(["Build me an app. A chess app."]);
+    hook.unmount();
+  });
+
+  it("keeps settled local words when a continuation cancels cloud hearing", async () => {
+    mocked.prefs = { voiceCloudHearing: true };
+    mocked.cloud.push(new Promise<string>(() => {}), "For two people.");
+    const hook = await mount();
+    await speak("Book a table.");
+    await settle();
+    await speak("For two people.");
+    await settle();
+    expect(talker.calls.at(-1)?.messages.at(-1)?.content).toBe(
+      "Book a table. For two people."
+    );
+    hook.unmount();
+  });
+
+  it("withdraws once and queues the remaining pauses in order until first playback completes", async () => {
+    const reply = mocked.deferred<VoiceTalk[]>();
+    talker.replies.push(new Promise(() => {}), reply.promise, say("Okay."));
+    const hook = await mount();
+    for (const text of [
+      "Book a table.",
+      "For two people.",
+      "For this evening.",
+      "At seven.",
+      "Near the lake.",
+      "By the park.",
+    ]) {
+      await speak(text);
+      await settle();
+    }
+    expect(talker.calls).toHaveLength(2);
+    expect(talker.aborted).toBe(1);
+    reply.resolve(say("I'll check."));
+    await settle();
+    expect(mocked.speakers.at(-1)?.playing).toBe(true);
+    await idle();
+    expect(
+      talker.calls
+        .at(-1)
+        ?.messages.filter((m) => m.role === "user")
+        .map((m) => m.content)
+    ).toEqual([
+      "Book a table. For two people.",
+      "For this evening. At seven. Near the lake. By the park.",
+    ]);
+    hook.unmount();
+  });
 
   it("a plain question is answered by the talker and said; nothing goes to the chat", async () => {
     talker.replies.push(say("Canberra. It was built as a compromise."));
@@ -547,7 +655,10 @@ describe("voice mode's loop", () => {
   it("work from words that may be misheard waits for a yes: a short turn is asked back, and the yes starts it", async () => {
     started("m1", "r1");
     talker.replies.push(
-      act_("start_task", { instructions: "Build a small app." }),
+      act_("start_task", {
+        instructions:
+          "User asked for an app. Internal notes: choose a framework.",
+      }),
       say("A small app, is that right?"),
       act_("start_task", { instructions: "Delete something else." }),
       say("On it.")
@@ -556,14 +667,14 @@ describe("voice mode's loop", () => {
     await speak("Build small app.");
     await settle();
     expect(sent).toEqual([]);
-    expect(mocked.speakers.at(-1)?.said.join(" ")).toContain(
-      "Build a small app."
-    );
+    expect(mocked.speakers.at(-1)?.said).toEqual([
+      "Should I go ahead with that request?",
+    ]);
     act(() => mocked.speakers.at(-1)!.idle());
     await settle();
     await speak("Yes.");
     await settle();
-    expect(sent).toEqual(["Build a small app."]);
+    expect(sent).toEqual(["Build small app."]);
     expect(talker.calls).toHaveLength(1);
     hook.unmount();
   });

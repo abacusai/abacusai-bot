@@ -31,16 +31,39 @@ class Sound {
   readonly abort = new AbortController();
   #wake: () => void = () => undefined;
 
-  constructor(made: AsyncIterable<{ audio: Float32Array; rate: number }>) {
+  constructor(
+    made: AsyncIterable<{ audio: Float32Array; rate: number }>,
+    deadline?: number
+  ) {
+    // Cancel only before any audio arrives. Even an unresponsive transport
+    // cannot delay the local voice or play a second copy after the switch.
+    const timer =
+      deadline == null
+        ? undefined
+        : setTimeout(
+            () => {
+              if (this.done || this.chunks.length) return;
+              this.done = true;
+              this.abort.abort();
+              this.#wake();
+            },
+            Math.max(0, deadline - performance.now())
+          );
+    this.abort.signal.addEventListener("abort", () => clearTimeout(timer), {
+      once: true,
+    });
     void (async () => {
       try {
         for await (const chunk of made) {
+          if (this.abort.signal.aborted) return;
+          clearTimeout(timer);
           this.chunks.push(chunk);
           this.#wake();
         }
       } catch (error) {
         this.error = error;
       }
+      clearTimeout(timer);
       this.done = true;
       this.#wake();
     })();
@@ -135,7 +158,8 @@ export const createSpeaker = (
    */
   voice: () => Synth | null,
   /** Made on the click that started voice mode: a later one may stay muted. */
-  context: AudioContext
+  context: AudioContext,
+  firstAudioDeadline?: number
 ): Speaker => {
   const queue: Piece[] = [];
   let current: Piece | null = null;
@@ -273,7 +297,10 @@ export const createSpeaker = (
         // Not made in the page (the cloud voice failed, no stand-in): the
         // system's voice says it; with none, one sentence is not said, and
         // the reply is still written in the chat.
-        console.warn("[voice] could not say a sentence");
+        if (mine !== generation) return;
+        if (current.sound?.abort.signal.aborted)
+          console.info("[voice] first audio late, using system English");
+        else console.warn("[voice] could not say a sentence");
         if (current.sound != null && systemEnglishVoice() != null)
           await playSystem(current, mine);
       }
@@ -288,7 +315,10 @@ export const createSpeaker = (
     const synth = voice();
     if (synth == null || piece.sound != null) return;
     const abort = new AbortController();
-    piece.sound = new Sound(synth(piece.text, abort.signal));
+    const deadline = firstAudioDeadline;
+    firstAudioDeadline = undefined;
+    if (deadline != null && performance.now() >= deadline) return;
+    piece.sound = new Sound(synth(piece.text, abort.signal), deadline);
     piece.sound.abort.signal.addEventListener("abort", () => abort.abort());
   };
 
