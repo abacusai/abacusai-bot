@@ -798,11 +798,12 @@ describe("fires missed while the app was closed", () => {
 
   it("are cleared by its next on-time fire, not by the catch-up", async () => {
     const job = createJob({ schedule: "*/10 * * * *", prompt: "x" });
-    const { cron } = relaunch();
-    await cron.tick(new Date(2026, 9, 13, 9, 25));
+    const { cron, runs } = relaunch();
+    await cron.tick(new Date(2026, 9, 13, 9, 22));
     expect(getJob(job.id)?.missed?.count).toBe(3);
+    expect(runs).toEqual([job.id]);
 
-    await cron.tick(new Date(2026, 9, 13, 9, 26));
+    await cron.tick(new Date(2026, 9, 13, 9, 23));
     expect(getJob(job.id)?.missed?.count).toBe(3);
     await cron.tick(new Date(2026, 9, 13, 9, 30));
     expect(getJob(job.id)?.missed ?? null).toBeNull();
@@ -926,6 +927,184 @@ describe("each scheduled moment", () => {
     await cron.tick(new Date(2026, 9, 13, 9, 50));
 
     expect(fires).toEqual([]);
+  });
+
+  /** Opens the app at `at` on a routine made the day before at 8:00. */
+  const openAt = async (schedule: string, at: Date, online = true) => {
+    vi.setSystemTime(new Date(2026, 9, 12, 8, 0));
+    const job = createJob({ schedule, prompt: "x" });
+    vi.setSystemTime(at);
+    const fires: Array<{ trigger: string; slot: number }> = [];
+    const cron = new CronScheduler(
+      async (id, trigger, fire) => {
+        // Only this routine's: one test may open several.
+        if (id === job.id) fires.push({ trigger, slot: fire.slot });
+        recordRun(id, "started session s", trigger, {
+          kind: "started",
+          id: fire.attemptId,
+        });
+      },
+      async () => online,
+      () => {},
+      async () => {}
+    );
+    await cron.tick(at);
+    return { job, fires };
+  };
+
+  it("does not make up a daily reminder the next morning, with its own fire near", async () => {
+    // 10:50 missed with the computer off; opened at 8:58 the next day, 22 h
+    // late with the next 10:50 under 2 h away.
+    const { job, fires } = await openAt(
+      "50 10 * * *",
+      new Date(2026, 9, 13, 8, 58)
+    );
+
+    expect(fires).toEqual([]);
+    expect(getJob(job.id)?.heldSince ?? null).toBeNull();
+    expect(getJob(job.id)?.missed?.count).toBe(1);
+
+    // Its own fire still comes, once.
+    vi.setSystemTime(new Date(2026, 9, 13, 10, 50));
+    const later = launch();
+    await later.cron.tick(new Date(2026, 9, 13, 10, 50));
+    expect(later.fires.map((fire) => fire.trigger)).toEqual(["schedule"]);
+  });
+
+  it("makes up a morning summary missed overnight, while it is still morning", async () => {
+    const { fires } = await openAt("0 7 * * *", new Date(2026, 9, 13, 8, 30));
+
+    expect(fires).toEqual([
+      { trigger: "catch-up", slot: new Date(2026, 9, 13, 7, 0).getTime() },
+    ]);
+  });
+
+  it("does not make up a morning summary late in the day, nearer the next one", async () => {
+    const { fires } = await openAt("0 7 * * *", new Date(2026, 9, 13, 16, 0));
+
+    expect(fires).toEqual([]);
+  });
+
+  it("makes up a weekly fire the same day, not the next", async () => {
+    // Mondays at 9; Monday 12 October at 14:00 is 5 h late, 6 days ahead of the next.
+    vi.setSystemTime(new Date(2026, 9, 11, 8, 0));
+    createJob({ schedule: "0 9 * * 1", prompt: "x" });
+    vi.setSystemTime(new Date(2026, 9, 12, 14, 0));
+    const { cron, fires } = launch();
+    await cron.tick(new Date(2026, 9, 12, 14, 0));
+
+    expect(fires).toEqual([
+      {
+        id: expect.any(String),
+        trigger: "catch-up",
+        slot: new Date(2026, 9, 12, 9, 0).getTime(),
+      },
+    ]);
+  });
+
+  it("makes up an hourly or 15-minute fire only in the first third of its gap", async () => {
+    const hourly = await openAt("0 * * * *", new Date(2026, 9, 13, 9, 20));
+    expect(hourly.fires.map((fire) => fire.trigger)).toEqual(["catch-up"]);
+    const lateHourly = await openAt("0 * * * *", new Date(2026, 9, 13, 9, 25));
+    expect(lateHourly.fires).toEqual([]);
+
+    const quarter = await openAt("*/15 * * * *", new Date(2026, 9, 13, 9, 4));
+    expect(quarter.fires.map((fire) => fire.trigger)).toEqual(["catch-up"]);
+    const lateQuarter = await openAt(
+      "*/15 * * * *",
+      new Date(2026, 9, 13, 9, 6)
+    );
+    expect(lateQuarter.fires).toEqual([]);
+  });
+
+  it("measures real time across a clock change", async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "Europe/Berlin";
+    try {
+      // Clocks went forward on 29 March: 10:50 on the 28th is 21 h before 8:58.
+      vi.setSystemTime(new Date(2026, 2, 27, 8, 0));
+      const reminder = createJob({ schedule: "50 10 * * *", prompt: "x" });
+      const summary = createJob({ schedule: "0 7 * * *", prompt: "y" });
+      vi.setSystemTime(new Date(2026, 2, 28, 12, 0));
+      recordRun(summary.id, "started session s", "schedule", {
+        kind: "started",
+      });
+      recordRun(reminder.id, "started session s", "schedule", {
+        kind: "started",
+      });
+      vi.setSystemTime(new Date(2026, 2, 29, 8, 58));
+      const { cron, fires } = launch();
+      await cron.tick(new Date(2026, 2, 29, 8, 58));
+
+      // The summary's 7:00 (CEST) is made up; the reminder's 10:50 is not.
+      expect(fires).toEqual([
+        {
+          id: summary.id,
+          trigger: "catch-up",
+          slot: new Date(2026, 2, 29, 7, 0).getTime(),
+        },
+      ]);
+    } finally {
+      if (zone == null) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
+  describe("a catch-up a quit left held", () => {
+    it("runs once on the next launch while still worth it", async () => {
+      const { job, fires } = await openAt(
+        "0 7 * * *",
+        new Date(2026, 9, 13, 8, 30),
+        false
+      );
+      expect(fires).toEqual([]);
+      expect(getJob(job.id)?.heldFor).toBe("catch-up");
+
+      vi.setSystemTime(new Date(2026, 9, 13, 9, 0));
+      const relaunched = launch();
+      await relaunched.cron.tick(new Date(2026, 9, 13, 9, 0));
+      expect(relaunched.fires).toEqual([
+        {
+          id: job.id,
+          trigger: "catch-up",
+          slot: new Date(2026, 9, 13, 7, 0).getTime(),
+        },
+      ]);
+    });
+
+    it("is let go unrun once it is no longer worth it", async () => {
+      const { job } = await openAt(
+        "0 7 * * *",
+        new Date(2026, 9, 13, 8, 30),
+        false
+      );
+
+      vi.setSystemTime(new Date(2026, 9, 13, 17, 0));
+      const relaunched = launch();
+      await relaunched.cron.tick(new Date(2026, 9, 13, 17, 0));
+      expect(relaunched.fires).toEqual([]);
+      expect(getJob(job.id)?.heldSince ?? null).toBeNull();
+    });
+
+    it("gives way to a later missed fire, made up once in its place", async () => {
+      const { job } = await openAt(
+        "0 7 * * *",
+        new Date(2026, 9, 13, 8, 30),
+        false
+      );
+
+      // Off again until 7:30 the next day: that 7:00 is the one to make up.
+      vi.setSystemTime(new Date(2026, 9, 14, 7, 30));
+      const relaunched = launch();
+      await relaunched.cron.tick(new Date(2026, 9, 14, 7, 30));
+      expect(relaunched.fires).toEqual([
+        {
+          id: job.id,
+          trigger: "catch-up",
+          slot: new Date(2026, 9, 14, 7, 0).getTime(),
+        },
+      ]);
+    });
   });
 
   it("spaces out the catch-ups a launch lets go together", async () => {

@@ -10583,6 +10583,8 @@ export class ServiceHost {
           ? { deliveredTo: this.reportDestination(job) }
           : {}),
         ...(siteCheck != null ? { siteCheck } : {}),
+        // The moment a scheduler fire stands for: a late one is told which.
+        ...(fire != null ? { slot: fire.slot } : {}),
         dir: home,
         // The project when there is one; the run's cwd is that folder and its
         // records sit inside it. Otherwise the routine's own folder is both.

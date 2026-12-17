@@ -929,27 +929,28 @@ const firesBetween = (
 /** No catch-up for a fire older than this, whatever the schedule's period. */
 const CATCH_UP_MAX_AGE_MS = 24 * 60 * 60_000;
 
-/** A next fire sooner than this (or half the period) makes a catch-up moot. */
-const CATCH_UP_NEAR_NEXT_MS = 30 * 60_000;
-
 /**
- * Whether the missed fire `slot` is still worth making up at `now`: younger
- * than one period (and a day), and not with the next fire about to come.
+ * Whether the missed fire `slot` is still worth making up at `now`. A make-up
+ * stands in for that fire, so it must land much nearer to it than the next
+ * fire does: at most half as late as the wait for the next one (the first
+ * third of the gap between them), never past a day, and never once a later
+ * fire has come. A daily 10:50 missed overnight is not made up at 08:58 the
+ * next morning, 22 h late with the next fire 2 h away; a 07:00 summary
+ * missed overnight still is at 08:30, with the next fire a day away.
  */
 export const catchUpWorthIt = (
   schedule: string,
   slot: number,
   now: number
 ): boolean => {
-  const next = nextRun(schedule, new Date(slot));
-  if (next == null) return now - slot <= CATCH_UP_MAX_AGE_MS;
-  const period = next.getTime() - slot;
-  if (now - slot > Math.min(period, CATCH_UP_MAX_AGE_MS)) return false;
+  const late = Math.max(0, now - slot);
+  if (late > CATCH_UP_MAX_AGE_MS) return false;
+  // Measured from the moment a fire stands for: a later one already came.
+  const following = nextRun(schedule, new Date(slot));
+  if (following != null && following.getTime() <= now) return false;
   const upcoming = nextRun(schedule, new Date(Math.max(now, slot)));
   if (upcoming == null) return true;
-  return (
-    upcoming.getTime() - now >= Math.min(CATCH_UP_NEAR_NEXT_MS, period / 2)
-  );
+  return late <= (upcoming.getTime() - now) / 2;
 };
 
 export interface MissedJob {
