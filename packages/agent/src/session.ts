@@ -205,7 +205,7 @@ import {
   replyLanguageRepairPrompt,
   type ReplyLanguageMismatch,
 } from "./reply-language.js";
-import { requestSources } from "./request-facts.js";
+import { factsHistory, requestSources } from "./request-facts.js";
 import { createResourceLoader } from "./resource-loader.js";
 import { buildRoster } from "./roster.js";
 import {
@@ -1374,7 +1374,7 @@ export class AbacusBotSession {
         // a sub-agent runs on the one the user is on then, not at start.
         model: () => this.session?.model ?? model,
         // A document's numbers are checked against the person, not the bot.
-        requestSources: () => requestSources(this.session?.messages ?? []),
+        requestSources: () => requestSources(factsHistory(this.session)),
         ownWordsThisTurn: () => this.userWords.turn,
         browserModel: () =>
           browserModelOverride ?? this.session?.model ?? model,
