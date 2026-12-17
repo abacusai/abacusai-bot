@@ -74,6 +74,7 @@ import {
 import { profileBaseDir } from "../../profile-home";
 import {
   previewDirectory,
+  previewPathIn,
   revivePreview,
   servedDirectoryNow,
   servedUrlOf,
@@ -537,20 +538,7 @@ export const servedPathOf = (
 ): { dir: string; entry: string; full: string } | null => {
   const dir = previewDirectory(target);
   if (dir == null) return null;
-  let entry: string;
-  try {
-    entry = decodeURIComponent(new URL(target).pathname).replace(/^\/+/, "");
-  } catch {
-    return null;
-  }
-  if (
-    /[\0\\]/.test(entry) ||
-    entry.split("/").some((part) => part === ".." || /^[a-z]:/i.test(part))
-  )
-    return null;
-  const full = resolve(dir, entry);
-  if (full !== dir && !full.startsWith(`${dir}${sep}`)) return null;
-  return { dir, entry, full };
+  return previewPathIn(dir, target);
 };
 
 const accessible = (path: string): Promise<boolean> =>

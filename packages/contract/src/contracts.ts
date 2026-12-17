@@ -551,6 +551,8 @@ export interface SessionArtifact {
    * Absent on rows from before it was recorded: read from `toolName`.
    */
   handedOver?: boolean;
+  /** Gallery grouping only, never an open target. Null means a confirmed dead preview. */
+  previewPage?: string | null;
   createdAt: string;
   updatedAt: string;
 }
