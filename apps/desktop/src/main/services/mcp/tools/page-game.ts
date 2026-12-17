@@ -864,8 +864,13 @@ export const devtoolsGameDriver = (
  */
 /** Less time than this left: no button is double-clicked. */
 export const DIALOGS_MIN_MS = 1500;
-/** Less time than this left: a game that has to be reloaded and watched from its start is not played. */
-export const GAME_MIN_MS = 8000;
+/**
+ * Less time than this left: a game that has to be reloaded and watched from its
+ * start is not played. A play takes about 5 s, up to about 9 s on a slow Mac
+ * when the page paints late, so this leaves room for that rather than cut a
+ * play short at the deadline.
+ */
+export const GAME_MIN_MS = 12000;
 /** Less time than this left: a game already running (played as it is, no reload) is not played. */
 export const GAME_RUNNING_MIN_MS = 5000;
 
