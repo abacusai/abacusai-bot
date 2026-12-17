@@ -73,6 +73,8 @@ const ALLOWED = new Set([
   "@abacus-ai/agent/model-path",
   // Whether a presented local URL answers: no imports at all, plain fetch.
   "@abacus-ai/agent/deliverable-url",
+  // An office file opened before it is handed over: node's fs and path, jszip,
+  // and pdf.js (unpdf, pure JS) as a dynamic import only a PDF loads.
   "@abacus-ai/agent/office-check",
   // The language the user wants replies in: node's fs and path, and the
   // config leaf (node's fs, os and path); its detection call is plain fetch.

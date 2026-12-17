@@ -185,7 +185,14 @@ async function checkPptx(zip: JSZip): Promise<OfficeCheck> {
   return { summary: `${slides.length} slide(s)`, problems, broken: false };
 }
 
-function checkPdf(buffer: Buffer): OfficeCheck {
+/**
+ * The page count is pdf.js's, read from the page tree the way a viewer reads
+ * it: page objects packed into compressed object streams, or encrypted with
+ * an owner password only, are invisible to a scan of the raw bytes. Only what
+ * pdf.js says cannot open counts as broken; a password it lacks, or a failure
+ * of its own, leaves the file to the user.
+ */
+async function checkPdf(buffer: Buffer): Promise<OfficeCheck> {
   const head = buffer.subarray(0, 1024).toString("latin1");
   const tail = buffer
     .subarray(Math.max(0, buffer.length - 2048))
@@ -198,8 +205,30 @@ function checkPdf(buffer: Buffer): OfficeCheck {
       ],
       broken: true,
     };
-  const pages = (buffer.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? [])
-    .length;
+  let pages: number;
+  try {
+    const { getDocumentProxy } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(buffer), {
+      verbosity: 0,
+    });
+    pages = pdf.numPages;
+    await pdf.loadingTask.destroy();
+  } catch (error) {
+    const name = (error as { name?: unknown } | null)?.name;
+    if (name === "PasswordException")
+      return {
+        summary: "password-protected, pages not counted",
+        problems: [],
+        broken: false,
+      };
+    if (name === "InvalidPDFException")
+      return {
+        summary: "",
+        problems: ["it is not a valid PDF (its structure does not open)"],
+        broken: true,
+      };
+    return { summary: "pages not counted", problems: [], broken: false };
+  }
   return {
     summary: `${pages} page(s)`,
     problems: pages === 0 ? ["it has no pages"] : [],

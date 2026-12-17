@@ -48,7 +48,7 @@ const SHOT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7]);
 const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "phone-deliver-"));
 fs.writeFileSync(
   path.join(workspace, "love.pdf"),
-  "%PDF-1.7\n1 0 obj << /Type /Page >> endobj\n%%EOF\n"
+  "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
 );
 fs.writeFileSync(path.join(workspace, "notes.docx"), "PK\u0003\u0004 notes");
 fs.writeFileSync(path.join(workspace, "chart.png"), PNG);
