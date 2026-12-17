@@ -1058,7 +1058,22 @@ describe("local files on the native surface (spec 04 §12.8, R4-T33)", () => {
       });
       return answer!;
     };
-    expect(cancelled(urlUnderRoot("docs/style.css"))).toBe(false);
+    const native = vi.spyOn(fs.realpathSync, "native");
+    try {
+      // Simulate the short spelling Windows can give a file under a long root.
+      native.mockReturnValueOnce(path.join(root, "docs/style.css"));
+      expect(cancelled(urlUnderRoot("docs/style.css"))).toBe(false);
+      native.mockReturnValueOnce(path.join(root, "docs/style.css"));
+      expect(cancelled(urlUnderRoot("../CHECKO~1/docs/style.css"))).toBe(false);
+      native.mockReturnValueOnce(path.resolve(root, "../other/secret.txt"));
+      expect(cancelled(urlUnderRoot("docs/link.css"))).toBe(true);
+      native.mockImplementationOnce(() => {
+        throw new Error("unavailable");
+      });
+      expect(cancelled(urlUnderRoot("docs/missing.css"))).toBe(true);
+    } finally {
+      native.mockRestore();
+    }
     expect(cancelled(urlUnderRoot("../other/secret.txt"))).toBe(true);
     expect(cancelled(`${pathToFileURL(root).href}/../other/x`)).toBe(true);
     expect(cancelled("data:text/plain,hi")).toBe(false);

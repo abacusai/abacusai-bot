@@ -303,7 +303,7 @@ export const FUNNEL_STEPS = [
   "site_deploy_retry",
   "site_deploy_dismissed",
   // A public link to a file the bot made (share.ts); share_opened's detail is
-  // where it was opened (row, header or card), share_failed's the refusal.
+  // where it was opened (row, header, card or artifacts), share_failed's the refusal.
   // The "Send it to anyone" card under a reply: shown and Not now.
   "share_opened",
   "share_created",

@@ -1,7 +1,8 @@
 {
   "de-DE": [
-    "artifacts.filters.links",
-    "artifacts.sidebar.types.code",
+    "artifacts.gallery.kinds.app",
+    "artifacts.gallery.kinds.link",
+    "artifacts.gallery.types.links",
     "bots.sidebar.title",
     "bots.avatar.shapes.squircle",
     "bots.avatar.shapes.mochi",
@@ -153,9 +154,7 @@
     "phase5.formats.text",
     "phase5.formats.audio",
     "phase5.formats.video",
-    "phase5.formats.code",
     "phase5.formats.web",
-    "phase5.sorts.name",
     "phase5.openrouterBrand",
     "phase5.artifactTypes.link",
     "phase5.sites.placeholder",
@@ -396,12 +395,12 @@
     "templates.looks.editorial"
   ],
   "fr-FR": [
-    "artifacts.filters.images",
-    "artifacts.sidebar.type",
-    "artifacts.sidebar.source",
-    "artifacts.sidebar.types.document",
-    "artifacts.sidebar.types.image",
-    "artifacts.sidebar.types.code",
+    "artifacts.gallery.kinds.page",
+    "artifacts.gallery.kinds.document",
+    "artifacts.gallery.kinds.image",
+    "artifacts.gallery.types.pages",
+    "artifacts.gallery.types.documents",
+    "artifacts.gallery.types.images",
     "bots.sidebar.title",
     "bots.avatar.shapes.blob",
     "bots.avatar.shapes.squircle",
@@ -535,7 +534,6 @@
     "phase5.formats.markdown",
     "phase5.formats.archive",
     "phase5.formats.audio",
-    "phase5.formats.code",
     "phase5.formats.image",
     "phase5.formats.web",
     "phase5.openrouterBrand",
@@ -557,6 +555,7 @@
     "servers.form.port"
   ],
   "id-ID": [
+    "artifacts.gallery.kinds.file",
     "bots.sidebar.edit",
     "bots.avatar.shapes.blob",
     "bots.avatar.shapes.squircle",
@@ -664,10 +663,10 @@
     "phase5.categories.web",
     "phase5.formats.pdf",
     "phase5.formats.word",
-    "phase5.formats.spreadsheet",
     "phase5.formats.markdown",
     "phase5.formats.audio",
     "phase5.formats.video",
+    "phase5.formats.file",
     "phase5.formats.web",
     "phase5.openrouterBrand",
     "phase5.sites.placeholder",
@@ -694,6 +693,9 @@
     "servers.form.port"
   ],
   "it-IT": [
+    "artifacts.gallery.kinds.app",
+    "artifacts.gallery.kinds.link",
+    "artifacts.gallery.kinds.file",
     "bots.avatar.shapes.squircle",
     "bots.avatar.shapes.mochi",
     "bots.avatar.accessories.antenna",
@@ -790,6 +792,7 @@
     "phase5.formats.markdown",
     "phase5.formats.audio",
     "phase5.formats.video",
+    "phase5.formats.file",
     "phase5.formats.web",
     "phase5.openrouterBrand",
     "phase5.sites.placeholder",
@@ -924,11 +927,12 @@
     "web.whatsapp.title"
   ],
   "nl-NL": [
-    "artifacts.filters.links",
     "artifacts.itemCount_one",
     "artifacts.itemCount_other",
-    "artifacts.sidebar.type",
-    "artifacts.sidebar.types.code",
+    "artifacts.gallery.kinds.app",
+    "artifacts.gallery.kinds.document",
+    "artifacts.gallery.kinds.link",
+    "artifacts.gallery.types.links",
     "bots.sidebar.title",
     "bots.avatar.shapes.squircle",
     "bots.avatar.shapes.mochi",
@@ -1101,7 +1105,6 @@
     "phase5.mcpFields.url",
     "phase5.auto",
     "phase5.details",
-    "phase5.items",
     "phase5.marketplace",
     "phase5.workspace",
     "phase5.inviteChannels.gmail",
@@ -1116,7 +1119,6 @@
     "phase5.formats.markdown",
     "phase5.formats.audio",
     "phase5.formats.video",
-    "phase5.formats.code",
     "phase5.formats.web",
     "phase5.openrouterBrand",
     "phase5.artifactTypes.link",
@@ -1148,6 +1150,7 @@
     "servers.settings.title"
   ],
   "pl-PL": [
+    "artifacts.gallery.kinds.link",
     "bots.avatar.shapes.mochi",
     "bots.start.categories.marketing",
     "bots.form.persona",
@@ -1263,6 +1266,10 @@
     "servers.form.port"
   ],
   "pt-BR": [
+    "artifacts.gallery.kinds.link",
+    "artifacts.gallery.kinds.slides",
+    "artifacts.gallery.types.slides",
+    "artifacts.gallery.types.links",
     "bots.sidebar.title",
     "bots.avatar.shapes.blob",
     "bots.avatar.shapes.squircle",

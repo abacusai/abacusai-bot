@@ -160,7 +160,11 @@ export const systemRouter = impl.system.router({
         requireMainRenderer(context);
         const apps = context.deps.app.artifactApps;
         if (!apps) throw forbidden("Saving a copy needs the desktop app.");
-        return { saved: await apps.sendCopy(input.target) };
+        return {
+          saved: await apps.sendCopy(
+            "id" in input ? { id: input.id } : input.target
+          ),
+        };
       }
     ),
     open: impl.system.artifactApps.open.handler(({ input, context }) => {

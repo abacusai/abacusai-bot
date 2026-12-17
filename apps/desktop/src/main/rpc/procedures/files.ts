@@ -107,6 +107,19 @@ export const filesRouter = impl.files.router({
       };
     }
   ),
+  thumbnail: impl.files.thumbnail.handler(
+    async ({ input, context, signal }) => {
+      // A card scrolled past stops asking: its picture is not drawn.
+      const result = unwrapResult(
+        await context.deps.app.artifactThumbnail(input, signal),
+        hostFileError(input.filePath)
+      );
+      return { url: result.url ?? null };
+    }
+  ),
+  titles: impl.files.titles.handler(({ input, context }) =>
+    context.deps.app.artifactTitles(input.files)
+  ),
   readText: impl.files.readText.handler(async ({ input, context }) => {
     const result = unwrapResult(
       await context.deps.app.readFileAsText(input),

@@ -240,6 +240,12 @@ export const system = {
           kind: "app" | "site";
           /** When its own window last opened, or null: never. */
           openedAt: string | null;
+          /** Its page was deleted: what it is now is its kept copy. */
+          gone: boolean;
+          /** Its kept copy's page (its newest version). */
+          copy: string;
+          /** Its page with links resolved (as the ledger spells files), or null. */
+          realPage: string | null;
         }>
       >()
     ),
@@ -292,7 +298,14 @@ export const system = {
       .output(type<boolean>()),
     /** Saves the page as one html file, without its data, where the user picks. */
     sendCopy: mutation
-      .input(v.object({ target: v.pipe(v.string(), v.nonEmpty()) }))
+      // A page by its path, or a kept app by its id (its kept copy, never
+      // whatever its old path holds now).
+      .input(
+        v.union([
+          v.object({ target: v.pipe(v.string(), v.nonEmpty()) }),
+          v.object({ id: v.pipe(v.string(), v.regex(/^[a-f0-9]{16}$/)) }),
+        ])
+      )
       .output(type<{ saved: boolean }>()),
     open: mutation
       .input(v.object({ id: v.pipe(v.string(), v.regex(/^[a-f0-9]{16}$/)) }))
