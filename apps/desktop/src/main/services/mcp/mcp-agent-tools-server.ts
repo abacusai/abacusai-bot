@@ -511,12 +511,15 @@ export interface McpAgentToolsServerOptions {
     sessionId: string,
     signal: AbortSignal
   ) => Promise<ServedPageCheck | null>;
+  /** Authorized preview folders, resolved once within the page look deadline. */
+  pageRoots?: (
+    sessionId: string
+  ) => readonly string[] | Promise<readonly string[]>;
   /**
    * Looks at a page file (loaded from `url` when the chat serves it) at a
    * phone's and a desktop's width and presses its controls; null where it
    * could not be looked at in time.
    */
-  pageRoots?: (sessionId: string) => readonly string[];
   checkPageLook?: (
     file: string,
     url: string | null,
@@ -2692,9 +2695,6 @@ export class McpAgentToolsServer extends McpHttpServer {
     if (items.length === 0) return [];
     const started = this.options.chatStartedAt?.(callerSession) ?? null;
     const workspace = this.options.workspacePath(callerSession);
-    const roots =
-      this.options.pageRoots?.(callerSession) ??
-      (workspace == null ? [] : [workspace]);
     const secrets = resolveSecretPaths({
       workspaceRoot: workspace ?? process.cwd(),
     }).denied;
@@ -2707,6 +2707,13 @@ export class McpAgentToolsServer extends McpHttpServer {
     );
     const cap = setTimeout(cancel, PAGE_LOOKS_TOTAL_MS);
     signal?.addEventListener("abort", cancel, { once: true });
+    // Both workers share one lookup. A rejected lookup must never widen
+    // access to the workspace, and a late answer must not start file reads.
+    const roots = Promise.resolve().then(
+      () =>
+        this.options.pageRoots?.(callerSession) ??
+        (workspace == null ? [] : [workspace])
+    );
     const results = new Map<number, string[]>();
     const seen = new Set<string>();
     const unchecked = (label: string, why: string) => [
@@ -2715,8 +2722,10 @@ export class McpAgentToolsServer extends McpHttpServer {
     ];
     const inspect = async (item: (typeof items)[number]): Promise<string[]> => {
       const skip = (why: string) => unchecked(item.label, why);
+      const authorized = await roots;
+      if (stop.signal.aborted) return [];
       if (started == null) return skip("the chat start time is unknown");
-      const page = await this.pageFileOf(item, roots, denied);
+      const page = await this.pageFileOf(item, authorized, denied);
       if (page == null || stop.signal.aborted)
         return skip(
           item.isUrl

@@ -94,11 +94,16 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function countFrames(): void {
   const w = window as unknown as {
     __pageCheckRaf?: number;
+    __pageCheckPaint?: () => Promise<void>;
     requestAnimationFrame: typeof requestAnimationFrame;
   };
   if (w.__pageCheckRaf == null) {
     w.__pageCheckRaf = 0;
     const raf = w.requestAnimationFrame.bind(window);
+    // Let the game draw and the browser present that frame. Use the original
+    // scheduler so the check itself never counts as a running game loop.
+    w.__pageCheckPaint = () =>
+      new Promise<void>((resolve) => raf(() => raf(() => resolve())));
     w.requestAnimationFrame = (cb: FrameRequestCallback) => {
       w.__pageCheckRaf = (w.__pageCheckRaf ?? 0) + 1;
       return raf(cb);
@@ -621,13 +626,15 @@ export const playGame = async (
     // Keys a game does not take scroll the page (arrows, space): each look
     // is taken from where the page was, so a scroll is not a change.
     const at = await driver.eval<[number, number]>("[scrollX, scrollY]");
+    const snapshot = () =>
+      probe.canvas != null
+        ? driver.shot(probe.canvas)
+        : driver.eval<string>(`(${domState.toString()})()`);
     const look = async (): Promise<Shot | string | null> => {
       await driver.eval(
         `(async () => { let last = ""; for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 30)); const now = scrollX + "," + scrollY; if (now === last) break; last = now; } scrollTo({ left: ${at[0]}, top: ${at[1]}, behavior: "instant" }); })()`
       );
-      return probe.canvas != null
-        ? driver.shot(probe.canvas)
-        : driver.eval<string>(`(${domState.toString()})()`);
+      return snapshot();
     };
     const differ = (a: Shot | string | null, b: Shot | string | null) =>
       a != null &&
@@ -673,9 +680,17 @@ export const playGame = async (
     let prev = b;
     const moved = new Set<string>();
     const pressed = async (what: string) => {
-      const after = await look();
-      if (play.animating || play.startedBy != null || !differ(prev, after))
-        return void (prev = after);
+      let after = await look();
+      if (play.animating || play.startedBy != null || signal?.aborted) return;
+      // A capture can still show the frame before key-up. Even when this
+      // group already moved, finish its repaint before starting the next key.
+      // A newly moving group gets the longer idle check below instead.
+      if (moved.has(what) || !differ(prev, after)) {
+        await driver.eval("window.__pageCheckPaint()");
+        if (signal?.aborted) return;
+        after = await snapshot();
+      }
+      if (!differ(prev, after)) return void (prev = after);
       play.answered = true;
       // Started moving on its own? Asked once per group: a game starts on its first.
       if (moved.has(what)) return void (prev = after);

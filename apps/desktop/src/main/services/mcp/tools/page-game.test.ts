@@ -10,6 +10,7 @@ import {
   changed,
   checkGame,
   isBlank,
+  playGame,
   playKeyHandler,
   type GameDriver,
   type Shot,
@@ -93,6 +94,7 @@ const fake = (g: FakeGame): GameDriver => {
       if (expression.includes("document.readyState")) return "complete" as T;
       if (expression === "window.__pageCheckOld = true") return true as T;
       if (name === "countFrames") return undefined as T;
+      if (expression === "window.__pageCheckPaint()") return undefined as T;
       if (expression.includes("scrollTo(")) return undefined as T;
       throw new Error(`unexpected ${expression.slice(0, 40)}`);
     },
@@ -370,6 +372,25 @@ describe("checkGame says nothing", () => {
 });
 
 describe("the hand-over of a played game", () => {
+  it("does not credit WASD with a late paint from the last arrow", async () => {
+    const driver = fake({ canvas: true, keys: true, loop: "runs" });
+    let position = 0;
+    let painted = 0;
+    driver.key = async (code) => {
+      if (code === "ArrowRight") painted = ++position;
+      if (code === "ArrowDown") position++;
+    };
+    driver.shot = async () => {
+      const frame = picture(painted * 101, 60);
+      // The first capture after ArrowDown still shows the preceding frame.
+      painted = position;
+      return frame;
+    };
+    const play = await playGame(driver, LOADED);
+    expect(play.moved).toEqual(["the arrow keys"]);
+    expect(play.startedBy).toBeUndefined();
+  });
+
   it("hands over one line for the user, said whatever was found", async () => {
     const { pageLookLines } = await import("./page-rounds");
     const played =

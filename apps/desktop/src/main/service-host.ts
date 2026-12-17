@@ -1105,8 +1105,8 @@ export class ServiceHost {
     // Field initializers run before the platform is known. Only desktop
     // installs a look callback, so hosted hand-overs skip file discovery.
     if (platform === "electron") {
-      this.agentToolsOptions.pageRoots = (sessionId) => {
-        const { chatFolder, folders } = this.previewSources(
+      this.agentToolsOptions.pageRoots = async (sessionId) => {
+        const { chatFolder, folders } = await this.previewSources(
           this.sessionKey(sessionId)
         );
         return chatFolder == null ? folders : [chatFolder, ...folders];

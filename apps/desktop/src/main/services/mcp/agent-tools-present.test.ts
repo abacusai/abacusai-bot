@@ -588,30 +588,93 @@ describe("a page this chat made, looked at before it is handed over", () => {
     fs.rmSync(dir, { recursive: true });
   });
 
-  it("separates file, server URL and authorized root and rechecks shared CSS", async () => {
-    const { dir, page } = made();
-    const nested = path.join(dir, "pages");
-    fs.mkdirSync(nested);
-    const file = path.join(nested, "index.html");
-    fs.renameSync(page, file);
-    fs.writeFileSync(file, '<link rel="stylesheet" href="../style.css">');
-    let root = dir;
-    const look = vi.fn(async () => ({ problems: [], ms: 1 }));
-    const present = looking(look, { pageRoots: () => [root] });
+  it.each(["sync", "async"])(
+    "separates file, server URL and %s authorized root and rechecks shared CSS",
+    async (mode) => {
+      const { dir, page } = made();
+      const nested = path.join(dir, "pages");
+      fs.mkdirSync(nested);
+      const file = path.join(nested, "index.html");
+      fs.renameSync(page, file);
+      fs.writeFileSync(file, '<link rel="stylesheet" href="../style.css">');
+      let root = dir;
+      const look = vi.fn(async () => ({ problems: [], ms: 1 }));
+      const present = looking(look, {
+        pageRoots: () => (mode === "async" ? Promise.resolve([root]) : [root]),
+      });
+      try {
+        await present(file);
+        await present(file);
+        expect(look).toHaveBeenCalledTimes(1);
+        fs.appendFileSync(path.join(dir, "style.css"), "body{}");
+        await present(file);
+        root = nested;
+        await present(file);
+        const served = await servePreview(dir);
+        await present(served.url + "/pages/");
+        await present(served.url + "/pages/index.html");
+        expect(look).toHaveBeenCalledTimes(5);
+      } finally {
+        stopAllServed();
+        fs.rmSync(dir, { recursive: true });
+      }
+    }
+  );
+
+  it("bounds shared root authorization and ignores a late answer", async () => {
+    let finish!: (roots: string[]) => void;
+    const pageRoots = vi.fn(
+      () =>
+        new Promise<string[]>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const host = server({
+      chatStartedAt: () => 1,
+      checkPageLook: vi.fn(),
+      pageRoots,
+    });
+    const pages = ["one", "two", "three"].map((label) => ({
+      label,
+      target: label + ".html",
+      isUrl: false,
+    }));
+    const check = host as unknown as {
+      pageFileOf: () => Promise<null>;
+      lookAtPages: (items: typeof pages, id: string) => Promise<string[]>;
+    };
+    const discover = vi.spyOn(check, "pageFileOf");
+    vi.useFakeTimers();
     try {
-      await present(file);
-      await present(file);
-      expect(look).toHaveBeenCalledTimes(1);
-      fs.appendFileSync(path.join(dir, "style.css"), "body{}");
-      await present(file);
-      root = nested;
-      await present(file);
-      const served = await servePreview(dir);
-      await present(served.url + "/pages/");
-      await present(served.url + "/pages/index.html");
-      expect(look).toHaveBeenCalledTimes(5);
+      const response = check.lookAtPages(pages, "chat");
+      await vi.advanceTimersByTimeAsync(45000);
+      const lines = (await response).join("\n");
+      expect(pageRoots).toHaveBeenCalledTimes(1);
+      for (const { label } of pages)
+        expect(lines).toContain(
+          label + ": not checked before hand-over (the check ran out of time)"
+        );
+      finish([]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(discover).not.toHaveBeenCalled();
     } finally {
-      stopAllServed();
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not fall back to the workspace when authorization rejects", async () => {
+    const { dir, page } = made();
+    try {
+      const look = vi.fn();
+      const present = looking(look, {
+        workspacePath: () => dir,
+        pageRoots: async () => {
+          throw new Error("unavailable");
+        },
+      });
+      expect(await present(page)).toContain("not checked before hand-over");
+      expect(look).not.toHaveBeenCalled();
+    } finally {
       fs.rmSync(dir, { recursive: true });
     }
   });

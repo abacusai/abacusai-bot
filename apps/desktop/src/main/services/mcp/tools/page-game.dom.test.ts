@@ -116,9 +116,13 @@ describe("gameProbe and countFrames", () => {
       };
       requestAnimationFrame(loop);
     });
-    expect(
-      (window as unknown as { __pageCheckRaf: number }).__pageCheckRaf
-    ).toBe(5);
+    const check = window as unknown as {
+      __pageCheckRaf: number;
+      __pageCheckPaint: () => Promise<void>;
+    };
+    expect(check.__pageCheckRaf).toBe(5);
+    await check.__pageCheckPaint();
+    expect(check.__pageCheckRaf).toBe(5);
   });
 });
 

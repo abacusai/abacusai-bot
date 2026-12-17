@@ -78,8 +78,21 @@ const PAGES: Record<string, string> = {
     '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas width="480" height="320"></canvas><script src="_game.js"></script><title>Pop</title><script>const raf=window.requestAnimationFrame.bind(window);const s=kit();\nconst c=document.querySelector(\'canvas\');c.addEventListener(\'pointerdown\',()=>{s.score++});(function loop(){s.ex+=0.08;s.draw();raf(loop)})()</script>',
   clean_slideshow:
     '<!doctype html><meta charset="utf-8"><title>Our menu</title><style>.s{display:none;padding:40px;font-size:28px}.s.on{display:block}</style><body><div class="s on">Starters</div><div class="s">Mains</div><div class="s">Desserts</div><p>Use the arrow keys to see the menu.</p>\n<script>let i=0;const s=document.querySelectorAll(".s");document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")i=(i+1)%3;if(e.key==="ArrowLeft")i=(i+2)%3;s.forEach((x,j)=>x.classList.toggle("on",j===i))});</script>',
-  clean_snake:
-    "<!doctype html><meta charset=\"utf-8\"><body style=\"margin:0;background:#000\"><canvas width=\"480\" height=\"320\"></canvas><script src=\"_game.js\"></script><title>Snake Game</title><script>const s=kit({waits:true});addEventListener('keydown',e=>{if(e.code==='Space')s.started=true;if(!s.started)return;if(e.key==='ArrowRight')s.x+=10;if(e.key==='ArrowLeft')s.x-=10;if(e.key==='ArrowUp')s.y-=10;if(e.key==='ArrowDown')s.y+=10;s.score++});(function loop(){s.draw();requestAnimationFrame(loop)})()</script>",
+  clean_snake: `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas width="480" height="320"></canvas><script src="_game.js"></script><title>Snake Game</title><script>
+const s = kit({waits:true});
+addEventListener("keydown", e => {
+  if (e.code === "Space") s.started = true;
+  if (!s.started) return;
+  switch (e.key) {
+    case "ArrowRight": s.x += 10; break;
+    case "ArrowLeft": s.x -= 10; break;
+    case "ArrowUp": s.y -= 10; break;
+    case "ArrowDown": s.y += 10; break;
+    default: return;
+  }
+  s.score++;
+});
+(function loop(){s.draw();requestAnimationFrame(loop)})()</script>`,
   clean_turnbased:
     '<!doctype html><meta charset="utf-8"><title>Tic-tac-toe</title><body style="margin:0;background:#112"><canvas id="c" width="360" height="360"></canvas><p style="color:#ccc">Arrow keys to move, Enter to place.</p>\n<script>const c=document.getElementById("c"),g=c.getContext("2d");let cur=4,b=Array(9).fill(""),turn="X",fade=0;\nfunction draw(){g.fillStyle="#112";g.fillRect(0,0,360,360);g.globalAlpha=fade;g.strokeStyle="#9cf";g.lineWidth=4;for(let i=1;i<3;i++){g.beginPath();g.moveTo(i*120,10);g.lineTo(i*120,350);g.stroke();g.beginPath();g.moveTo(10,i*120);g.lineTo(350,i*120);g.stroke();}\ng.fillStyle="#fc3";g.font="64px sans-serif";b.forEach((v,i)=>v&&g.fillText(v,(i%3)*120+38,Math.floor(i/3)*120+82));g.strokeStyle="#f55";g.strokeRect((cur%3)*120+6,Math.floor(cur/3)*120+6,108,108);g.globalAlpha=1;}\n(function intro(){fade=Math.min(1,fade+0.04);draw();if(fade<1)requestAnimationFrame(intro)})();\naddEventListener("keydown",e=>{if(e.key==="ArrowRight")cur=(cur+1)%9;if(e.key==="ArrowLeft")cur=(cur+8)%9;if(e.key==="ArrowDown")cur=(cur+3)%9;if(e.key==="ArrowUp")cur=(cur+6)%9;if(e.key==="Enter"&&!b[cur]){b[cur]=turn;turn=turn==="X"?"O":"X";}draw();});</script>',
   miss_nocontrols:
