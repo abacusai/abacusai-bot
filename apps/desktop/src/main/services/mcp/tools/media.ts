@@ -28,7 +28,8 @@ export const MEDIA_TOOLS: ToolDefinition[] = [
       },
       required: ["source"],
     },
-    run: (host, args) => host.analyze(args, "image"),
+    run: (host, args, callerSession) =>
+      host.analyze(args, "image", callerSession),
   },
   {
     name: "video_analyze",
@@ -43,7 +44,8 @@ export const MEDIA_TOOLS: ToolDefinition[] = [
       },
       required: ["source"],
     },
-    run: (host, args) => host.analyze(args, "video"),
+    run: (host, args, callerSession) =>
+      host.analyze(args, "video", callerSession),
   },
   {
     name: "image_generate",

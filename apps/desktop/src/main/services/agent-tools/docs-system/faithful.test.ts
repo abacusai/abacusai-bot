@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { unsupportedNumbers } from "./faithful";
+import { READ_MARK, unsupportedNumbers } from "./faithful";
 
 const brief =
   "Pintura da fachada, 420 m² a R$ 28,00; 18 grades a R$ 150,00; lavagem R$ 1.900,00. Desconto de 5%. Validade de 15 dias. Prazo 20 dias úteis.";
@@ -39,5 +39,35 @@ describe("numbers the brief does not support", () => {
         today: "15 November 2026",
       })
     ).toEqual([]);
+  });
+});
+
+// A technical note cites the contract, the process and a law from the user's
+// own PDFs, read for them earlier in the chat: those figures are given.
+describe("numbers from what was read for the user", () => {
+  const note =
+    "Contrato nº 012/2024/SEAD/DAF · Processo SEI nº 31200.004512/2024.17 · Manifestação nº 88 (SEI nº 30112233) · Lei nº 8.666/1993, art. 65";
+  const pdf =
+    "Manifestação 88 (30112233) SEI 31200.004512/2024.17 / pg. 10 … Contrato nº 012/2024/SEAD/DAF … Lei nº 8.666/1993, art. 65, II";
+  const ctx = (read: string) => ({
+    brief: `Make a Word note with every doubt.${read ? READ_MARK + read : ""}`,
+    computed: [],
+    today: "16 December 2026",
+  });
+
+  it("pass when the read holds them as written", () => {
+    expect(unsupportedNumbers(note, ctx(pdf))).toEqual([]);
+  });
+
+  it("are still caught when nothing read holds them", () => {
+    expect(unsupportedNumbers(note, ctx(""))).toEqual(
+      expect.arrayContaining(["31200.004512", "30112233", "8.666"])
+    );
+  });
+
+  it("must be written as read, not near", () => {
+    expect(
+      unsupportedNumbers("Processo SEI nº 31200.004513/2024.17", ctx(pdf))
+    ).toEqual(["31200.004513"]);
   });
 });

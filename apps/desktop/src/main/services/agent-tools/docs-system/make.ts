@@ -758,13 +758,11 @@ export const makeDocument = async (opts: {
       today: opts.today,
     });
   let prepared = await again();
-  // The last attempt leaves out what still holds a number nobody gave.
-  if (opts.dropUnsupported === true && checkFacts) {
+  // Keep invoice rows intact on every fit attempt. Unverified invoices fail below.
+  if (opts.dropUnsupported === true && checkFacts && !invoice) {
     drop = unsupportedNumbers(prepared.text, {
       brief: opts.facts ?? opts.brief,
-      invoice,
       poster,
-      computedWords: prepared.sums.computedWords,
       computed: [
         ...prepared.sums.computed,
         ...prepared.charts.computed,
@@ -772,9 +770,7 @@ export const makeDocument = async (opts: {
       ],
       today: opts.today,
     });
-    // Never delete a priced line, invoice identifier or contact field.
-    // Leave ambiguous figures for correction instead of removing a block.
-    if (drop.length > 0 && !invoice) prepared = await again();
+    if (drop.length > 0) prepared = await again();
   }
   let pptxPath: string | null = null;
   let pages: string[] = [];

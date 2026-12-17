@@ -246,7 +246,7 @@ export const unsupportedNumbers = (
   // A supplied GST rate permits its two labeled components, never an
   // unrelated percentage (or half of a discount or growth rate).
   const halves = new Set(
-    ctx.invoice ? gstRates(given).map((rate) => rate / 2) : []
+    ctx.invoice ? gstRates(ctx.brief).map((rate) => rate / 2) : []
   );
   if (halves.size) {
     const component = /\b([CS])GST\s*(?:@|:|at)?\s*(\d+(?:[.,]\d+)?)\s*%/gi;

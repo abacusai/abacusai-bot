@@ -2,6 +2,7 @@
  * Every tool a caller's prompt tells it to call is in that caller's tool list.
  * The routine editor's prompt sent it to bot_help and billing_plan while it was
  * listed only cronjob; the model saw the tool missing and answered a flat no.
+ * vision_analyze turning away a video names video_analyze only when listed.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -12,7 +13,15 @@ import { WHATSAPP_CHANNEL } from "@abacus-ai/agent/channel";
 import type { Bot } from "@abacus-ai/contract/bots";
 import { BOT_TEMPLATES } from "@abacus-ai/contract/bots/templates";
 import { TOOLSETS_FOR_DISPLAY } from "@abacus-ai/contract/toolsets";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type { CronJob } from "../agent-tools/cron-store";
 import {
@@ -279,5 +288,207 @@ describe("on the web version, bot_help's answer names only tools its caller is l
       if (previous == null) delete process.env.ABACUSAI_BOT_HOME;
       else process.env.ABACUSAI_BOT_HOME = previous;
     }
+  });
+});
+
+describe("vision_analyze turning away what is not an image names only tools its caller is listed", () => {
+  const MP4 = Buffer.concat([
+    Buffer.from([0, 0, 0, 0x18]),
+    Buffer.from("ftypisom\0\0\x02\0isomiso2", "latin1"),
+    Buffer.alloc(256),
+  ]);
+  const PNG = Buffer.concat([
+    Buffer.from([0x89]),
+    Buffer.from("PNG\r\n\x1a\n", "latin1"),
+    Buffer.alloc(64),
+  ]);
+
+  let dir = "";
+  let fetches: Array<{ url: string; body: string }> = [];
+
+  const withVideo = (on: boolean, planTier: string): McpAgentToolsServer =>
+    new McpAgentToolsServer({
+      skillsService: {} as never,
+      enabledToolsets: () =>
+        new Set(
+          TOOLSETS_FOR_DISPLAY.map((set) => set.id).filter(
+            (id) => on || id !== "video"
+          )
+        ),
+      workspacePath: () => null,
+      workspaceId: () => null,
+      botIdForSession: () => null,
+      planTier: () => planTier,
+    } as never);
+
+  const call = async (
+    target: McpAgentToolsServer,
+    name: string,
+    source: string
+  ): Promise<{ text: string; isError: boolean; has: string[] }> => {
+    const asServer = target as unknown as {
+      executeTool: (
+        name: string,
+        args: Record<string, unknown>,
+        session?: string
+      ) => Promise<{ content: { text?: string }[]; isError?: boolean }>;
+      listTools: (callerSession?: string) => Array<{ name: string }>;
+    };
+    const result = await asServer.executeTool(name, { source }, "main");
+    return {
+      text: result.content.map((part) => part.text ?? "").join("\n"),
+      isError: result.isError === true,
+      has: asServer.listTools("main").map((tool) => tool.name),
+    };
+  };
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "prompt-roster-vision-"));
+    vi.stubEnv("ABACUSAI_BOT_HOME", dir);
+    for (const key of [
+      "ANTHROPIC_API_KEY",
+      "OPENAI_API_KEY",
+      "OPENROUTER_API_KEY",
+      "GEMINI_API_KEY",
+      "ABACUSAI_BOT_VISION_MODEL",
+    ])
+      vi.stubEnv(key, "");
+    vi.stubEnv("ABACUS_API_KEY", "abacus-key");
+    fs.writeFileSync(path.join(dir, "teaser.mp4"), MP4);
+    fs.writeFileSync(path.join(dir, "shot.png"), PNG);
+    fetches = [];
+    vi.stubGlobal("fetch", async (url: string, init?: { body?: string }) => {
+      fetches.push({ url: String(url), body: init?.body ?? "" });
+      if (String(url).startsWith("https://cdn.example.com/"))
+        return new Response(MP4, {
+          headers: { "content-type": "application/octet-stream" },
+        });
+      return Response.json({
+        choices: [{ message: { content: "A test card." } }],
+      });
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const refuses = (result: {
+    text: string;
+    isError: boolean;
+    has: string[];
+  }) => {
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain("is a video");
+    expect(
+      fetches.filter((call) => !call.url.startsWith("https://cdn."))
+    ).toEqual([]);
+    expect(
+      namedTools(result.text).filter((name) => !result.has.includes(name))
+    ).toEqual([]);
+  };
+
+  it("sends a video to video_analyze when it is on and can run", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    const result = await call(
+      withVideo(true, "basic"),
+      "vision_analyze",
+      path.join(dir, "teaser.mp4")
+    );
+    refuses(result);
+    expect(result.text).toContain("Call video_analyze with the same source.");
+  });
+
+  it("says video_analyze needs a video-capable key when only Abacus is set up", async () => {
+    const result = await call(
+      withVideo(true, "basic"),
+      "vision_analyze",
+      path.join(dir, "teaser.mp4")
+    );
+    refuses(result);
+    expect(result.text).toContain("GEMINI_API_KEY");
+    expect(result.text).not.toContain("Call video_analyze");
+  });
+
+  it("says plainly that video analysis is off, never naming video_analyze", async () => {
+    const result = await call(
+      withVideo(false, "basic"),
+      "vision_analyze",
+      path.join(dir, "teaser.mp4")
+    );
+    refuses(result);
+    expect(result.has).not.toContain("video_analyze");
+    expect(result.text).toContain("Settings → Capabilities");
+    expect(result.text).toContain("extract a few frames");
+  });
+
+  it("points a free plan without video analysis at paid_feature", async () => {
+    const result = await call(
+      withVideo(false, "free"),
+      "vision_analyze",
+      path.join(dir, "teaser.mp4")
+    );
+    refuses(result);
+    expect(result.has).toContain("paid_feature");
+    expect(result.text).toContain('call paid_feature with feature "video"');
+  });
+
+  it("knows a video by its bytes behind a URL with no telling name or type", async () => {
+    const result = await call(
+      withVideo(true, "basic"),
+      "vision_analyze",
+      "https://cdn.example.com/teaser"
+    );
+    refuses(result);
+    expect(fetches).toHaveLength(1);
+  });
+
+  it("turns away a video named .png before any provider is asked", async () => {
+    const disguised = path.join(dir, "frame.png");
+    fs.writeFileSync(disguised, MP4);
+    refuses(await call(withVideo(true, "basic"), "vision_analyze", disguised));
+  });
+
+  it("turns away a PDF and audio, pointing a PDF at the pdf tool", async () => {
+    const pdf = path.join(dir, "brief.pdf");
+    fs.writeFileSync(pdf, "%PDF-1.7\n");
+    const mp3 = path.join(dir, "song.mp3");
+    fs.writeFileSync(mp3, Buffer.from("ID3\x04\0\0", "latin1"));
+    const server = withVideo(true, "basic");
+    const asPdf = await call(server, "vision_analyze", pdf);
+    expect(asPdf.isError).toBe(true);
+    expect(asPdf.text).toContain('pdf tool (action "read")');
+    const asAudio = await call(server, "vision_analyze", mp3);
+    expect(asAudio.isError).toBe(true);
+    expect(asAudio.text).toContain("an audio file");
+    expect(fetches).toEqual([]);
+  });
+
+  it("sends a real image exactly as before, read once", async () => {
+    const result = await call(
+      withVideo(true, "basic"),
+      "vision_analyze",
+      path.join(dir, "shot.png")
+    );
+    expect(result).toMatchObject({ isError: false });
+    expect(result.text).toContain("A test card.");
+    expect(result.text).toContain("(via abacus)");
+    expect(fetches).toHaveLength(1);
+    expect(fetches[0]!.body).toContain(
+      `data:image/png;base64,${PNG.toString("base64")}`
+    );
+  });
+
+  it("leaves video_analyze as it was: an image is passed on to the provider", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    await call(
+      withVideo(true, "basic"),
+      "video_analyze",
+      path.join(dir, "shot.png")
+    );
+    expect(fetches).toHaveLength(1);
+    expect(fetches[0]!.url).toContain("generativelanguage.googleapis.com");
   });
 });

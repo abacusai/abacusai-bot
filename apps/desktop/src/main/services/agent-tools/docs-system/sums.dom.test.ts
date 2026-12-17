@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
 
-import { unsupportedNumbers } from "./faithful";
+import { READ_MARK, unsupportedNumbers } from "./faithful";
 import { applySums, dropPriceNotes } from "./sums";
 
 // Live invoice (16 Dec): an 18% GST split into CGST and SGST, as the guide
@@ -57,6 +57,12 @@ it("a half of a given rate passes only as a rate, and nothing else is vouched fo
     today: "Wednesday 16 December 2026",
   };
   expect(unsupportedNumbers("CGST 9% and SGST 9%", ctx)).toEqual([]);
+  expect(
+    unsupportedNumbers("CGST 9% and SGST 9%", {
+      ...ctx,
+      brief: "Invoice" + READ_MARK + "GST 18%",
+    })
+  ).toEqual([]);
   expect(unsupportedNumbers("IGST 18%", ctx)).toEqual([]);
   expect(unsupportedNumbers("Service tax 6%", ctx)).toEqual(["6"]);
   expect(unsupportedNumbers("Delivery ₹9 and 4.5%", ctx)).toEqual(["4.5"]);
