@@ -103,8 +103,10 @@ export function countFrames(): void {
     // Let the game draw and the browser present that frame. Use the original
     // scheduler so the check itself never counts as a running game loop.
     w.__pageCheckPaint = () =>
-      new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("No game frame")), 250);
+      new Promise<void>((resolve) => {
+        // A hidden window can still supply screenshots when frame callbacks
+        // stall. Bound the wait, then let the captures decide what changed.
+        const timer = setTimeout(resolve, 100);
         raf(() =>
           raf(() => {
             clearTimeout(timer);
@@ -639,7 +641,7 @@ export const playGame = async (
         ? driver.shot(probe.canvas)
         : driver.eval<string>(`(${domState.toString()})()`);
     // Cancel default key scrolling and wait for the next painted frame in
-    // one renderer call. A stalled renderer cannot supply reliable evidence.
+    // one renderer call. The group boundary check below also catches late paints.
     const look = async (): Promise<Shot | string | null> => {
       await driver.eval(
         `(() => { scrollTo({ left: ${at[0]}, top: ${at[1]}, behavior: "instant" }); return window.__pageCheckPaint(); })()`
@@ -664,9 +666,13 @@ export const playGame = async (
     // With nothing pressed: still looping, still changing?
     const errorsIdle = driver.errors().length;
     const c0 = await driver.eval<number>(`(${rafCalls.toString()})()`);
-    const a = await snapshot();
+    // Wait for the compositor after reload. An empty capture on either
+    // side of the idle interval would suppress the entire observation.
+    const idleShot = async () =>
+      (await look()) ?? (signal?.aborted ? null : look());
+    const a = await idleShot();
     await sleep(idleMs);
-    const b = await snapshot();
+    const b = await idleShot();
     const c1 = await driver.eval<number>(`(${rafCalls.toString()})()`);
     play.seen = a != null && b != null;
     play.animating = differ(a, b);

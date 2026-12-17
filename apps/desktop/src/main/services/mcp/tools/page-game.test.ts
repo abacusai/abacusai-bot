@@ -208,6 +208,17 @@ describe("checkGame finds", () => {
     ).toEqual(["game-still"]);
   });
 
+  it("a still game after a transient empty idle capture", async () => {
+    const driver = fake({ canvas: true, keys: true, loop: "runs" });
+    let shots = 0;
+    // The first two pictures watch for a running loop. The first idle
+    // picture is unavailable, but the next capture succeeds.
+    driver.shot = async () => (++shots === 3 ? null : picture(0, 60));
+    expect((await checkGame(driver, LOADED)).map((p) => p.kind)).toEqual([
+      "game-still",
+    ]);
+  });
+
   it("a game whose engine reads keys through its own map, drawing nothing", async () => {
     expect(
       await kinds({

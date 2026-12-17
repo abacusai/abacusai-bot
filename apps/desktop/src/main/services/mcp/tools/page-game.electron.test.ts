@@ -176,25 +176,37 @@ app.whenReady().then(async () => {
     { step(name); out[name] = await checkPageLook(file, null, undefined, ""); }
   // The game step alone, given the time the page check has left.
   const { checkGameIn } = require(game);
-  const cut = async (name, left, abortAfter) => {
+  const cut = async (name, left, abortAfter, stallFrames = false) => {
     // The page check's own window (offscreen, 60 frames a second).
     const { checkWindow } = require(bundle);
     const win = checkWindow(require("electron").session.fromPartition("cut-" + name));
     // At the width the page check leaves it at when the game is played (its desktop look).
     win.setContentSize(1280, 800);
     await win.loadFile(files[name]);
+    if (stallFrames) {
+      // A hidden window can still supply pictures while animation callbacks
+      // are throttled. Keep that condition across the checker's reload.
+      const debug = win.webContents.debugger;
+      debug.attach("1.3");
+      await debug.sendCommand("Page.enable");
+      await debug.sendCommand("Page.addScriptToEvaluateOnNewDocument", {
+        source: "window.requestAnimationFrame = () => 0",
+      });
+    }
     // Old enough that the play does not wait for the page's first seconds.
     await new Promise((r) => setTimeout(r, 3000));
     const stop = new AbortController();
     if (abortAfter != null) setTimeout(() => stop.abort(), abortAfter);
     const t0 = Date.now();
-    const problems = await checkGameIn(win.webContents, t0, stop.signal, t0 + left);
+    let played;
+    const problems = await checkGameIn(win.webContents, t0, stop.signal, t0 + left, [], line => { played = line; });
     const took = Date.now() - t0;
     win.destroy();
-    return { problems, took };
+    return { problems, took, played };
   };
   step("cuts");
   out.cut_plenty = await cut("still", 60000);
+  out.cut_stalled = await cut("still", 60000, undefined, true);
   out.cut_running = await cut("clean_anim", 60000);
   out.cut_short = await cut("doubledialog", 5000);
   out.cut_none = await cut("still", 1000);
@@ -261,6 +273,12 @@ describe.skipIf(!availability.usable)(
       console.info(`[page-game] whole play: ${found.cut_plenty!.took} ms`);
       expect(kinds("cut_plenty")).toEqual(["game-still"]);
       expect(found.cut_plenty!.took).toBeLessThan(GAME_MIN_MS);
+    });
+    it("detects a still game even when animation callbacks stall", () => {
+      console.info(`[page-game] stalled play: ${found.cut_stalled!.took} ms`);
+      expect(kinds("cut_stalled")).toEqual(["game-still"]);
+      expect(found.cut_stalled!.played).toMatch(/nothing on screen changed\.$/);
+      expect(found.cut_stalled!.took).toBeLessThan(GAME_MIN_MS);
     });
     it("plays a game already running in less than GAME_RUNNING_MIN_MS", () => {
       console.info(`[page-game] running play: ${found.cut_running!.took} ms`);
