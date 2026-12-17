@@ -21,6 +21,8 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { useConnectivity } from "#renderer/components/connectivity";
+import { creditsTier } from "#renderer/lib/credits";
+import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import { Marker, MarkerContent } from "#renderer/ui/marker";
@@ -162,6 +164,9 @@ const RunTail = ({ messages }: { messages: UIMessage[] }) => {
   const { session, skin, slots } = useChatView();
   const state = useThreadStore(session, (s) => s);
   const connectivity = useConnectivity();
+  // A paid plan sees what the running turn has spent so far.
+  const tier = creditsTier(useAccount().data);
+  const paid = tier === "basic" || tier === "paid";
   const subagents = useHost(
     session,
     (s) => s.subagents.filter((h) => h.status === "running").length
@@ -210,6 +215,7 @@ const RunTail = ({ messages }: { messages: UIMessage[] }) => {
     <BusyLine
       label={busyLabel(t, { state, running, agents: subagents })}
       startedAt={active.startedAt}
+      credits={paid ? (state.activity.turnCredits ?? null) : null}
       command={
         subagents === 0 && state.permissions.items.length === 0
           ? runningCommandProgress(state, thread, messages)

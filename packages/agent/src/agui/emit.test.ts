@@ -190,6 +190,20 @@ describe("messages", () => {
     expect(isRunScoped(r.out[0]!)).toBe(false);
   });
 
+  it("reports the turn's credits so far as a session-scoped custom", () => {
+    const r = rig();
+
+    r.agent({ type: "turn_credits", credits: 42 });
+
+    expect(r.out).toHaveLength(1);
+    expect(r.out[0]).toMatchObject({
+      type: "CUSTOM",
+      name: "agent.credits",
+      value: { credits: 42 },
+    });
+    expect(isRunScoped(r.out[0]!)).toBe(false);
+  });
+
   it("carries steered input as a user message", () => {
     const r = rig();
 

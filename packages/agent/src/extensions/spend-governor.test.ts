@@ -71,6 +71,7 @@ const governed = (
   const hits: SpendLimitHit[] = [];
   const lows: number[] = [];
   const restored: number[] = [];
+  const spent: number[] = [];
   const governor = new SpendGovernor({
     kind,
     laneOf: (model) =>
@@ -78,9 +79,10 @@ const governed = (
     onCloseOut: (hit) => hits.push(hit),
     onCreditsLow: (left) => lows.push(left),
     onCreditsRestored: () => restored.push(1),
+    onTurnCredits: (credits) => spent.push(credits),
   });
   governor.extension(pi.api as never);
-  return { pi, governor, hits, lows, restored };
+  return { pi, governor, hits, lows, restored, spent };
 };
 
 const closeOuts = (pi: ReturnType<typeof fakePi>) =>
@@ -320,6 +322,31 @@ describe("a routine run's credits", () => {
     noteBilledCredits(500);
     await pi.fire("turn_start", {}, ctxOn({ provider: "groq", id: "x" }));
     expect(hits).toEqual([]);
+  });
+});
+
+describe("what a turn has spent so far", () => {
+  it("is told after each billed request, and a new message starts it again", async () => {
+    await balance(10_000, 20_000, 20_000, true);
+    const { pi, spent } = governed();
+    await pi.fire("input", { text: "Build it", source: "interactive" });
+    await pi.fire("agent_start", {});
+    noteBilledCredits(12);
+    noteBilledCredits(0);
+    noteBilledCredits(30.5);
+    expect(spent).toEqual([12, 42.5]);
+
+    await pi.fire("input", { text: "And the tests", source: "interactive" });
+    noteBilledCredits(5);
+    expect(spent.at(-1)).toBe(5);
+  });
+
+  it("leaves memory upkeep out: it is not the user's turn", async () => {
+    await balance(10_000, 20_000, 20_000, true);
+    const { pi, spent } = governed("memory");
+    await pi.fire("agent_start", {});
+    noteBilledCredits(8);
+    expect(spent).toEqual([]);
   });
 });
 

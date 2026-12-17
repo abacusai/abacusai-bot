@@ -118,6 +118,8 @@ export interface SpendGovernorOptions {
   laneOf: (model: GovernedModel | undefined) => SpendLane;
   /** Reserve began: the chat shows how much is left (credit-thresholds' notice). */
   onCreditsLow?: (left: number) => void;
+  /** A request billed: what the turn has spent so far. */
+  onTurnCredits?: (credits: number) => void;
   /** Reserve ended (an upgrade, a top-up, a new month): the chat takes its notice back. */
   onCreditsRestored?: () => void;
   /** A close-out began: the chat shows which limit, in one line. */
@@ -661,6 +663,7 @@ export class SpendGovernor {
   private meter(credits: number): void {
     this.turnCredits += credits;
     if (this.kind === "memory") this.memoryCredits += credits;
+    else if (credits > 0) this.options.onTurnCredits?.(this.turnCredits);
   }
 
   /**

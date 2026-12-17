@@ -60,6 +60,7 @@ export const SESSION_SCOPED_CUSTOM: ReadonlySet<string> = new Set<CustomName>([
   "wire.compat_lost",
   "agent.status",
   "agent.heartbeat",
+  "agent.credits",
   "agent.error",
   "agent.notification",
   "run.ack",

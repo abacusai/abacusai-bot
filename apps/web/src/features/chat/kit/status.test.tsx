@@ -2347,6 +2347,61 @@ describe("the turn's credits", () => {
     expect(document.querySelector('[data-slot="turn-credits"]')).toBeNull();
   });
 
+  const running = () => {
+    const relay = new FakeRelay();
+    relay.emitAll([
+      ...b.sessionReady(),
+      b.runStarted("r1"),
+      ...b.text("u1", "user", "go"),
+    ]);
+    return relay;
+  };
+
+  it("counts up on the busy line while a paid turn runs", async () => {
+    const relay = running();
+    current = await renderRelay(
+      relay,
+      "session",
+      {},
+      {},
+      undefined,
+      served({ ...ACCOUNT, plan: "Basic", subscription_tier: "basic" })
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="busy-line"]')).not.toBeNull()
+    );
+    relay.emit(b.custom("agent.credits", { credits: 12 }));
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="busy-credits"]')?.textContent
+      ).toBe("12 credits")
+    );
+    relay.emit(b.custom("agent.credits", { credits: 1240.6 }));
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="busy-credits"]')?.textContent
+      ).toBe("1,241 credits")
+    );
+  });
+
+  it("leaves the busy line alone on a free plan", async () => {
+    const relay = running();
+    current = await renderRelay(
+      relay,
+      "session",
+      {},
+      {},
+      undefined,
+      served(ACCOUNT)
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="busy-line"]')).not.toBeNull()
+    );
+    relay.emit(b.custom("agent.credits", { credits: 18 }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.querySelector('[data-slot="busy-credits"]')).toBeNull();
+  });
+
   it("opens the plan dialog and records the click", async () => {
     const funnel = vi.fn();
     current = await renderRelay(
