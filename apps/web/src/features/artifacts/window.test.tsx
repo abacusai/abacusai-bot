@@ -258,3 +258,75 @@ it("withholds reused pages through a failed list and refreshes the kept copy whi
   expect(read).not.toHaveBeenCalledWith(page);
   expect(materializeFile).not.toHaveBeenCalled();
 });
+
+it("folds legacy local addresses into page and app cards as the host checks them", async () => {
+  const seed = defaultSeed();
+  const page = "/gallery/Fern Corner.html";
+  const tool = "/gallery/tool/index.html";
+  const row = (title: string, location: string) => ({
+    ...artifactStressRows[0]!,
+    id: title,
+    title,
+    location,
+    kind: location.startsWith("http") ? ("link" as const) : ("file" as const),
+  });
+  const fern = row("Fern preview", "http://localhost:49123/");
+  const tip = row("Tool preview", "http://127.0.0.1:49124/index.html");
+  const dead = row("Deleted preview", "http://127.0.0.1:49528/");
+  seed.artifacts = [
+    row("Fern Corner", page),
+    row("Tool source", tool),
+    fern,
+    tip,
+    dead,
+  ];
+  const os = implement(contract);
+  app = await renderApp("/artifacts", {
+    seed,
+    procedures: {
+      system: {
+        artifactApps: {
+          list: os.system.artifactApps.list.handler(() => [
+            {
+              id: "tip",
+              title: "Tip Test",
+              installed: true,
+              page: tool,
+              realPage: tool,
+              sessionId: null,
+              installedAt: "2026-12-16T05:00:00Z",
+              updatedAt: "2026-12-16T05:00:00Z",
+              detached: false,
+              kind: "app" as const,
+              openedAt: null,
+              gone: false,
+              copy: "/kept/1/index.html",
+            },
+          ]),
+        },
+      },
+      files: {
+        titles: os.files.titles.handler(({ input }) =>
+          input.files.map(() => null)
+        ),
+      },
+    },
+  });
+  const cards = () =>
+    document.querySelectorAll("[data-artifact-card], [data-artifact-app]");
+  await screen.findByText("Tip Test");
+  await waitFor(() => expect(cards()).toHaveLength(5));
+  await act(async () => {
+    app!.db.artifacts.upsert({ ...fern, previewPage: page });
+    app!.db.artifacts.upsert({ ...tip, previewPage: tool });
+    app!.db.artifacts.upsert({ ...dead, previewPage: null });
+  });
+  await waitFor(() => expect(cards()).toHaveLength(2));
+  expect(screen.getByText("Fern Corner")).toBeTruthy();
+  expect(screen.getByText("Tip Test")).toBeTruthy();
+  await act(async () =>
+    app!.db.artifacts.upsert(row("External site", "https://example.org/"))
+  );
+  await waitFor(() => expect(cards()).toHaveLength(3));
+  expect(screen.getByText("External site")).toBeTruthy();
+});
