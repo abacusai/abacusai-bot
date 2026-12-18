@@ -1172,7 +1172,22 @@ export class ElectronBrowserRuntime {
       window.contentView.addChildView(view);
       this.attached.add(view);
     }
-    const nextBounds = checkedBounds(bounds, window.getContentBounds());
+    // The renderer measures its surface in CSS pixels; a native view is placed
+    // in window pixels. With the app zoomed (View > Zoom In/Out) the two differ
+    // by the renderer's zoom factor, and the page would cover the chat.
+    const zoom = window.webContents.isDestroyed()
+      ? 1
+      : window.webContents.getZoomFactor();
+    const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+    const nextBounds = checkedBounds(
+      {
+        x: bounds.x * scale,
+        y: bounds.y * scale,
+        width: bounds.width * scale,
+        height: bounds.height * scale,
+      },
+      window.getContentBounds()
+    );
     const currentBounds = view.getBounds();
     if (
       currentBounds.x !== nextBounds.x ||
