@@ -5288,7 +5288,9 @@
     "whyFree": "De gratis modellen van {{provider}} kunnen zonder waarschuwing stoppen met antwoorden of verdwijnen.",
     "whyKey": "{{model}} draait op je eigen {{provider}}-sleutel, met de limieten en facturering van die sleutel.",
     "whyLocal": "{{model}} draait op je lokale modelserver, die actief en bereikbaar moet zijn.",
-    "moved": "{{model}} op {{provider}} is niet beschikbaar, dus ik heb deze chat overgezet naar {{target}}."
+    "moved": "{{model}} op {{provider}} is niet beschikbaar, dus ik heb deze chat overgezet naar {{target}}.",
+    "movedLimit": "Je {{provider}}-sleutel heeft zijn limiet bereikt, dus ik heb deze chat overgezet naar {{target}}.",
+    "movedUsesCredits": "{{target}} gebruikt je Abacus-credits."
   },
   "outcome": {
     "wall": {
@@ -5391,6 +5393,8 @@
       "ownKeyWhyKey": "Het draait op je eigen {{provider}}-sleutel.",
       "ownKeyWhyLocal": "Het draait op je lokale modelserver, die actief en bereikbaar moet zijn.",
       "ownKeyMoved": "{{model}} op {{provider}} is niet beschikbaar, dus ik heb deze chat overgezet naar {{target}}.",
+      "ownKeyMovedLimit": "Je {{provider}}-sleutel heeft zijn limiet bereikt, dus ik heb deze chat overgezet naar {{target}}.",
+      "ownKeyMovedUsesCredits": "{{target}} gebruikt je Abacus-credits.",
       "busy": "De gratis modellen zijn nu druk bezet.",
       "connection": "De verbinding viel weg, dus ik kon dit niet afronden. Probeer het zo nog eens.",
       "diskFull": "De computer waarop ik draai heeft geen schijfruimte meer, dus ik kon dit niet afronden of deze chat opslaan. Maak wat ruimte vrij en stuur je bericht opnieuw.",

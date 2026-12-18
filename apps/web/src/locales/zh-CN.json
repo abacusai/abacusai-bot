@@ -5288,7 +5288,9 @@
     "whyFree": "{{provider}} 的免费模型可能会停止响应或下线，且不会提前通知。",
     "whyKey": "{{model}} 使用你自己的 {{provider}} 密钥运行，受该密钥的限制和计费方式约束。",
     "whyLocal": "{{model}} 在你的本地模型服务器上运行，该服务器必须保持运行且可以访问。",
-    "moved": "{{provider}} 上的 {{model}} 不可用，所以我把此聊天切换到了 {{target}}。"
+    "moved": "{{provider}} 上的 {{model}} 不可用，所以我把此聊天切换到了 {{target}}。",
+    "movedLimit": "你的 {{provider}} 密钥已达到使用上限，所以我把此聊天切换到了 {{target}}。",
+    "movedUsesCredits": "{{target}} 会使用你的 Abacus 积分。"
   },
   "outcome": {
     "wall": {
@@ -5391,6 +5393,8 @@
       "ownKeyWhyKey": "它使用你自己的 {{provider}} 密钥运行。",
       "ownKeyWhyLocal": "它在你的本地模型服务器上运行，该服务器必须保持运行且可以访问。",
       "ownKeyMoved": "{{provider}} 上的 {{model}} 不可用，所以我把此聊天切换到了 {{target}}。",
+      "ownKeyMovedLimit": "你的 {{provider}} 密钥已达到使用上限，所以我把此聊天切换到了 {{target}}。",
+      "ownKeyMovedUsesCredits": "{{target}} 会使用你的 Abacus 积分。",
       "busy": "免费模型现在很忙。",
       "connection": "连接中断了，所以我没能完成。请稍后再试。",
       "diskFull": "我所在的电脑磁盘空间不足，所以我没能完成，也无法保存此聊天。请在那台电脑上释放一些空间，然后重新发送你的消息。",

@@ -5288,7 +5288,9 @@
     "whyFree": "Os modelos gratuitos do {{provider}} podem parar de responder ou ser retirados sem aviso.",
     "whyKey": "{{model}} roda com sua própria chave do {{provider}}, com os limites e a cobrança dela.",
     "whyLocal": "{{model}} roda no seu servidor de modelos local, que precisa estar ligado e acessível.",
-    "moved": "{{model}} no {{provider}} não está disponível, então mudei este chat para {{target}}."
+    "moved": "{{model}} no {{provider}} não está disponível, então mudei este chat para {{target}}.",
+    "movedLimit": "Sua chave do {{provider}} atingiu o limite, então mudei este chat para {{target}}.",
+    "movedUsesCredits": "O {{target}} usa seus créditos da Abacus."
   },
   "outcome": {
     "wall": {
@@ -5391,6 +5393,8 @@
       "ownKeyWhyKey": "Ele roda com sua própria chave do {{provider}}.",
       "ownKeyWhyLocal": "Ele roda no seu servidor de modelos local, que precisa estar ligado e acessível.",
       "ownKeyMoved": "{{model}} no {{provider}} não está disponível, então mudei este chat para {{target}}.",
+      "ownKeyMovedLimit": "Sua chave do {{provider}} atingiu o limite, então mudei este chat para {{target}}.",
+      "ownKeyMovedUsesCredits": "O {{target}} usa seus créditos da Abacus.",
       "busy": "Os modelos gratuitos estão ocupados agora.",
       "connection": "A conexão caiu, então não consegui terminar. Tente de novo daqui a pouco.",
       "diskFull": "O computador em que eu rodo ficou sem espaço em disco, então não consegui terminar isso nem salvar esta conversa. Libere algum espaço nele e envie sua mensagem de novo.",

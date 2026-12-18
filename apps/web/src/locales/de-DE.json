@@ -5288,7 +5288,9 @@
     "whyFree": "Die kostenlosen Modelle von {{provider}} können ohne Vorankündigung aufhören zu antworten oder eingestellt werden.",
     "whyKey": "{{model}} läuft über deinen eigenen {{provider}}-Schlüssel, mit dessen Limits und Abrechnung.",
     "whyLocal": "{{model}} läuft auf deinem lokalen Modellserver, der laufen und erreichbar sein muss.",
-    "moved": "{{model}} bei {{provider}} ist nicht verfügbar, daher habe ich diesen Chat auf {{target}} umgestellt."
+    "moved": "{{model}} bei {{provider}} ist nicht verfügbar, daher habe ich diesen Chat auf {{target}} umgestellt.",
+    "movedLimit": "Ihr {{provider}}-Schlüssel hat sein Limit erreicht, daher habe ich diesen Chat auf {{target}} umgestellt.",
+    "movedUsesCredits": "{{target}} verbraucht Ihre Abacus-Credits."
   },
   "outcome": {
     "wall": {
@@ -5391,6 +5393,8 @@
       "ownKeyWhyKey": "Es läuft über deinen eigenen {{provider}}-Schlüssel.",
       "ownKeyWhyLocal": "Es läuft auf deinem lokalen Modellserver, der laufen und erreichbar sein muss.",
       "ownKeyMoved": "{{model}} bei {{provider}} ist nicht verfügbar, daher habe ich diesen Chat auf {{target}} umgestellt.",
+      "ownKeyMovedLimit": "Ihr {{provider}}-Schlüssel hat sein Limit erreicht, daher habe ich diesen Chat auf {{target}} umgestellt.",
+      "ownKeyMovedUsesCredits": "{{target}} verbraucht Ihre Abacus-Credits.",
       "busy": "Die kostenlosen Modelle sind gerade ausgelastet.",
       "connection": "Die Verbindung ist abgebrochen, daher konnte ich das nicht abschließen. Bitte versuche es gleich noch einmal.",
       "diskFull": "Auf dem Computer, auf dem ich laufe, ist kein Speicherplatz mehr frei, daher konnte ich das nicht abschließen und diesen Chat nicht speichern. Gib dort etwas Speicherplatz frei und sende deine Nachricht dann erneut.",

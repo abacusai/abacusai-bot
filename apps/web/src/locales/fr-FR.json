@@ -5288,7 +5288,9 @@
     "whyFree": "Les modèles gratuits de {{provider}} peuvent cesser de répondre ou être retirés sans préavis.",
     "whyKey": "{{model}} passe par votre propre clé {{provider}}, avec ses limites et sa facturation.",
     "whyLocal": "{{model}} tourne sur votre serveur de modèles local, qui doit être lancé et joignable.",
-    "moved": "{{model}} sur {{provider}} n'est pas disponible, j'ai donc passé cette discussion sur {{target}}."
+    "moved": "{{model}} sur {{provider}} n'est pas disponible, j'ai donc passé cette discussion sur {{target}}.",
+    "movedLimit": "Votre clé {{provider}} a atteint sa limite, j'ai donc passé cette discussion sur {{target}}.",
+    "movedUsesCredits": "{{target}} utilise vos crédits Abacus."
   },
   "outcome": {
     "wall": {
@@ -5391,6 +5393,8 @@
       "ownKeyWhyKey": "Il passe par votre propre clé {{provider}}.",
       "ownKeyWhyLocal": "Il tourne sur votre serveur de modèles local, qui doit être lancé et joignable.",
       "ownKeyMoved": "{{model}} sur {{provider}} n'est pas disponible, j'ai donc passé cette discussion sur {{target}}.",
+      "ownKeyMovedLimit": "Votre clé {{provider}} a atteint sa limite, j'ai donc passé cette discussion sur {{target}}.",
+      "ownKeyMovedUsesCredits": "{{target}} utilise vos crédits Abacus.",
       "busy": "Les modèles gratuits sont occupés en ce moment.",
       "connection": "La connexion a été coupée, je n'ai donc pas pu terminer. Réessayez dans un instant.",
       "diskFull": "L'ordinateur sur lequel je tourne n'a plus d'espace disque, je n'ai donc pas pu terminer ni enregistrer cette conversation. Libérez de l'espace dessus, puis renvoyez votre message.",

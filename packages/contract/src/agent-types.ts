@@ -160,6 +160,7 @@ interface NotificationAction {
    * `fix-key` and `retry` carry nothing else.
    * `background-job`: a job that finished with no turn running: finished,
    * failed or timed-out, with its command as `label`.
+   * `moved-to-abacus`: `own-key-limit` when the user's key hit its quota or rate limit.
    */
   cause?: string;
   /** `cut-off`: part of the reply arrived before the cut and is kept. */
@@ -168,6 +169,8 @@ interface NotificationAction {
   free?: boolean;
   /** `moved-to-abacus`: where the message ran instead, by name. */
   target?: string;
+  /** `moved-to-abacus`: where it ran spends the user's Abacus credits. */
+  billed?: boolean;
   /** `retry` on a full disk: the bytes left where the agent writes. */
   bytesFree?: number;
   /**

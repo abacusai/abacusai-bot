@@ -5288,7 +5288,9 @@
     "whyFree": "{{provider}}'s free models can stop answering or be retired without notice.",
     "whyKey": "{{model}} runs on your own {{provider}} key, with that key's limits and billing.",
     "whyLocal": "{{model}} runs on your local model server, which has to be running and reachable.",
-    "moved": "{{model}} on {{provider}} isn't available, so I switched this chat to {{target}}."
+    "moved": "{{model}} on {{provider}} isn't available, so I switched this chat to {{target}}.",
+    "movedLimit": "Your {{provider}} key hit its limit, so I switched this chat to {{target}}.",
+    "movedUsesCredits": "{{target}} uses your Abacus credits."
   },
   "outcome": {
     "wall": {
@@ -5391,6 +5393,8 @@
       "ownKeyWhyKey": "It runs on your own {{provider}} key.",
       "ownKeyWhyLocal": "It runs on your local model server, which has to be running and reachable.",
       "ownKeyMoved": "{{model}} on {{provider}} isn't available, so I switched this chat to {{target}}.",
+      "ownKeyMovedLimit": "Your {{provider}} key hit its limit, so I switched this chat to {{target}}.",
+      "ownKeyMovedUsesCredits": "{{target}} uses your Abacus credits.",
       "busy": "The free models are busy right now.",
       "connection": "The connection dropped, so I couldn't finish that. Please try again in a moment.",
       "diskFull": "The computer I run on is out of disk space, so I couldn't finish that or save this chat. Free some space on it, then send your message again.",
