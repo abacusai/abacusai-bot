@@ -135,8 +135,34 @@ describe("turnEndOf", () => {
     ).toMatchObject({ ranTools: false });
   });
 
+  it("judges words a reaction ended the run on: a reaction is no work", () => {
+    expect(
+      turnEndOf(
+        [
+          said(
+            [text("On it, checking now."), call("react_to_message")],
+            "toolUse"
+          ),
+        ],
+        "check my site"
+      )
+    ).toEqual({
+      ask: "check my site",
+      reply: "On it, checking now.",
+      ranTools: false,
+    });
+  });
+
   it.each([
     ["a tool call in the message", [said([text("On it."), call("ls")])]],
+    [
+      "a reaction beside work",
+      [said([text("On it."), call("react_to_message"), call("ls")], "toolUse")],
+    ],
+    [
+      "a reaction in a stopped run",
+      [said([text("On it"), call("react_to_message")], "aborted")],
+    ],
     ["a reply cut off", [said([text("Reading on")], "length")]],
     ["a failed call", [said([text("Reading on.")], "error")]],
     ["no words", [said([text("  ")])]],

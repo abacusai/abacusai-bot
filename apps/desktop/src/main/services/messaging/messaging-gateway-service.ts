@@ -15,6 +15,7 @@ import type {
   StartAgentSessionResult,
 } from "@abacus-ai/contract/contracts";
 import type { CreditThresholdMark } from "@abacus-ai/contract/credit-thresholds";
+import { isReactToMessageTool } from "@abacus-ai/contract/message-reactions";
 import {
   MESSAGING_PLATFORM_CATALOG,
   SHARED_BOT_PLATFORM_OF,
@@ -1844,9 +1845,14 @@ export class MessagingGatewayService {
 
     // Text before a tool call is narration, not the reply, except a reply the
     // model already wrapped, which a later tool call must not throw away. The
-    // text before suggest_tasks is the reply: that call can end the turn.
+    // text before suggest_tasks or a reaction is the reply: either call can
+    // end the turn.
     if (event.type === "tool_call_start") {
-      if (isSuggestTasksTool(event.toolName)) return;
+      if (
+        isSuggestTasksTool(event.toolName) ||
+        isReactToMessageTool(event.toolName)
+      )
+        return;
       const tagged = lastTaggedReply(route.buffer);
       // In the user's own chat, the narration is the turn's latest update.
       if (route.progress != null) {

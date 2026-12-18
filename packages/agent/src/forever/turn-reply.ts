@@ -8,15 +8,23 @@
  * at once as `turn_answer`, since the next message would replace it.
  */
 import type { AgentEvent } from "../protocol.js";
+import { isReaction } from "./reply-end.js";
 
 type TurnAnswer = Extract<AgentEvent, { type: "turn_answer" }>;
 
-/** Whether an assistant message calls a tool: its words were narration. */
+/**
+ * Whether an assistant message calls a tool: its words were narration. A
+ * reaction is no work, so the words beside it are the reply.
+ */
 export function callsTool(message: unknown): boolean {
   const content = (message as { content?: unknown } | undefined)?.content;
   return (
     Array.isArray(content) &&
-    content.some((part) => (part as { type?: unknown }).type === "toolCall")
+    content.some(
+      (part) =>
+        (part as { type?: unknown }).type === "toolCall" &&
+        !isReaction((part as { name?: unknown }).name)
+    )
   );
 }
 

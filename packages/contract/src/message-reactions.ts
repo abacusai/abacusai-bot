@@ -18,6 +18,15 @@ export const isMessageReaction = (value: unknown): value is string =>
   typeof value === "string" &&
   MESSAGE_REACTION_EMOJIS.some((emoji) => emoji === value);
 
+const REACT_TO_MESSAGE_TOOL = "react_to_message";
+
+/**
+ * The bot's tool that puts one of these on the user's message. It is no work:
+ * words written beside it are the reply, and it can end the turn.
+ */
+export const isReactToMessageTool = (name: string): boolean =>
+  name === REACT_TO_MESSAGE_TOOL || name.endsWith(`_${REACT_TO_MESSAGE_TOOL}`);
+
 export interface MessageReactionChange {
   messageId: string;
   emoji: string;

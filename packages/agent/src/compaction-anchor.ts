@@ -4,7 +4,7 @@ import type {
   SessionMessageEntry,
 } from "@earendil-works/pi-coding-agent";
 
-import { closesReply } from "./forever/reply-end.js";
+import { closesReply, isReaction } from "./forever/reply-end.js";
 
 /**
  * Compaction must never lose the request being worked on, and a summarizer
@@ -57,7 +57,8 @@ const isMessageEntry = (entry: SessionEntry): entry is SessionMessageEntry =>
 
 /**
  * A reply the user got: the model stopped on its own with no tool call, or
- * ended on a call that closes the reply (a bot's suggestions).
+ * ended its words on a call that closes the reply (a bot's suggestions, a
+ * reaction). A reaction made ahead of the words leaves the reply to come.
  */
 const isFinishedReply = (message: unknown): boolean => {
   const reply = message as {
@@ -70,8 +71,21 @@ const isFinishedReply = (message: unknown): boolean => {
     (block) => (block as { type?: unknown })?.type === "toolCall"
   ) as { name?: unknown }[];
   if (calls.length === 0) return reply.stopReason === "stop";
-  return calls.every(
-    (call) => typeof call.name === "string" && closesReply(call.name)
+  if (
+    !calls.every(
+      (call) => typeof call.name === "string" && closesReply(call.name)
+    )
+  )
+    return false;
+  // A reaction made before the words: the reply is still to come.
+  return (
+    !calls.some((call) => isReaction(call.name)) ||
+    (reply.content as { type?: unknown; text?: unknown }[]).some(
+      (block) =>
+        block?.type === "text" &&
+        typeof block.text === "string" &&
+        block.text.trim().length > 0
+    )
   );
 };
 

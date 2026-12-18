@@ -12,6 +12,7 @@
  */
 import { BOT_HELP_TOOL } from "@abacus-ai/contract/bot-help";
 import { isSuggestTasksTool } from "@abacus-ai/contract/bots/suggested-tasks";
+import { isReactToMessageTool } from "@abacus-ai/contract/message-reactions";
 import { lastTaggedReply } from "@abacus-ai/contract/reply-envelope";
 import { PAID_FEATURE_TOOL } from "@abacus-ai/contract/toolsets";
 import type { UIMessage } from "@tanstack/ai-client";
@@ -142,25 +143,35 @@ export function spokenParts(message: UIMessage): SpokenPart[] {
   return out;
 }
 
-/** The text a turn spoke since its last tool call: its final reply. */
+/**
+ * The text a turn spoke since its last tool call: its final reply. Words a
+ * reaction came after are still the reply when nothing follows the reaction.
+ */
 export function turnReplyText(assistantMessages: readonly UIMessage[]): string {
   let reply = "";
+  let beforeReaction = "";
   for (const message of assistantMessages)
     for (const part of message.parts) {
-      if (part.type === "tool-call") reply = "";
-      else if (part.type === "text" && kindOf(part) === null)
+      if (part.type === "tool-call") {
+        const reaction = isReactToMessageTool(part.name);
+        if (!reaction) beforeReaction = "";
+        else if (reply.trim() !== "") beforeReaction = reply;
+        reply = "";
+      } else if (part.type === "text" && kindOf(part) === null)
         reply += (part as { content: string }).content;
     }
-  return reply;
+  return reply.trim() !== "" ? reply : beforeReaction;
 }
 
-/** A tool whose card under the reply is the reply's own next step (an offer, a hand-off, a connect). */
+/** A tool whose card under the reply is the reply's own next step (an offer, a hand-off, a connect), or a reaction. */
 const isReplyCardTool = (name: string): boolean =>
   isSuggestTasksTool(name) ||
   isSessionOfferTool(name) ||
   isHandOffTool(name) ||
   isPaidFeatureTool(name) ||
   isBotHelpTool(name) ||
+  // A reaction is a badge on the user's message, which the reply goes with.
+  isReactToMessageTool(name) ||
   name === "connect_connector" ||
   name.endsWith("_connect_connector");
 

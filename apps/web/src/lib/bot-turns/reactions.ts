@@ -1,4 +1,7 @@
-import { isMessageReaction } from "@abacus-ai/contract/message-reactions";
+import {
+  isMessageReaction,
+  isReactToMessageTool,
+} from "@abacus-ai/contract/message-reactions";
 /**
  * The bot's reaction to a user message (spec 03 §11.3, parity P56), a port of
  * the old `agentReactions`: only a successful `react_to_message` result
@@ -9,11 +12,6 @@ import { isMessageReaction } from "@abacus-ai/contract/message-reactions";
 import type { UIMessage } from "@tanstack/ai-client";
 
 import { messageTools, parseJsonRecord, type MessageTool } from "./tool-parts";
-
-const REACT_TOOL = "react_to_message";
-
-const isReactTool = (name: string): boolean =>
-  name === REACT_TOOL || name.endsWith(`_${REACT_TOOL}`);
 
 const emojiOf = (tool: MessageTool): string | null => {
   for (const candidate of [
@@ -32,7 +30,7 @@ export function turnReaction(
   let reaction: string | null = null;
   for (const message of assistantMessages)
     for (const tool of messageTools(message)) {
-      if (!isReactTool(tool.name) || !tool.settled) continue;
+      if (!isReactToMessageTool(tool.name) || !tool.settled) continue;
       const emoji = emojiOf(tool);
       if (emoji != null) reaction = emoji;
     }

@@ -14,6 +14,7 @@ import { abacusV1BaseUrl } from "./abacus-endpoint.js";
 import { liveBackgroundJobCount } from "./background-processes.js";
 import { creditWallActive } from "./credit-wall.js";
 import { spendStopReason } from "./extensions/spend-governor.js";
+import { isReaction, stoppedOnWords } from "./forever/reply-end.js";
 import { isOwnerAudience } from "./owner-tools.js";
 import { AgentMode } from "./protocol.js";
 import { ownWords } from "./user-text.js";
@@ -138,7 +139,8 @@ const blocksOf = (
 /**
  * The run's ending for the judge, or null when there is nothing to judge. A
  * reply cut off, stopped or failed has its own handling, and a tool call in
- * the message means the work is under way. A closing code block is output.
+ * the message means the work is under way (a reaction is no work). A closing
+ * code block is output.
  */
 export function turnEndOf(
   messages: readonly unknown[],
@@ -148,9 +150,8 @@ export function turnEndOf(
     (message) => message.role === "assistant"
   );
   const last = said.at(-1);
-  if (last?.stopReason !== "stop") return null;
+  if (last == null || !stoppedOnWords(last)) return null;
   const blocks = blocksOf(last);
-  if (blocks.some((block) => block.type === "toolCall")) return null;
   const reply = blocks
     .map((block) => (block.type === "text" ? (block.text ?? "") : ""))
     .join("")
@@ -159,7 +160,10 @@ export function turnEndOf(
   if (reply.length === 0 || reply.endsWith("```")) return null;
   const ranTools = said.some((message) =>
     blocksOf(message).some(
-      (block) => block.type === "toolCall" && !OFFER_TOOLS.has(block.name ?? "")
+      (block) =>
+        block.type === "toolCall" &&
+        !OFFER_TOOLS.has(block.name ?? "") &&
+        !isReaction(block.name)
     )
   );
   return { ask, reply, ranTools };
