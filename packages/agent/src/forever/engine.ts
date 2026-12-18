@@ -217,6 +217,8 @@ import {
   StallWatch,
   modelStallMs,
 } from "../stall-watch.js";
+import { installStopGate } from "../stop-gate.js";
+import { stopAnswer } from "../stop-request.js";
 import { continueCutReply, isStreamCut, streamCutStep } from "../stream-cut.js";
 import { partialOutputText } from "../terminal-progress.js";
 import { ToolCallStream } from "../tool-call-stream.js";
@@ -440,6 +442,8 @@ export class ForeverEngine {
 
   // Turn recovery state.
   private interrupted = false;
+  /** The Stop closed the turn itself (stop()): the send's own close adds nothing. */
+  private closedByStop = false;
   private malformedContinuations = 0;
   /** Steps taken on the fit ladder this turn; see climbFitLadder. */
   private fitSteps = 0;
@@ -1056,6 +1060,7 @@ export class ForeverEngine {
     await session.waitForIdle();
 
     this.interrupted = false;
+    this.closedByStop = false;
     this.malformedContinuations = 0;
     this.fitSteps = 0;
     this.pendingFit = null;
@@ -2276,6 +2281,18 @@ export class ForeverEngine {
     this.session?.clearQueue();
   }
 
+  /**
+   * A mid-run message that only says stop (stop-request.ts), just before the
+   * host stops the turn as the Stop button does (HostCore.stopFromChat). It
+   * lands in the chat like a steer, and a chat that relays replies (a chat
+   * app, the phone) hears one line confirming it, written without a model;
+   * the app's own chat shows the turn as stopped.
+   */
+  answerStop(text: string, messageId?: string): void {
+    for (const event of stopAnswer(this.reply, text, messageId))
+      this.emitAgentEvent(event);
+  }
+
   /** A user message pi just started is one of ours if the text matches. */
   private noteSteerLanded(message: unknown): void {
     if ((message as { role?: unknown } | undefined)?.role !== "user") return;
@@ -2321,6 +2338,13 @@ export class ForeverEngine {
     this.session?.clearQueue();
     this.toolInputs.clear();
     this.heartbeat.clear();
+    // A Stop that landed between runs (a retry's backoff, a wait) ended no
+    // run, so nothing closed the turn: it closes now, stopped, before the
+    // host says idle.
+    if (this.turnRunning && this.ownedTurn != null) {
+      this.finishTurn();
+      this.closedByStop = true;
+    }
   }
 
   setMode(raw: string): void {
@@ -2974,6 +2998,14 @@ export class ForeverEngine {
       }
 
       case "auto_retry_start":
+        // A call that failed as the Stop landed (or the Stop lands now): pi
+        // arms this backoff after the Stop's own abortRetry ran, so it is
+        // cancelled here once armed (KB-266). The gate would abort the
+        // retried call anyway; this spares the Stop the wait.
+        queueMicrotask(() => {
+          if (this.interrupted) this.session?.abortRetry();
+        });
+        if (this.interrupted) return;
         // Google cutting the reply off is asked again out of sight.
         if (isStreamCut(event.errorMessage, this.session?.model?.provider))
           return;
@@ -3020,6 +3052,7 @@ export class ForeverEngine {
   }
 
   private finishTurn(): void {
+    if (this.closedByStop) return;
     this.turnRunning = false;
     this.nextStepAsk.close();
     this.stallWatch.clear();
@@ -3080,6 +3113,8 @@ export class ForeverEngine {
   private readonly permissionExtension = (pi: ExtensionAPI): void => {
     // Live only once a session is built on this load; see `pi`.
     this.loadedPi = pi;
+    // First, so a stopped turn's tool call never reaches the card below.
+    installStopGate(pi, () => this.interrupted);
 
     // A judged command that ran with nobody to approve it carries a note.
     pi.on("tool_result", async (event) => {
