@@ -37,9 +37,6 @@ export const createNodeAppOperations = (lease: HostLease): AppOperations => ({
   openFilePath: refuse("system.openPath"),
   showItemInFolder: () => {},
   saveCopy: refuse("system.saveCopy"),
-  // Card pictures are drawn in a window; a hosted computer has none.
-  artifactThumbnail: refuse("files.thumbnail"),
-  artifactTitles: refuse("files.titles"),
   appVersion: app.getVersion,
   homeDir: homedir,
   botHome: abacusBotHome,

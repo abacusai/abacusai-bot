@@ -39,7 +39,6 @@ import {
   writeFileSync,
   type FSWatcher,
 } from "node:fs";
-import { access, realpath, stat } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -74,7 +73,6 @@ import {
 import { profileBaseDir } from "../../profile-home";
 import {
   previewDirectory,
-  previewPathIn,
   revivePreview,
   servedDirectoryNow,
   servedUrlOf,
@@ -90,7 +88,6 @@ import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
 import { scrubForShare } from "../providers/abacus-share-service";
 import { bundlePage } from "../providers/share-bundle";
-import { boundedFileCheck } from "../workspace/bounded-file-check";
 import { editingTurn, onTurnEnding } from "./agent-runs";
 import { serveDialogs, showBox } from "./app-dialogs";
 import {
@@ -232,8 +229,7 @@ export const artifactAppLinkInArgv = (argv: readonly string[]): string | null =>
 
 const realDir = (dir: string): string => {
   try {
-    // Match the native long paths used by the ledger and asynchronous readers.
-    return realpathSync.native(resolve(dir));
+    return realpathSync(resolve(dir));
   } catch {
     // A deleted folder keeps the id of the path it had.
     return resolve(dir);
@@ -337,81 +333,30 @@ export const installedApps = (): InstalledApp[] =>
 
 const hasLauncher = (entry: InstalledApp): boolean => entry.installed;
 
-export const appsList = async (): Promise<
-  Array<{
-    id: string;
-    title: string;
-    installed: boolean;
-    page: string;
-    sessionId: string | null;
-    installedAt: string;
-    updatedAt: string;
-    detached: boolean;
-    kind: "app" | "site";
-    openedAt: string | null;
-    gone: boolean;
-    copy: string;
-    realPage: string | null;
-  }>
-> => {
-  const apps = installedApps();
-  if (registryUnreadable) throw new Error("Cannot read installed apps");
-  return mapLimit(apps, PATH_CHECKS_AT_ONCE, async (a) => {
-    const page = join(a.dir, a.entry);
-    // One lookup supplies both the ledger spelling and presence.
-    const result = await checkPath(() => realpath(page).catch(missingPath));
-    return {
-      id: a.id,
-      title: a.title,
-      installed: hasLauncher(a),
-      page,
-      // Its page deleted (a replaced one's path holds another's page): what it
-      // is now is its kept copy. A page that does not answer is not gone.
-      gone: a.sourceGoneAt != null || (!a.detached && result === false),
-      copy: join(versionDir(a.id, a.current), a.entry),
-      // Its page as the ledger spells files (links resolved), so a chat's row
-      // at an alias of it is known; null when that does not answer in time.
-      realPage: result || null,
-      sessionId: a.sessionId,
-      installedAt: a.installedAt,
-      updatedAt: new Date(
-        a.updatedAt ?? Date.parse(a.installedAt)
-      ).toISOString(),
-      detached: a.detached === true,
-      kind: kindOfApp(a),
-      openedAt: a.openedAt ? new Date(a.openedAt).toISOString() : null,
-    };
-  });
-};
-
-/** How many path checks run at once: each may wait on a drive that does not answer. */
-export const PATH_CHECKS_AT_ONCE = 4;
-/** How long a path may take to say whether it is there (an offline mapped drive or share can take many seconds). */
-const PATH_CHECK_MS = 1_500;
-
-/** `fn` over `items`, at most `limit` at a time, in order. */
-export const mapLimit = async <T, R>(
-  items: readonly T[],
-  limit: number,
-  fn: (item: T) => Promise<R>
-): Promise<R[]> => {
-  const out: R[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]!);
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, worker)
-  );
-  return out;
-};
-
-const checkPath = boundedFileCheck(PATH_CHECKS_AT_ONCE, PATH_CHECK_MS);
-const missingPath = (error: NodeJS.ErrnoException): false | null =>
-  error?.code === "ENOENT" || error?.code === "ENOTDIR" ? false : null;
+export const appsList = (): Array<{
+  id: string;
+  title: string;
+  installed: boolean;
+  page: string;
+  sessionId: string | null;
+  installedAt: string;
+  updatedAt: string;
+  detached: boolean;
+  kind: "app" | "site";
+  openedAt: string | null;
+}> =>
+  installedApps().map((a) => ({
+    id: a.id,
+    title: a.title,
+    installed: hasLauncher(a),
+    page: join(a.dir, a.entry),
+    sessionId: a.sessionId,
+    installedAt: a.installedAt,
+    updatedAt: new Date(a.updatedAt ?? Date.parse(a.installedAt)).toISOString(),
+    detached: a.detached === true,
+    kind: kindOfApp(a),
+    openedAt: a.openedAt ? new Date(a.openedAt).toISOString() : null,
+  }));
 
 /**
  * Where the agent may change each app: its folder, or its page alone when the
@@ -527,40 +472,25 @@ interface Source {
 
 const HTML = /\.html?$/i;
 
-/**
- * The file an address this app served names in its folder, judged before any
- * file-system call: null for another server's address, a bad escape, or a
- * path that names anything but a file below that folder (absolute, a drive,
- * a network share, a backslash, `..`). A refused address stays refused.
- */
-export const servedPathOf = (
-  target: string
-): { dir: string; entry: string; full: string } | null => {
-  const dir = previewDirectory(target);
-  if (dir == null) return null;
-  return previewPathIn(dir, target);
-};
-
-const accessible = (path: string): Promise<boolean> =>
-  access(path).then(
-    () => true,
-    () => false
-  );
-
 const sourceOf = async (target: string): Promise<Source | null> => {
   if (isLoopbackUrl(target)) {
-    const served = servedPathOf(target);
-    if (served == null) return null;
-    const { dir, full } = served;
-    let { entry } = served;
-    if (entry === "" || (await stat(full)).isDirectory()) {
-      const pages = await htmlPagesIn(full);
-      const page = pages[0];
-      if (pages.length > 1 && page !== "index.html") return null;
+    const dir = previewDirectory(target);
+    if (dir == null || !existsSync(dir)) return null;
+    let entry = decodeURIComponent(new URL(target).pathname).replace(
+      /^\/+/,
+      ""
+    );
+    const full = resolve(dir, entry);
+    if (full !== dir && !full.startsWith(`${dir}${sep}`)) return null;
+    if (
+      entry === "" ||
+      statSync(full, { throwIfNoEntry: false })?.isDirectory()
+    ) {
+      const page = (await htmlPagesIn(full))[0];
       if (page == null) return null;
       entry = relative(dir, join(full, page));
     }
-    if (!HTML.test(entry) || !(await accessible(join(dir, entry)))) return null;
+    if (!HTML.test(entry) || !existsSync(join(dir, entry))) return null;
     // One identity per page: the file it serves, as if presented by path, so
     // its folder (never the served root above it) is what an app copies.
     const page = join(dir, entry);
@@ -572,13 +502,12 @@ const sourceOf = async (target: string): Promise<Source | null> => {
     };
   }
   const path = target.startsWith("file:") ? fileURLToPath(target) : target;
-  if (!HTML.test(path) || !(await accessible(path))) return null;
+  if (!HTML.test(path) || !existsSync(path)) return null;
   return {
     dir: dirname(path),
     entry: basename(path),
     artifact:
-      isArtifactPage(path) &&
-      (await accessible(join(dirname(path), "versions"))),
+      isArtifactPage(path) && existsSync(join(dirname(path), "versions")),
     url: null,
   };
 };
@@ -1030,7 +959,6 @@ const unfreeze = (entry: InstalledApp): void => {
   if (entry.sourceGoneAt == null) return;
   delete entry.sourceGoneAt;
   saveRegistry();
-  deps.changed();
   runUpdate(entry.id);
   watchSource(entry);
 };
@@ -1052,7 +980,6 @@ const detach = (entry: InstalledApp): void => {
   entry.detached = true;
   stopWatching(entry.id);
   saveRegistry();
-  deps.changed();
   // The new page starts with no history: nothing of the old one's is read in.
   const presented = readPresented();
   if (presented[pageOf(entry)] != null) {
@@ -1080,10 +1007,6 @@ export interface AppStatus {
   kindSaid: boolean;
   /** Not installable: why, in one plain line for the user (the install's own refusal). */
   why?: string;
-  /** The page file it is (a served address's own page), so one page is one card. */
-  page?: string;
-  /** An address this app served whose file is gone: nothing to open or draw. */
-  gone?: boolean;
 }
 
 /** A row asks on every change; the checks walk the page's files. */
@@ -1119,10 +1042,7 @@ const keepRefusal = (
       return error.message;
     }
   );
-  // As many as the ledger holds, the oldest dropped first: a page of cards
-  // asked again finds every answer still here.
-  if (keepChecks.size >= 2000)
-    keepChecks.delete(keepChecks.keys().next().value!);
+  if (keepChecks.size > 200) keepChecks.clear();
   keepChecks.set(key, { at: Date.now(), why });
   return why;
 };
@@ -1132,17 +1052,15 @@ export const appStatus = async (
   /** The row's chat: a row from a chat that never knew the app here shows nothing. */
   sessionId?: string | null
 ): Promise<AppStatus> => {
-  const none = {
-    installable: false,
-    appId: null,
-    installed: false,
-    kind: "site" as const,
-    kindSaid: false,
-  };
-  // Only advisory status shares the registry's budget. Presentation,
-  // installation and sending a copy wait for the actual source.
-  const source = await checkPath(() => sourceOf(target));
-  if (source == null) return none;
+  const source = await sourceOf(target).catch(() => null);
+  if (source == null)
+    return {
+      installable: false,
+      appId: null,
+      installed: false,
+      kind: "site",
+      kindSaid: false,
+    };
   // The app this row's chat knows at this page: the live one, or the chat's
   // own older app a newer one replaced (it opens its own last version).
   const entry = knownAppAt(source, sessionId);
@@ -1614,7 +1532,6 @@ const updateFromSource = (
     entry.sourceGoneAt = Date.now();
     stopWatching(entry.id);
     saveRegistry();
-    deps.changed();
     return false;
   }
   let files: SourceFile[];
@@ -1654,7 +1571,6 @@ const updateFromSource = (
     delete entry.times[old];
   }
   saveRegistry();
-  deps.changed();
   reloadWindow(id);
   return true;
 };
@@ -1741,7 +1657,6 @@ export const switchVersion = (id: string, to: number): boolean => {
   // The agent's next edit starts a new change.
   entry.changeTurn = null;
   saveRegistry();
-  deps.changed();
   reloadWindow(id);
   return true;
 };

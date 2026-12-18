@@ -81,12 +81,13 @@ export const localFileRequestAllowed = (
       } catch {
         return false;
       }
+      let real = requested;
       try {
-        // The preview root uses native real paths, including Windows long names.
-        return isInsideRoot(localFile.root, realpathSync.native(requested));
+        real = realpathSync(requested);
       } catch {
-        return false;
+        // Not there (yet): judged by the path as written.
       }
+      return isInsideRoot(localFile.root, real);
     }
     case "data:":
     case "blob:":

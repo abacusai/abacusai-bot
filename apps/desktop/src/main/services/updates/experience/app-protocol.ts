@@ -78,8 +78,6 @@ export const registerAppScheme = (): void => {
       privileges: { secure: true, standard: true, supportFetchAPI: true },
       scheme: "abacus-app",
     },
-    // Card pictures on the Artifacts page (artifact-apps/thumbnails.ts).
-    { privileges: { secure: true, standard: true }, scheme: "abacus-picture" },
   ]);
 };
 

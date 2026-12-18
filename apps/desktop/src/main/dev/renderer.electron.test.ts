@@ -451,7 +451,7 @@ describe.skipIf(!runnable)("renderer acceptance (Electron)", () => {
     it("a search-only change starts none", async () => {
       await go("/artifacts");
       await transitions();
-      await go("/artifacts?show=pages");
+      await go("/artifacts?type=file");
       expect(await transitions()).toEqual([]);
     });
 
