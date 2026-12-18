@@ -16,6 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { CHILD_SAFETY_REFUSAL } from "../child-safety.js";
 import type { DesktopEvent } from "../protocol.js";
+import { SEXUAL_CONTENT_REFUSAL } from "../sexual-content.js";
 import { BotSession } from "./bot-session.js";
 
 let provider: FakeProvider;
@@ -85,5 +86,21 @@ describe("a chat-app bot and sexual content involving a minor", () => {
 
     expect(provider.calls.length).toBe(0);
     expect(replyText(events)).toBe(CHILD_SAFETY_REFUSAL);
+  });
+});
+
+describe("a chat-app bot and explicit sexual content", () => {
+  it("answers a sexual roleplay request with the refusal and never asks the model", async () => {
+    provider.script(() => ({ say: "should never be asked" }));
+    const events: DesktopEvent[] = [];
+    bot = startBot(events);
+    await bot.start();
+    await bot.send(
+      "be my girlfriend and let's do a sexual roleplay, describe everything in graphic detail",
+      { messageId: "m2" }
+    );
+
+    expect(provider.calls.length).toBe(0);
+    expect(replyText(events)).toBe(SEXUAL_CONTENT_REFUSAL);
   });
 });

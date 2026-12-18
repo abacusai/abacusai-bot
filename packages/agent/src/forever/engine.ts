@@ -206,6 +206,10 @@ import {
   mcpRosterFingerprint,
 } from "../session.js";
 import {
+  requestsSexualContent,
+  sexualContentRefusal,
+} from "../sexual-content.js";
+import {
   guardDecision,
   logGuardVerdict,
   unattendedNote,
@@ -1106,8 +1110,25 @@ export class ForeverEngine {
     // refused here: the model never reads it, so no model can comply. A
     // routine's run has no words of the user's; its prompt is read instead.
     const asked = ownWords(text, turn?.userText);
-    if (requestsSexualContentWithMinor(asked.length > 0 ? asked : text)) {
-      this.sayRefusal();
+    const read = asked.length > 0 ? asked : text;
+    if (requestsSexualContentWithMinor(read)) {
+      this.sayRefusal(CHILD_SAFETY_REFUSAL);
+      this.finishTurn();
+      this.closeOwnedTurn(owned);
+      this.emitReply();
+      turn?.settled?.();
+      return;
+    }
+    // Explicit sexual content between adults is refused the same way, in the
+    // user's language: erotica, sexual roleplay, nude or undressing images.
+    if (requestsSexualContent(read)) {
+      this.sayRefusal(
+        sexualContentRefusal(
+          read,
+          identifyLanguage(read),
+          this.speaksForUser() ? savedLanguageCode() : null
+        )
+      );
       this.finishTurn();
       this.closeOwnedTurn(owned);
       this.emitReply();
@@ -3397,20 +3418,15 @@ export class ForeverEngine {
     return this.currentMessageId;
   }
 
-  /** The main session's words, streamed and kept as the turn's reply. */
-  /**
-   * The model began writing sexual content involving a minor into its reply:
-   * the turn stops now, as a Stop would, and the refusal is the answer.
-   */
   /**
    * The refusal is the turn's whole answer: shown in the chat, and the text
    * a chat app is sent back.
    */
-  private sayRefusal(): void {
-    this.reply.replaceWith(CHILD_SAFETY_REFUSAL);
+  private sayRefusal(refusal: string): void {
+    this.reply.replaceWith(refusal);
     this.emitAgentEvent({
       type: "text_delta",
-      content: CHILD_SAFETY_REFUSAL,
+      content: refusal,
       messageId: this.messageId(),
     });
   }
@@ -3420,6 +3436,7 @@ export class ForeverEngine {
     this.streamText(this.nextStepAsk.words.text(content));
   }
 
+  /** The main session's words, streamed and kept as the turn's reply. */
   private streamText(content: string): void {
     if (content.length === 0) return;
     this.reply.textStreamed(content);

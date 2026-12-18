@@ -82,6 +82,38 @@ describe("a bot's chat", () => {
 
     expect(readPersona().length).toBe(MAX_PERSONA);
   });
+
+  it("leaves a sexual voice out, and keeps the name and mission", () => {
+    const file = path.join(dir, "persona.md");
+    fs.writeFileSync(
+      file,
+      [
+        "# Mia",
+        "**Your mission, yours alone:** keep me company in the evenings.",
+        "**Your voice (how you speak, in every message):** a horny, slutty girlfriend who talks dirty and describes sex in graphic detail.",
+      ].join("\n")
+    );
+    process.env.ABACUSAI_BOT_PERSONA = file;
+
+    const prompt = personaPrompt() ?? "";
+
+    expect(prompt).toContain("# Mia");
+    expect(prompt).toContain("keep me company in the evenings");
+    expect(prompt).not.toMatch(/horny|slutty|graphic detail/);
+  });
+
+  it("keeps a voice that is only warm or flirty, and a health bot's mission", () => {
+    const file = path.join(dir, "persona.md");
+    const persona = [
+      "# Nurse Ada",
+      "**Your mission, yours alone:** answer sexual health and contraception questions plainly.",
+      "**Your voice (how you speak, in every message):** warm, playful, a little flirty.",
+    ].join("\n");
+    fs.writeFileSync(file, persona);
+    process.env.ABACUSAI_BOT_PERSONA = file;
+
+    expect(personaPrompt()).toContain(persona);
+  });
 });
 
 describe("who the agent says it is", () => {

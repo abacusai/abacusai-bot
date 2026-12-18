@@ -84,6 +84,8 @@ export default defineConfig({
     "src/plan-asks.ts",
     // Media for the chat: the hosted app's lane and main's media store read it.
     "src/send-media.ts",
+    // The sexual-content check: main's paid_feature reads it. Imports only child-safety.
+    "src/sexual-content.ts",
     // The user's-sign-in note: main's browser server writes it, a run reads it back.
     "src/signed-in-note.ts",
     // Whether a presented URL answers: main's present_deliverable asks it too.
