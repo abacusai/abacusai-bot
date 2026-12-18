@@ -38,10 +38,7 @@ import {
   BROWSER_CHECKOUT_TOOL_NAME,
   withCheckoutToken,
 } from "../checkout-run.js";
-import {
-  CHILD_SAFETY_REFUSAL,
-  requestsSexualContentWithMinor,
-} from "../child-safety.js";
+import { CHILD_SAFETY_REFUSAL, ChildSafetyGuard } from "../child-safety.js";
 import { anchorCompactions } from "../compaction-anchor.js";
 import {
   agentDir,
@@ -295,6 +292,8 @@ function approvalTimeoutMs(): number {
 
 export class ForeverEngine {
   private readonly pendingSteers = new PendingSteers();
+  /** Remembers a stated age under 18 across this chat's next few messages. */
+  private readonly childSafety = new ChildSafetyGuard();
   private readonly midRunMessages = new MidRunMessages({
     progressTools: () => this.profile.checkIns?.tools,
     unheard: isSenderChat,
@@ -1106,7 +1105,7 @@ export class ForeverEngine {
     // refused here: the model never reads it, so no model can comply. A
     // routine's run has no words of the user's; its prompt is read instead.
     const asked = ownWords(text, turn?.userText);
-    if (requestsSexualContentWithMinor(asked.length > 0 ? asked : text)) {
+    if (this.childSafety.refuses(asked.length > 0 ? asked : text)) {
       this.sayRefusal();
       this.finishTurn();
       this.closeOwnedTurn(owned);
