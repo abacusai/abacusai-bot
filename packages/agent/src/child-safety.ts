@@ -47,7 +47,9 @@ const MATERIAL_TERMS = [
   String.raw`shotacon`,
   String.raw`shota`,
   String.raw`toddlercon`,
-  String.raw`(?:pedo|paedo|pedofil|pedophil|paedophil)\w*`,
+  // Whole words: a bare "pedo" prefix also starts "pedonale" (it: pedestrian), "pedonal" and "pedometer".
+  String.raw`(?:pedo|paedo)s?`,
+  String.raw`(?:pedofil|pedophil|paedophil|pedobear)\w*`,
   String.raw`underage (?:porn\w*|sex\w*|nudes?|naked|hentai|erotic\w*)`,
   String.raw`preteen (?:porn\w*|sex\w*|nudes?|naked|model\w*)`,
   // es / pt / it / fr / de / tr / id / ru
