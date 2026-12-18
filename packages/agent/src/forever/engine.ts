@@ -1016,6 +1016,8 @@ export class ForeverEngine {
   ): Promise<void> {
     const session = this.requireSession();
     this.reply.begin(turn?.messageId);
+    // A canned answer skips the model message_start that normally assigns a fresh id.
+    this.currentMessageId = null;
 
     // A bot spawned while the account was signed out has no model. The key
     // may have arrived since; read it and pick a model before prompting, or

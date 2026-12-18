@@ -1611,6 +1611,8 @@ export class AbacusBotSession {
   ): Promise<void> {
     const session = this.requireSession();
     this.reply.begin(turn?.messageId);
+    // A canned answer skips the model message_start that normally assigns a fresh id.
+    this.currentMessageId = null;
 
     // The last turn died on credits or credentials. Whatever the user did
     // about it (a key, a top-up, an upgrade) is on disk or on the account
