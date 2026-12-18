@@ -14,7 +14,7 @@
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-import { identifyLanguage } from "./language-id.js";
+import { identifyCueLanguage } from "./language-id.js";
 import {
   dominantScript,
   languageCodeOfName,
@@ -55,13 +55,13 @@ export const turnLanguageName = (
   words: string,
   account: ReplyLanguage,
   context: readonly string[] = [],
-  identify: (text: string) => string | null = identifyLanguage
+  identify: typeof identifyCueLanguage = identifyCueLanguage
 ): string | null => {
   const script = wordsScript(words);
   const nonLatin = script != null && script !== "latin";
   const useChoice =
     account.chosen && (!nonLatin || script === languageScript(account.name));
-  const read = useChoice ? null : identify(words);
+  const read = useChoice ? null : identify(words, script);
   const text = [...context, words].join("\n");
   if (
     nonLatin &&

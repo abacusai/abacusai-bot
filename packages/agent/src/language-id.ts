@@ -1,8 +1,10 @@
 import {
   languageCodeOfName,
+  languageCodeScript,
   languageNameOfCode,
   prose,
   sameLanguage,
+  type Script,
 } from "./reply-language.js";
 /**
  * The language a text is written in, read on the device: eld's n-gram model
@@ -72,6 +74,18 @@ const languageProse = (text: string): string =>
 export const identifyLanguage = (
   text: string,
   minLetters = LANGUAGE_MIN_LETTERS
+): string | null => detectLanguage(text, minLetters, null);
+
+/** Only the first-line cue may use a close result within a non-Latin script. */
+export const identifyCueLanguage = (
+  text: string,
+  script: Script | null
+): string | null => detectLanguage(text, LANGUAGE_MIN_LETTERS, script);
+
+const detectLanguage = (
+  text: string,
+  minLetters: number,
+  cueScript: Script | null
 ): string | null => {
   if (detector == null) {
     void loadLanguageModel();
@@ -82,12 +96,21 @@ export const identifyLanguage = (
   for (const char of words) if (/\p{L}/u.test(char)) letters += 1;
   if (letters < minLetters) return null;
   const result = detector.detect(words);
-  const [first, second] = Object.values(result.getScores()).sort(
-    (a, b) => b - a
+  const [first, second] = Object.entries(result.getScores()).sort(
+    (a, b) => b[1] - a[1]
   );
   if (result.language === "" || first == null) return null;
-  if (first - (second ?? 0) < LANGUAGE_MIN_LEAD) return null;
-  return result.language;
+  if (first[1] - (second?.[1] ?? 0) >= LANGUAGE_MIN_LEAD)
+    return result.language;
+  if (
+    cueScript != null &&
+    cueScript !== "latin" &&
+    second != null &&
+    languageCodeScript(result.language) === cueScript &&
+    languageCodeScript(second[0]) === cueScript
+  )
+    return result.language;
+  return null;
 };
 
 /** The code of the user's saved language; null with none, or one no code names. */
