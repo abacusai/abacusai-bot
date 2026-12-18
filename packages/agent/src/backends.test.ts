@@ -855,6 +855,62 @@ describe("what counts as emptying the trash", () => {
     }
   });
 
+  it("lets reading a script that mentions the trash through, but not running it", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trash-read-"));
+    try {
+      // A tool that skips the Recycle Bin when it walks a drive: reading it
+      // empties nothing.
+      fs.writeFileSync(
+        path.join(dir, "tools.py"),
+        'SKIP = {"$RECYCLE.BIN", "System Volume Information"}\nWORDS = re.compile(r"delete|erase")\n'
+      );
+      fs.writeFileSync(
+        path.join(dir, "tidy.sh"),
+        "rm -rf ~/.local/share/Trash/files/*\n"
+      );
+
+      for (const command of [
+        `cd "${dir}" && sed -n 1,2p tools.py`,
+        "cat tools.py",
+        "grep -n erase tools.py 2>&1 | head -5",
+        "wc -l tools.py; ls -la . | head",
+        "Get-Content tools.py -TotalCount 40",
+        "type tidy.sh",
+      ])
+        expect(emptiesTrash(command, dir), command).toBe(false);
+
+      for (const command of [
+        "python tools.py",
+        "bash tidy.sh",
+        "./tidy.sh",
+        "sed -n 1p tidy.sh && bash tidy.sh",
+        "cat tidy.sh | sh",
+        "cat tidy.sh |& bash",
+        "cat tidy.sh 2>&1 | bash",
+        'bash -c "$(cat tidy.sh)"',
+        "eval `cat tidy.sh`",
+        "source tidy.sh",
+        ". ./tidy.sh",
+        "Get-Content tidy.sh | Invoke-Expression",
+      ])
+        expect(emptiesTrash(command, dir), command).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("judges a command of many blank lines at once", () => {
+    for (const command of [
+      "\n".repeat(100_000),
+      `cat x.py${"\n".repeat(100_000)}`,
+      `cat x.py${";\n ".repeat(50_000)}x`,
+    ]) {
+      const started = performance.now();
+      expect(emptiesTrash(command, os.tmpdir())).toBe(false);
+      expect(performance.now() - started).toBeLessThan(500);
+    }
+  });
+
   it("lets looking in the trash and restoring from it through", () => {
     for (const command of [
       "ls -la ~/.Trash",
