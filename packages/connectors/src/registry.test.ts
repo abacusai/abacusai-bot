@@ -18,6 +18,7 @@ import {
   connectorForService,
   GATEWAY_SERVER_NAME,
   mcpEntryOn,
+  ROBLOX_STUDIO_AGENT_TOOLS,
   ROBLOX_STUDIO_TOOLS,
   resolveConnector,
 } from "./registry.js";
@@ -253,8 +254,13 @@ describe("Roblox Studio", () => {
     ).toBe(false);
     const named = roblox?.usage?.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [];
     expect(named.length).toBeGreaterThan(0);
-    for (const tool of named.filter((name) => name !== "studio_id"))
-      expect(ROBLOX_STUDIO_TOOLS as readonly string[], tool).toContain(tool);
+    // Parameters are not tools; push_script is the agent's own, on top.
+    const params = ["studio_id", "datamodel_type"];
+    for (const tool of named.filter((name) => !params.includes(name)))
+      expect(
+        [...ROBLOX_STUDIO_TOOLS, ...ROBLOX_STUDIO_AGENT_TOOLS] as string[],
+        tool
+      ).toContain(tool);
   });
 
   it("lets the model see and play the game, and has it do so before it calls anything fixed", () => {

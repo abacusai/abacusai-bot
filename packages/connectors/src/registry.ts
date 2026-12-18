@@ -148,6 +148,12 @@ export interface McpConnector extends ConnectorBase {
   local?: Partial<Record<DesktopOs, LocalServer>>;
   /** Where the user gets the app a `local` server ships in. */
   appUrl?: string;
+  /**
+   * For a `local` server: what the user does in the app before its server
+   * serves any tools, in the model's words. A connect only sets up the link;
+   * until this is done the server answers with no tools.
+   */
+  ready?: string;
   /** Environment variables the user must fill in for a `key` server. */
   env?: readonly string[];
   /** For a `token` server: the header the token goes in and its label. */
@@ -244,6 +250,17 @@ export const ROBLOX_STUDIO_TOOLS = [
   "screen_capture",
   "user_mouse_input",
 ] as const;
+
+/** What Studio needs before its server serves tools: open, with its MCP server on. */
+const ROBLOX_STUDIO_READY =
+  "open the place in Roblox Studio, then in Assistant choose … > Manage MCP Servers and turn on Enable Studio as MCP server";
+
+/**
+ * Tools the agent adds on top of Studio's own (packages/agent/src/mcp/
+ * roblox-studio.ts): push_script puts a script file from this computer into
+ * the place, which no Studio tool can.
+ */
+export const ROBLOX_STUDIO_AGENT_TOOLS = ["push_script"] as const;
 
 const remote = (url: string): McpEntry => ({ url });
 
@@ -443,10 +460,16 @@ export const CONNECTORS: readonly Connector[] = [
       },
     },
     routes: ["Roblox games", "Roblox Studio places", "Luau scripts"],
+    ready: ROBLOX_STUDIO_READY,
     usage:
       "Work inside the user's open place, not in chat: call list_roblox_studios first and pass its studio_id; " +
       "find things with search_game_tree, inspect_instance, script_search and script_read; write or change " +
-      "scripts with multi_edit; build or change the world with execute_luau. Code that runs is not a game " +
+      "scripts with multi_edit; build or change the world with execute_luau. A script that is already a file " +
+      "here (one you wrote, a Rojo project) goes in whole with push_script, checked byte for byte; never copy a " +
+      "file's text into execute_luau or multi_edit in pieces or as base64. Studio is in one mode at a time: " +
+      "Edit (the place itself, datamodel_type Edit) or a playtest (datamodel_type Server and Client). " +
+      "get_studio_state says which; a Server or Client call needs a playtest running (start_stop_play), and " +
+      "an Edit call needs it stopped. Code that runs is not a game " +
       "that works, so check every change as the player would before saying it works or is fixed: after a " +
       "change to how it looks (lighting, colours, UI), take a screen_capture and look at it; for anything the " +
       "player does (placing, buttons, a round starting), start a playtest with start_stop_play, do it with " +
@@ -454,8 +477,7 @@ export const CONNECTORS: readonly Connector[] = [
       "expect, and fix and check again while it is wrong. If a capture comes back with no image you can see, " +
       "say what you could not check. Do not paste Luau " +
       "for the user to copy unless they ask for it. If list_roblox_studios finds no Studio or a call fails, " +
-      "tell the user in one line: open the place in Roblox Studio, then in Assistant choose … > Manage MCP " +
-      "Servers and turn on Enable Studio as MCP server.",
+      `tell the user in one line: ${ROBLOX_STUDIO_READY}.`,
   },
   {
     kind: "mcp",
