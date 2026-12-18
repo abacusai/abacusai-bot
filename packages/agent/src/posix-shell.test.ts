@@ -428,7 +428,7 @@ describe("windowsShellPrompt", () => {
       "'C:/Users/Name/project'",
       "/mnt/c",
       "'C:/Program Files/...'",
-      "no /tmp",
+      '/tmp in a command is "$TMPDIR"',
       '"$TMPDIR"',
       "nohup",
       "`background`",

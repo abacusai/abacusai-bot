@@ -688,6 +688,47 @@ describe("running a command on this machine", () => {
     }
   });
 
+  it("runs a command's braces and /tmp as bash would, under the bundled shell", async () => {
+    // Busybox ash has no brace expansion and Windows no /tmp (KB-058, KB-096).
+    onPlatform("win32");
+    unconfined();
+    bundledShell.value = {
+      sh: "C:\\bb\\bin\\sh.exe",
+      bin: "C:\\bb\\bin",
+      overrideApplets: "",
+    };
+    try {
+      const operations = await localOperations();
+
+      const running = exec(
+        operations,
+        "mkdir -p app/{src,test} && echo '{a,b}' > /tmp/x.txt",
+        "C:\\work",
+        { env: { TEMP: "C:\\Users\\ann\\AppData\\Local\\Temp" } }
+      );
+      child.finish(0);
+      await running;
+
+      expect(lastSpawn().args).toEqual([
+        "-c",
+        "mkdir -p app/src app/test && echo '{a,b}' > C:/Users/ann/AppData/Local/Temp/x.txt",
+      ]);
+    } finally {
+      bundledShell.value = undefined;
+    }
+  });
+
+  it("leaves braces and /tmp to bash on macOS", async () => {
+    onPlatform("darwin");
+    const operations = await localOperations();
+
+    const running = exec(operations, "mkdir -p /tmp/app/{src,test}");
+    child.finish(0);
+    await running;
+
+    expect(lastSpawn().args).toEqual(["-c", "mkdir -p /tmp/app/{src,test}"]);
+  });
+
   it("closes stdin so a command that reads it does not hang", async () => {
     onPlatform("darwin");
     const operations = await localOperations();
