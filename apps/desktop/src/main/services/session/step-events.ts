@@ -93,16 +93,43 @@ const servedByLocalApp = (
   connector: NonNullable<ReturnType<typeof connectorFor>>
 ): boolean => connector.kind === "mcp" && connector.local != null;
 
+/**
+ * An app's own server (Roblox Studio's): the connect sets up the link, but
+ * the server lists tools only while the app is open with its server switched
+ * on, which a connect does not prove. "Connected" is said only when its tools
+ * are in the model's list; otherwise the user hears the real state and the
+ * step in the app that fixes it.
+ */
+const localAppNote = (
+  connector: NonNullable<ReturnType<typeof connectorFor>>
+): string => {
+  const ready =
+    connector.kind === "mcp" && connector.ready != null
+      ? connector.ready
+      : `open ${connector.name} and switch its MCP server on`;
+  return (
+    `${connector.name} is linked, which is not connected: it works only while it serves tools. Your "Connected ` +
+    `services" instructions say which: if they name \`${connector.id}\` as connected right now, its tools are yours: tell ` +
+    `the user in one short line that ${connector.name} is connected, then carry on with what was waiting on it. If ` +
+    `they say it serves no tools yet, or do not name it, never say it is connected or ready: tell the user in one ` +
+    `short line, in their language, that ${connector.name} is not sharing its tools yet and what to do: ${ready}. ` +
+    "Then wait; do not do the work another way unless they ask. "
+  );
+};
+
 const connectedNote = (facts: StepFacts): string => {
   const connectors = list(facts.connected).flatMap(
     (key) => connectorFor(key) ?? []
   );
+  // An app's own server says nothing about its tools until it serves them.
+  const linked = connectors.filter(servedByLocalApp);
+  const served = connectors.filter((connector) => !servedByLocalApp(connector));
   const accounts = [...new Set(list(facts.accounts))];
   const missing = list(facts.not_granted)
     .map((key) => connectorFor(key)?.name ?? key)
     .join(", ");
   const several = list(facts.not_granted).length > 1;
-  const names = connectors.map((connector) => connector.name).join(", ");
+  const names = served.map((connector) => connector.name).join(", ");
   const via = (connector: (typeof connectors)[number]): string | null =>
     connector.kind === "platform" && connector.via != null
       ? connector.via
@@ -110,35 +137,31 @@ const connectedNote = (facts: StepFacts): string => {
   return (
     appNoteTag("connected") +
     " " +
-    (connectors.length > 0
-      ? `${names} ${connectors.length > 1 ? "are" : "is"} connected now` +
+    (served.length > 0
+      ? `${names} ${served.length > 1 ? "are" : "is"} connected now` +
         `${accounts.length > 0 ? ` (${accounts.join(", ")}): that account is who the user means by "me"` : ""}. ` +
-        connectors
+        served
           .map((connector) =>
             via(connector) != null
               ? `Use ${via(connector)}: they are authenticated now. `
               : ""
           )
           .join("") +
-        (connectors.some(
-          (connector) => via(connector) == null && !servedByLocalApp(connector)
-        )
+        (served.some((connector) => via(connector) == null)
           ? "Its tools are in your tool list. "
-          : "") +
-        // An app's own server lists its tools only while the app is open and
-        // ready, which a connect does not prove: they join the list then.
-        (connectors.some(servedByLocalApp)
-          ? "Its tools join your tool list as soon as the app serves them. "
           : "")
       : "") +
+    linked.map(localAppNote).join("") +
     (missing.length > 0
       ? `${missing} ${several ? "were" : "was"} not allowed on the provider's sign-in screen (left unticked), so ` +
         `${several ? "they are" : "it is"} not connected. Tell the user plainly, in one short line, what connected and ` +
         `what was not allowed. If what they asked for needs ${missing}, call connect_connector for it: the new link ` +
         "asks only for what is missing. Otherwise carry on with what they asked for. There is nothing to flag, report " +
         "or escalate, so never offer to."
-      : TELL)
-  );
+      : linked.length > 0 && served.length === 0
+        ? ""
+        : TELL)
+  ).trimEnd();
 };
 
 const vaultSavedNote = (facts: StepFacts): string => {

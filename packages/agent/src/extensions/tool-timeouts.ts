@@ -66,6 +66,8 @@ const BUDGETS: Record<string, Budget> = {
   // The whole call, every provider tried included. web_fetch bounds itself.
   web_search: { seconds: 45, stopped: true },
   x_search: { seconds: 45, stopped: true },
+  // Many execute_luau calls in a row, one per piece of each file it sends.
+  "roblox-studio_push_script": { seconds: 300, stopped: true },
 };
 
 const DEFAULT_BUDGET_SECONDS = 180;
