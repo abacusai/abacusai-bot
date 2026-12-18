@@ -591,8 +591,12 @@ export class ForeverEngine {
       this.mode === AgentMode.Unattended ? (options.unattended ?? null) : null
     );
     // A bot's shell asks the desktop for the app's Python, as a chat's does.
-    setPythonProvisioner(() =>
-      this.hostServices.request("python_env", {}, PYTHON_SETUP_TIMEOUT_MS)
+    setPythonProvisioner((options) =>
+      this.hostServices.request(
+        "python_env",
+        options ?? {},
+        PYTHON_SETUP_TIMEOUT_MS
+      )
     );
     // And its deletes go to the trash the same way.
     setTrashMover(async (file) => {

@@ -910,7 +910,10 @@ export type HostService =
   | "render_docs"
   /** Re-read the Abacus account; answers with its credit snapshot or null. */
   | "credit_balance"
-  /** Set up the app's own Python environment if it is not there yet. */
+  /**
+   * Set up the app's own Python environment if it is not there yet; with
+   * `{ repair: true }`, make it again because it did not start.
+   */
   | "python_env"
   /** Move one absolute path to the OS Recycle Bin / Trash. */
   | "trash_item";

@@ -1046,8 +1046,12 @@ export class AbacusBotSession {
     // The desktop owns the app's Python; a shell command that needs it asks.
     setPythonProvisioner(
       hostServices
-        ? () =>
-            this.hostServices.request("python_env", {}, PYTHON_SETUP_TIMEOUT_MS)
+        ? (options) =>
+            this.hostServices.request(
+              "python_env",
+              options ?? {},
+              PYTHON_SETUP_TIMEOUT_MS
+            )
         : null
     );
     const toolNames = new Set([

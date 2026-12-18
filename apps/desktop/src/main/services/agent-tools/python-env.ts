@@ -318,28 +318,93 @@ const setupError = (what: string, error: unknown): Error => {
 let setup: Promise<void> | undefined;
 
 /** One setup at a time; a failed one is tried again by the next caller. */
-const sharedSetup = (): Promise<void> =>
-  (setup ??= ensureShellPythonNow().catch((error: unknown) => {
+const sharedSetup = (rebuild = false): Promise<void> =>
+  (setup ??= ensureShellPythonNow(rebuild).catch((error: unknown) => {
     setup = undefined;
     throw setupError("Could not set up Python", error);
   }));
 
 /**
+ * Set once a command found the environment does not start: from then on
+ * Windows builds it around a copy of the base interpreter (useBaseInterpreter).
+ */
+let standalone = false;
+
+let repair: Promise<void> | undefined;
+
+/**
+ * The environment made again after a command found that it does not start,
+ * at most once per run of the app: a second rebuild would make the same files.
+ */
+const sharedRepair = (): Promise<void> =>
+  (repair ??= (async () => {
+    // A setup in flight finishes first; the rebuild replaces what it made.
+    await setup?.catch(() => undefined);
+    envReady = false;
+    standalone = isWindows;
+    setup = undefined;
+    await sharedSetup(true);
+  })().catch((error: unknown) => {
+    repair = undefined;
+    throw error;
+  }));
+
+/**
  * The shell's environment, set up if it is not there yet. Concurrent callers
  * share one setup, the background one included, which then stops yielding
- * to other work since a command now waits on it.
+ * to other work since a command now waits on it. `repair` makes it again,
+ * for a command whose smoke run (backends.ts) found that it does not start;
+ * this process still never runs it.
  */
-export const ensureShellPython = (): Promise<void> => {
+export const ensureShellPython = ({
+  repair: rebuild = false,
+}: { repair?: boolean } = {}): Promise<void> => {
   if (quiet) {
     quiet = false;
     for (const child of uvRunning)
       prioritize(child, os.constants.priority.PRIORITY_NORMAL);
   }
-  return sharedSetup();
+  return rebuild ? sharedRepair() : sharedSetup();
 };
 
-const ensureShellPythonNow = async (): Promise<void> => {
-  if (envReady || (await envHealthy())) {
+/**
+ * Windows: the python.exe `uv venv` writes is uv's trampoline, a launcher
+ * built for this machine with the base interpreter's path inside it, so no
+ * other machine has a file like it. An app control policy (Smart App Control,
+ * WDAC) that allows only known files blocks it, while the base interpreter,
+ * a published build, runs: the shell then says "Invalid argument" and `python`
+ * falls through to the Microsoft Store alias. So the environment gets a copy
+ * of the base interpreter and its DLLs instead, which finds the environment
+ * by its pyvenv.cfg (the layout uv itself uses for an embedded Python); pip's
+ * own launchers, made the same way, become .cmd files that run `python -m pip`.
+ */
+const useBaseInterpreter = async (base: string): Promise<void> => {
+  const home = path.dirname(base);
+  const scripts = binDir();
+  for (const name of await fs.readdir(scripts)) {
+    const target = path.join(scripts, name);
+    if (/^pythonw?[\d.]*\.exe$/i.test(name)) {
+      const source = path.join(
+        home,
+        /^pythonw/i.test(name) ? "pythonw.exe" : "python.exe"
+      );
+      if (await exists(source)) await fs.copyFile(source, target);
+      else await fs.rm(target, { force: true });
+    } else if (/^pip[\d.]*\.exe$/i.test(name)) {
+      await fs.rm(target, { force: true });
+      await fs.writeFile(
+        target.replace(/\.exe$/i, ".cmd"),
+        '@"%~dp0python.exe" -m pip %*\r\n'
+      );
+    }
+  }
+  for (const name of await fs.readdir(home))
+    if (/\.dll$/i.test(name))
+      await fs.copyFile(path.join(home, name), path.join(scripts, name));
+};
+
+const ensureShellPythonNow = async (rebuild: boolean): Promise<void> => {
+  if (!rebuild && (envReady || (await envHealthy()))) {
     envReady = true;
     return;
   }
@@ -350,6 +415,7 @@ const ensureShellPythonNow = async (): Promise<void> => {
   await fs.rm(envDir(), { recursive: true, force: true, maxRetries: 3 });
   // --seed puts pip in it.
   await runUv(uv, ["venv", "--clear", "--seed", "--python", base, envDir()]);
+  if (standalone) await useBaseInterpreter(base);
   envReady = true;
 };
 
