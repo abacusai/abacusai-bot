@@ -140,6 +140,55 @@ describe("isCleanReply", () => {
     expect(isCleanReply("El archivo todavía no abre en Excel.")).toBe(false);
     expect(isCleanReply("لم أتمكن من ترجمة الملف كاملاً.")).toBe(false);
   });
+
+  it("an error message the reply quotes is not the reply failing", () => {
+    expect(
+      isCleanReply(
+        "> **Não foi possível concluir o cadastro!**\n> **[SISTEMA]: 12 - Código inválido.**\n\nIsso quer dizer que o código do cartão foi recusado. Confira o número e tente de novo."
+      )
+    ).toBe(true);
+    expect(
+      isCleanReply(
+        "Fixed. The error `Error: cannot acquire DirectoryLock` came from a second copy still running; the app now closes it first."
+      )
+    ).toBe(true);
+    expect(
+      isCleanReply(
+        "That log:\n```\nFATAL: unable to open database file\n```\nmeant the folder was missing. I created it and the app starts now."
+      )
+    ).toBe(true);
+    expect(
+      isCleanReply(
+        'The message "Impossible de se connecter" means the password had expired; I reset it and you are signed in.'
+      )
+    ).toBe(true);
+    expect(
+      isCleanReply(
+        "Le message « je ne peux pas » vient du vieux script ; c’est corrigé."
+      )
+    ).toBe(true);
+  });
+
+  it("a failure said in its own words beside a quote still is one", () => {
+    expect(
+      isCleanReply(
+        "> Error: port 3000 in use\n\nI couldn't free the port, another program holds it."
+      )
+    ).toBe(false);
+    expect(
+      isCleanReply('I tried "npm start" again but I cannot get the server up.')
+    ).toBe(false);
+  });
+
+  it("judges the same opening as before, less the quotes", () => {
+    const quote = `> ${"An error line the user pasted. ".repeat(20)}\n\n`;
+    expect(isCleanReply(`${quote}Done, it runs.`)).toBe(true);
+    expect(
+      isCleanReply(
+        `${"Done, here is what changed. ".repeat(20)}I can't add more.`
+      )
+    ).toBe(true);
+  });
 });
 
 describe("isStuckMessage", () => {

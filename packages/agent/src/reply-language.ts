@@ -555,6 +555,13 @@ export interface ReplyLanguageMismatch {
   romanized?: true;
   /** One script, another language: codes of what they write and what came back ("vi", "en"). */
   language?: { expected: string; got: string };
+  /**
+   * Across scripts, the languages behind them where they can be read: a
+   * Russian reply to Spanish words is told as "Russian" and "Spanish", not
+   * "the Cyrillic alphabet" and "the Latin alphabet", which a model reads as
+   * English. Each code is written in its side's script.
+   */
+  named?: { expected?: string; got?: string };
 }
 
 /** Below this many letters a reply is judged on its script only, never its language. */
@@ -687,21 +694,58 @@ export const textLanguageMismatch = (
     // Latin words may be the reply's language romanized; never Han (a known
     // model drift) or against a language they chose.
     if (got != null && !allowed.has(got))
-      return latinTurn &&
-        got !== "latin" &&
-        got !== "cjk" &&
-        known?.chosen !== true
-        ? { expected, got, romanized: true }
-        : { expected, got };
+      return withNames(
+        text,
+        latinTurn && got !== "latin" && got !== "cjk" && known?.chosen !== true
+          ? { expected, got, romanized: true }
+          : { expected, got },
+        context
+      );
     const han = reply.counts.get("cjk") ?? 0;
     if (
       !allowed.has("cjk") &&
       han >= MIN_LETTERS &&
       han / reply.letters >= FOREIGN_SHARE
     )
-      return { expected, got: "cjk" };
+      return withNames(text, { expected, got: "cjk" }, context);
   }
   return languageMismatch(text, context);
+};
+
+/**
+ * A cross-script miss with the languages named where they can be read: the
+ * person's from their language they chose, their words this turn, their
+ * recent words, or their saved language, in that order, and the reply's from
+ * the reply itself. A code is kept only when its language is written in that
+ * side's script, so a misreading never sends the model to another script.
+ */
+const withNames = (
+  text: string,
+  mismatch: ReplyLanguageMismatch,
+  context: ReplyLanguageContext
+): ReplyLanguageMismatch => {
+  const { identify, turn, recent, known } = context;
+  if (identify == null) return mismatch;
+  const saved = context.savedLanguage ?? null;
+  const inScript = (code: string | null, script: Script): string | null =>
+    code != null && languageCodeScript(code) === script ? code : null;
+  const expected =
+    known?.chosen === true
+      ? inScript(saved, mismatch.expected)
+      : (inScript(identify(turn), mismatch.expected) ??
+        (recent.length > 0
+          ? inScript(identify(recent.join("\n\n")), mismatch.expected)
+          : null) ??
+        inScript(saved, mismatch.expected));
+  const got = inScript(identify(text, REPLY_LANGUAGE_LETTERS), mismatch.got);
+  if (expected == null && got == null) return mismatch;
+  return {
+    ...mismatch,
+    named: {
+      ...(expected != null ? { expected } : {}),
+      ...(got != null ? { got } : {}),
+    },
+  };
 };
 
 /**
@@ -814,8 +858,14 @@ const mismatchNames = (
         expected: languageNameOfCode(mismatch.language.expected),
       }
     : {
-        got: SCRIPT_NAMES[mismatch.got],
-        expected: SCRIPT_NAMES[mismatch.expected],
+        got:
+          mismatch.named?.got != null
+            ? languageNameOfCode(mismatch.named.got)
+            : SCRIPT_NAMES[mismatch.got],
+        expected:
+          mismatch.named?.expected != null
+            ? languageNameOfCode(mismatch.named.expected)
+            : SCRIPT_NAMES[mismatch.expected],
       };
 
 /**

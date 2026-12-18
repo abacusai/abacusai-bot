@@ -485,13 +485,47 @@ const REFUSAL_WORDS = [
 ];
 const REFUSAL = wordsPattern(REFUSAL_WORDS);
 
+/** Longest quoted string on one line read as a quote, not as stray marks around prose. */
+const QUOTE_MAX_LENGTH = 300;
+
+/** Code, block quotes and quoted strings: text the reply shows, not what it says. */
+const QUOTED = new RegExp(
+  [
+    // A fence left open runs to the end.
+    "```[\\s\\S]*?(?:```|(?![\\s\\S]))",
+    "~~~[\\s\\S]*?(?:~~~|(?![\\s\\S]))",
+    "`[^`\\n]*`",
+    "^[ \\t]*>.*",
+    `"[^"\\n]{1,${QUOTE_MAX_LENGTH}}"`,
+    `“[^“”\\n]{1,${QUOTE_MAX_LENGTH}}”`,
+    `„[^„“”\\n]{1,${QUOTE_MAX_LENGTH}}[“”]`,
+    `«[^«»\\n]{1,${QUOTE_MAX_LENGTH}}»`,
+    `「[^「」\\n]{1,${QUOTE_MAX_LENGTH}}」`,
+    `『[^『』\\n]{1,${QUOTE_MAX_LENGTH}}』`,
+  ].join("|"),
+  "gm"
+);
+
 /**
- * The turn's final reply does not say it failed: no refusal in its opening.
- * Its length and an offer of more at the end ("Want me to add ...?") say
- * nothing about the result.
+ * The reply with what it quotes masked in place: an error message it repeats
+ * from the user's screenshot or log ("> Não foi possível cadastrar"), code,
+ * a quoted string. Masked, not cut, so the opening it is judged on is the
+ * same stretch of the reply as before, less the quotes.
+ */
+const withoutQuotes = (reply: string): string =>
+  reply.replace(QUOTED, (quote) => quote.replace(/[^\n]/g, "-"));
+
+/**
+ * The turn's final reply does not say it failed: no refusal in its opening,
+ * in its own words. A refusal word inside what it quotes (the user's error
+ * message, code, a quoted string) is the thing being answered, not a
+ * failure. Its length and an offer of more at the end ("Want me to add
+ * ...?") say nothing about the result.
  */
 export const isCleanReply = (reply: string): boolean =>
-  !REFUSAL.test(normalizedText(reply).slice(0, CLEAN_REPLY_HEAD_LENGTH));
+  !REFUSAL.test(
+    normalizedText(withoutQuotes(reply)).slice(0, CLEAN_REPLY_HEAD_LENGTH)
+  );
 
 /**
  * Whether `trigger` stops once half the free grant is used, where the credit
