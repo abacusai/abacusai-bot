@@ -73,8 +73,13 @@ const CLOSE_OUT_IGNORED = 2;
 const CLOSE_OUT_CALLS = 6;
 const CLOSE_OUT_TYPE = "abacusai-bot-close-out";
 const PRESENT_TOOL = "present_deliverable";
-/** What a closing run may still call: handing over what exists, never new work. */
-const HANDOVER_TOOLS = [PRESENT_TOOL, "send_media"];
+/**
+ * What a closing run may still call: handing over what exists, never new work.
+ * The buttons under the closing message (suggest_tasks) are part of it: they
+ * do no work, and refused they counted as ignoring the stop, so a run that had
+ * written its closing message was stopped as failed and lost its buttons.
+ */
+const HANDOVER_TOOLS = [PRESENT_TOOL, "send_media", "suggest_tasks"];
 
 /** Why the governor stopped the current run, or null. Cleared as the next run starts. */
 let stoppedBecause: string | null = null;

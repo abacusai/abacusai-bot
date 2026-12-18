@@ -1659,6 +1659,7 @@ export class ForeverEngine {
 
       if (this.pendingNextStep) {
         this.pendingNextStep = false;
+        this.nextStepAsk.sent();
         await this.session?.sendCustomMessage(
           {
             customType: NEXT_STEP_TYPE,
@@ -2670,8 +2671,10 @@ export class ForeverEngine {
 
         if (stream.type.startsWith("toolcall_")) {
           // The text before a call is whole: what was held is shown first.
-          if (stream.type === "toolcall_start" && !this.hiddenTurn)
-            this.streamText(this.greeting.endText());
+          if (stream.type === "toolcall_start" && !this.hiddenTurn) {
+            this.modelText(this.greeting.endText());
+            this.streamText(this.nextStepAsk.words.settle());
+          }
           const internals = this.toolCallStream.handle(stream);
 
           if (!this.hiddenTurn) {
@@ -2692,7 +2695,7 @@ export class ForeverEngine {
           if (thinking.length > 0)
             this.emitAgentEvent({ type: "thinking_delta", content: thinking });
 
-          if (text.length > 0) this.streamText(this.greeting.text(text));
+          if (text.length > 0) this.modelText(this.greeting.text(text));
         } else if (stream.type === "thinking_delta" && stream.delta) {
           if (!this.hiddenTurn)
             this.emitAgentEvent({
@@ -2730,8 +2733,7 @@ export class ForeverEngine {
                 content: reasoning,
               });
 
-            if (cleaned.length > 0)
-              this.streamText(this.greeting.text(cleaned));
+            if (cleaned.length > 0) this.modelText(this.greeting.text(cleaned));
           } else if (full.startsWith(this.rawStreamed)) {
             // Streamed, with a remainder the stream never delivered.
             const { text, thinking } = this.sanitizer.push(
@@ -2748,13 +2750,14 @@ export class ForeverEngine {
               });
 
             if (remainder.length > 0)
-              this.streamText(this.greeting.text(remainder));
+              this.modelText(this.greeting.text(remainder));
           } else {
             // An extension replaced the message (tool-call repair); nothing
             // new is owed.
             this.sanitizer.reset();
           }
-          this.streamText(this.greeting.endMessage());
+          this.modelText(this.greeting.endMessage());
+          this.streamText(this.nextStepAsk.words.settle());
         }
 
         if (!this.hiddenTurn && this.currentMessageId != null) {
@@ -2855,8 +2858,11 @@ export class ForeverEngine {
         // A call that answered ends any outage this turn was riding out.
         if (runMadeProgress(event.messages)) this.networkWait.reset();
         // The run that ends the turn is the last to set it.
+        // The next-step note's run follows a reply already given, and
+        // nothing is an answer to it.
         if (this.ownedTurn != null && !this.hiddenTurn)
-          this.ownedTurn.endedEmpty = endedEmpty(event.messages);
+          this.ownedTurn.endedEmpty =
+            !this.nextStepAsk.answering && endedEmpty(event.messages);
         // The network's failure is checked (and waited out) before anything
         // reads it as the model's: no cooldown, no rotation, no compaction.
         // A hidden turn has nobody waiting, so it neither waits nor blames.
@@ -3005,6 +3011,7 @@ export class ForeverEngine {
 
   private finishTurn(): void {
     this.turnRunning = false;
+    this.nextStepAsk.close();
     this.stallWatch.clear();
     this.toolInputs.clear();
     this.heartbeat.clear();
@@ -3361,6 +3368,11 @@ export class ForeverEngine {
       content: CHILD_SAFETY_REFUSAL,
       messageId: this.messageId(),
     });
+  }
+
+  /** The model's own words: held while it answers the next-step note (NextStepWords). */
+  private modelText(content: string): void {
+    this.streamText(this.nextStepAsk.words.text(content));
   }
 
   private streamText(content: string): void {
