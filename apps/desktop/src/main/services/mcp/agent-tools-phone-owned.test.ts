@@ -578,29 +578,33 @@ describe("paid-plan capabilities", () => {
     expect(names).not.toContain("video_generate");
     expect(names).not.toContain("image_generate");
     const tool = tools.find((entry) => entry.name === "paid_feature");
+    // The creative asks open on what this tool does for them: told first
+    // that "this account does not have them here", the free model answered
+    // "this chat has no video tool" and never called it.
     expect(tool?.description).toMatch(
-      /video generation, image generation and editing, speech and audio generation, and video analysis/i
+      /^This makes video generation, image generation and editing, and speech and audio generation on this plan, in two steps; both call this first, before you write anything/
     );
+    expect(tool?.description).not.toMatch(/does not have/);
+    expect(tool?.description).toMatch(/make a video or turn a photo into one/);
+    // No longer than before: it goes with every free-plan request.
+    expect(tool!.description.length).toBeLessThanOrEqual(1891);
     expect(tool?.description).toMatch(/Never tell the user you cannot/);
     expect(tool?.description).toMatch(/Canva, Hugging Face/);
     // Asked for an image, a video or a voice-over, the free plan calls first
     // with step plan; the app draws the Generate button from that call.
     expect(tool?.description).toMatch(
-      /go in two steps, and both call this first, before you write anything/
-    );
-    expect(tool?.description).toMatch(
-      /- step plan: an ask for one whose plan is not in this chat yet/
+      /- step plan: a new ask for one \(create, generate or edit an image/
     );
     expect(tool?.description).toMatch(
       /the app puts a Generate button under your reply/
     );
     expect(tool?.description).toMatch(
-      /- step generate: once your plan for it is in this chat/
+      /- step generate: your plan is in this chat and they ask to make it/
     );
-    expect(tool?.description).toMatch(/Never write the plan again\./);
+    expect(tool?.description).toMatch(/Never write the plan\n  again\./);
     // A bare yes after two plans (a video and an image) reaches the one upgrade.
     expect(tool?.description).toMatch(
-      /A yes that does not say which, after plans for more than one of these, is\n  step generate too/
+      /A yes that does not say which, after plans for more than one, is step generate once, for the first\./
     );
     expect(tool?.description).toMatch(
       /In a routine's run, which nobody answers, use step generate at once\./
@@ -611,7 +615,7 @@ describe("paid-plan capabilities", () => {
     ).toEqual(["plan", "generate"]);
     // Watching a video is the plan's at once; a plain edit of their own file is local work.
     expect(tool?.description).toMatch(
-      /When the user asks you to watch or describe what is in a video, call this first, before you/
+      /Video analysis: the paid plans include it\. When the user asks you to watch or describe what is in a video, call this first/
     );
     expect(tool?.description).toMatch(
       /Not one of these: describing an image, and plain edits of the user's own media file that add nothing new \(cut, trim/

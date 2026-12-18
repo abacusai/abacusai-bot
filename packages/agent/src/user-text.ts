@@ -196,6 +196,7 @@ export const APP_NOTE_TAGS = {
     "github watch",
     "late",
     "feedback",
+    "website prompt cut",
   ],
 } as const;
 
