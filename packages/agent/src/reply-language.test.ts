@@ -1083,6 +1083,89 @@ describe("the language within one script (language-id.ts)", () => {
     expect(mismatch?.language).toBeUndefined();
   });
 
+  describe("a reply in another script, told by the languages' names", () => {
+    const SPANISH =
+      "Quiero que investigues a mis cinco competidores más importantes y que me hagas una tabla con lo que ofrecen y cuánto cuestan.";
+    const RUSSIAN_REPLY =
+      "Я понял задачу, но мне не хватает одной детали: в какой отрасли работает ваша компания и кто ваши клиенты?";
+    const repair = (
+      turn: string,
+      extra: Partial<Parameters<typeof textLanguageMismatch>[1]> = {}
+    ) => {
+      const mismatch = textLanguageMismatch(RUSSIAN_REPLY, {
+        turn,
+        recent: [],
+        identify: identifyLanguage,
+        ...extra,
+      });
+      expect(mismatch).toMatchObject({ expected: "latin", got: "cyrillic" });
+      return replyLanguageRepairPrompt(mismatch!);
+    };
+
+    it("names Spanish, not the Latin alphabet, for a Russian reply to Spanish words", () => {
+      const mismatch = textLanguageMismatch(RUSSIAN_REPLY, {
+        turn: SPANISH,
+        recent: [],
+        identify: identifyLanguage,
+      });
+      // Latin words answered in Cyrillic: a romanized candidate, repaired
+      // once the person's words are read as no Cyrillic-script language.
+      expect(mismatch).toMatchObject({ romanized: true });
+      const prompt = replyLanguageRepairPrompt(mismatch!);
+      expect(prompt).toContain("writes in Spanish");
+      expect(prompt).not.toContain("the Latin alphabet");
+    });
+
+    it("names the reply's language too when it reads clearly", () => {
+      const mismatch = textLanguageMismatch(RUSSIAN_REPLY, {
+        turn: SPANISH,
+        recent: [],
+        identify: (text) => (text === RUSSIAN_REPLY ? "ru" : "es"),
+      });
+      expect(replyLanguageRepairPrompt(mismatch!)).toMatch(
+        /written in Russian, .* writes in Spanish/
+      );
+    });
+
+    it("reads a short turn's language from their recent words", () => {
+      expect(repair("vale, sigue", { recent: [SPANISH] })).toContain(
+        "writes in Spanish"
+      );
+    });
+
+    it("names the language they chose over the words they typed", () => {
+      expect(
+        repair(ENGLISH, {
+          savedLanguage: "es",
+          known: { script: "latin", chosen: true },
+        })
+      ).toContain("writes in Spanish");
+    });
+
+    it("falls back to their saved language, never to one in another script", () => {
+      const unread = { identify: () => null };
+      expect(repair(SPANISH, { ...unread, savedLanguage: "es" })).toContain(
+        "writes in Spanish"
+      );
+      expect(repair(SPANISH, { ...unread, savedLanguage: "ru" })).toContain(
+        "writes in the Latin alphabet"
+      );
+      expect(
+        repair(SPANISH, { identify: () => "ru", savedLanguage: "uk" })
+      ).toContain("writes in the Latin alphabet");
+    });
+
+    it("keeps the script's name when no language can be read", () => {
+      const mismatch = textLanguageMismatch(RUSSIAN_REPLY, {
+        turn: SPANISH,
+        recent: [],
+      });
+      expect(replyLanguageRepairPrompt(mismatch!)).toContain(
+        "writes in the Latin alphabet"
+      );
+    });
+  });
+
   it("asks for the reply again by the languages' names", () => {
     const prompt = replyLanguageRepairPrompt({
       expected: "latin",
