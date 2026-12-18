@@ -86,5 +86,17 @@
       "file": "packages/agent/scripts/download-tools.js",
       "constant": "MXC"
     }
+  },
+  {
+    "file": "luau-LICENSE.txt",
+    "asset": "Luau 0.750 parser and compiler, built to WebAssembly for the agent's Lua/Luau syntax check",
+    "source": "https://github.com/luau-lang/luau/blob/0.750/LICENSE.txt",
+    "license": "MIT",
+    "version": "0.750",
+    "name": "Luau",
+    "pin": {
+      "file": "packages/agent/scripts/build-luau-check.js",
+      "constant": "LUAU_VERSION"
+    }
   }
 ]
