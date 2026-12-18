@@ -4,6 +4,8 @@
  * on finished work, one hidden note inside the same send asks for the question
  * and its buttons, as `PromisedWork` does for a promise.
  */
+import { stoppedOnWords } from "./forever/reply-end.js";
+
 const SUGGEST_TASKS_TOOL = "suggest_tasks";
 
 export const NEXT_STEP_TYPE = "abacusai-bot:next-step";
@@ -93,9 +95,8 @@ export function nextStepNote(messages: readonly unknown[]): string | null {
   const last = (messages as readonly RunMessage[])
     .filter((message) => message.role === "assistant")
     .at(-1);
-  if (last?.stopReason !== "stop") return null;
+  if (last == null || !stoppedOnWords(last)) return null;
   const blocks = blocksOf(last);
-  if (blocks.some((block) => block.type === "toolCall")) return null;
   const reply = blocks
     .map((block) => (block.type === "text" ? (block.text ?? "") : ""))
     .join("")

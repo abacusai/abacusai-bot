@@ -137,6 +137,27 @@ describe("the open request", () => {
     expect(openRequest(firstRun, "r0")).toBe(FIRST_RUN);
   });
 
+  it("stays open after a reaction made before the reply, and closes on a reply with one", () => {
+    const reacted = [
+      ...longChat().slice(0, 6),
+      user("u2", ASK),
+      assistant("a3", "", [{ name: "react_to_message", args: {} }]),
+      result("r3", "react_to_message", "{}"),
+    ];
+
+    expect(openRequest(reacted, "r3")).toBe(ASK);
+    expect(
+      openRequest(
+        [
+          ...reacted.slice(0, 7),
+          assistant("a3", "Done.", [{ name: "react_to_message", args: {} }]),
+          result("r3", "react_to_message", "{}"),
+        ],
+        "r3"
+      )
+    ).toBeNull();
+  });
+
   it("is kept as head and tail when very long", () => {
     const long = `${"a".repeat(3_000)}${"b".repeat(3_000)}${"c".repeat(3_000)}`;
     const anchored = openRequest([user("u1", long)], "") ?? "";

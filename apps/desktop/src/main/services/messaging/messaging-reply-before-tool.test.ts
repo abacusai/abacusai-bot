@@ -158,6 +158,27 @@ describe("a reply wrapped before a tool call", () => {
     expect(h.sent).toEqual(["Hi! What should we start with?"]);
   });
 
+  it("is the reply when that call is a reaction, which can end the turn", async () => {
+    const h = harness();
+    await h.inbound("thanks!");
+    h.say("Anytime! Good luck with the launch.", "m1");
+    h.tool("react_to_message");
+    h.idle();
+    await tick();
+    expect(h.sent).toEqual(["Anytime! Good luck with the launch."]);
+  });
+
+  it("gives way to the next message when a reaction did not end the turn", async () => {
+    const h = harness();
+    await h.inbound("thanks!");
+    h.say("Anytime!", "m1");
+    h.tool("react_to_message");
+    h.say("Anytime! Good luck with the launch.", "m2");
+    h.idle();
+    await tick();
+    expect(h.sent).toEqual(["Anytime! Good luck with the launch."]);
+  });
+
   it("does not carry a reply into the next turn", async () => {
     const h = harness();
     await h.inbound("Love u");
