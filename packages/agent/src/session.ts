@@ -3575,6 +3575,7 @@ export class AbacusBotSession {
   /** Start a fresh conversation, discarding the transcript but keeping the process. */
   async resetConversation(): Promise<void> {
     this.interrupted = true;
+    this.childSafety.reset();
     this.contextFigure = null;
     this.networkWait.cancel();
     this.busyWait.cancel();

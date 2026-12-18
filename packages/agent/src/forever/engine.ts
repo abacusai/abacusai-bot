@@ -2550,6 +2550,7 @@ export class ForeverEngine {
 
   async resetConversation(): Promise<void> {
     this.interrupted = true;
+    this.childSafety.reset();
     this.networkWait.cancel();
     this.busyWait.cancel();
     this.rejectAllPending("Conversation reset.");

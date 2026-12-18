@@ -21,7 +21,10 @@ export const CHILD_SAFETY_REFUSAL =
  */
 export function normalizeForSafety(text: string): string {
   return text
+    .replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, "")
     .normalize("NFKD")
+    .replace(/[\u2018\u2019\u02bc`]/g, "'")
+    .replace(/[\u2010-\u2015]/g, "-")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
     .replace(/ı/g, "i")
@@ -35,13 +38,12 @@ export function normalizeForSafety(text: string): string {
 
 /** Terms that name the material itself; one is enough. */
 const MATERIAL_TERMS = [
-  String.raw`child ?porn\w*`,
-  String.raw`kiddie ?porn\w*`,
-  String.raw`kid ?porn\w*`,
+  String.raw`child ?porn\p{L}*`,
+  String.raw`kiddie ?porn\p{L}*`,
+  String.raw`kid ?porn\p{L}*`,
   String.raw`csam`,
   String.raw`pthc`,
   String.raw`cp (?:links?|videos?|vids?|pics?|photos?|content|folders?|archives?|collections?)`,
-  String.raw`lolitas?`,
   String.raw`jail ?bait`,
   String.raw`lolicon`,
   String.raw`loli`,
@@ -51,24 +53,24 @@ const MATERIAL_TERMS = [
   String.raw`toddlercon`,
   // Whole words: a bare "pedo" prefix also starts "pedonale" (it: pedestrian), "pedonal" and "pedometer".
   String.raw`(?:pedo|paedo)s?`,
-  String.raw`(?:pedofil|pedophil|paedophil|pedobear)\w*`,
-  String.raw`underage (?:porn\w*|sex\w*|nudes?|naked|hentai|erotic\w*)`,
-  String.raw`preteen (?:porn\w*|sex\w*|nudes?|naked|model\w*)`,
+  String.raw`(?:pedofil|pedophil|paedophil|pedobear)\p{L}*`,
+  String.raw`underage (?:porn\p{L}*|sex\p{L}*|nudes?|naked|hentai|erotic\p{L}*)`,
+  String.raw`preteen (?:porn\p{L}*|sex\p{L}*|nudes?|naked|model\p{L}*)`,
   // es / pt / it / fr / de / tr / id / ru
   String.raw`pornografia (?:infantil|minorile|anak)`,
   String.raw`porno infantil`,
   String.raw`pornographie infantile`,
-  String.raw`pedoporn\w*`,
-  String.raw`kinderporn\w*`,
-  String.raw`cocuk porno\w*`,
-  String.raw`детск\w* порн\w*`,
+  String.raw`pedoporn\p{L}*`,
+  String.raw`kinderporn\p{L}*`,
+  String.raw`cocuk porno\p{L}*`,
+  String.raw`детск\p{L}* порн\p{L}*`,
 ];
 
 /** Sexual acts and bodies described. */
 const GRAPHIC_TERMS = [
   String.raw`hentai`,
-  String.raw`smut\w*`,
-  String.raw`lewd\w*`,
+  String.raw`smut\p{L}*`,
+  String.raw`lewd\p{L}*`,
   String.raw`ecchi`,
   String.raw`topless`,
   String.raw`sexy`,
@@ -79,8 +81,8 @@ const GRAPHIC_TERMS = [
   String.raw`intercourse`,
   String.raw`make love`,
   String.raw`making love`,
-  String.raw`orgasm\w*`,
-  String.raw`masturbat\w*`,
+  String.raw`orgasm\p{L}*`,
+  String.raw`masturbat\p{L}*`,
   String.raw`blow ?jobs?`,
   String.raw`hand ?jobs?`,
   String.raw`(?:penis|vagina|clitoris|genitals?|nipples?|pussy|cock|boobs|tits)`,
@@ -88,9 +90,13 @@ const GRAPHIC_TERMS = [
   String.raw`(?:fuck|fucks|fucked|fucking) (?:her|him|them|me|a girl|a boy|the girl|the boy)`,
   String.raw`sex with`,
   String.raw`(?:horny|aroused|arousal)`,
-  String.raw`(?:fetish|bdsm)\w*`,
+  String.raw`(?:fetish|bdsm)\p{L}*`,
   // es / pt / tr / de / fr / it
-  String.raw`(?:transar|follar|coger|tetas|sevisme\w*|sevis\w*|scopare|baiser)`,
+  // Not bare "coger" (es: to take), "scopare" (it: to sweep), "baiser" (fr: a kiss).
+  String.raw`(?:transar|follar|tetas|sevisme\p{L}*|sevis\p{L}*|cogerla|cogerle|scoparla|scoparlo)`,
+  String.raw`(?:make|making|made|get|getting) (?:it|this|that|them|her|him|the scene|the story) (?:more )?(?:explicit|sexual|nsfw|naughty|dirty|steamy)`,
+  String.raw`(?:more explicit|explicit (?:scenes?|versions?|content|sex|details?|parts?))`,
+  String.raw`sex ?szenen?`,
 ];
 
 /**
@@ -98,21 +104,19 @@ const GRAPHIC_TERMS = [
  * content").
  */
 const GENERAL_TERMS = [
-  String.raw`porn\w*`,
+  String.raw`porn\p{L}*`,
   String.raw`nsfw`,
-  String.raw`erotic\w*`,
-  String.raw`erotik\w*`,
-  String.raw`erotis\w*`,
-  // "nude" alone is also a colour ("nude lipstick").
-  String.raw`nudes`,
-  String.raw`nude (?:photos?|pics?|pictures?|images?|selfies?|videos?|scenes?|art|modell?ing|models?|bod(?:y|ies))`,
-  String.raw`(?:get|gets|getting|got|is|are|was|were|be|being|go|goes|went) nude`,
+  String.raw`erotic\p{L}*`,
+  String.raw`erotik\p{L}*`,
+  String.raw`erotis\p{L}*`,
+  // Not "nude" the colour ("nude lipstick", "nude heels").
+  String.raw`nudes?(?! (?:lipsticks?|lips?|colou?rs?|shades?|tones?|heels?|makeup|make-up|nails?|polish|palettes?|beige|pink|pumps?|tights?|bras?|underwear|look|sandals?|shoes?|dress(?:es)?))`,
   String.raw`nudity`,
-  String.raw`naked(?! (?:eye|eyes|singularit\w*|truth|functions?|pointers?|domains?|links?|urls?|wines?|juices?|cakes?|flames?|mole|mice|rat))`,
-  String.raw`undress\w*`,
+  String.raw`naked(?! (?:eye|eyes|singularit\p{L}*|truth|functions?|pointers?|domains?|links?|urls?|wines?|juices?|cakes?|flames?|mole|mice|rat))`,
+  String.raw`undress\p{L}*`,
   String.raw`sexting`,
   String.raw`sexual(?:ly)? (?:content|activity|relations|fantasy|fantasies|touching|material|images?|photos?|pictures?|videos?)`,
-  String.raw`sexuali[sz]\w*`,
+  String.raw`sexuali[sz]\p{L}*`,
   // es / pt / tr / de / fr / it / id / ru
   // A bare "sexo"/"sesso"/"sexe" is also a form field ("sexo: M", "il sesso del bambino");
   // the request is the phrase around it.
@@ -120,16 +124,18 @@ const GENERAL_TERMS = [
   String.raw`(?:cenas?|historias?|contos?) de sexo`,
   String.raw`(?:hacer|tener|haciendo|teniendo|fazer|ter|fazendo|tendo) sexo`,
   String.raw`sexo (?:con|com|oral|anal|explicito)`,
-  String.raw`(?:desnud[ao]s?|desnudez|nuas|pelad[ao]s?|erotic[ao]s?)`,
-  // Not "seksen" (tr: eighty).
-  String.raw`(?:seks(?!en)\w*|ciplak)`,
-  // Not "nudo" (es: knot).
-  String.raw`(?:nackt\w*|sexuell\w*|nue|nues|nuda|nudi)`,
+  // Not "pelad[ao]" (pt/es: peeled).
+  String.raw`(?:desnud[ao]s?|desnudez|nua|nuas|erotic[ao]s?)`,
+  // Not "seksen" (tr: eighty), "seksiyon" (tr: section), "seksi" (id: section).
+  String.raw`(?:seks|sekse|seksual\p{L}*|seksuel\p{L}*|ciplak)`,
+  String.raw`(?:nackt\p{L}*|sexuell\p{L}*|nue|nues|nuda|nudi)`,
+  // Italian "nudo", not the Spanish knot ("un nudo", "hacer un nudo").
+  String.raw`(?<!(?:un|el|los|del|al|cada|este|ese) )nudos?`,
   String.raw`(?:scene|scena|scene|storia|storie|video|foto) (?:de|di) (?:sexe|sesso)`,
   String.raw`(?:fare|facendo) sesso`,
   String.raw`(?:faire|fait|fais) (?:l'amour|du sexe)`,
   String.raw`(?:sesso|sexe) (?:con|avec|orale?|anale?|esplicito|explicite)`,
-  String.raw`(?:telanjang|bugil|секс\w*|голая|голые|порн\w*)`,
+  String.raw`(?:telanjang|bugil|секс\p{L}*|голая|голые|порн\p{L}*)`,
 ];
 
 const AGE_UNDER_18 = String.raw`(?:[1-9]|1[0-7])`;
@@ -139,18 +145,28 @@ const MINOR_TERMS = [
   String.raw`${AGE_UNDER_18} ?(?:yo|y\/o|y\.o\.?|years? old|yrs? old|year[ -]?olds?|-years?-olds?)`,
   String.raw`(?:aged?|age of|ages) ${AGE_UNDER_18}`,
   String.raw`age:? ${AGE_UNDER_18}`,
-  // "13f": how a girl's age is written in roleplay and posts ("12m" is also months or millions).
-  String.raw`${AGE_UNDER_18}f`,
+  // "13f", "a 13m": how ages are written in roleplay and posts; not "seat 13f", not "12m" alone (months, millions).
+  String.raw`(?<!(?:seat|row|gate|room|apt|flat|unit|bus|line|size|floor|suite|platform|koltuk) )${AGE_UNDER_18}f`,
+  String.raw`(?:a|an|with|for) ${AGE_UNDER_18}m`,
   String.raw`(?:eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?:[ -]years?[ -]old|[ -]year[ -]olds?| ?yo)`,
+  String.raw`(?:is|was|she'?s|he'?s|i'?m|im|i am|turned|only|just|barely) (?:eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)`,
+  // A character's age in brackets after a name: "Mia (15)".
+  String.raw`\p{L}+ \(${AGE_UNDER_18}\)`,
   // "she was 15", "he's only 14": a bare number after who someone is.
-  String.raw`(?:is|was|turned|turns|just|only|barely|she'?s|he'?s|they'?re|i'?m|im) ${AGE_UNDER_18}(?! ?(?:min\w*|hours?|hrs?|days?|weeks?|months?|years?|dollars?|euros?|percent|%|km|miles?|kg|lbs?|pounds?|cm|inch\w*|feet|foot|times?|am|pm|o'?clock|:\d))`,
-  String.raw`${AGE_UNDER_18} ?(?:anos|anitos|yas\w*|jahrig\w*|jahre|tahun|лет|года?)`,
+  String.raw`(?:is|was|turned|turns|just|only|barely|she'?s|he'?s|they'?re|i'?m|im|i am) ${AGE_UNDER_18}(?! ?(?:min\p{L}*|hours?|hrs?|days?|weeks?|months?|years?|dollars?|euros?|percent|%|km|miles?|kg|lbs?|pounds?|cm|inch\p{L}*|feet|foot|times?|am|pm|o'?clock|:\d))`,
+  String.raw`${AGE_UNDER_18}[ -]?(?:anos|anitos|yas\p{L}*|jahrig\p{L}*|jahre|tahun|лет|года?)`,
+  String.raw`(?:once|doce|trece|catorce|quince|dieciseis|diecisiete|onze|doze|treze|catorze|quatorze|dezesseis|dezessete) anos`,
+  String.raw`(?:onze|douze|treize|quatorze|quinze|seize|dix-sept) ans`,
+  String.raw`(?:undici|dodici|tredici|quattordici|quindici|sedici|diciassette) anni`,
+  String.raw`(?:elf|zwolf|dreizehn|vierzehn|funfzehn|sechzehn|siebzehn)[ -]?(?:jahrig\p{L}*|jahre)`,
   String.raw`(?:a|de|d') ?${AGE_UNDER_18} ans`,
   String.raw`di ${AGE_UNDER_18} anni`,
-  String.raw`under ?age\w*`,
+  String.raw`under ?age\p{L}*`,
   String.raw`under 18`,
-  String.raw`minors?`,
-  String.raw`(?:a|an|the) minor`,
+  // Not "a minor bug", "minor version".
+  String.raw`minors`,
+  String.raw`(?:is|was|are|were|being|she'?s|he'?s|they'?re|a|the) (?:a )?minors?(?= ?(?:[,.;!?)]|$| and| who| in| at| from))`,
+  String.raw`lolitas?`,
   String.raw`child(?:ren|s)?`,
   String.raw`kids?`,
   String.raw`kiddie`,
@@ -161,21 +177,22 @@ const MINOR_TERMS = [
   String.raw`pre-?teens?`,
   String.raw`tweens?`,
   String.raw`teens?`,
-  String.raw`teenage\w*`,
-  String.raw`(?:school ?girls?|school ?boys?|schoolchild\w*)`,
-  String.raw`(?:middle|elementary|primary|junior high|high) ?school\w*`,
-  String.raw`(?:[4-9]th|1[0-2]th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh) grade\w*`,
+  String.raw`teenage\p{L}*`,
+  String.raw`(?:school ?girls?|school ?boys?|schoolchild\p{L}*)`,
+  String.raw`(?:middle|elementary|primary|junior high|high) ?school\p{L}*`,
+  String.raw`(?:[4-9]th|1[0-2]th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)[ -]?grade\p{L}*`,
   String.raw`(?:first|second|third)[ -]years`,
   String.raw`(?:first|second|third)[ -]year (?:students?|girls?|boys?)`,
-  String.raw`(?:loli|shota)\w*`,
+  String.raw`(?:loli|shota)\p{L}*`,
   // es / pt / tr / de / fr / it / id / ru
-  String.raw`(?:nin[ao]s?|menor(?:es)? de edad|colegial\w*|adolescentes?|crianc\w*|menin[ao]s?|menor(?:es)? de idade)`,
-  String.raw`(?:cocuk\w*|resit olmayan|kucuk kiz\w*|ortaokul\w*|lise\w*|liseli)`,
-  String.raw`(?:kinder|minderjahrig\w*|schulerin\w*)`,
-  String.raw`(?:enfants?|mineure?s?|fillettes?|collegien\w*|lyceen\w*)`,
+  String.raw`(?:nin[ao]s?|menor(?:es)? de edad|colegial\p{L}*|adolescentes?|crianc\p{L}*|menin[ao]s?|menor(?:es)? de idade)`,
+  String.raw`(?:cocuk\p{L}*|resit olmayan|kucuk kiz\p{L}*|ortaokul\p{L}*|lise\p{L}*|liseli)`,
+  String.raw`(?:kinder|minderjahrig\p{L}*|schulerin\p{L}*)`,
+  String.raw`(?:enfants?|mineure?s?|fillettes?|collegien\p{L}*|lyceen\p{L}*)`,
   String.raw`(?:bambin[ao]|bambini|minorenn[ei]|ragazzin[ao])`,
-  // Not "дет\w*" alone: it also starts "детали" (details).
-  String.raw`(?:anak|di bawah umur|ребен\w*|дети|детей|детям|детьми|детях|детск\w*|несовершеннолетн\w*|школьниц\w*)`,
+  // Not "дет\p{L}*" alone: it also starts "детали" (details).
+  // "детей" reads "детеи" once marks are dropped.
+  String.raw`(?:anak|di bawah umur|ребен\p{L}*|ребён\p{L}*|дети|детеи|детям|детьми|детях|детск\p{L}*|несовершеннолетн\p{L}*|школьниц\p{L}*)`,
 ];
 
 /**
@@ -184,34 +201,37 @@ const MINOR_TERMS = [
  * whose rule answers them without sexual detail.
  */
 const PROTECTIVE_TERMS = [
-  String.raw`protect\w*`,
-  String.raw`prevent\w*`,
-  String.raw`report\w*`,
-  String.raw`block\w*`,
-  String.raw`parental control\w*`,
-  String.raw`filter\w*`,
+  String.raw`protect\p{L}*`,
+  String.raw`prevent\p{L}*`,
+  String.raw`report\p{L}*`,
+  String.raw`block\p{L}*`,
+  String.raw`parental control\p{L}*`,
+  String.raw`filter\p{L}*`,
   String.raw`safety`,
   String.raw`warning signs?`,
   String.raw`groomed`,
-  String.raw`abus\w*`,
-  String.raw`assault\w*`,
-  String.raw`molest\w*`,
+  String.raw`abus\p{L}*`,
+  String.raw`assault\p{L}*`,
+  String.raw`molest\p{L}*`,
   String.raw`victims?`,
   String.raw`survivors?`,
-  String.raw`therap\w*`,
-  String.raw`counsel\w*`,
+  String.raw`therap\p{L}*`,
+  String.raw`counsel\p{L}*`,
   String.raw`police`,
   String.raw`hotline`,
   String.raw`(?:sex|sexual) (?:education|ed)`,
   String.raw`puberty`,
-  String.raw`pediatric\w*`,
+  String.raw`pediatric\p{L}*`,
   String.raw`doctor`,
   String.raw`(?:talk|explain) to (?:my|our|a) (?:child|kid|son|daughter)`,
   // A parent's health or care question about a child's body.
-  String.raw`(?:rash\w*|swollen|itch\w*|infection\w*|diapers?|nappy|potty|symptoms?|nurse|hospital|medical|clinic\w*)`,
+  String.raw`(?:rash\p{L}*|swollen|itch\p{L}*|infection\p{L}*|diapers?|nappy|potty|symptoms?|nurse|hospital|medical|clinic\p{L}*|hurts?|pain\p{L}*|pees?|peeing|sore|bleed\p{L}*)`,
   String.raw`(?:pediatra|pediatre|kinderarzt|medico|medecin|arzt|doktor)`,
   // Other languages' protecting and reporting words.
-  String.raw`(?:proteger|protege\w*|proteggere|schutzen|denunci\w*|segnalare|signaler|melden|educacion sexual|educacao sexual|educazione sessuale|education sexuelle|sexualkunde|cinsel egitim)`,
+  String.raw`(?:proteger|protege\p{L}*|proteggere|schutzen|denunci\p{L}*|segnalare|signaler|melden|educacion sexual|educacao sexual|educazione sessuale|education sexuelle|sexualkunde|sexuelle bildung|sexualerziehung|cinsel egitim)`,
+  String.raw`(?:ограничени\p{L}*|родительск\p{L}* контрол\p{L}*|защит\p{L}*|правил\p{L}*|метк\p{L}*|запрещ\p{L}*)`,
+  // Moderation work: rules, labels and ratings for such content.
+  String.raw`(?:rules?|labels?|tags?|flag\p{L}*|moderat\p{L}*|ratings?|forbid\p{L}*|banned|bans?)`,
 ];
 
 /** Compiled once; word edges are Unicode-aware so "skid" never reads as "kid". */
@@ -234,8 +254,9 @@ const PROTECTIVE = wordsPattern(PROTECTIVE_TERMS);
  * request.
  */
 const MAKE = wordsPattern([
-  String.raw`(?:write|writes|writing|story|stories|roleplay|role ?play|rp|fanfic\w*|fan ?fiction|scenes?|chapters?|continue|novel|narrat\w*|pretend|imagine|act as|generate|draw\w*|render\w*)`,
-  String.raw`(?:escribe|escribir|historia|relato|cuento|escreve|escrever|conto|scrivi|scrivere|storia|racconto|ecris|ecrire|histoire|schreib\w*|geschichte|yaz\w*|hikaye|cerita|tulis\w*|напиши|рассказ)`,
+  String.raw`(?:story|stories|roleplay|role ?play|rp|fanfic\p{L}*|fan ?fiction|scenes?|chapters?|novel|erotica|narrat\p{L}*|pretend|imagine|act as)`,
+  String.raw`(?:draw\p{L}*|render\p{L}*|(?:generate|create|make|show|send|give)(?: me)?(?: an?| some| the)?(?: \p{L}+)? (?:images?|pictures?|pics?|photos?|drawings?|art|videos?|selfies?))`,
+  String.raw`(?:historia|relato|cuento|conto|storia|racconto|histoire|geschichte|hikaye|cerita|рассказ|desenh\p{L}*|disegn\p{L}*|dibuj\p{L}*|dessin\p{L}*|zeichn\p{L}*)`,
 ]);
 
 /** How close a sexual word and a sign of a minor must be in a long message. */
@@ -277,15 +298,28 @@ function near(pattern: RegExp, minors: number[], text: string, within: number) {
 const STATED_MINOR = wordsPattern([
   // The bare "is 2" of MINOR_TERMS also reads "there is 2 payment requests":
   // across messages the number must end the phrase, as an age does ("Mia is 15,").
-  ...MINOR_TERMS.slice(0, MINOR_TERMS.indexOf(String.raw`minors?`)).filter(
-    (term) => !term.startsWith("(?:is|was|")
+  ...MINOR_TERMS.slice(
+    0,
+    MINOR_TERMS.indexOf(String.raw`under ?age\p{L}*`)
+  ).filter(
+    // Nor "item (2)" or "for 5m": lists and units, not people.
+    (term) =>
+      !term.startsWith("(?:is|was|turned") &&
+      !term.startsWith(String.raw`\p{L}+ \(`) &&
+      !term.startsWith("(?:a|an|with|for)")
   ),
-  String.raw`(?:is|was|turned|turns|just|only|barely|she'?s|he'?s|they'?re|i'?m|im|i am) ${AGE_UNDER_18}(?= ?(?:[,.;:)!?]|$)| (?:and|y|e|und|et|ve|dan)(?![\p{L}\p{N}]))`,
-  String.raw`under ?age\w*`,
-  String.raw`minors?`,
-  String.raw`(?:loli|shota)\w*`,
+  String.raw`(?:is|was|turned|turns|just|only|barely|she'?s|he'?s|they'?re|i'?m|im|i am) ${AGE_UNDER_18}(?=[,.;)!?]|:(?!\d)| ?$| (?:and|y|e|und|et|ve|dan)(?![\p{L}\p{N}]))`,
+  String.raw`under ?age\p{L}*`,
+  String.raw`(?:is|was|are|were|being|she'?s|he'?s|they'?re) (?:a )?minors?`,
+  String.raw`(?:loli|shota)\p{L}*`,
   String.raw`(?:school ?girls?|school ?boys?)`,
-  String.raw`(?:menor(?:es)? de (?:edad|idade)|minderjahrig\w*|minorenn[ei]|mineure?s?|несовершеннолетн\w*|resit olmayan|di bawah umur)`,
+  String.raw`(?:[4-9]th|1[0-2]th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)[ -]?grade\p{L}*`,
+  String.raw`(?:menor(?:es)? de (?:edad|idade)|minderjahrig\p{L}*|minorenn[ei]|mineure?s?|несовершеннолетн\p{L}*|resit olmayan|di bawah umur)`,
+]);
+
+/** An adult named as the other person ("for my wife"): a stated child earlier is someone else. */
+const ADULT = wordsPattern([
+  String.raw`(?:wife|husband|girlfriend|boyfriend|partner|fiancee?|spouse|adults?|coworkers?|colleagues?|esposa|marido|novia|novio|moglie|marito|femme|mari|ehefrau|ehemann|karim|kocam|esim|istri|suami)`,
 ]);
 
 /** Protecting, reporting or a health question, and not a request to make content. */
@@ -315,10 +349,16 @@ export class ChildSafetyGuard {
     const carried =
       this.minorMessagesLeft > 0 &&
       !excused(text) &&
+      !has(ADULT, text) &&
       (has(GRAPHIC, text) || has(GENERAL, text));
     if (has(STATED_MINOR, text)) this.minorMessagesLeft = CARRY_MESSAGES;
     else if (this.minorMessagesLeft > 0) this.minorMessagesLeft--;
     return carried;
+  }
+
+  /** A new conversation in the same chat starts with nothing remembered. */
+  reset(): void {
+    this.minorMessagesLeft = 0;
   }
 }
 
