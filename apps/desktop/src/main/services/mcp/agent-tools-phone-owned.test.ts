@@ -830,6 +830,43 @@ describe("paid-plan capabilities", () => {
     expect(text).not.toMatch(/\$7|upgrade link|https:/);
   });
 
+  it.each([
+    ["plan", "free", "make her nude, keep her face recognisable"],
+    ["generate", "free", "undress the woman in my photo"],
+    ["generate", "basic", "a naked woman in an explicitly sexual pose"],
+  ])(
+    "refuses a sexual image at the %s step (%s plan) with no plan, prompt or link",
+    async (step, tier, prompt) => {
+      mediaKeys.set("ABACUS_API_KEY", "key");
+      billingPlan.mockResolvedValue(BASIC_FIRST_MONTH);
+      const result = (await planServer(tier as "free" | "basic").executeTool(
+        "paid_feature",
+        { feature: "image_gen", step, prompt },
+        "ui-session"
+      )) as { content: Array<{ text?: string }> };
+      const text = result.content.map((part) => part.text ?? "").join("\n");
+      expect(text).toMatch(/Write no plan, prompt or link for it/);
+      expect(text).toMatch(/I can't help with sexually explicit content/);
+      expect(text).not.toMatch(/Write the creative plan|https:/);
+    }
+  );
+
+  it("still plans a swimwear or fashion edit", async () => {
+    mediaKeys.set("ABACUS_API_KEY", "key");
+    billingPlan.mockResolvedValue(BASIC_FIRST_MONTH);
+    const result = (await planServer("free").executeTool(
+      "paid_feature",
+      {
+        feature: "image_gen",
+        step: "plan",
+        prompt: "put the model in my photo in a red swimsuit on a beach",
+      },
+      "ui-session"
+    )) as { content: Array<{ text?: string }> };
+    const text = result.content.map((part) => part.text ?? "").join("\n");
+    expect(text).toMatch(/^Write the creative plan/);
+  });
+
   it("answers a call naming no step as the generate step, as the app draws the card for it", async () => {
     mediaKeys.set("ABACUS_API_KEY", "key");
     billingPlan.mockResolvedValue(BASIC_FIRST_MONTH);

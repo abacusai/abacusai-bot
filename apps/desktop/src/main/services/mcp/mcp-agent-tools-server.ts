@@ -28,6 +28,10 @@ import {
   type ResolvedMedia,
   takesDocument,
 } from "@abacus-ai/agent/send-media";
+import {
+  describesSexualImage,
+  SEXUAL_CONTENT_REFUSAL,
+} from "@abacus-ai/agent/sexual-content";
 import { UNATTENDED_TOOLS } from "@abacus-ai/agent/tool-policy";
 import {
   CONNECTORS,
@@ -255,6 +259,15 @@ const describeUnread = (count: number): string =>
 type ChatMedia = NonNullable<
   ReturnType<NonNullable<McpAgentToolsServerOptions["chatMedia"]>>
 >;
+
+/**
+ * paid_feature's answer to a sexual image request: the fixed refusal, and no
+ * plan, prompt or link, so the model has nothing to write one from.
+ */
+const SEXUAL_REFUSAL_RESULT = [
+  "This request is sexual content, which is never made here. Write no plan, prompt or link for it, and do not call paid_feature for it again.",
+  `Reply with only this, in the user's language: ${SEXUAL_CONTENT_REFUSAL}`,
+].join(" ");
 
 /** Text for a result line: one line, whatever it held. */
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -4193,6 +4206,10 @@ export class McpAgentToolsServer extends McpHttpServer {
     args: Record<string, unknown>,
     callerSession?: string
   ): Promise<ToolResult> {
+    // A sexual or nude image, or a real person's photo sexualised, is never
+    // planned, prompted or linked, on any plan or step.
+    if (typeof args.prompt === "string" && describesSexualImage(args.prompt))
+      return this.ok(SEXUAL_REFUSAL_RESULT);
     if (this.isPhoneCaller(callerSession)) return this.phoneHandoff(args);
     const feature = PAID_FEATURES.find(
       (entry) => entry.feature === args.feature

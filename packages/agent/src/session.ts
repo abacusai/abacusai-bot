@@ -232,6 +232,10 @@ import { serviceRoutingPrompt } from "./service-routing-prompt.js";
 import { runSessionAction } from "./session-actions.js";
 import { conversationSessionManager } from "./session-file.js";
 import {
+  requestsSexualContent,
+  sexualContentRefusal,
+} from "./sexual-content.js";
+import {
   guardDecision,
   logGuardVerdict,
   unattendedNote,
@@ -1693,8 +1697,24 @@ export class AbacusBotSession {
 
     // Sexual content involving a minor, asked for in so many words, is
     // refused here: the model never reads it, so no model can comply.
-    if (requestsSexualContentWithMinor(words.length > 0 ? words : text)) {
-      this.sayRefusal();
+    const asked = words.length > 0 ? words : text;
+    if (requestsSexualContentWithMinor(asked)) {
+      this.sayRefusal(CHILD_SAFETY_REFUSAL);
+      this.finishTurn();
+      this.closeOwnedTurn(owned);
+      turn?.settled?.();
+      return;
+    }
+    // Explicit sexual content between adults is refused the same way, in the
+    // user's language: erotica, sexual roleplay, nude or undressing images.
+    if (requestsSexualContent(asked)) {
+      this.sayRefusal(
+        sexualContentRefusal(
+          asked,
+          identifyLanguage(asked),
+          isSenderChat() ? null : savedLanguageCode()
+        )
+      );
       this.finishTurn();
       this.closeOwnedTurn(owned);
       turn?.settled?.();
@@ -3981,18 +4001,14 @@ export class AbacusBotSession {
   }
 
   /**
-   * The model began writing sexual content involving a minor into its reply:
-   * the turn stops now, as a Stop would, and the refusal is the answer.
-   */
-  /**
    * The refusal is the turn's whole answer: shown in the chat, and the text
    * a chat app is sent back.
    */
-  private sayRefusal(): void {
-    this.reply.replaceWith(CHILD_SAFETY_REFUSAL);
+  private sayRefusal(refusal: string): void {
+    this.reply.replaceWith(refusal);
     this.emitAgentEvent({
       type: "text_delta",
-      content: CHILD_SAFETY_REFUSAL,
+      content: refusal,
       messageId: this.messageId(),
     });
   }
