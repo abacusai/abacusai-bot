@@ -385,6 +385,137 @@ const SCRIPT_FILE =
 const MAX_SCRIPT_BYTES = 1024 * 1024;
 
 /**
+ * Programs that only read, search or list the files they are given: a script
+ * named to one of them is text being looked at, not code being run. The bot's
+ * `sed -n 440,485p tools.py` was refused as emptying the Recycle Bin because
+ * the file listed $RECYCLE.BIN in a skip list and had "erase" in a regex.
+ */
+const VIEWERS = new Set([
+  "cat",
+  "tac",
+  "head",
+  "tail",
+  "less",
+  "more",
+  "sed",
+  "grep",
+  "egrep",
+  "fgrep",
+  "rg",
+  "wc",
+  "nl",
+  "od",
+  "xxd",
+  "hexdump",
+  "file",
+  "stat",
+  "ls",
+  "dir",
+  "diff",
+  "cmp",
+  "cut",
+  "sort",
+  "uniq",
+  "strings",
+  "md5sum",
+  "sha1sum",
+  "sha256sum",
+  "shasum",
+  "bat",
+  "batcat",
+  "type",
+  "findstr",
+  "get-content",
+  "gc",
+  "select-string",
+  "sls",
+]);
+
+/**
+ * A command that may run what it reads some other way than a pipe. Blanks
+ * after a separator are [ \t\r], not \s: \s overlaps the \n separator and
+ * backtracked polynomially over a long run of newlines.
+ */
+const RUNS_INDIRECTLY =
+  /\$\(|`|<\(|\beval\b|\biex\b|\binvoke-expression\b|\bxargs\b|\bsource\b|(?:^|[;&|\n(])[ \t\r]*\.\s/i;
+
+/** A command's statements: where each starts and ends, and whether it pipes into the next. */
+function statements(
+  command: string
+): Array<{ start: number; end: number; piped: boolean }> {
+  const out: Array<{ start: number; end: number; piped: boolean }> = [];
+  let quote: string | null = null;
+  let start = 0;
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]!;
+    if (quote != null) {
+      if (c === quote) quote = null;
+      else if (c === "\\" && quote === '"') i++;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      quote = c;
+      continue;
+    }
+    if (c === "\\") {
+      i++;
+      continue;
+    }
+    if (c !== ";" && c !== "\n" && c !== "&" && c !== "|") continue;
+    // A redirect (2>&1, &>file), not a separator.
+    if (
+      c === "&" &&
+      (command[i - 1] === ">" ||
+        command[i - 1] === "<" ||
+        command[i + 1] === ">")
+    )
+      continue;
+    const next = command[i + 1];
+    const double = next === c && c !== ";" && c !== "\n";
+    // |& pipes stderr too.
+    const piped = c === "|" && !double;
+    out.push({ start, end: i, piped });
+    if (double || (piped && next === "&")) i++;
+    start = i + 1;
+  }
+  out.push({ start, end: command.length, piped: false });
+
+  return out;
+}
+
+/** The program a statement runs, by its bare lowercase name. */
+function programOf(statement: string): string {
+  const words = statement.trim().split(/\s+/);
+  let k = 0;
+  while (k < words.length && /^[A-Za-z_]\w*=/.test(words[k]!)) k++;
+
+  return path
+    .basename((words[k] ?? "").replace(/["']/g, "").replaceAll("\\", "/"))
+    .toLowerCase()
+    .replace(/\.exe$/, "");
+}
+
+/**
+ * Whether the file named at `index` is only read: its statement's program is
+ * a viewer, and what it prints goes on only to viewers.
+ */
+function onlyRead(
+  command: string,
+  parts: ReturnType<typeof statements>,
+  index: number
+): boolean {
+  let k = parts.findIndex((p) => index >= p.start && index < p.end);
+  if (k < 0) return false;
+  for (;;) {
+    const part = parts[k]!;
+    if (!VIEWERS.has(programOf(command.slice(part.start, part.end))))
+      return false;
+    if (!part.piped) return true;
+    k++;
+  }
+}
+
+/**
  * Whether `command` would empty the Recycle Bin / Trash or delete from it,
  * judged on its text and the scripts it names. The launchers judge the paths
  * a variable or glob turned into; this catches what never reaches them
@@ -392,7 +523,10 @@ const MAX_SCRIPT_BYTES = 1024 * 1024;
  */
 export function emptiesTrash(command: string, cwd: string): boolean {
   if (textEmptiesTrash(command)) return true;
+  const parts = RUNS_INDIRECTLY.test(command) ? null : statements(command);
   for (const match of command.matchAll(SCRIPT_FILE)) {
+    // A script that is only read (sed, cat, grep) runs nothing it says.
+    if (parts != null && onlyRead(command, parts, match.index)) continue;
     const file = path.resolve(
       cwd,
       match[0].replace(/^~(?=[\\/])/, os.homedir())

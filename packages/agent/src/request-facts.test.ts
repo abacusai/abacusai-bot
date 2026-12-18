@@ -258,3 +258,21 @@ describe("earlier generated document files", () => {
     expect(sources.user[0]).toContain("₹42");
   });
 });
+
+describe("this turn's reads of a file", () => {
+  it("lists read and pdf calls since the user's last message, not pdf's writes", () => {
+    const sources = requestSources([
+      user("Make the quiz"),
+      ...tool("read", { path: "/w/old.pdf" }, "old"),
+      user("Now page 2"),
+      ...tool("pdf", { action: "create", path: "/w/new.pdf" }, "made"),
+      ...tool("bash", { command: "pdftotext C:\\W\\Quiz.pdf -" }, "text"),
+      ...tool("pdf", { action: "text", path: "C:\\W\\Quiz.pdf" }, "Q1 …"),
+    ]);
+    expect(sources.readsThisTurn).toEqual([["text", "c:/w/quiz.pdf"]]);
+  });
+
+  it("is left out when the turn read no file", () => {
+    expect(requestSources([user("Hi")]).readsThisTurn).toBeUndefined();
+  });
+});
