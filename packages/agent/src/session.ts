@@ -105,6 +105,7 @@ import syntaxCheck from "./extensions/syntax-check.js";
 import testRunner from "./extensions/test-runner.js";
 import toolCallRepair from "./extensions/tool-call-repair.js";
 import toolTimeouts from "./extensions/tool-timeouts.js";
+import uiClaimGuard from "./extensions/ui-claim-guard.js";
 import { VerifyLoop } from "./extensions/verify-loop.js";
 import { endTurnOnClosedReply } from "./forever/reply-end.js";
 import { callsTool, TurnReply } from "./forever/turn-reply.js";
@@ -1257,6 +1258,11 @@ export class AbacusBotSession {
             {
               name: "abacusai-bot-syntax-check",
               factory: syntaxCheck as unknown as (pi: ExtensionAPI) => void,
+            },
+            // A page this run changed is not on screen until something looked.
+            {
+              name: "abacusai-bot-ui-claim-guard",
+              factory: uiClaimGuard as unknown as (pi: ExtensionAPI) => void,
             },
             // Before output-repair: a text tool call this recovers into a real
             // one leaves nothing for the nudge to complain about.
