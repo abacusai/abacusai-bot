@@ -181,6 +181,29 @@ describe("a run that runs long", () => {
     expect(spendStopReason()).toBeNull();
   });
 
+  it("lets the closing message's buttons through, never counted as ignoring the stop", async () => {
+    const { aborts, pi } = await run(250, 251);
+    const ctx = ctxOn(undefined, aborts);
+    await hearCloseOut(pi);
+    await closingCall(pi, ctx, "present_deliverable");
+    // The closing message is written; the buttons under it, then the app's
+    // next-step note asking for them again, then one stray tool.
+    for (const toolName of ["suggest_tasks", "suggest_tasks", "bash"]) {
+      await pi.fire("turn_start", {}, ctx);
+      const refused = await pi.fire("tool_call", {
+        toolName,
+        toolCallId: toolName,
+        input: {},
+      });
+      if (toolName === "suggest_tasks") expect(refused).toBeUndefined();
+      else expect(refused).toMatchObject({ block: true });
+    }
+    await pi.fire("turn_start", {}, ctx);
+
+    expect(aborts).toEqual([]);
+    expect(spendStopReason()).toBeNull();
+  });
+
   it("keeps the hour and the close-out across a hidden continuation of the same turn", async () => {
     vi.useFakeTimers();
     try {

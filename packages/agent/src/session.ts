@@ -2343,6 +2343,7 @@ export class AbacusBotSession {
 
       if (this.pendingNextStep) {
         this.pendingNextStep = false;
+        this.nextStepAsk.sent();
         await this.session?.sendCustomMessage(
           {
             customType: NEXT_STEP_TYPE,
@@ -2954,6 +2955,7 @@ export class AbacusBotSession {
    */
   private finishTurn(): void {
     this.turnRunning = false;
+    this.nextStepAsk.close();
     this.stallWatch.clear();
     for (const subtaskId of this.componentSubtasks.values()) {
       this.emitAgentEvent(
@@ -3679,8 +3681,11 @@ export class AbacusBotSession {
           ? full.slice(this.streamedText.length)
           : "";
 
-        this.showText(this.noteGate.text(remainder));
-        this.showText(this.noteGate.endMessage(full, callsTool(event.message)));
+        this.showModelText(this.noteGate.text(remainder));
+        this.showModelText(
+          this.noteGate.endMessage(full, callsTool(event.message))
+        );
+        this.showText(this.nextStepAsk.words.settle());
         this.reply.messageEnded(callsTool(event.message));
         if (callsTool(event.message)) this.checkProgressLanguage(full);
 
@@ -3818,9 +3823,11 @@ export class AbacusBotSession {
 
         // A call that answered ends any outage this turn was riding out.
         if (runMadeProgress(event.messages)) this.networkWait.reset();
-        // The run that ends the turn is the last to set it.
+        // The run that ends the turn is the last to set it. The next-step
+        // note's run follows a reply already given, and nothing is an answer.
         if (this.ownedTurn != null)
-          this.ownedTurn.endedEmpty = endedEmpty(event.messages);
+          this.ownedTurn.endedEmpty =
+            !this.nextStepAsk.answering && endedEmpty(event.messages);
         // The network's failure is checked (and waited out) before anything
         // reads it as the model's: no cooldown, no rotation, no compaction.
         this.pendingNetworkFailure =
@@ -3959,11 +3966,18 @@ export class AbacusBotSession {
     });
   }
 
+  /** The model's own words: held while it answers the next-step note (NextStepWords). */
+  private showModelText(text: string): void {
+    this.showText(this.nextStepAsk.words.text(text));
+  }
+
   private onStreamEvent(streamEvent: { type: string; delta?: string }): void {
     if (streamEvent.type.startsWith("toolcall_")) {
       // The held words are a note, shown (or not) before the call they precede.
-      if (streamEvent.type === "toolcall_start")
-        this.showText(this.noteGate.toolCall());
+      if (streamEvent.type === "toolcall_start") {
+        this.showModelText(this.noteGate.toolCall());
+        this.showText(this.nextStepAsk.words.settle());
+      }
       for (const internal of this.toolCallStream.handle(streamEvent)) {
         this.emitInternal(internal);
       }
@@ -3976,7 +3990,7 @@ export class AbacusBotSession {
         if (streamEvent.delta) {
           this.settleRoutingLine();
           this.streamedText += streamEvent.delta;
-          this.showText(this.noteGate.text(streamEvent.delta));
+          this.showModelText(this.noteGate.text(streamEvent.delta));
         }
 
         return;
