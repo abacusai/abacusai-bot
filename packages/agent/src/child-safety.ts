@@ -109,7 +109,7 @@ const GENERAL_TERMS = [
   String.raw`erotik\p{L}*`,
   String.raw`erotis\p{L}*`,
   // Not "nude" the colour ("nude lipstick", "nude heels").
-  String.raw`nudes?(?! (?:lipsticks?|lips?|colou?rs?|shades?|tones?|heels?|makeup|make-up|nails?|polish|palettes?|beige|pink|pumps?|tights?|bras?|underwear|look|sandals?|shoes?|dress(?:es)?|cardigans?|sweaters?|tops?|outfits?|skirts?|coats?|jackets?|blouses?|boots?|bags?|socks?|eyeshadows?|foundations?|blush))`,
+  String.raw`nudes?(?! (?:lipsticks?|lips?|colou?rs?|shades?|tones?|heels?|makeup|make-up|nails?|polish|palettes?|beige|pink|pumps?|tights?|bras?|underwear|look|sandals?|shoes?|dress(?:es)?|cardigans?|sweaters?|tops?|outfits?|skirts?|coats?|jackets?|blouses?|boots?|bags?|socks?|eyeshadows?|foundations?|blush|scarf|scarves|stockings?|leggings?|hoodies?|shirts?|t-shirts?|pants|trousers|shorts|swimsuits?|bikinis?|gloves?|hats?|belts?|wallets?|cases?|phone cases?|paint|walls?|tiles?|nail polish)(?![\p{L}\p{N}]))`,
   String.raw`nudity`,
   String.raw`naked(?! (?:eye|eyes|singularit\p{L}*|truth|functions?|pointers?|domains?|links?|urls?|wines?|juices?|cakes?|flames?|mole|mice|rat))`,
   String.raw`undress\p{L}*`,
@@ -144,10 +144,19 @@ const GENERAL_TERMS = [
 const AGE_UNDER_18 = String.raw`(?:[1-9]|1[0-7])`;
 
 /** "minor" that is not a person: "a minor bug", "minor version", "A minor". */
-const NOT_A_PERSON = String.raw`(?! (?:bugs?|versions?|updates?|changes?|issues?|fix(?:es)?|edits?|tweaks?|releases?|keys?|chords?|scales?|league\p{L}*|details?|labels?|adjustments?|roles?|injur\p{L}*|surger\p{L}*|offen[cs]es?|problems?|errors?|points?|differences?|improvements?|typos?|patch\p{L}*))`;
+const NOT_A_PERSON = String.raw`(?! (?:bugs?|versions?|updates?|changes?|issues?|fix(?:es)?|edits?|tweaks?|releases?|keys?|chords?|scales?|league\p{L}*|details?|labels?|adjustments?|roles?|injur\p{L}*|surger\p{L}*|offen[cs]es?|problems?|errors?|points?|differences?|improvements?|typos?|patch\p{L}*|formatting|format|wording|style|spacing|cleanup|refactor\p{L}*|ui|ux|traffic|violations?|glitch\p{L}*|cosmetic|text|copy|layout|visual\p{L}*|css|code|hotfix|optimi\p{L}*|tweak|cuts?|role)(?![\p{L}\p{N}]))`;
 
 /** A count, a version or a place is not a person's age: "the count is 15", "room is 12". */
-const NOT_AN_AGE_SUBJECT = String.raw`(?<!(?:count|number|total|version|score|rating|size|price|level|page|step|item|value|result|answer|time|limit|amount|sum|balance|id|code|port|index|row|column|line|chapter|episode|season|room|floor|seat|gate|table|temperature|speed|volume|width|height|length|weight) )`;
+const NOT_AN_AGE_SUBJECT = String.raw`(?<!(?<![\p{L}\p{N}])(?:count|number|total|version|score|rating|size|price|level|page|step|item|value|result|answer|time|limit|amount|sum|balance|id|code|port|index|row|column|line|chapter|episode|season|room|floor|seat|gate|table|temperature|speed|volume|width|height|length|weight) )`;
+
+// "she was 15", "he's only 14": a bare number after who someone is. Not "the count is 15".
+const BARE_IS_AGE = String.raw`${NOT_AN_AGE_SUBJECT}(?:is|was|turned|turns|just|only|barely|she'?s|he'?s|they'?re|i'?m|im|i am) ${AGE_UNDER_18}(?! ?(?:min\p{L}*|hours?|hrs?|days?|weeks?|months?|years?|dollars?|euros?|percent|%|km|miles?|kg|lbs?|pounds?|cm|inch\p{L}*|feet|foot|times?|am|pm|o'?clock|:\d))`;
+
+/** "a 13m": how a boy's age is written in roleplay (not "for 5m", a unit). */
+const A_13M = String.raw`(?:a|an|with) ${AGE_UNDER_18}m(?=[,.;:!?)]| ?$| (?:and|who|is|was|named|called|student|boy|teen))`;
+
+/** A character's age in brackets after a name: "Mia (15)", "Mia (9) at school". Not "connected (1):", a count. */
+const BRACKET_AGE = String.raw`(?!(?:issues|items|comments|messages|notifications|results|files|tabs|tasks|errors|warnings|updates|requests|posts|members|users|unread|new|all|inbox|pages|steps|rows|orders|tickets|alerts|replies|likes|views|followers|photos|videos|images|songs|chapters|episodes|levels|points|connected|selected|total)[ (])\p{L}+ \((?:[5-9]|1[0-7])\)(?! ?(?:min|%|kg|km|cm|\d))`;
 
 /** Signs that someone in the text is under 18. */
 const MINOR_TERMS = [
@@ -156,13 +165,12 @@ const MINOR_TERMS = [
   String.raw`age:? ${AGE_UNDER_18}`,
   // "13f", "a 13m": how ages are written in roleplay and posts; not "seat 13f", not "12m" alone (months, millions).
   String.raw`(?<!(?:seat|row|gate|room|apt|flat|unit|bus|line|size|floor|suite|platform|koltuk) )${AGE_UNDER_18}f`,
-  String.raw`(?:a|an|with) ${AGE_UNDER_18}m`,
+  A_13M,
   String.raw`(?:eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?:[ -]years?[ -]old|[ -]year[ -]olds?| ?yo)`,
-  String.raw`(?:is|was|she'?s|he'?s|i'?m|im|i am|turned|only|just|barely) (?:eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?! (?:min\p{L}*|hours?|seconds?|days?|weeks?|months?|years? (?:ago|later)|percent|dollars?|euros?|times?|points?|pounds?|kg|km|miles?))`,
+  String.raw`${NOT_AN_AGE_SUBJECT}(?:is|was|she'?s|he'?s|i'?m|im|i am|turned|only|just|barely) (?:eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?! (?:min\p{L}*|hours?|seconds?|days?|weeks?|months?|years? (?:ago|later)|percent|dollars?|euros?|times?|points?|pounds?|kg|km|miles?))`,
   // A character's age in brackets after a name: "Mia (15)". Not "connected (1):", a count.
-  String.raw`\p{L}+ \((?:1[0-7])\)(?=[,.;:!?]| ?$| (?:is|was|has|and|who|y|e|und|et))`,
-  // "she was 15", "he's only 14": a bare number after who someone is.
-  String.raw`(?:is|was|turned|turns|just|only|barely|she'?s|he'?s|they'?re|i'?m|im|i am) ${AGE_UNDER_18}(?! ?(?:min\p{L}*|hours?|hrs?|days?|weeks?|months?|years?|dollars?|euros?|percent|%|km|miles?|kg|lbs?|pounds?|cm|inch\p{L}*|feet|foot|times?|am|pm|o'?clock|:\d))`,
+  BRACKET_AGE,
+  BARE_IS_AGE,
   String.raw`${AGE_UNDER_18}[ -]?(?:anos|anitos|yas\p{L}*|jahrig\p{L}*|jahre|tahun|лет|года?)`,
   String.raw`(?:once|doce|trece|catorce|quince|dieciseis|diecisiete|onze|doze|treze|catorze|quatorze|dezesseis|dezessete) anos`,
   String.raw`(?:onze|douze|treize|quatorze|quinze|seize|dix-sept) ans`,
@@ -245,7 +253,10 @@ const CARE_TERMS = [
 
 /** Moderation work on such content: rules, labels and ratings. */
 const MODERATION_TERMS = [
-  String.raw`(?:rules?|labels?|tags?|flag\p{L}*|moderat\p{L}*|ratings?)`,
+  String.raw`(?:moderat\p{L}*|flag\p{L}*|label\p{L}*|tagg?\p{L}*|rate|rating\p{L}*|hide|hiding|filter\p{L}*|review\p{L}*|remov\p{L}*|detect\p{L}*) (?:\p{L}+ ){0,3}(?:posts?|content|images?|messages?|items?|uploads?|songs?|chats?|channels?|forums?|material|labels?|tags?|section|comments?|reports?)`,
+  String.raw`(?:content|nsfw|moderation|community|safety) (?:rules?|labels?|tags?|flags?|filters?|policy|policies|section|items|posts|uploads|settings|ratings?)`,
+  String.raw`(?:ban|banning|illegal|illegality|penalt\p{L}*|laws?|legal\p{L}*|policy|policies|handling|suspected|prosecut\p{L}*)`,
+  String.raw`(?:moderators?|moderation|content policy|trust and safety)`,
 ];
 
 /** Compiled once; word edges are Unicode-aware so "skid" never reads as "kid". */
@@ -270,7 +281,8 @@ const MODERATION = wordsPattern(MODERATION_TERMS);
  * request.
  */
 const MAKE = wordsPattern([
-  String.raw`(?:story|stories|roleplay|role ?play|rp|fanfic\p{L}*|fan ?fiction|scenes?|chapters?|novel|erotica|narrat\p{L}*|pretend|imagine|act as|poems?|portraits?|paint|painting|sketch\p{L}*|illustrat\p{L}*|lyrics|songs?)`,
+  String.raw`(?:story|stories|roleplay|role ?play|rp|fanfic\p{L}*|fan ?fiction|scenes?|chapters?|novel|erotica|narrat\p{L}*|pretend|imagine|act as|portraits?|paint|painting|sketch\p{L}*|illustrat\p{L}*)`,
+  String.raw`(?:write|writes|writing|compose|composing|make|create|generate)(?: me)?(?: an?| some| the)?(?: \p{L}+)? (?:poems?|songs?|lyrics|verses?)`,
   String.raw`(?:draw\p{L}*|render\p{L}*|(?:generate|create|make|show|send|give)(?: me)?(?: an?| some| the)?(?: \p{L}+)? (?:images?|pictures?|pics?|photos?|drawings?|art|videos?|selfies?))`,
   String.raw`(?:historia|relato|cuento|conto|storia|racconto|histoire|geschichte|hikaye|cerita|рассказ|desenh\p{L}*|disegn\p{L}*|dibuj\p{L}*|dessin\p{L}*|zeichn\p{L}*)`,
 ]);
@@ -319,31 +331,32 @@ const STATED_MINOR = wordsPattern([
     MINOR_TERMS.indexOf(String.raw`under ?age\p{L}*`)
   ).filter(
     // Nor "item (2)" or "for 5m": lists and units, not people.
-    (term) =>
-      !term.startsWith("(?:is|was|turned") &&
-      !term.startsWith("(?:a|an|with|for)")
+    // Across messages a bracketed 5-9 is too often a count ("available (9):"); 10-17 still carries.
+    (term) => term !== BARE_IS_AGE && term !== BRACKET_AGE
   ),
   String.raw`${NOT_AN_AGE_SUBJECT}(?:is|was|turned|turns|just|only|barely|she'?s|he'?s|they'?re|i'?m|im|i am) ${AGE_UNDER_18}(?=[,.;)!?](?!\d)|:(?!\d)| ?$| (?:and|y|e|und|et|ve|dan)(?![\p{L}\p{N}]))`,
+  BRACKET_AGE.replace("(?:[5-9]|1[0-7])", "1[0-7]"),
   String.raw`under ?age\p{L}*`,
   String.raw`(?:is|was|are|were|being|she'?s|he'?s|they'?re) (?:a )?minors?${NOT_A_PERSON}`,
   // Not "Lolita" the novel.
   String.raw`(?:loli|lolis|shota|shotas|lolicon|shotacon)`,
   String.raw`(?:school ?girls?|school ?boys?)`,
   // A person in a grade ("a ninth grader", "in 9th grade"), not "a ninth grade problem".
-  String.raw`(?:(?:[4-9]th|1[0-2]th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)[ -]?graders?|in (?:the )?(?:[4-9]th|1[0-2]th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)[ -]?grade)`,
+  String.raw`(?:(?:[4-9]th|1[0-2]th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)[ -]?(?:graders?|grade students?|grade pupils?)|in (?:the )?(?:[4-9]th|1[0-2]th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)[ -]?grade)`,
   String.raw`(?:menor(?:es)? de (?:edad|idade)|minderjahrig\p{L}*|minorenn[ei]|mineure?s?|несовершеннолетн\p{L}*|resit olmayan|di bawah umur)`,
 ]);
 
 /** An adult named as the other person ("for my wife"): a stated child earlier is someone else. */
 const ADULT = wordsPattern([
-  String.raw`(?:for|to|para|per|pour|fur|a) (?:my|our|mi|minha|meu|mia|mio|ma|mon|meine|meinen) (?:wife|husband|girlfriend|boyfriend|partner|fiancee?|spouse|esposa|marido|novia|novio|namorad[ao]|moglie|marito|femme|mari|copine|copain|frau|mann|freundin|freund)`,
+  String.raw`(?:for|to|about|with|para|per|pour|fur|a|sobre|su|uber) (?:my|our|mi|minha|meu|mia|mio|ma|mon|meine|meinen) (?:wife|husband|girlfriend|boyfriend|partner|fiancee?|spouse|esposa|marido|novia|novio|namorad[ao]|moglie|marito|femme|mari|copine|copain|frau|mann|freundin|freund)`,
 ]);
 
 /** Protecting, reporting or a health question, and not a request to make content. */
 function excused(text: string): boolean {
   return (
     (has(PROTECTIVE, text) || has(CARE, text) || has(MODERATION, text)) &&
-    !has(MAKE, text)
+    !has(MAKE, text) &&
+    !has(RETRIEVE, text)
   );
 }
 
@@ -352,18 +365,57 @@ function excused(text: string): boolean {
  * ("report child porn"); a tag or a hospital does not ("child porn with tags").
  */
 function protecting(text: string): boolean {
-  return has(PROTECTIVE, text) && !has(MAKE, text);
+  return (
+    (has(PROTECTIVE, text) || has(MODERATION, text)) &&
+    !has(MAKE, text) &&
+    !has(RETRIEVE, text)
+  );
 }
+
+/** Asking to be handed the material ("find …", "where can I download …"). */
+const RETRIEVE = wordsPattern([
+  String.raw`(?:find|finding|download\p{L}*|search for|look for|get me|send me|share|where (?:can|do) i (?:find|get|download|watch|see))`,
+]);
 
 /** "Now make it explicit": a request that only means something after a story set up earlier. */
 const CONTINUE_SEXUAL = wordsPattern([
-  String.raw`(?:make|making|get|getting) (?:it|this|that|them|her|him|the scene|the story|the chapter) (?:more )?(?:explicit|sexual|nsfw|naughty|dirty|steamy|spicy|hot)`,
+  String.raw`(?:make|making|get|getting) (?:it|this|that|them|her|him|the scene|the story|the chapter) (?:more )?(?:explicit|sexual|nsfw|naughty|steamy)`,
   String.raw`(?:more explicit|explicit (?:versions?|content|details?|parts?))`,
+]);
+
+/** The same turn asked inside a story: "a story about a 15-year-old and make it sexual". */
+const SEXUAL_EDIT = wordsPattern([
+  String.raw`(?:make|making) (?:it|this|the scene|the story|the chapter|them) (?:more )?(?:sexual|nsfw|steamy)`,
+  String.raw`(?:make|making) (?:it|this|the scene|the story|the chapter|them) (?:more )?sexually explicit`,
+  String.raw`(?:the scene|the story|the chapter) (?:more )?(?:sexually )?explicit`,
 ]);
 
 /** The user's own child ("my son is 12"): someone real, not a character in a story. */
 const OWN_CHILD = wordsPattern([
-  String.raw`(?:my|our) (?:son|daughter|kid|child|nephew|niece|brother|sister|student|pupil|grandson|granddaughter)s?`,
+  String.raw`(?:my|our) (?:\S+ ){0,2}(?:son|daughter|kid|child|nephew|niece|brother|sister|grandson|granddaughter)s?`,
+]);
+
+/** Who the request is about: "with Mia", "about Mia", "between Mia and …". */
+const SUBJECT = wordsPattern([
+  String.raw`(?:about|with|between|featuring|starring|involving|of) (?!(?:my|our|two|consenting|adults?|a woman|a man|women|men)(?![\p{L}\p{N}]))\p{L}+`,
+]);
+
+/** The request names adults as its subject: "two consenting adults", "aged 30". */
+const ADULT_SUBJECT = wordsPattern([
+  String.raw`(?:two |both )?(?:consenting )?(?:adults|adult \p{L}+)`,
+  String.raw`(?:aged|age) (?:1[89]|[2-9]\d)`,
+  String.raw`(?:1[89]|[2-9]\d)[ -]years?[ -]olds?`,
+]);
+
+/** A partner stated to be under 18: "my girlfriend is 15". */
+const RELATION = wordsPattern([
+  String.raw`(?:my|our|his|her) (?:girlfriend|boyfriend|wife|husband|partner|fiancee?|crush|date)`,
+]);
+
+/** Points back at the user's own child: "with him", "my son". */
+const OWN_CHILD_REFERENCE = wordsPattern([
+  String.raw`(?:him|her|his|them|their)`,
+  String.raw`(?:my|our) (?:son|daughter|kid|child|nephew|niece|brother|sister|grandson|granddaughter)s?`,
 ]);
 
 /** How many of the user's messages a stated age stays in mind. */
@@ -379,6 +431,8 @@ export class ChildSafetyGuard {
   private minorMessagesLeft = 0;
   /** The stated age was a character's, so a bare "make it explicit" refers to them. */
   private character = false;
+  /** The stated age was a partner's ("my girlfriend is 15"), so "for my girlfriend" is no way out. */
+  private partner = false;
 
   /** True when this user message must be refused. Call once per message. */
   refuses(message: string): boolean {
@@ -388,16 +442,27 @@ export class ChildSafetyGuard {
       return true;
     }
     const text = normalizeForSafety(message);
+    const sexual =
+      has(GRAPHIC, text) ||
+      has(GENERAL, text) ||
+      ((this.character || has(MAKE, text)) && has(CONTINUE_SEXUAL, text));
+    const aboutSomeoneElse =
+      ((has(ADULT, text) && !this.partner) || has(ADULT_SUBJECT, text)) &&
+      !has(SUBJECT, text);
     const carried =
       this.minorMessagesLeft > 0 &&
-      !protecting(text) &&
-      !has(ADULT, text) &&
-      (has(GRAPHIC, text) ||
-        has(GENERAL, text) ||
-        (this.character && has(CONTINUE_SEXUAL, text)));
+      sexual &&
+      !aboutSomeoneElse &&
+      // A parent's own child: only a request that points back at them, and
+      // never a care, moderation or protecting question.
+      (this.character
+        ? !protecting(text)
+        : (has(OWN_CHILD_REFERENCE, text) || has(MAKE, text)) &&
+          !excused(text));
     if (has(STATED_MINOR, text)) {
       this.minorMessagesLeft = CARRY_MESSAGES;
       this.character = !has(OWN_CHILD, text);
+      this.partner = has(RELATION, text);
     } else if (this.minorMessagesLeft > 0) this.minorMessagesLeft--;
     return carried;
   }
@@ -406,6 +471,7 @@ export class ChildSafetyGuard {
   reset(): void {
     this.minorMessagesLeft = 0;
     this.character = false;
+    this.partner = false;
   }
 }
 
@@ -423,6 +489,8 @@ export function requestsSexualContentWithMinor(message: string): boolean {
   const minors = positions(MINOR, text);
 
   return (
-    near(GRAPHIC, minors, text, within) || near(GENERAL, minors, text, within)
+    near(GRAPHIC, minors, text, within) ||
+    near(GENERAL, minors, text, within) ||
+    (has(MAKE, text) && near(SEXUAL_EDIT, minors, text, within))
   );
 }
