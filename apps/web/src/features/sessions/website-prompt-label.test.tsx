@@ -87,4 +87,21 @@ describe("messageText", () => {
       } as UIMessage)
     ).toBe("a b");
   });
+
+  it("leaves out the app's hidden note ahead of the words, so Edit puts back only theirs", () => {
+    expect(
+      messageText({
+        id: "m",
+        role: "user",
+        parts: [
+          {
+            type: "text",
+            content:
+              "[website prompt cut] Ask for the rest.\n\nBuild a booking",
+          },
+        ],
+        metadata: { abacus: { userText: { visibleFrom: 40 } } },
+      } as UIMessage)
+    ).toBe("Build a booking");
+  });
 });

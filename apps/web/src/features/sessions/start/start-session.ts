@@ -1,4 +1,4 @@
-import type { AgentMode } from "@abacus-ai/contract/agent-types";
+import type { AgentMode, UserTextTags } from "@abacus-ai/contract/agent-types";
 import type {
   SessionContinuation,
   SessionRow,
@@ -146,16 +146,34 @@ export const openStartDraft = (id?: string, workspaceId?: string): string => {
 };
 
 /** A prompt the start page sends once it can, for one draft: taken once. */
-let queuedPrompt: { threadId: string; text: string; resend: boolean } | null =
-  null;
-/** `resend`: the user's earlier message, sent again (a retry in a new chat). */
+let queuedPrompt: {
+  threadId: string;
+  text: string;
+  resend: boolean;
+  userText?: UserTextTags;
+} | null = null;
+/**
+ * `resend`: the user's earlier message, sent again (a retry in a new chat).
+ * `userText`: its tags, such as a note of the app's ahead of the words.
+ */
 export const queueStartPrompt = (
   draftId: string,
   text: string,
-  { resend = false }: { resend?: boolean } = {}
+  {
+    resend = false,
+    userText,
+  }: { resend?: boolean; userText?: UserTextTags } = {}
 ): void => {
-  queuedPrompt = { threadId: `draft:${draftId}`, text, resend };
+  queuedPrompt = {
+    threadId: `draft:${draftId}`,
+    text,
+    resend,
+    ...(userText != null && { userText }),
+  };
 };
+/** The waiting prompt's tags, without taking it. */
+export const startPromptTags = (threadId: string): UserTextTags | undefined =>
+  queuedPrompt?.threadId === threadId ? queuedPrompt.userText : undefined;
 /** The waiting prompt is the user's earlier message sent again. */
 export const startPromptResends = (threadId: string): boolean =>
   queuedPrompt?.threadId === threadId && queuedPrompt.resend;

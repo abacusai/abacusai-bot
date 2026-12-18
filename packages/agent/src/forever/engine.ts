@@ -107,6 +107,7 @@ import {
 } from "../mcp/index.js";
 import { McpToolSync } from "../mcp/tool-sync.js";
 import { buildMcpToolDefinitions, mcpToolCaller } from "../mcp/tools.js";
+import { listedTools, MediaAskCue } from "../media-ask-cue.js";
 import { MidRunMessages } from "../mid-run-message.js";
 import { MidTaskInbox, type MidTaskMessage } from "../mid-task-inbox.js";
 import { refreshLiveModelIds } from "../model-catalog.js";
@@ -474,6 +475,8 @@ export class ForeverEngine {
   private readonly languageFollower = new LanguageFollower();
   /** The turn's language, named once more right after the user's message. */
   private readonly languageCue = new TurnLanguageCue();
+  /** A free-plan ask that names a video, an image or a voice: paid_feature first (media-ask-cue.ts). */
+  private readonly mediaAskCue = new MediaAskCue();
   /** The app started this turn for the person: judged against their saved language. */
   private appTurn = false;
   /** A progress note between tool calls drifted and the model was told; once per turn. */
@@ -767,6 +770,10 @@ export class ForeverEngine {
               ]);
             });
           },
+        },
+        {
+          name: "abacusai-bot-media-ask",
+          factory: this.mediaAskCue.extension,
         },
         // Last: its line follows every other note on the turn.
         {
@@ -1170,17 +1177,20 @@ export class ForeverEngine {
           return;
         }
         // Only in the user's own chat: a sender writes in their own language.
-        if (this.speaksForUser())
+        if (this.speaksForUser()) {
           this.languageCue.arm(words, [
             ...this.userWords.recent,
             readStandingInstructions(),
             readPersona(),
           ]);
+          this.mediaAskCue.arm(words, listedTools(session));
+        }
         try {
           await session.prompt(routineFireAsInstructed(text, turn?.userText));
         } finally {
           // Unspent when the prompt never started: no later prompt takes it.
           this.languageCue.clear();
+          this.mediaAskCue.clear();
         }
       }
       await this.continuePastRecoverableFailures();
