@@ -625,6 +625,8 @@ export class ForeverEngine {
     registerCustomProviders(registry, this.config);
     registerGeminiProvider(registry);
     await Promise.all([
+      // The first turn needs the local detector before its language cue is armed.
+      loadLanguageModel(),
       registerAbacusProvider(registry),
       refreshOpenRouterLive(),
       refreshLiveModelIds(),
@@ -899,8 +901,6 @@ export class ForeverEngine {
     this.applyReactionRule();
     // A resumed chat: its earlier turns tell whose words the replies follow.
     this.userWords.seed(this.session.messages, (text) => ownWords(text));
-    // The language model loads off the turn's path; a turn before it has is judged by script.
-    void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
     // A degenerate summary from a cheap model must not erase the history.
     anchorCompactions(this.session.sessionManager, {

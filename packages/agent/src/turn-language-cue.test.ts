@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { turnLanguageCueText, turnLanguageName } from "./turn-language-cue.js";
 
+const HINDI =
+  "कृपया मेरे लिए एक छोटी सी वेबसाइट बनाकर दिखाओ और उसे चलाने का तरीका बताओ।";
 const PORTUGUESE =
   "Analise meu projeto e corrija o erro que aparece quando eu clico em salvar.";
 const ENGLISH =
@@ -46,6 +48,27 @@ describe("the language a turn is cued in", () => {
     expect(
       turnLanguageName(ENGLISH, account("Turkish", true), [], identify)
     ).toBe("Turkish");
+  });
+
+  it("cues Hindi for Devanagari even when the account chose French", () => {
+    const french = account("French", true);
+    expect(turnLanguageName(HINDI, french, [], () => "hi")).toBe("Hindi");
+    expect(
+      turnLanguageName(HINDI, french, ["Reply in French"], () => "hi")
+    ).toBeNull();
+  });
+
+  it("cues the message language when the detector is unavailable", () => {
+    for (const saved of [account("English"), account("French", true)]) {
+      const name = turnLanguageName(HINDI, saved, [], () => null);
+      expect(name).toBe("the language of the user's message above");
+      expect(
+        turnLanguageName(HINDI + " उत्तर अंग्रेज़ी में दो।", saved, [], () => null)
+      ).toBeNull();
+      expect(
+        turnLanguageName(HINDI, saved, ["Reply in English"], () => null)
+      ).toBeNull();
+    }
   });
 
   it("is nothing for words typed in another script than the saved language's", () => {
