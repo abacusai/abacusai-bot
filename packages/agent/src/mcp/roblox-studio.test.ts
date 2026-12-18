@@ -488,8 +488,20 @@ describe("putting a script file into Studio (push_script)", () => {
   const cwd = process.cwd();
   afterEach(() => {
     process.chdir(cwd);
+    // The stand-in Studio server runs with the workspace as its cwd. On Windows
+    // a folder can't be removed while a live process sits in it, so close the
+    // servers first and give the exit a moment.
+    for (const mcp of connected.splice(0)) {
+      mcp.retire?.();
+      for (const client of mcp.clients) client.close?.();
+    }
     for (const dir of workspaces.splice(0))
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 20,
+        retryDelay: 100,
+      });
   });
 
   /** A workspace holding these files, as the agent's cwd. */
