@@ -103,25 +103,22 @@ export const RoutineSearch = v.object({
   run: optionalField(SessionId),
 });
 
-/**
- * The sidebar's types, in its order: a card's kind (its badge), and any other file (an archive, a recording) with the
- * documents, so no type is a tiny one-off.
- */
-export const ARTIFACT_TYPES = [
-  "pages",
-  "apps",
-  "documents",
-  "slides",
-  "images",
-  "links",
-] as const;
-
+export const ARTIFACT_TYPES = ["file", "image", "link"] as const;
 export const ArtifactsSearch = v.object({
   type: optionalField(v.picklist(ARTIFACT_TYPES)),
-  /** A chat's id: what that chat made. */
-  from: optionalField(v.pipe(v.string(), v.regex(/^[A-Za-z0-9._-]{1,120}$/))),
+  from: optionalField(
+    v.union([
+      v.literal("routines"),
+      v.pipe(v.string(), v.regex(/^(bot|workspace):[A-Za-z0-9._-]{1,120}$/)),
+    ])
+  ),
   q: optionalField(v.pipe(v.string(), v.maxLength(200))),
   item: optionalField(v.pipe(v.string(), v.maxLength(4200))),
+  view: v.optional(v.fallback(v.picklist(["grid", "list"]), "grid"), "grid"),
+  sort: v.optional(
+    v.fallback(v.picklist(["newest", "oldest", "name"]), "newest"),
+    "newest"
+  ),
 });
 
 export const CONNECTOR_CATEGORY_TABS = [

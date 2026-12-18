@@ -6,13 +6,7 @@ import type {
 } from "@abacus-ai/contract/contract/rows";
 import { describe, it, expect } from "vitest";
 
-import {
-  sourceFor,
-  artifactTarget,
-  dirname,
-  typeOf,
-  viewArtifacts,
-} from "./data";
+import { filterArtifacts, sourceFor, artifactTarget } from "./data";
 const artifact = {
   id: "a",
   sessionId: "s",
@@ -31,7 +25,7 @@ const session = {
 } as SessionRow;
 const routine = { id: "r", name: "Briefing", botId: "b" } as RoutineRow;
 describe("artifact provenance and bounded cards", () => {
-  it("R5-T14 names a routine's artifact by the routine and searches session labels", () => {
+  it("R5-T14 separates routine display from bot provenance and searches session labels", () => {
     const source = sourceFor(
       artifact,
       [session],
@@ -40,13 +34,23 @@ describe("artifact provenance and bounded cards", () => {
       []
     );
     expect(source.label).toBe("Briefing");
+    expect(source.botIds).toEqual(["b"]);
     const sources = new Map([["a", source]]);
-    expect(viewArtifacts([artifact], sources, { q: "daily dispatch" })).toEqual(
-      [artifact]
-    );
-    expect(viewArtifacts([artifact], sources, { q: "resume" })).toEqual([
+    expect(
+      filterArtifacts([artifact], sources, {
+        from: "bot:b",
+        q: "daily dispatch",
+      })
+    ).toEqual([artifact]);
+    expect(filterArtifacts([artifact], sources, { q: "resume" })).toEqual([
       artifact,
     ]);
+    expect(filterArtifacts([artifact], sources, { from: "routines" })).toEqual([
+      artifact,
+    ]);
+    expect(filterArtifacts([artifact], sources, { from: "bot:other" })).toEqual(
+      []
+    );
   });
   it("R5-T14 routes routine artifacts to the report", () => {
     expect(
@@ -60,60 +64,20 @@ describe("artifact provenance and bounded cards", () => {
   });
 });
 
-describe("the sidebar's By type", () => {
-  const row = (id: string, sessionId: string, kind: string, location: string) =>
-    ({ ...artifact, id, sessionId, kind, location }) as ArtifactRow;
-  const page = row("page", "s", "file", "/menu.html");
-  const game = row("game", "s", "file", "/snake.html");
-  const deck = row("deck", "s", "file", "/pitch.pptx");
-  const pdf = row("pdf", "t", "file", "/flyer.pdf");
-  const zip = row("zip", "t", "file", "/site.zip");
-  const picture = row("picture", "t", "image", "/logo.png");
-  const link = row("link", "t", "link", "https://example.com");
-  const rows = [page, game, deck, pdf, zip, picture, link];
-  const sources = new Map(
-    rows.map((a) => [a.id, { label: "", sessionLabel: "Café menu" }])
+it("R5-T14 list headings use local calendar days and disappear for name sorting", async () => {
+  const { artifactListEntries } = await import("./data");
+  const date = new Date(2026, 9, 1, 0, 1);
+  const rows = [0, 120000].map(
+    (offset, i) =>
+      ({
+        id: String(i),
+        updatedAt: new Date(date.getTime() - offset).toISOString(),
+      }) as import("@abacus-ai/contract/contract/rows").ArtifactRow
   );
-  const typeOfRow = (a: ArtifactRow) => typeOf(a, [], a.id === "game");
-
-  it("types a card as its badge does: slides apart, any other file a document", () => {
-    expect(rows.map(typeOfRow)).toEqual([
-      "pages",
-      "apps",
-      "slides",
-      "documents",
-      "documents",
-      "images",
-      "links",
-    ]);
-    // A deck also printed as a PDF is a deck.
-    expect(typeOf(pdf, [row("d", "t", "file", "/flyer.pptx")])).toBe("slides");
-  });
-
-  it("filters by type, with a chat and with the words searched for", () => {
-    const ids = (view: Parameters<typeof viewArtifacts>[2]) =>
-      viewArtifacts(rows, sources, view, typeOfRow).map((a) => a.id);
-    expect(ids({ type: "documents" }).toSorted()).toEqual(["pdf", "zip"]);
-    expect(ids({ type: "documents", from: "s" })).toEqual([]);
-    expect(ids({ type: "apps", from: "s" })).toEqual(["game"]);
-    expect(ids({ type: "pages", q: "cafe" })).toEqual(["page"]);
-    expect(ids({ type: "pages", q: "flyer" })).toEqual([]);
-  });
-});
-
-describe("a file's folder", () => {
-  it("keeps a drive's or a share's root separator, either slash", () => {
-    expect(dirname("C:\\report.pdf")).toBe("C:\\");
-    expect(dirname("C:/report.pdf")).toBe("C:/");
-    expect(dirname("\\\\server\\share\\report.pdf")).toBe(
-      "\\\\server\\share\\"
-    );
-    expect(dirname("//server/share/report.pdf")).toBe("//server/share/");
-    expect(dirname("C:\\work\\report.pdf")).toBe("C:\\work");
-    expect(dirname("\\\\server\\share\\docs\\report.pdf")).toBe(
-      "\\\\server\\share\\docs"
-    );
-    expect(dirname("/home/me/report.pdf")).toBe("/home/me");
-    expect(dirname("/report.pdf")).toBe("/");
-  });
+  expect(
+    artifactListEntries(rows, true).filter((row) => "day" in row)
+  ).toHaveLength(2);
+  expect(artifactListEntries(rows, false)).toEqual(
+    rows.map((artifact) => ({ artifact }))
+  );
 });

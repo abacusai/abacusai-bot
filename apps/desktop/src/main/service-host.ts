@@ -3599,7 +3599,7 @@ export class ServiceHost {
    * chat made and the files the user attached. Derived here, never from the
    * renderer; a draft has only its checkout.
    */
-  async previewSources(key: ConversationKey): Promise<PreviewSources> {
+  previewSources(key: ConversationKey): PreviewSources {
     const ref = conversationRefFromKey(key);
     const sessionId = ref?.kind === "session" ? ref.sessionId : null;
     const none: PreviewSources = {
@@ -3622,7 +3622,13 @@ export class ServiceHost {
     return {
       chatFolder,
       folders: this.agentSessionManagerService.folders(sessionId),
-      made: await this.sessionArtifactsService.madeFiles(sessionId),
+      made: this.sessionArtifactsService
+        .list()
+        .filter(
+          (artifact) =>
+            artifact.sessionId === sessionId && artifact.kind !== "link"
+        )
+        .map((artifact) => artifact.location),
       attached: this.agentSessionManagerService.attachedFiles(sessionId),
     };
   }
@@ -3638,8 +3644,7 @@ export class ServiceHost {
   ): Promise<ResolvedFolder> {
     const resolved = await resolveSessionFolder(input);
     if (resolved.ok === false) return resolved;
-    const own = (await this.previewSources(this.sessionKey(sessionId)))
-      .chatFolder;
+    const own = this.previewSources(this.sessionKey(sessionId)).chatFolder;
     const ownReal =
       own == null ? null : await fs.promises.realpath(own).catch(() => null);
     if (ownReal != null && isInsideRoot(ownReal, resolved.folder))

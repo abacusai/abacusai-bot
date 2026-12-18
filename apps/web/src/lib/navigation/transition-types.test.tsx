@@ -477,9 +477,9 @@ describe("the router's document view transition", () => {
     await waitFor(() =>
       expect(harness!.router.state.location.pathname).toBe("/routines")
     );
-    await go({ to: "/artifacts", search: { show: "documents" } });
+    await go({ to: "/artifacts", search: { type: "deck" } });
     started = [];
-    await go({ to: "/artifacts", search: { show: "images" } });
+    await go({ to: "/artifacts", search: { type: "image" } });
     await back();
     await forward();
     expect(started).toEqual([]);

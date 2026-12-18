@@ -545,12 +545,6 @@ export interface SessionArtifact {
   /** Absolute path on disk, or the URL. */
   location: string;
   toolName: string;
-  /**
-   * Handed over to the user (presented, built by a component tool, generated),
-   * not only written, edited or visited on the way. Once true, it stays true.
-   * Absent on rows from before it was recorded: read from `toolName`.
-   */
-  handedOver?: boolean;
   createdAt: string;
   updatedAt: string;
 }

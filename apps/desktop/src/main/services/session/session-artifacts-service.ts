@@ -1,11 +1,8 @@
 import fs from "fs";
-import path from "path";
 
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
-import { boundedFileCheck } from "../workspace/bounded-file-check";
-import { canonicalPath } from "./canonical-path";
-import { extractArtifacts, wasShown } from "./session-artifacts.utils";
+import { extractArtifacts } from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
 
 const ARTIFACTS_STORAGE_KEY = "localCode.sessionArtifacts";
@@ -17,52 +14,6 @@ const MAX_ARTIFACTS = 2000;
 // edits thirty files must not rewrite the store and wake the renderer thirty
 // times.
 const COALESCE_MS = 250;
-
-/** Files asked about at once whether they are still there: a drive that does
- * not answer holds a file-system thread until it does, so few at a time. */
-const PRESENCE_CHECKS_AT_ONCE = 2;
-/** How long a check waits on one file before going on without its answer. */
-const PRESENCE_WAIT_MS = 1_500;
-/** Files asked about at most, answered or not: a drive that does not answer
- * holds a file-system thread each. */
-const PRESENCE_QUESTIONS_OPEN = 8;
-
-const checkPreviewFile = boundedFileCheck(
-  PRESENCE_CHECKS_AT_ONCE,
-  PRESENCE_WAIT_MS
-);
-
-/** Give other drives a turn before a stalled share consumes every slot.
- * On POSIX, use common mount prefixes without probing the filesystem. */
-const scanOrder = (files: string[]): string[] => {
-  const groups = new Map<string, string[]>();
-  for (const file of files) {
-    const volume =
-      process.platform === "win32"
-        ? path.parse(file).root.toLowerCase()
-        : (/^\/(?:Volumes|mnt|media)\/[^/]+/.exec(file)?.[0] ?? "/");
-    const group = groups.get(volume) ?? [];
-    group.push(file);
-    groups.set(volume, group);
-  }
-  const ordered: string[] = [];
-  for (let i = 0; groups.size; i++) {
-    for (const [volume, group] of groups) {
-      ordered.push(group[i]!);
-      if (i + 1 === group.length) groups.delete(volume);
-    }
-  }
-  return ordered;
-};
-
-/** "gone" only when the file system says so; a file that cannot be read for
- * another reason (a permission wall, a dead mount) is not called deleted. */
-const presenceOf = (file: string): Promise<"there" | "gone" | "unknown"> =>
-  fs.promises.stat(file).then(
-    () => "there" as const,
-    (error: NodeJS.ErrnoException) =>
-      error.code === "ENOENT" || error.code === "ENOTDIR" ? "gone" : "unknown"
-  );
 
 /**
  * The session -> artifacts ledger behind the Artifacts view. Fed off the
@@ -99,117 +50,24 @@ export class SessionArtifactsService {
   }
 
   /**
-   * The artifacts that still exist, newest first: what the ledger holds less
-   * the files known deleted. No file is asked about here (this answers the
-   * renderer's table feed on the main thread); each call starts a check in the
-   * background, and a file found deleted or back again updates the list.
+   * The artifacts that still exist, newest first. One `existsSync` per file
+   * is fine here: `list` runs on an IPC request, not the event path.
    */
   list(): SessionArtifact[] {
-    this.checkPresence();
     return this.artifacts
       .filter(
-        (artifact) =>
-          artifact.kind === "link" || !this.missing.has(artifact.location)
+        (artifact) => artifact.kind === "link" || this.exists(artifact.location)
       )
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   }
 
-  /**
-   * The files a chat made that are there now, for what it may preview: each
-   * asked of the file system here (only this chat's), never the list's
-   * background answer, so a file deleted since grants nothing.
-   */
-  async madeFiles(sessionId: string): Promise<string[]> {
-    const candidates = this.artifacts.filter(
-      (artifact) => artifact.sessionId === sessionId && artifact.kind !== "link"
-    );
-    const verified = await Promise.all(
-      candidates.map(({ location }) =>
-        checkPreviewFile(async () =>
-          (await fs.promises.stat(location)).isFile() ? location : null
-        )
-      )
-    );
-    return verified.filter((file) => file != null);
-  }
-
-  /** Files a check found deleted; a file not answered yet is listed. */
-  private missing = new Set<string>();
-  /** Files asked about and not answered yet (a drive that does not answer keeps its own here). */
-  private asking = new Set<string>();
-  /** Their answers, settled or not: a check at the limit waits for one. */
-  private answers = new Set<Promise<void>>();
-  /** The running check (tests await it); one at a time, one more queued. */
-  presenceChecked: Promise<void> = Promise.resolve();
-  private checking = false;
-  private checkAgain = false;
-
-  private checkPresence(): void {
-    if (this.checking) {
-      this.checkAgain = true;
-      return;
+  private exists(location: string): boolean {
+    try {
+      return fs.existsSync(location);
+    } catch {
+      // A path we cannot stat (permission wall, dead mount) is not worth a row.
+      return false;
     }
-    this.checking = true;
-    this.presenceChecked = (async () => {
-      do {
-        this.checkAgain = false;
-        const listed = new Set(
-          this.artifacts
-            .filter((artifact) => artifact.kind !== "link")
-            .map((artifact) => artifact.location)
-        );
-        // Rows removed since are not remembered.
-        for (const file of this.missing)
-          if (!listed.has(file)) this.missing.delete(file);
-        // A file still being asked about is not asked again: a later check
-        // never waits on a drive that has not answered an earlier one.
-        const files = scanOrder(
-          [...listed].filter((file) => !this.asking.has(file))
-        );
-        let next = 0;
-        const checker = async () => {
-          while (next < files.length) {
-            // At the limit, the check waits for any answer and goes on from
-            // there: the files after the stalled ones are not dropped.
-            if (this.asking.size >= PRESENCE_QUESTIONS_OPEN) {
-              await Promise.race(this.answers);
-              continue;
-            }
-            const file = files[next++]!;
-            if (this.asking.has(file)) continue;
-            this.asking.add(file);
-            const answered: Promise<void> = presenceOf(file).then((state) => {
-              this.asking.delete(file);
-              this.answers.delete(answered);
-              this.answer(file, state);
-            });
-            this.answers.add(answered);
-            // One that takes long is left to answer when it does.
-            let timer: NodeJS.Timeout | undefined;
-            await Promise.race([
-              answered,
-              new Promise<void>((done) => {
-                timer = setTimeout(done, PRESENCE_WAIT_MS);
-              }),
-            ]);
-            clearTimeout(timer);
-          }
-        };
-        await Promise.all(
-          Array.from({ length: PRESENCE_CHECKS_AT_ONCE }, checker)
-        );
-      } while (this.checkAgain);
-      this.checking = false;
-    })();
-  }
-
-  /** A file's answer, listed as it comes; no answer keeps the last one. */
-  private answer(file: string, state: "there" | "gone" | "unknown"): void {
-    const was = this.missing.has(file);
-    if (state === "gone" && !was) this.missing.add(file);
-    else if (state === "there" && was) this.missing.delete(file);
-    else return;
-    this.scheduleChanged();
   }
 
   removeForSession(sessionId: string): void {
@@ -263,14 +121,10 @@ export class SessionArtifactsService {
       );
 
       if (existingIndex >= 0) {
-        // Same file touched twice in one session is one artifact, freshly
-        // stamped. Edited after it was handed over, it is still what was
-        // handed over (its tool and label), so it stays on the Artifacts page.
-        const before = this.artifacts[existingIndex]!;
-        const keep = before.handedOver === true && !draft.handedOver;
+        // Same file touched twice in one session is one artifact, freshly stamped.
         this.artifacts[existingIndex] = {
-          ...before,
-          ...(keep ? {} : draft),
+          ...this.artifacts[existingIndex],
+          ...draft,
           location,
           updatedAt: now,
         };
@@ -307,7 +161,11 @@ export class SessionArtifactsService {
    * row. A path that does not exist yet keeps the string it came with.
    */
   private canonical(location: string): string {
-    return canonicalPath(location);
+    try {
+      return fs.realpathSync.native(location);
+    } catch {
+      return location;
+    }
   }
 
   private normalizeStored(value: unknown): SessionArtifact | null {
@@ -341,14 +199,6 @@ export class SessionArtifactsService {
       title: typeof title === "string" && title.length > 0 ? title : location,
       location,
       toolName: typeof toolName === "string" ? toolName : "",
-      handedOver:
-        typeof candidate.handedOver === "boolean"
-          ? candidate.handedOver
-          : wasShown(
-              kind,
-              location,
-              typeof toolName === "string" ? toolName : ""
-            ),
       createdAt:
         typeof createdAt === "string" ? createdAt : new Date(0).toISOString(),
       updatedAt:
