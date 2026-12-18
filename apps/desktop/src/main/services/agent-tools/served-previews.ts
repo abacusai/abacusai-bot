@@ -52,10 +52,6 @@ const readPreviews = (): ServedPreview[] => {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
-  return parsePreviews(raw);
-};
-
-const parsePreviews = (raw: string): ServedPreview[] => {
   try {
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter(isServedPreview) : [];
@@ -66,42 +62,6 @@ const parsePreviews = (raw: string): ServedPreview[] => {
     );
     return [];
   }
-};
-
-/** One snapshot for a gallery scan, including ports remembered across restarts. */
-export const previewDirectories = async (): Promise<Map<number, string>> => {
-  const raw = await fs.promises
-    .readFile(storePath(), "utf8")
-    .catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return "[]";
-      throw error;
-    });
-  return new Map(
-    [...parsePreviews(raw), ...listServed()].map(({ port, directory }) => [
-      port,
-      directory,
-    ])
-  );
-};
-
-/** Decode the URL once and reject anything outside the served directory. */
-export const previewPathIn = (dir: string, target: string) => {
-  let entry: string;
-  try {
-    entry = decodeURIComponent(new URL(target).pathname).replace(/^\/+/, "");
-  } catch {
-    return null;
-  }
-  if (
-    /[\0\\]/.test(entry) ||
-    entry.split("/").some((part) => part === ".." || /^[a-z]:/i.test(part))
-  )
-    return null;
-  const full = path.resolve(dir, entry);
-  const rel = path.relative(dir, full);
-  if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel))
-    return null;
-  return { dir, entry, full };
 };
 
 const writePreviews = (previews: ServedPreview[]): void => {

@@ -46,22 +46,18 @@ export const chatRowsBeside = <T extends ArtifactRow>(
   rows: readonly T[],
   kept: ReadonlyArray<Pick<KeptApp, "page" | "realPage">> | null
 ): T[] => {
-  const visible = rows.filter(
-    (row) => row.kind !== "link" || row.previewPage !== null
-  );
   if (kept == null)
-    return visible.filter((a) =>
-      a.kind === "link" ? !a.previewPage : !/\.html?$/i.test(a.location)
+    return rows.filter(
+      (a) => a.kind === "link" || !/\.html?$/i.test(a.location)
     );
   const keptPages = new Set(
     kept
       .flatMap((app) => [app.page, ...(app.realPage ? [app.realPage] : [])])
       .map(samePath)
   );
-  return visible.filter((a) => {
-    const page = a.kind === "link" ? a.previewPage : a.location;
-    return !page || !keptPages.has(samePath(page));
-  });
+  return rows.filter(
+    (a) => a.kind === "link" || !keptPages.has(samePath(a.location))
+  );
 };
 
 export type KeptApp = {
@@ -139,8 +135,7 @@ export const oneCardEach = <T extends ArtifactRow>(
 ): T[] => {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
-    const file = row.kind === "link" ? pageOf(row) : row.location;
-    const key = file ? samePath(file) : row.location;
+    const key = (row.kind === "link" && pageOf(row)) || row.location;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()].map((group) => {
@@ -213,7 +208,7 @@ export const useListedArtifacts = (fixtureRows?: readonly ArtifactRow[]) => {
   const all: ListedRow[] = [
     ...oneCardEach(
       chatRowsBeside(shown, keptKnown ? kept : null),
-      (row) => row.previewPage
+      () => undefined
     ),
     ...keptRows,
   ];

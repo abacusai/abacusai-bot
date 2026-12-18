@@ -1,12 +1,9 @@
 import fs from "fs";
 import path from "path";
 
-import { isLoopbackUrl } from "@abacus-ai/agent/deliverable-url";
 import type { SessionArtifact } from "@abacus-ai/contract/contracts";
 
-import { previewDirectories } from "../agent-tools/served-previews";
 import { boundedFileCheck } from "../workspace/bounded-file-check";
-import { artifactPreview } from "./artifact-preview";
 import { canonicalPath } from "./canonical-path";
 import { extractArtifacts, wasShown } from "./session-artifacts.utils";
 import { workspaceStore } from "./workspace-store";
@@ -114,11 +111,6 @@ export class SessionArtifactsService {
         (artifact) =>
           artifact.kind === "link" || !this.missing.has(artifact.location)
       )
-      .map((row) =>
-        row.kind === "link" && this.previews.has(row.location)
-          ? { ...row, previewPage: this.previews.get(row.location) }
-          : row
-      )
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   }
 
@@ -141,44 +133,6 @@ export class SessionArtifactsService {
     return verified.filter((file) => file != null);
   }
 
-  // Display metadata only. Keep the original URLs in chat and on disk.
-  private previews = new Map<string, string | null>();
-  private checkLink = boundedFileCheck(
-    PRESENCE_CHECKS_AT_ONCE,
-    PRESENCE_WAIT_MS
-  );
-
-  private async checkPreviews(): Promise<void> {
-    const urls = new Set(
-      this.artifacts
-        .filter(
-          (row) =>
-            row.kind === "link" &&
-            row.handedOver !== false &&
-            isLoopbackUrl(row.location)
-        )
-        .map((row) => row.location)
-    );
-    for (const url of this.previews.keys())
-      if (!urls.has(url)) this.previews.delete(url);
-    if (!urls.size) return;
-    const directories = await this.checkLink(previewDirectories);
-    if (!directories) return;
-    await Promise.all(
-      [...urls].map(async (url) => {
-        const result = await this.checkLink(async () => ({
-          page: await artifactPreview(url, directories),
-        }));
-        // A timeout says nothing about presence. Keep an unknown link visible.
-        const page = result?.page;
-        if (this.previews.get(url) === page) return;
-        if (page === undefined) this.previews.delete(url);
-        else this.previews.set(url, page);
-        this.scheduleChanged();
-      })
-    );
-  }
-
   /** Files a check found deleted; a file not answered yet is listed. */
   private missing = new Set<string>();
   /** Files asked about and not answered yet (a drive that does not answer keeps its own here). */
@@ -199,7 +153,6 @@ export class SessionArtifactsService {
     this.presenceChecked = (async () => {
       do {
         this.checkAgain = false;
-        const previews = this.checkPreviews();
         const listed = new Set(
           this.artifacts
             .filter((artifact) => artifact.kind !== "link")
@@ -242,10 +195,9 @@ export class SessionArtifactsService {
             clearTimeout(timer);
           }
         };
-        await Promise.all([
-          previews,
-          ...Array.from({ length: PRESENCE_CHECKS_AT_ONCE }, checker),
-        ]);
+        await Promise.all(
+          Array.from({ length: PRESENCE_CHECKS_AT_ONCE }, checker)
+        );
       } while (this.checkAgain);
       this.checking = false;
     })();
