@@ -4683,7 +4683,9 @@ export class ServiceHost {
         await fetchAbacusAccount(true);
         return creditSnapshot();
       case "python_env":
-        await ensureShellPython();
+        await ensureShellPython({
+          repair: (payload as { repair?: unknown } | null)?.repair === true,
+        });
         return null;
       case "trash_item": {
         const file = (payload as { path?: unknown } | null)?.path;

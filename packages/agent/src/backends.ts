@@ -7,6 +7,7 @@ import { spawn } from "child_process";
  * can show them with an honest reason.
  */
 import * as fs from "node:fs";
+import * as path from "node:path";
 
 import {
   createBashToolDefinition,
@@ -20,10 +21,12 @@ import {
 } from "./background-processes.js";
 import { childProcessEnv } from "./child-env.js";
 import { currentMode } from "./current-mode.js";
+import { shellQuote } from "./launchers.js";
 import { modelPath } from "./model-path.js";
 import {
   bundledShellEnv,
   commandPosixShell,
+  managedPythonBin,
   managedPythonEnv,
   posixShellOperations,
 } from "./posix-shell.js";
@@ -584,14 +587,23 @@ export function hiddenStoreNote(
 /** A command that runs python or pip, as a command word rather than a path. */
 const RUNS_PYTHON = /(?:^|[\s;&|(`])(?:python3?|pip3?)(?=$|[\s;&|)`])/;
 
+/** What the desktop is asked: set the app's Python up, or make it again. */
+export type PythonProvisioner = (options?: {
+  repair?: boolean;
+}) => Promise<unknown>;
+
 /** How this process asks the desktop to set up the app's Python. */
-let pythonProvisioner: (() => Promise<unknown>) | null = null;
-/** That setup, shared by every command; cleared on failure so a later one retries. */
-let pythonReady: Promise<unknown> | null = null;
+let pythonProvisioner: PythonProvisioner | null = null;
+/**
+ * That setup and its smoke run, shared by every command: null when Python
+ * starts, else what to tell each command that it does not. Cleared on a
+ * failed setup so a later command retries.
+ */
+let pythonReady: Promise<string | null> | null = null;
 
 /** Registered by the session that owns the host channel; null where there is none. */
 export function setPythonProvisioner(
-  provision: (() => Promise<unknown>) | null
+  provision: PythonProvisioner | null
 ): void {
   pythonProvisioner = provision;
   pythonReady = null;
@@ -604,6 +616,76 @@ export const PYTHON_SETUP_TIMEOUT_MS = 15 * 60_000;
 const PYTHON_NOTICE_MS = 1_000;
 
 /**
+ * In seconds, as `exec` takes it: a first start can wait on a virus scan; a
+ * blocked one fails at once.
+ */
+const PYTHON_SMOKE_TIMEOUT_S = 60;
+
+/**
+ * Whether the environment's interpreter starts, run the way the command
+ * will run it (same shell, same sandbox), so "ready" means it does: its
+ * files can all be there while Windows refuses to start it. The desktop
+ * never runs it itself, since sandboxed commands can write to it.
+ */
+async function pythonStarts(
+  operations: BashOperations,
+  cwd: string
+): Promise<{ ok: boolean; detail: string }> {
+  const bin = managedPythonBin();
+  if (bin == null) return { ok: true, detail: "" };
+  const windows = process.platform === "win32";
+  const python = path.join(bin, windows ? "python.exe" : "python");
+  let output = "";
+  try {
+    const { exitCode } = await operations.exec(
+      // Forward slashes: the Windows shell reads backslashes as escapes.
+      `${shellQuote(windows ? python.replaceAll("\\", "/") : python)} -c 'import sys'`,
+      cwd,
+      {
+        onData: (data) => {
+          output = (output + data.toString()).slice(-2_000);
+        },
+        timeout: PYTHON_SMOKE_TIMEOUT_S,
+      }
+    );
+    const detail =
+      output.trim().split("\n").at(-1)?.trim().slice(0, 200) ||
+      `exit code ${exitCode ?? "none"}`;
+    return { ok: exitCode === 0, detail };
+  } catch (error) {
+    return {
+      ok: false,
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+/**
+ * The app's Python, set up and seen to start; when it does not, made again
+ * once (on Windows, around a copy of its base interpreter: python-env.ts).
+ * Null when it starts, else the line each command that needs it is told.
+ */
+async function preparePython(
+  provision: PythonProvisioner,
+  operations: BashOperations,
+  cwd: string
+): Promise<string | null> {
+  await provision();
+  if ((await pythonStarts(operations, cwd)).ok) return null;
+  await provision({ repair: true });
+  const again = await pythonStarts(operations, cwd);
+  if (again.ok) return null;
+
+  return (
+    `The app's Python was set up but does not start (${again.detail}). ` +
+    (process.platform === "win32"
+      ? "Windows is likely blocking it (an app control policy such as Smart App Control). "
+      : "") +
+    "Do not retry python or pip: use node for scripts, and tell the user if the task needs Python."
+  );
+}
+
+/**
  * Commands that run python or pip wait for the app's own Python first, and
  * say so in their output while it is set up; every other command runs as is.
  */
@@ -612,7 +694,11 @@ export function withManagedPython(operations: BashOperations): BashOperations {
     exec: async (command, cwd, options) => {
       const provision = pythonProvisioner;
       if (provision != null && RUNS_PYTHON.test(command)) {
-        const ready = (pythonReady ??= provision());
+        const ready = (pythonReady ??= preparePython(
+          provision,
+          operations,
+          cwd
+        ));
         ready.catch(() => {
           if (pythonReady === ready) pythonReady = null;
         });
@@ -635,8 +721,9 @@ export function withManagedPython(operations: BashOperations): BashOperations {
             options.signal?.addEventListener("abort", onAbort, { once: true });
         });
         try {
-          await Promise.race([ready, aborted]);
-          if (noticed)
+          const broken = await Promise.race([ready, aborted]);
+          if (broken != null) say(broken);
+          else if (noticed)
             say(
               `Python is ready (${Math.round((Date.now() - started) / 1000)}s).`
             );

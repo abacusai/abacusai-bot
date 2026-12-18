@@ -62,6 +62,8 @@ type Machine = {
   uvError?: { step: string; message: string };
   /** `python install` finishes only once this settles. */
   installGate?: Promise<void>;
+  /** What `python find` prints: the base interpreter. */
+  base?: string;
 };
 
 /** Every uv invocation, as its arguments. */
@@ -96,9 +98,17 @@ const machine = (spec: Machine): void => {
           return fail(spec.uvError.message);
         if (args[0] === "venv") {
           writeEnv(home);
+          if (isWindows())
+            for (const name of [
+              "python.exe",
+              "pythonw.exe",
+              "pip.exe",
+              "pip3.exe",
+            ])
+              fs.writeFileSync(path.join(envBin(), name), "uv trampoline");
           return ok();
         }
-        if (step === "python find") return ok(`${MANAGED}\n`);
+        if (step === "python find") return ok(`${spec.base ?? MANAGED}\n`);
         if (step === "python install" && spec.installGate != null)
           return void spec.installGate.then(() => ok());
         return ok();
@@ -219,6 +229,118 @@ describe("the environment", () => {
       uvRuns.filter((args) => args.slice(0, 2).join(" ") === "python install")
     ).toHaveLength(1);
   });
+});
+
+describe("a repair, asked for when the environment did not start", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** The running platform, as the module reads it when it loads. */
+  const onPlatform = (platform: NodeJS.Platform): void => {
+    vi.spyOn(process, "platform", "get").mockReturnValue(platform);
+  };
+
+  /** A base interpreter on disk, as uv installs it on Windows. */
+  const windowsBase = (): string => {
+    const dir = path.join(home, "python-runtime", "pythons", "cpython-3.13");
+    fs.mkdirSync(dir, { recursive: true });
+    for (const name of [
+      "python.exe",
+      "pythonw.exe",
+      "python3.dll",
+      "python313.dll",
+      "vcruntime140.dll",
+    ])
+      fs.writeFileSync(path.join(dir, name), `base ${name}`);
+    fs.writeFileSync(path.join(dir, "LICENSE.txt"), "");
+    return path.join(dir, "python.exe");
+  };
+
+  const read = (name: string): string =>
+    fs.readFileSync(path.join(envBin(), name), "utf8");
+
+  it("on Windows, puts the base interpreter in place of uv's launcher, without running it", async () => {
+    onPlatform("win32");
+    const base = windowsBase();
+    machine({ system: null, base });
+    haveUv();
+    const { ensureShellPython } = await load();
+
+    await ensureShellPython();
+    expect(read("python.exe")).toBe("uv trampoline");
+
+    await ensureShellPython({ repair: true });
+
+    expect(uvRuns.filter((args) => args[0] === "venv")).toHaveLength(2);
+    expect(read("python.exe")).toBe("base python.exe");
+    expect(read("pythonw.exe")).toBe("base pythonw.exe");
+    for (const dll of ["python3.dll", "python313.dll", "vcruntime140.dll"])
+      expect(read(dll)).toBe(`base ${dll}`);
+    expect(fs.existsSync(path.join(envBin(), "LICENSE.txt"))).toBe(false);
+    // pip's launchers are built like uv's; python -m pip is the same pip.
+    for (const pip of ["pip", "pip3"]) {
+      expect(fs.existsSync(path.join(envBin(), `${pip}.exe`))).toBe(false);
+      expect(read(`${pip}.cmd`)).toBe('@"%~dp0python.exe" -m pip %*\r\n');
+    }
+    expect(fs.readFileSync(path.join(envDir(), "pyvenv.cfg"), "utf8")).toMatch(
+      /^home = /
+    );
+    const ran = mocks.execFile.mock.calls.map(([file]) => String(file));
+    expect(ran.some((file) => file.startsWith(envDir()))).toBe(false);
+  });
+
+  it("rebuilds once per run of the app, however many commands ask", async () => {
+    onPlatform("win32");
+    machine({ system: null, base: windowsBase() });
+    haveUv();
+    const { ensureShellPython } = await load();
+
+    await ensureShellPython();
+    await Promise.all([
+      ensureShellPython({ repair: true }),
+      ensureShellPython({ repair: true }),
+    ]);
+    await ensureShellPython({ repair: true });
+    await ensureShellPython();
+
+    expect(uvRuns.filter((args) => args[0] === "venv")).toHaveLength(2);
+    expect(read("python.exe")).toBe("base python.exe");
+  });
+
+  it("keeps a repaired environment when the app starts again", async () => {
+    onPlatform("win32");
+    machine({ system: null, base: windowsBase() });
+    haveUv();
+    await (await load()).ensureShellPython({ repair: true });
+    vi.resetModules();
+    uvRuns.length = 0;
+
+    await (await load()).ensureShellPython();
+
+    expect(uvRuns).toEqual([]);
+    expect(read("python.exe")).toBe("base python.exe");
+  });
+
+  it.each(["darwin", "linux"] as const)(
+    "on %s, makes it again as uv lays it out",
+    async (platform) => {
+      onPlatform(platform);
+      machine({ system: null });
+      haveUv();
+      writeEnv(home);
+      const { ensureShellPython } = await load();
+
+      await ensureShellPython({ repair: true });
+
+      expect(uvRuns.map((args) => args[0])).toEqual([
+        "python",
+        "python",
+        "venv",
+      ]);
+      expect(fs.readdirSync(envBin())).toEqual(["python"]);
+    }
+  );
 });
 
 describe("uv itself", () => {

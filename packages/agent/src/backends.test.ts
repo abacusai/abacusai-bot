@@ -393,6 +393,111 @@ describe("the app's own Python", () => {
     expect(ran).toEqual([]);
   });
 
+  describe("is seen to start before a command is told it is ready", () => {
+    const envDir = path.join(os.tmpdir(), "py-env");
+    const smoke = /python(\.exe)?' -c 'import sys'$/;
+    let previous: string | undefined;
+
+    beforeEach(() => {
+      previous = process.env.ABACUSAI_BOT_PYTHON_ENV;
+      process.env.ABACUSAI_BOT_PYTHON_ENV = envDir;
+    });
+    afterEach(() => {
+      if (previous == null) delete process.env.ABACUSAI_BOT_PYTHON_ENV;
+      else process.env.ABACUSAI_BOT_PYTHON_ENV = previous;
+    });
+
+    /** Operations whose smoke run fails `failures` times, as a blocked python.exe does. */
+    const smokeFails = (failures: number) => {
+      const ran: string[] = [];
+      const timeouts: (number | undefined)[] = [];
+      let left = failures;
+      return {
+        ran,
+        timeouts,
+        operations: {
+          exec: async (
+            command: string,
+            _cwd: string,
+            options: { onData: (data: Buffer) => void; timeout?: number }
+          ) => {
+            ran.push(command);
+            if (smoke.test(command)) timeouts.push(options.timeout);
+            if (!smoke.test(command) || left <= 0) return { exitCode: 0 };
+            left -= 1;
+            options.onData(
+              Buffer.from(
+                `sh: ${envDir}/Scripts/python.exe: Invalid argument\n`
+              )
+            );
+            return { exitCode: 126 };
+          },
+        },
+      };
+    };
+
+    it("runs the environment's own interpreter once, then never again", async () => {
+      const provision = vi.fn(async () => null);
+      setPythonProvisioner(provision);
+      const { ran, timeouts, operations } = smokeFails(0);
+      const shell = withManagedPython(operations);
+
+      expect(await run(shell, "python3 -V")).toBe("");
+      expect(await run(shell, "pip -V")).toBe("");
+
+      expect(provision).toHaveBeenCalledOnce();
+      expect(ran.filter((command) => smoke.test(command))).toHaveLength(1);
+      expect(ran.find((command) => smoke.test(command))).toContain(
+        path
+          .join(envDir, process.platform === "win32" ? "Scripts" : "bin")
+          .replaceAll("\\", "/")
+      );
+      expect(ran.filter((command) => !smoke.test(command))).toEqual([
+        "python3 -V",
+        "pip -V",
+      ]);
+      // exec takes seconds: a minute for a first start behind a virus scan.
+      expect(timeouts).toEqual([60]);
+    });
+
+    it("has the desktop make it again when it does not start, and runs once it does", async () => {
+      const provision = vi.fn(async (_options?: { repair?: boolean }) => null);
+      setPythonProvisioner(provision);
+      const { ran, operations } = smokeFails(1);
+
+      const output = await run(
+        withManagedPython(operations),
+        "python -c 'print(1)'"
+      );
+
+      expect(provision.mock.calls).toEqual([[], [{ repair: true }]]);
+      expect(ran.filter((command) => smoke.test(command))).toHaveLength(2);
+      expect(ran.at(-1)).toBe("python -c 'print(1)'");
+      expect(output).not.toMatch(/does not start/);
+    });
+
+    it("says plainly when it still does not start, on every command, and repairs only once", async () => {
+      const provision = vi.fn(async (_options?: { repair?: boolean }) => null);
+      setPythonProvisioner(provision);
+      const { ran, operations } = smokeFails(Infinity);
+      const shell = withManagedPython(operations);
+
+      const first = await run(shell, "python app.py");
+      const second = await run(shell, "pip install requests");
+
+      for (const output of [first, second]) {
+        expect(output).toMatch(
+          /^\[python\] The app's Python was set up but does not start \(.*Invalid argument\)\..*use node/
+        );
+        expect(output).not.toMatch(/Python is ready/);
+      }
+      expect(provision).toHaveBeenCalledTimes(2);
+      expect(ran.filter((command) => smoke.test(command))).toHaveLength(2);
+      // The command itself still runs: its own output says the rest.
+      expect(ran.slice(-2)).toEqual(["python app.py", "pip install requests"]);
+    });
+  });
+
   it("wraps the local backend only when the desktop named the environment", () => {
     const previous = process.env.ABACUSAI_BOT_PYTHON_ENV;
     try {
