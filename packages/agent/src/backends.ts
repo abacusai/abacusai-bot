@@ -54,6 +54,7 @@ import {
 } from "./sandbox/shell.js";
 import { zoneContext } from "./sandbox/zones.js";
 import { trashShimEnv, withTrashGuard, type TrashScope } from "./trash.js";
+import { withWindowsShellWords } from "./windows-shell-words.js";
 import { hostWorkspaceFolders } from "./workspace-folders.js";
 
 export type BackendId =
@@ -798,8 +799,22 @@ export function agentShellOperations(
   );
 }
 
-/** The local backend's operations, or null for pi's own shell. */
+/**
+ * The local backend's operations, or null for pi's own shell. On Windows each
+ * command is first made ready for busybox ash: brace expansion and /tmp
+ * (windows-shell-words.ts).
+ */
 function localOperations(approvals?: SandboxApprovals): BashOperations | null {
+  const operations = localShellOperations(approvals);
+
+  return operations != null && process.platform === "win32"
+    ? withWindowsShellWords(operations)
+    : operations;
+}
+
+function localShellOperations(
+  approvals?: SandboxApprovals
+): BashOperations | null {
   // No kernel backend, or none that can run here (a Windows without the
   // vendored runner): the shell there is the bundled POSIX one, sandbox
   // setting or not: it is a shell, not a confinement, and null without its
