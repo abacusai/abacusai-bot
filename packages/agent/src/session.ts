@@ -85,6 +85,7 @@ import orientation from "./extensions/orientation.js";
 import outputRepair from "./extensions/output-repair.js";
 import pdfRoute from "./extensions/pdf-route.js";
 import requestSize from "./extensions/request-size.js";
+import secretNote from "./extensions/secret-note.js";
 import {
   COMPACTED_ACTION,
   COMPACTED_NOTICE,
@@ -1288,6 +1289,11 @@ export class AbacusBotSession {
             {
               name: "abacusai-bot-orientation",
               factory: orientation as unknown as (pi: ExtensionAPI) => void,
+            },
+            // After spill: it reads the output the model is given.
+            {
+              name: "abacusai-bot-secret-note",
+              factory: secretNote as unknown as (pi: ExtensionAPI) => void,
             },
             {
               name: "abacusai-bot-verify-loop",

@@ -3,6 +3,10 @@
  * that drives the app's own debug port, is refused on every OS; the user's
  * own processes (a dev server, a script on the app's bundled Python) are not.
  */
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -212,6 +216,106 @@ describe("a kill that would stop the app", () => {
     expect(judged(command, app).findings.map((f) => f.rule)).not.toContain(
       "appProcess"
     );
+  });
+});
+
+describe("a kill by name that would close the user's own apps", () => {
+  it.each([
+    // Seen in the field: a test runner's browser reset by name, on Windows.
+    ["taskkill //F //IM chrome.exe //T", windows],
+    ["taskkill /F /IM chrome.exe", windows],
+    ['taskkill /F /FI "IMAGENAME eq chrome.exe"', windows],
+    ["taskkill /IM chrom* /F", windows],
+    ["taskkill /F /IM msedge.exe", windows],
+    ["taskkill /f /im devenv.exe", windows],
+    ["taskkill /F /IM explorer.exe", windows],
+    [
+      "powershell -NoProfile -Command 'Get-Process chrome -ErrorAction SilentlyContinue | Stop-Process -Force'",
+      windows,
+    ],
+    ['powershell -Command "Stop-Process -Name firefox -Force"', windows],
+    ["pkill chrome", linux],
+    ["pkill -9 -f chrome", linux],
+    ["pkill -f 'Google Chrome'", mac],
+    ["pkill -i FIREFOX", linux],
+    ["pkill chrome.exe", windows],
+    ["killall 'Google Chrome'", mac],
+    ["killall Safari", mac],
+    ["killall -9 chrome", linux],
+    ["pgrep chrome | xargs kill -9", linux],
+  ])("refuses %s", (command, app) => {
+    const judgement = judged(command, app);
+    expect(judgement.verdict).toBe("never");
+    expect(judgement.findings.map((f) => f.rule)).toContain("userApp");
+  });
+
+  it.each([
+    // Only what the agent started: by id, or by its own profile's command line.
+    ["kill 4242", linux],
+    ["taskkill /F /PID 4242 /T", windows],
+    ['powershell -Command "Stop-Process -Id 4242 -Force"', windows],
+    ["pkill -f -- '--user-data-dir=/tmp/pw-profile'", linux],
+    ["pkill -f 'chrome.*--user-data-dir=/tmp/pw-profile'", linux],
+    ["pkill -f ms-playwright", linux],
+    ["pkill -f headless_shell", linux],
+    [
+      "powershell -Command \"Get-CimInstance Win32_Process | Where-Object CommandLine -like '*pw-profile*' | ForEach-Object { Stop-Process -Id $_.ProcessId }\"",
+      windows,
+    ],
+    [
+      "powershell -Command \"Get-Process chrome | Where-Object { $_.Path -like '*ms-playwright*' } | Stop-Process\"",
+      windows,
+    ],
+    ['taskkill /F /IM chrome.exe /FI "WINDOWTITLE eq Test run"', windows],
+    // Other names are not the user's open apps.
+    ["taskkill /F /IM node.exe", windows],
+    ["pkill -f vite", linux],
+    ["pkill -f 'node server.js'", linux],
+    ["killall node", linux],
+    ["tasklist | grep -ci chrome", windows],
+    ["pgrep -fl chrome", linux],
+  ])("lets %s run", (command, app) => {
+    expect(judged(command, app).findings.map((f) => f.rule)).not.toContain(
+      "userApp"
+    );
+  });
+
+  it("reads the kill inside a script the command starts", () => {
+    const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ua-")));
+    try {
+      fs.writeFileSync(
+        path.join(cwd, "_t.bat"),
+        "@echo off\r\ntaskkill /f /im devenv.exe\r\necho %errorlevel%\r\n"
+      );
+      const judgement = judgeCommand("cmd /c _t.bat", {
+        cwd,
+        home: cwd,
+        platform: "win32",
+        shell: "posix",
+        app: () => windows,
+      });
+      expect(judgement.findings.map((f) => f.rule)).toContain("userApp");
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("the refusal gives the safe way and keeps the run going", async () => {
+    const { neverMessage } = await import("./shell-judge.js");
+    const text = neverMessage(judged("taskkill /F /IM chrome.exe", windows));
+    expect(text).toMatch(/^Refused: this command would close every window/);
+    expect(text).toContain("Stop only the processes you started");
+    expect(text).toContain("Start-Process -PassThru");
+    expect(text).toContain("--user-data-dir");
+    expect(text).not.toContain("can't be done here");
+  });
+
+  it("the app's own refusal still wins when both match", async () => {
+    const { neverMessage } = await import("./shell-judge.js");
+    const text = neverMessage(
+      judged("taskkill /F /IM chrome.exe /IM abacus*", windows)
+    );
+    expect(text).toContain("would stop this app itself");
   });
 });
 
