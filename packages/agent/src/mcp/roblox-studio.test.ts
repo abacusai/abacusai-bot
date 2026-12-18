@@ -486,22 +486,27 @@ describe("Roblox Studio over stdio", () => {
 describe("putting a script file into Studio (push_script)", () => {
   const workspaces: string[] = [];
   const cwd = process.cwd();
-  afterEach(() => {
+  afterEach(async () => {
     process.chdir(cwd);
     // The stand-in Studio server runs with the workspace as its cwd. On Windows
     // a folder can't be removed while a live process sits in it, so close the
-    // servers first and give the exit a moment.
+    // servers first; if Windows still holds the temp folder, leave it behind.
     for (const mcp of connected.splice(0)) {
       mcp.retire?.();
-      for (const client of mcp.clients) client.close?.();
+      await Promise.allSettled(mcp.clients.map(async (c) => c.close?.()));
     }
-    for (const dir of workspaces.splice(0))
-      fs.rmSync(dir, {
-        recursive: true,
-        force: true,
-        maxRetries: 20,
-        retryDelay: 100,
-      });
+    for (const dir of workspaces.splice(0)) {
+      try {
+        fs.rmSync(dir, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 100,
+        });
+      } catch (error) {
+        if (process.platform !== "win32") throw error;
+      }
+    }
   });
 
   /** A workspace holding these files, as the agent's cwd. */
