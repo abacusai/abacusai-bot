@@ -9,6 +9,8 @@ import path from "path";
 
 import JSZip from "jszip";
 
+import { checkScriptDeliverable } from "./lua-check.js";
+
 export interface OfficeCheck {
   /** One line on what was opened, e.g. "4 sheets, 812 formulas". */
   summary: string;
@@ -488,6 +490,10 @@ export async function checkDeliverableFile(
     return { refused: office.problems.join(" "), notes: [], problems: [] };
   const notes = office != null ? [`${name} opens: ${office.summary}.`] : [];
   const problems = (office?.problems ?? []).map((p) => `${name}: ${p}`);
+  // Lua and Luau scripts (alone, in a Roblox place or model, or in a folder).
+  const scripts = await checkScriptDeliverable(target);
+  notes.push(...scripts.notes);
+  problems.push(...scripts.problems);
   const source = translatedFrom ?? findTranslationSource(target);
   if (source != null) {
     notes.push(`${name} compared with ${path.basename(source)}.`);

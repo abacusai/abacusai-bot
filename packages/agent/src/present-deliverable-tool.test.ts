@@ -219,4 +219,31 @@ describe("handing the work over", () => {
     expect(text).toContain("%20");
     expect(text).toContain("%23");
   });
+
+  it("compiles a Lua script it hands over: an error is a problem to fix, a clean one compiled but not run", async () => {
+    fs.writeFileSync(
+      path.join(workspace, "Main.server.luau"),
+      "local function start()\n\tprint('go')\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(workspace, "Shop.luau"),
+      "local price: number = 10\nreturn price\n",
+      "utf8"
+    );
+
+    const text = (
+      await run({
+        items: [{ path: "Main.server.luau" }, { path: "Shop.luau" }],
+      })
+    ).content[0]!.text;
+
+    expect(text).toContain("[Main.server.luau]");
+    expect(text).toMatch(
+      /- Main\.server\.luau: does not compile, line 3: Expected 'end'/
+    );
+    expect(text).toContain(
+      "Shop.luau: the script compiles (the Luau compiler); nothing was run."
+    );
+  });
 });
