@@ -4,6 +4,8 @@
  * on finished work, one hidden note inside the same send asks for the question
  * and its buttons, as `PromisedWork` does for a promise.
  */
+import { stoppedOnWords } from "./forever/reply-end.js";
+
 const SUGGEST_TASKS_TOOL = "suggest_tasks";
 
 export const NEXT_STEP_TYPE = "abacusai-bot:next-step";
@@ -93,9 +95,8 @@ export function nextStepNote(messages: readonly unknown[]): string | null {
   const last = (messages as readonly RunMessage[])
     .filter((message) => message.role === "assistant")
     .at(-1);
-  if (last?.stopReason !== "stop") return null;
+  if (last == null || !stoppedOnWords(last)) return null;
   const blocks = blocksOf(last);
-  if (blocks.some((block) => block.type === "toolCall")) return null;
   const reply = blocks
     .map((block) => (block.type === "text" ? (block.text ?? "") : ""))
     .join("")
@@ -115,6 +116,59 @@ export const nextStepAskOn = (): boolean =>
   process.env.ABACUSAI_BOT_NEXT_STEP_ASK === "1";
 
 /**
+ * Whether `text` may be the one question the ask adds: it asks something. The
+ * model's talk about its reply states, never asks ("my reply already ends by
+ * asking for the log, so the buttons answer that"), in every language seen.
+ */
+export const asksQuestion = (text: string): boolean => /[?？؟]/.test(text);
+
+/**
+ * What the user sees of the run that answers the next-step note. The reply
+ * is already on screen, and the note asks for buttons and at most one short
+ * question. Cheap models narrate their reading of the note instead ("my reply
+ * already ends by asking for the log, so the buttons answer that"), which
+ * reached the user as the reply's last line. So each message's words are held
+ * until it ends or calls a tool, then shown only when they ask that question:
+ * never after a reply that ended on its own question (the buttons-only note).
+ * The model keeps its words in its context; only the display changes.
+ */
+export class NextStepWords {
+  private holding = false;
+  private buttonsOnly = false;
+  private held = "";
+
+  begin(buttonsOnly: boolean): void {
+    this.holding = true;
+    this.buttonsOnly = buttonsOnly;
+    this.held = "";
+  }
+
+  end(): void {
+    this.holding = false;
+    this.held = "";
+  }
+
+  get active(): boolean {
+    return this.holding;
+  }
+
+  /** Streamed words in; the words to show now out. */
+  text(delta: string): string {
+    if (!this.holding) return delta;
+    this.held += delta;
+    return "";
+  }
+
+  /** The message ended or called a tool: the held words to show, if any. */
+  settle(): string {
+    if (!this.holding) return "";
+    const held = this.held;
+    this.held = "";
+    return !this.buttonsOnly && asksQuestion(held) ? held : "";
+  }
+}
+
+/**
  * One ask per send, and none on the send right after an ask left unanswered:
  * a tapped task is the user going on, so its result gets the next one.
  */
@@ -124,11 +178,14 @@ export class NextStepAsk {
   private offered: readonly string[] = [];
   private tapped = false;
   private spent = false;
+  /** The words of the run answering the note; see `NextStepWords`. */
+  readonly words = new NextStepWords();
 
   /** A new send, with the user's words. */
   begin(text: string): void {
     this.turn += 1;
     this.spent = false;
+    this.words.end();
     // The message carries the app's notes too.
     this.tapped = this.offered.some((task) => text.includes(task));
   }
@@ -147,6 +204,24 @@ export class NextStepAsk {
     this.askedTurn = this.turn;
     this.note = note;
     return true;
+  }
+
+  /**
+   * The note went out: its run's words are held until each message shows
+   * what they are (see `NextStepWords`). Held until the turn ends.
+   */
+  sent(): void {
+    this.words.begin(this.note === NEXT_STEP_BUTTONS_PROMPT);
+  }
+
+  /** The turn ended: words stream as they come again. */
+  close(): void {
+    this.words.end();
+  }
+
+  /** Whether the run streaming now answers the note. */
+  get answering(): boolean {
+    return this.words.active;
   }
 
   /** The tasks the run ended on: a later send in those words is a tap. */

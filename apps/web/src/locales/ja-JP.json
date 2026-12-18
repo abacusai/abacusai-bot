@@ -25,11 +25,22 @@
     "title": "モデル"
   },
   "artifacts": {
+    "columns": {
+      "location": "場所",
+      "session": "セッション",
+      "title": "タイトル / 名前"
+    },
     "copied": "コピーされました",
     "copyPath": "パスをコピーする",
     "copyUrl": "URLをコピー",
     "emptyDescription": "エージェントが書き込んだファイルと開いたページがここに集まります。",
     "emptyTitle": "成果物はまだありません",
+    "filters": {
+      "all": "すべて",
+      "files": "ファイル",
+      "images": "画像",
+      "links": "リンク"
+    },
     "itemCount_one": "{{count}} 件",
     "itemCount_other": "{{count}} 件",
     "missingFile": "このファイルはもうディスク上にありません。",
@@ -42,48 +53,23 @@
     "unknownSession": "削除されたセッション",
     "page": {
       "emptyTitle": "まだ何も作成されていません",
-      "emptyDescription": "エージェントが作ったページ、ドキュメント、スライド、画像がここに集まります。"
+      "emptyDescription": "エージェントが作成したドキュメント、スライド、画像、コードがここに集まります。"
     },
     "sidebar": {
-      "label": "成果物"
-    },
-    "gallery": {
-      "search": "名前またはチャットで検索",
-      "everything": "すべて",
-      "byChat": "チャット別",
-      "byType": "種類別",
+      "label": "成果物",
+      "type": "種類",
+      "source": "ソース",
+      "all": "すべて",
       "types": {
-        "pages": "ページ",
-        "apps": "アプリとゲーム",
-        "documents": "ドキュメント",
-        "slides": "スライド",
-        "images": "画像",
-        "links": "リンク"
-      },
-      "open": "開く",
-      "openAs": "{{format}} で開く",
-      "goChat": "チャットへ移動",
-      "share": "コピーを共有",
-      "save": "コピーを保存…",
-      "showInFolder": "フォルダで表示",
-      "more": "{{title}} のその他の操作",
-      "opened": "{{when}}に開きました",
-      "found_one": "「{{q}}」の検索結果 {{count}} 件",
-      "found_other": "「{{q}}」の検索結果 {{count}} 件",
-      "sections": {
-        "today": "今日",
-        "yesterday": "昨日",
-        "thisWeek": "今週の前半",
-        "lastWeek": "先週"
-      },
-      "kinds": {
-        "page": "ページ",
-        "app": "アプリ",
         "document": "ドキュメント",
-        "slides": "スライド",
+        "deck": "スライド",
         "image": "画像",
-        "link": "リンク",
-        "file": "ファイル"
+        "code": "コード",
+        "other": "その他"
+      },
+      "sources": {
+        "bots": "ボットから",
+        "sessions": "セッションから"
       }
     }
   },
@@ -4450,6 +4436,7 @@
     "approve": "承認",
     "artifactGone": "このファイルはディスク上に存在しません。",
     "artifactPreview": "アーティファクトのプレビュー",
+    "artifactView": "アーティファクト表示",
     "auto": "自動",
     "category": "カテゴリ",
     "closePreview": "プレビューを閉じる",
@@ -4482,13 +4469,18 @@
     "followWorkspace": "ワークスペースに従う",
     "fullAccess": "フルアクセス",
     "global": "グローバル",
+    "goSession": "セッションとして開く",
+    "grid": "グリッド",
+    "items": "{{count}} 件",
     "linkQr": "アカウント連携用QRコード",
+    "list": "リスト",
     "marketplace": "マーケットプレイス",
     "messagingDescription": "ボットがメッセージを送受信する場所を選びます。",
     "messagingEnabled": "メッセージングを有効にする",
     "noBot": "ボットなし",
     "nothingMatches": "一致するものがありません",
     "openBrowser": "ブラウザーを開く",
+    "openFile": "ファイルを開く",
     "planned": "予定",
     "poweredSkills": "skills.shを見る",
     "reject": "拒否",
@@ -4514,6 +4506,7 @@
     "autoReplyConfirmDescription": "ボットがあなたとしてこれらのチャットに返信します。すべての返信は、あなたが入力したように表示されます。",
     "autoReplyTurnOn": "オンにする",
     "restartSkills": "更新されたスキルを読み込むにはアプリを再起動してください。",
+    "reveal": "表示",
     "installApp": "アプリとしてインストール",
     "uninstallApp": "アプリをアンインストール",
     "installedApp": "インストールしました。アプリメニューから開けます。",
@@ -4524,11 +4517,14 @@
     "copySaved": "コピーを保存しました",
     "deleteApp": "アプリを削除",
     "yourApps": "あなたのアプリ",
+    "olderApps": "古いもの ({{count}})",
     "appInstalled": "インストール済み",
+    "searchArtifacts": "アーティファクトを検索",
     "searchConnectors": "コネクタを検索",
     "searchSkills": "スキルを検索",
     "searchTools": "ツールを検索",
     "skillsDescription": "エージェントが再利用できる指示を、全体またはワークスペースにインストールします。",
+    "sort": "並べ替え",
     "toolsDescription": "エージェントが使用できるツールを選びます。",
     "uninstall": "アンインストール",
     "uninstallSkill": "スキルをアンインストール",
@@ -4594,10 +4590,14 @@
       "archive": "アーカイブ",
       "audio": "音声",
       "video": "動画",
-      "file": "ファイル",
+      "code": "コード",
       "image": "画像",
-      "web": "ウェブ",
-      "page": "ウェブページ"
+      "web": "ウェブ"
+    },
+    "sorts": {
+      "newest": "新しい順",
+      "oldest": "古い順",
+      "name": "名前"
     },
     "skillImport": {
       "folder": "フォルダーをインポート",

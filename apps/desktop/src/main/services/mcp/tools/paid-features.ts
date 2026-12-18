@@ -147,18 +147,21 @@ const CREATIVE_PLAN: Partial<Record<string, string>> = {
   tts: "the text to be read, in one quote block of short lines with (pause) marks where the voice should rest, then one line on the voice, tone and length",
 };
 
-/** What the free plan's description says about the asks that get a plan first. */
+/**
+ * What the free plan's description says about the asks that get a plan
+ * first. It opens on what this tool does: told first that "this account does
+ * not have them here", the free model answered "this chat has no video tool"
+ * and never called it.
+ */
 const planFirstLines = (features: readonly PaidFeature[]): string[] => [
-  `On this plan, ${names(features)} go in two steps, and both call this first, before you write anything (no preamble,`,
-  'no "let me check", nothing about what this chat lacks):',
-  "- step plan: an ask for one whose plan is not in this chat yet (to create, generate or edit an image, make a video,",
-  "  make speech or audio, reading a text aloud included; even when it says generate, and asking whether you can make",
-  "  one counts too), or a change to a plan you wrote (shorter, another style). Its answer says what the plan holds;",
-  "  the app puts a Generate button under your reply.",
-  '- step generate: once your plan for it is in this chat and they ask to generate or make it (a yes, "generate it",',
-  "  the Generate button). Its answer says which plan makes it, at what price, with the link, and the app shows the",
-  "  upgrade. Never write the plan again. A yes that does not say which, after plans for more than one of these, is",
-  "  step generate too: call it once, for the first of them, since they all come with the same upgrade.",
+  `This makes ${names(features)} on this plan, in two steps; both call this first, before you write anything (no`,
+  'preamble, no "let me check", nothing about what this chat lacks):',
+  "- step plan: a new ask for one (create, generate or edit an image, make a video or turn a photo into one, make speech",
+  "  or audio, read a text aloud; asking whether you can counts too), or a change to your plan (shorter, another style).",
+  "  Its answer says what the plan holds; the app puts a Generate button under your reply.",
+  '- step generate: your plan is in this chat and they ask to make it (a yes, "generate it", the Generate button). Its',
+  "  answer says which plan makes it, at what price, with the link; the app shows the upgrade. Never write the plan",
+  "  again. A yes that does not say which, after plans for more than one, is step generate once, for the first.",
   "In a routine's run, which nobody answers, use step generate at once.",
 ];
 
@@ -445,18 +448,16 @@ const description = (host: HostCapabilities): string => {
     (feature) => !planFirst.includes(feature)
   );
   return [
-    header,
     ...planFirstLines(planFirst),
     ...(callFirst.length > 0
       ? [
-          `When the user asks ${callFirst
+          `${capitalized(names(callFirst))}: the paid plans include ${callFirst.length > 1 ? "these" : "it"}. When the user asks ${callFirst
             .map((feature) => {
               const ask = CALL_FIRST_ASK[feature.feature];
               return ask != null ? `you to ${ask}` : `for ${feature.name}`;
             })
-            .join(" or ")}, call this first, before you`,
-          'write anything: no preamble, no "let me check", nothing about what this chat lacks. It says which plan includes it',
-          "and where, at what price, with the link and how to word your reply; the app offers them the upgrade.",
+            .join(" or ")}, call this first, the`,
+          "same way. It says which plan includes it and where, at what price, with the link and how to word your reply.",
         ]
       : []),
     ...NOT_THESE,

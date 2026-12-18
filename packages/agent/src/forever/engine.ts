@@ -107,6 +107,7 @@ import {
 } from "../mcp/index.js";
 import { McpToolSync } from "../mcp/tool-sync.js";
 import { buildMcpToolDefinitions, mcpToolCaller } from "../mcp/tools.js";
+import { listedTools, MediaAskCue } from "../media-ask-cue.js";
 import { MidRunMessages } from "../mid-run-message.js";
 import { MidTaskInbox, type MidTaskMessage } from "../mid-task-inbox.js";
 import { refreshLiveModelIds } from "../model-catalog.js";
@@ -181,6 +182,7 @@ import {
   DEFAULT_MAX_OUTPUT_TOKENS,
 } from "../providers.js";
 import { ReasoningSplitter, splitReasoning } from "../reasoning-tags.js";
+import { botNameFromPersona, GreetingGate } from "../repeated-greeting.js";
 import {
   progressLanguageSteer,
   RecentOwnWords,
@@ -222,6 +224,7 @@ import { ToolHeartbeat } from "../tool-heartbeat.js";
 import { mcpToolAllowed, type UnattendedPolicy } from "../tool-policy.js";
 import { TOOLS_ARRIVED_TYPE, toolsArrivedPrompt } from "../tools-arrived.js";
 import { setTrashMover, TRASH_TIMEOUT_MS } from "../trash.js";
+import { TurnLanguageCue } from "../turn-language-cue.js";
 import {
   EMPTY_REPLY_FAILURE,
   endedEmpty,
@@ -245,7 +248,7 @@ import {
   WordsLanguage,
 } from "../user-language.js";
 import { usageCounts } from "../user-sends.js";
-import { isAppTurnForPerson, ownWords } from "../user-text.js";
+import { isAppTurnForPerson, isKickstart, ownWords } from "../user-text.js";
 import webTools from "../web/tools.js";
 import { botComponentExtensions, botComponentTools } from "./components.js";
 import type { ForeverProfile, HiddenTurnPrompt } from "./profile.js";
@@ -300,6 +303,8 @@ export class ForeverEngine {
   );
   /** What the user-visible part of the current send answers. */
   private readonly reply = new TurnReply();
+  /** A first run's later messages lose a repeated introduction (repeated-greeting.ts). */
+  private readonly greeting = new GreetingGate();
   /** True while the router is what the user picked. See currentModelReference. */
   private openLlmActive = false;
   /** The free pool: which model runs, and what happens when it fails. See openllm-router.ts. */
@@ -468,6 +473,10 @@ export class ForeverEngine {
   private readonly wordsLanguage = new WordsLanguage();
   /** Keeps the saved reply language with the language the user writes in. */
   private readonly languageFollower = new LanguageFollower();
+  /** The turn's language, named once more right after the user's message. */
+  private readonly languageCue = new TurnLanguageCue();
+  /** A free-plan ask that names a video, an image or a voice: paid_feature first (media-ask-cue.ts). */
+  private readonly mediaAskCue = new MediaAskCue();
   /** The app started this turn for the person: judged against their saved language. */
   private appTurn = false;
   /** A progress note between tool calls drifted and the model was told; once per turn. */
@@ -522,14 +531,9 @@ export class ForeverEngine {
     private readonly options: ForeverEngineOptions,
     private readonly profile: ForeverProfile
   ) {
-    // Here, not as a field: the kind reads the profile.
+    // Both bot and phone loops keep the usual ceiling, even on paid Opus.
     this.governor = new SpendGovernor({
-      kind:
-        process.env.ABACUSAI_BOT_ROUTINE_RUN === "1"
-          ? "routine"
-          : this.profile.checkIns != null
-            ? "phone"
-            : "attended",
+      kind: process.env.ABACUSAI_BOT_ROUTINE_RUN === "1" ? "routine" : "phone",
       laneOf: (model) => laneOfModel(model, this.openLlmActive),
       onCreditsLow: (left) =>
         this.emitAgentEvent({
@@ -590,8 +594,12 @@ export class ForeverEngine {
       this.mode === AgentMode.Unattended ? (options.unattended ?? null) : null
     );
     // A bot's shell asks the desktop for the app's Python, as a chat's does.
-    setPythonProvisioner(() =>
-      this.hostServices.request("python_env", {}, PYTHON_SETUP_TIMEOUT_MS)
+    setPythonProvisioner((options) =>
+      this.hostServices.request(
+        "python_env",
+        options ?? {},
+        PYTHON_SETUP_TIMEOUT_MS
+      )
     );
     // And its deletes go to the trash the same way.
     setTrashMover(async (file) => {
@@ -766,6 +774,15 @@ export class ForeverEngine {
               ]);
             });
           },
+        },
+        {
+          name: "abacusai-bot-media-ask",
+          factory: this.mediaAskCue.extension,
+        },
+        // Last: its line follows every other note on the turn.
+        {
+          name: "abacusai-bot-turn-language",
+          factory: this.languageCue.extension,
         },
       ],
     });
@@ -1128,6 +1145,11 @@ export class ForeverEngine {
         const words = ownWords(text, turn?.userText);
         this.appTurn =
           words.length === 0 && isAppTurnForPerson(text, turn?.userText);
+        this.greeting.beginTurn(
+          isKickstart(text, turn?.userText)
+            ? botNameFromPersona(readPersona())
+            : null
+        );
         this.taskTurn = turn?.userText?.operator?.kind === "bot-task";
         this.userWords.beginTurn(words);
         this.turnOwnWords = words;
@@ -1158,7 +1180,22 @@ export class ForeverEngine {
           turn?.settled?.();
           return;
         }
-        await session.prompt(routineFireAsInstructed(text, turn?.userText));
+        // Only in the user's own chat: a sender writes in their own language.
+        if (this.speaksForUser()) {
+          this.languageCue.arm(words, [
+            ...this.userWords.recent,
+            readStandingInstructions(),
+            readPersona(),
+          ]);
+          this.mediaAskCue.arm(words, listedTools(session));
+        }
+        try {
+          await session.prompt(routineFireAsInstructed(text, turn?.userText));
+        } finally {
+          // Unspent when the prompt never started: no later prompt takes it.
+          this.languageCue.clear();
+          this.mediaAskCue.clear();
+        }
       }
       await this.continuePastRecoverableFailures();
       this.reportTurnFailure();
@@ -1632,6 +1669,7 @@ export class ForeverEngine {
 
       if (this.pendingNextStep) {
         this.pendingNextStep = false;
+        this.nextStepAsk.sent();
         await this.session?.sendCustomMessage(
           {
             customType: NEXT_STEP_TYPE,
@@ -2617,6 +2655,7 @@ export class ForeverEngine {
         if (isAssistantMessage(event.message)) {
           this.rawStreamed = "";
           this.sanitizer.reset();
+          this.greeting.beginMessage();
           this.currentMessageId = `msg-${++this.messageCounter}`;
           this.toolCallStream.reset();
           if (!this.hiddenTurn) {
@@ -2641,6 +2680,11 @@ export class ForeverEngine {
         };
 
         if (stream.type.startsWith("toolcall_")) {
+          // The text before a call is whole: what was held is shown first.
+          if (stream.type === "toolcall_start" && !this.hiddenTurn) {
+            this.modelText(this.greeting.endText());
+            this.streamText(this.nextStepAsk.words.settle());
+          }
           const internals = this.toolCallStream.handle(stream);
 
           if (!this.hiddenTurn) {
@@ -2661,7 +2705,7 @@ export class ForeverEngine {
           if (thinking.length > 0)
             this.emitAgentEvent({ type: "thinking_delta", content: thinking });
 
-          if (text.length > 0) this.streamText(text);
+          if (text.length > 0) this.modelText(this.greeting.text(text));
         } else if (stream.type === "thinking_delta" && stream.delta) {
           if (!this.hiddenTurn)
             this.emitAgentEvent({
@@ -2699,7 +2743,7 @@ export class ForeverEngine {
                 content: reasoning,
               });
 
-            if (cleaned.length > 0) this.streamText(cleaned);
+            if (cleaned.length > 0) this.modelText(this.greeting.text(cleaned));
           } else if (full.startsWith(this.rawStreamed)) {
             // Streamed, with a remainder the stream never delivered.
             const { text, thinking } = this.sanitizer.push(
@@ -2715,12 +2759,15 @@ export class ForeverEngine {
                 content: reasoning,
               });
 
-            if (remainder.length > 0) this.streamText(remainder);
+            if (remainder.length > 0)
+              this.modelText(this.greeting.text(remainder));
           } else {
             // An extension replaced the message (tool-call repair); nothing
             // new is owed.
             this.sanitizer.reset();
           }
+          this.modelText(this.greeting.endMessage());
+          this.streamText(this.nextStepAsk.words.settle());
         }
 
         if (!this.hiddenTurn && this.currentMessageId != null) {
@@ -2821,8 +2868,11 @@ export class ForeverEngine {
         // A call that answered ends any outage this turn was riding out.
         if (runMadeProgress(event.messages)) this.networkWait.reset();
         // The run that ends the turn is the last to set it.
+        // The next-step note's run follows a reply already given, and
+        // nothing is an answer to it.
         if (this.ownedTurn != null && !this.hiddenTurn)
-          this.ownedTurn.endedEmpty = endedEmpty(event.messages);
+          this.ownedTurn.endedEmpty =
+            !this.nextStepAsk.answering && endedEmpty(event.messages);
         // The network's failure is checked (and waited out) before anything
         // reads it as the model's: no cooldown, no rotation, no compaction.
         // A hidden turn has nobody waiting, so it neither waits nor blames.
@@ -2971,6 +3021,7 @@ export class ForeverEngine {
 
   private finishTurn(): void {
     this.turnRunning = false;
+    this.nextStepAsk.close();
     this.stallWatch.clear();
     this.toolInputs.clear();
     this.heartbeat.clear();
@@ -3329,7 +3380,13 @@ export class ForeverEngine {
     });
   }
 
+  /** The model's own words: held while it answers the next-step note (NextStepWords). */
+  private modelText(content: string): void {
+    this.streamText(this.nextStepAsk.words.text(content));
+  }
+
   private streamText(content: string): void {
+    if (content.length === 0) return;
     this.reply.textStreamed(content);
     this.emitAgentEvent({
       type: "text_delta",

@@ -158,22 +158,6 @@ export const files = {
   readImageAsDataUrl: query
     .input(HostFileInput)
     .output(type<{ dataUrl: string; mimeType: string; sizeBytes: number }>()),
-  /**
-   * A card picture of an artifact (a web page, an image, or a document or
-   * deck the app printed, from its kept source), as a URL the page shows
-   * (`abacus-picture://`). `null` for a kind with no page to draw.
-   */
-  thumbnail: query.input(HostFileInput).output(type<{ url: string | null }>()),
-  /**
-   * What each file's page calls itself (its title, else its first heading),
-   * in order; null for one with no page or no name. One call per page of
-   * cards: the name a card shows is the one its search finds.
-   */
-  titles: query
-    .input(
-      v.object({ files: v.pipe(v.array(HostFileInput), v.maxLength(5000)) })
-    )
-    .output(type<Array<string | null>>()),
   readText: query
     .input(
       v.object({

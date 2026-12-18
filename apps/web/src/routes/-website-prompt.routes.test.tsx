@@ -116,6 +116,24 @@ it("a fresh install sends the website's prompt as the person's first message, la
   ).toHaveLength(1);
 });
 
+it("a prompt the website cut goes with a hidden note asking for the rest; the chat shows only the person's words", async () => {
+  // The website's box stops a long paste at 2,000 characters, mid-word.
+  const cut = Array.from("Write my report on hand washing ".repeat(80))
+    .slice(0, 2000)
+    .join("")
+    .trimEnd();
+  await renderFirstRun({ prompt: cut });
+  await waitFor(() => expect(startDraftStore.state.stage).not.toBe("draft"));
+  const envelope = startDraftStore.state.envelope!;
+  const [part] = envelope.parts as Array<{ type: "text"; content: string }>;
+  expect(part!.content.startsWith("[website prompt cut] ")).toBe(true);
+  expect(part!.content.endsWith(cut)).toBe(true);
+  expect(envelope.userText?.visibleFrom).toBe(
+    part!.content.length - cut.length
+  );
+  expect(funnel()).toContainEqual({ step: "start_sent", detail: "auto" });
+});
+
 it("an install that already has chats keeps the usual first run and lets the prompt go", async () => {
   await renderFirstRun({ sessions: 1 });
   await waitFor(() =>

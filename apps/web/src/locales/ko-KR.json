@@ -25,11 +25,22 @@
     "title": "모델"
   },
   "artifacts": {
+    "columns": {
+      "location": "위치",
+      "session": "세션",
+      "title": "제목 / 이름"
+    },
     "copied": "복사됨",
     "copyPath": "경로 복사",
     "copyUrl": "URL 복사",
     "emptyDescription": "에이전트가 작성한 파일과 연 페이지가 여기에 모입니다.",
     "emptyTitle": "아직 산출물이 없습니다",
+    "filters": {
+      "all": "전체",
+      "files": "파일",
+      "images": "이미지",
+      "links": "링크"
+    },
     "itemCount_one": "{{count}}개 항목",
     "itemCount_other": "{{count}}개 항목",
     "missingFile": "이 파일은 더 이상 디스크에 없습니다.",
@@ -42,48 +53,23 @@
     "unknownSession": "삭제된 세션",
     "page": {
       "emptyTitle": "아직 만든 항목이 없습니다",
-      "emptyDescription": "에이전트가 만든 페이지, 문서, 프레젠테이션, 이미지가 여기에 모입니다."
+      "emptyDescription": "에이전트가 만든 문서, 덱, 이미지, 코드가 여기에 모입니다."
     },
     "sidebar": {
-      "label": "산출물"
-    },
-    "gallery": {
-      "search": "이름이나 채팅으로 검색",
-      "everything": "전체",
-      "byChat": "채팅별",
-      "byType": "유형별",
+      "label": "산출물",
+      "type": "유형",
+      "source": "출처",
+      "all": "전체",
       "types": {
-        "pages": "페이지",
-        "apps": "앱 및 게임",
-        "documents": "문서",
-        "slides": "슬라이드",
-        "images": "이미지",
-        "links": "링크"
-      },
-      "open": "열기",
-      "openAs": "{{format}}(으)로 열기",
-      "goChat": "해당 채팅으로 이동",
-      "share": "사본 공유",
-      "save": "사본 저장…",
-      "showInFolder": "폴더에서 보기",
-      "more": "{{title}} 더 보기",
-      "opened": "{{when}} 열람",
-      "found_one": "“{{q}}” 검색 결과 {{count}}개",
-      "found_other": "“{{q}}” 검색 결과 {{count}}개",
-      "sections": {
-        "today": "오늘",
-        "yesterday": "어제",
-        "thisWeek": "이번 주 초",
-        "lastWeek": "지난주"
-      },
-      "kinds": {
-        "page": "페이지",
-        "app": "앱",
         "document": "문서",
-        "slides": "슬라이드",
+        "deck": "덱",
         "image": "이미지",
-        "link": "링크",
-        "file": "파일"
+        "code": "코드",
+        "other": "기타"
+      },
+      "sources": {
+        "bots": "봇에서",
+        "sessions": "세션에서"
       }
     }
   },
@@ -4450,6 +4436,7 @@
     "approve": "승인",
     "artifactGone": "이 파일이 더 이상 디스크에 없습니다.",
     "artifactPreview": "아티팩트 미리보기",
+    "artifactView": "아티팩트 보기",
     "auto": "자동",
     "category": "카테고리",
     "closePreview": "미리보기 닫기",
@@ -4482,13 +4469,18 @@
     "followWorkspace": "작업 공간 따르기",
     "fullAccess": "전체 액세스",
     "global": "전역",
+    "goSession": "세션으로 열기",
+    "grid": "그리드",
+    "items": "{{count}}개 항목",
     "linkQr": "계정 연결용 QR 코드",
+    "list": "목록",
     "marketplace": "마켓플레이스",
     "messagingDescription": "봇이 메시지를 주고받을 곳을 선택하세요.",
     "messagingEnabled": "메시징 사용",
     "noBot": "봇 없음",
     "nothingMatches": "일치하는 항목 없음",
     "openBrowser": "브라우저 열기",
+    "openFile": "파일 열기",
     "planned": "예정됨",
     "poweredSkills": "skills.sh 둘러보기",
     "reject": "거부",
@@ -4514,6 +4506,7 @@
     "autoReplyConfirmDescription": "봇이 사용자를 대신해 이 채팅에 답장합니다. 모든 답장은 사용자가 직접 입력한 것처럼 보입니다.",
     "autoReplyTurnOn": "켜기",
     "restartSkills": "업데이트된 스킬을 불러오려면 앱을 다시 시작하세요.",
+    "reveal": "위치 보기",
     "installApp": "앱으로 설치",
     "uninstallApp": "앱 제거",
     "installedApp": "설치했어요. 이제 앱 메뉴에 있어요.",
@@ -4524,11 +4517,14 @@
     "copySaved": "사본을 저장했어요",
     "deleteApp": "앱 삭제",
     "yourApps": "내 앱",
+    "olderApps": "오래된 앱 ({{count}})",
     "appInstalled": "설치됨",
+    "searchArtifacts": "아티팩트 검색",
     "searchConnectors": "커넥터 검색",
     "searchSkills": "스킬 검색",
     "searchTools": "도구 검색",
     "skillsDescription": "에이전트가 재사용할 지침을 전체 또는 특정 작업 공간에 설치하세요.",
+    "sort": "정렬",
     "toolsDescription": "에이전트가 사용할 수 있는 도구를 선택하세요.",
     "uninstall": "제거",
     "uninstallSkill": "스킬 제거",
@@ -4593,11 +4589,15 @@
       "text": "텍스트",
       "archive": "압축 파일",
       "audio": "오디오",
-      "video": "동영상",
-      "file": "파일",
+      "video": "비디오",
+      "code": "코드",
       "image": "이미지",
-      "web": "웹",
-      "page": "웹 페이지"
+      "web": "웹"
+    },
+    "sorts": {
+      "newest": "최신순",
+      "oldest": "오래된순",
+      "name": "이름"
     },
     "skillImport": {
       "folder": "폴더 가져오기",

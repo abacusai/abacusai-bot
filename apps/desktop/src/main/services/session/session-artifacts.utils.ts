@@ -89,17 +89,11 @@ const PATH_ARG_KEYS = [
 ];
 const URL_ARG_KEYS = ["url", "uri", "href"];
 
-/** What a tool call made or reached, before it is a ledger row. */
-type Found = {
+export interface ArtifactDraft {
   kind: SessionArtifactKind;
   title: string;
   location: string;
   toolName: string;
-};
-
-export interface ArtifactDraft extends Found {
-  /** Handed over to the user, not work along the way (isAlongTheWay). */
-  handedOver: boolean;
 }
 
 interface ToolCallLike {
@@ -196,15 +190,6 @@ function componentToolBase(name: string): ComponentToolBase | null {
     : null;
 }
 
-/**
- * The document tool's lines naming each file it printed: the design-system
- * pipeline's (docsSystemResultText) "PDF: <path>", "Word: <path>" and
- * "PowerPoint (editable): <path>", and the older "Wrote N pages: <path>"
- * (documentResultText).
- */
-const DOCUMENT_FILES =
-  /^(?:Wrote \S+ pages?|PDF|Word|PowerPoint \(editable\)): (.+)$/gm;
-
 // The pdf and ppt components normalize the output path to `.pdf` before
 // writing (createPdf / createDeck); the raw argument may name a file that
 // was never written.
@@ -237,12 +222,11 @@ function componentArtifacts(
   base: ComponentToolBase,
   name: string,
   args: Record<string, unknown>,
-  output: string,
   resolve: (raw: string) => string | null
-): Found[] {
+): ArtifactDraft[] {
   const action = typeof args.action === "string" ? args.action : null;
 
-  const dirArtifact = (raw: string | null): Found[] => {
+  const dirArtifact = (raw: string | null): ArtifactDraft[] => {
     if (raw == null) return [];
     const absolute = resolve(raw);
     if (absolute == null) return [];
@@ -256,42 +240,26 @@ function componentArtifacts(
     ];
   };
 
-  // `document` has no actions: the files its result names (a PDF, and its
-  // Word copy), which are not `output_path` when a file of that name was there
-  // (it writes `<name>-2.pdf` beside it). A result naming none wrote nothing;
-  // with no result text at all, `output_path` normalized to `.pdf`.
-  // The files a design-system result names (see DOCUMENT_FILES).
-  const named = [...output.matchAll(DOCUMENT_FILES)].map((match) =>
-    match[1]!.trim()
-  );
-  const namedFiles = (raws: readonly string[]): Found[] =>
-    [...new Set(raws.flatMap((raw) => resolve(raw) ?? []))].map((absolute) => ({
-      kind: "file",
-      title: path.basename(absolute),
-      location: absolute,
-      toolName: name,
-    }));
-
+  // `document` has no actions: one file at `output_path`, normalized to `.pdf`.
   if (base === "document") {
-    const written = named;
-    if (written.length === 0 && output.trim() !== "") return [];
-    const raws =
-      written.length > 0
-        ? written
-        : [firstString(args, ["output_path"])].flatMap((raw) =>
-            raw == null ? [] : [ensurePdfSuffix(raw)]
-          );
-    return namedFiles(raws);
+    const raw = firstString(args, ["output_path"]);
+    if (raw == null) return [];
+    const absolute = resolve(ensurePdfSuffix(raw));
+    if (absolute == null) return [];
+    return [
+      {
+        kind: "file",
+        title: path.basename(absolute),
+        location: absolute,
+        toolName: name,
+      },
+    ];
   }
 
   if (base === "pdf" || base === "ppt" || base === "deck_export_pdf") {
     // `split` writes its pieces into output_dir and has no output_path.
     if (base === "pdf" && action === "split")
       return dirArtifact(firstString(args, ["output_dir"]));
-
-    // A deck the design system made names its files (`report-2.pptx` when the
-    // asked-for name was another chat's): those, not output_path.
-    if (base === "ppt" && named.length > 0) return namedFiles(named);
 
     // pdf actions without an output_path (read/info/tables/forms) made nothing.
     let raw = firstString(args, ["output_path"]);
@@ -354,8 +322,8 @@ function presentedArtifacts(
   args: Record<string, unknown>,
   output: string,
   resolve: (raw: string) => string | null
-): Found[] {
-  const drafts: Found[] = [];
+): ArtifactDraft[] {
+  const drafts: ArtifactDraft[] = [];
 
   for (const item of presentedDeliverables(args, output)) {
     if (item.isUrl) {
@@ -385,10 +353,10 @@ function presentedArtifacts(
  * Absolute paths a builtin tool declared in its result text. Only builtin
  * media tools are mined, so a `bash` call printing the marker cannot file one.
  */
-function declaredArtifacts(name: string, output: string): Found[] {
+function declaredArtifacts(name: string, output: string): ArtifactDraft[] {
   if (!MEDIA_TOOLS.has(builtinToolName(name))) return [];
 
-  const drafts: Found[] = [];
+  const drafts: ArtifactDraft[] = [];
   for (const location of declaredArtifactTargets(output)) {
     if (!path.isAbsolute(location)) continue;
     drafts.push({
@@ -406,7 +374,10 @@ function declaredArtifacts(name: string, output: string): Found[] {
  * `workspacePath` resolves relative tool arguments; a relative path with no
  * workspace is dropped rather than recorded as an unopenable location.
  */
-function foundIn(payload: unknown, workspacePath: string | null): Found[] {
+export function extractArtifacts(
+  payload: unknown,
+  workspacePath: string | null
+): ArtifactDraft[] {
   const message = payload as { type?: unknown; event?: unknown } | null;
   if (message == null || message.type !== "event") return [];
   const event = message.event;
@@ -454,13 +425,7 @@ function foundIn(payload: unknown, workspacePath: string | null): Found[] {
   // Component tools (pdf/ppt/app/design) name their output path in arguments.
   const componentBase = componentToolBase(call.name);
   if (componentBase != null) {
-    return componentArtifacts(
-      componentBase,
-      call.name,
-      call.args,
-      call.output,
-      resolve
-    );
+    return componentArtifacts(componentBase, call.name, call.args, resolve);
   }
 
   // Generated media is named by the handler, so the path is in the result text.
@@ -476,42 +441,6 @@ function foundIn(payload: unknown, workspacePath: string | null): Found[] {
   return [];
 }
 
-/** A file written or edited, an address visited: a chat's work, not a hand-over. */
-export const isAlongTheWay = (toolName: string): boolean =>
-  FILE_MUTATION_TOOLS.has(toolName) || LINK_TOOLS.has(toolName);
-
-/** A script, config or style file: the work behind a thing, not the thing. */
-const CODE_FILE =
-  /\.(py|[mc]?js|tsx?|jsx|sh|bash|zsh|ps1|bat|cmd|rb|go|rs|java|kt|c|cc|cpp|h|hpp|cs|php|swift|json|ya?ml|toml|ini|cfg|conf|css|scss|less|lock|log|env|sql|map)$/i;
-
-/**
- * A row saved before rows were marked: an older ledger kept one row per file
- * and overwrote its tool with the last one (a document presented, then
- * edited, reads "edit"). Such a row shows as it did before the update,
- * unless it is a file of code the chat only wrote or an address it only
- * visited.
- */
-export const wasShown = (
-  kind: SessionArtifactKind,
-  location: string,
-  toolName: string
-): boolean =>
-  !isAlongTheWay(toolName) || (kind !== "link" && !CODE_FILE.test(location));
-
-/**
- * What one settled tool call made or reached, each marked as handed over or
- * not. Only the tools named here yield anything, so a new tool is neither.
- */
-export function extractArtifacts(
-  payload: unknown,
-  workspacePath: string | null
-): ArtifactDraft[] {
-  return foundIn(payload, workspacePath).map((found) => ({
-    ...found,
-    handedOver: !isAlongTheWay(found.toolName),
-  }));
-}
-
 /**
  * What one settled tool call handed over to the user: a presented
  * deliverable, a component's output, generated media. File edits and the
@@ -522,6 +451,8 @@ export function handedOverArtifacts(
   workspacePath: string | null
 ): ArtifactDraft[] {
   return extractArtifacts(payload, workspacePath).filter(
-    (draft) => draft.handedOver
+    (draft) =>
+      !FILE_MUTATION_TOOLS.has(draft.toolName) &&
+      !LINK_TOOLS.has(draft.toolName)
   );
 }

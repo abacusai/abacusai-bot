@@ -352,6 +352,7 @@ import {
 import {
   ensureShellPython,
   managedPythonEnv,
+  warmShellPython,
 } from "./services/agent-tools/python-env";
 import {
   mintAttemptId,
@@ -653,9 +654,8 @@ import {
 } from "./services/providers/credit-wall";
 import {
   environmentNoticeService,
-  messageWithEnvironmentNotice,
   prependSystemReminder,
-  tagEnvironmentNotice,
+  requestWithEnvironmentNotice,
 } from "./services/providers/environment-notice-service";
 import {
   backendStatuses,
@@ -3608,7 +3608,7 @@ export class ServiceHost {
    * chat made and the files the user attached. Derived here, never from the
    * renderer; a draft has only its checkout.
    */
-  async previewSources(key: ConversationKey): Promise<PreviewSources> {
+  previewSources(key: ConversationKey): PreviewSources {
     const ref = conversationRefFromKey(key);
     const sessionId = ref?.kind === "session" ? ref.sessionId : null;
     const none: PreviewSources = {
@@ -3631,7 +3631,13 @@ export class ServiceHost {
     return {
       chatFolder,
       folders: this.agentSessionManagerService.folders(sessionId),
-      made: await this.sessionArtifactsService.madeFiles(sessionId),
+      made: this.sessionArtifactsService
+        .list()
+        .filter(
+          (artifact) =>
+            artifact.sessionId === sessionId && artifact.kind !== "link"
+        )
+        .map((artifact) => artifact.location),
       attached: this.agentSessionManagerService.attachedFiles(sessionId),
     };
   }
@@ -3647,8 +3653,7 @@ export class ServiceHost {
   ): Promise<ResolvedFolder> {
     const resolved = await resolveSessionFolder(input);
     if (resolved.ok === false) return resolved;
-    const own = (await this.previewSources(this.sessionKey(sessionId)))
-      .chatFolder;
+    const own = this.previewSources(this.sessionKey(sessionId)).chatFolder;
     const ownReal =
       own == null ? null : await fs.promises.realpath(own).catch(() => null);
     if (ownReal != null && isInsideRoot(ownReal, resolved.folder))
@@ -3853,7 +3858,11 @@ export class ServiceHost {
     },
     startSession: (workspaceId, sessionId, mode) => {
       // A chat app can't show the test repair's line, nor Stop it.
-      this.laneEnv.set(sessionId, { ABACUSAI_BOT_VERIFY_RETRIES: "0" });
+      this.laneEnv.set(sessionId, {
+        ABACUSAI_BOT_VERIFY_RETRIES: "0",
+        // Even the owner's direct messages can arrive without a bot.
+        ABACUSAI_BOT_PHONE_RUN: "1",
+      });
       return this.startAgentSession({ workspaceId, sessionId, mode });
     },
     sendMessage: (workspaceId, sessionId, message, userText, messageId) => {
@@ -4078,7 +4087,17 @@ export class ServiceHost {
       ),
     }),
     resolveUnattended: (sessionId: string) => this.heldPolicy(sessionId),
-    resolveManagedPython: () => managedPythonEnv(),
+    resolveManagedPython: async () => {
+      const python = await managedPythonEnv();
+      // Set up ahead of the first command that needs it, not mid-turn; a
+      // machine that is offline is left to set it up on demand.
+      if (python != null)
+        warmShellPython({
+          canStart: () =>
+            net.isOnline() && this.connectivity.state !== "offline",
+        });
+      return python;
+    },
     emitStateUpdated: (workspaceId, sessionId, state) => {
       if (state.status === "starting" || state.pid == null)
         this.modelSwitches.invalidate(sessionId);
@@ -4678,7 +4697,9 @@ export class ServiceHost {
         await fetchAbacusAccount(true);
         return creditSnapshot();
       case "python_env":
-        await ensureShellPython();
+        await ensureShellPython({
+          repair: (payload as { repair?: unknown } | null)?.repair === true,
+        });
         return null;
       case "trash_item": {
         const file = (payload as { path?: unknown } | null)?.path;
@@ -6433,12 +6454,15 @@ export class ServiceHost {
     // Into a running agent too: the turn runs on the plan's model.
     this.moveSessionPinToTier(request.workspaceId, request.sessionId);
     const reports = this.userMessageNotes(request.sessionId, request.userText);
-    const vaulted = await this.withVaultNotes(request);
-    const noted =
+    // The environment notice first, so it sits next to the user's words and
+    // the notes about this message (a vault outcome, a routine report) stay
+    // at the top; all of them ahead of the words, which come last.
+    const noticedRequest = await this.withEnvironmentNotice(request);
+    const vaulted = await this.withVaultNotes(noticedRequest);
+    const delivered =
       reports.notes.length === 0
         ? vaulted
         : prependSystemReminder(vaulted, reports.notes);
-    const delivered = await this.withEnvironmentNotice(noted);
     // Sent while its agent is being stopped (an idle stop, say): written to
     // the dying process it would be lost, so it waits for that one to go and
     // starts a fresh one.
@@ -6471,7 +6495,7 @@ export class ServiceHost {
     });
     // Taken only once the message reached the agent.
     if (outcome !== "undeliverable") reports.taken();
-    return { noticed: delivered !== noted, outcome };
+    return { noticed: noticedRequest !== request, outcome };
   }
 
   /**
@@ -6590,13 +6614,11 @@ export class ServiceHost {
     if (this.isUnattendedSession(request.sessionId)) return request;
     if (!environmentNoticeService.isPending(request.sessionId)) return request;
     try {
-      const message = messageWithEnvironmentNotice(
+      return requestWithEnvironmentNotice(
         environmentNoticeService,
-        request.sessionId,
-        request.message,
+        request,
         await this.describeEnvironment(request.workspaceId, request.sessionId)
       );
-      return tagEnvironmentNotice(request, message);
     } catch (err) {
       // A note is a nicety; it must never cost the user their message.
       console.error(
@@ -10577,6 +10599,8 @@ export class ServiceHost {
           ? { deliveredTo: this.reportDestination(job) }
           : {}),
         ...(siteCheck != null ? { siteCheck } : {}),
+        // The moment a scheduler fire stands for: a late one is told which.
+        ...(fire != null ? { slot: fire.slot } : {}),
         dir: home,
         // The project when there is one; the run's cwd is that folder and its
         // records sit inside it. Otherwise the routine's own folder is both.
@@ -10825,7 +10849,12 @@ export class ServiceHost {
       (this.agentSessionManagerService.isRoutineSession(sessionId) ||
         this.hostedRunSessions.has(sessionId))
         ? { ABACUSAI_BOT_ROUTINE_RUN: "1" }
-        : {}),
+        : // Bot ownership includes the hosted phone lane, channels and bot asks.
+          sessionId != null &&
+            (this.agentSessionManagerService.isBotSession(sessionId) ||
+              this.agentSessionManagerService.isChatAppSender(sessionId))
+          ? { ABACUSAI_BOT_PHONE_RUN: "1" }
+          : {}),
       // Nobody is in this chat: a routine's run, a bot answering a bot.
       ...(sessionId != null &&
       (this.agentSessionManagerService.isRoutineSession(sessionId) ||

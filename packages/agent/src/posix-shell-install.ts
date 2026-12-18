@@ -731,17 +731,26 @@ export function resetPosixShellForTesting(): void {
   registryCache.clear();
 }
 
+/** `name` in `env`, in any case, as Windows spells variables. */
+const envValue = (env: NodeJS.ProcessEnv, name: string): string | undefined =>
+  Object.entries(env).find(([key]) => key.toUpperCase() === name)?.[1];
+
+/** The temp dir the shell's commands get as TMPDIR, TMP and TEMP. */
+export function shellTempDir(env: NodeJS.ProcessEnv): string {
+  return (
+    [envValue(env, "TEMP"), envValue(env, "TMP"), envValue(env, "TMPDIR")].find(
+      (candidate) => candidate != null && candidate.length > 0
+    ) ?? os.tmpdir()
+  );
+}
+
 /**
  * TMPDIR, TMP and TEMP for any of them missing (in any case), all naming one
  * temp dir: Windows sets only TMP and TEMP, and there is no /tmp.
  */
 function tempDirEnv(env: NodeJS.ProcessEnv): Record<string, string> {
-  const value = (name: string): string | undefined =>
-    Object.entries(env).find(([key]) => key.toUpperCase() === name)?.[1];
-  const dir =
-    [value("TEMP"), value("TMP"), value("TMPDIR")].find(
-      (candidate) => candidate != null && candidate.length > 0
-    ) ?? os.tmpdir();
+  const value = (name: string): string | undefined => envValue(env, name);
+  const dir = shellTempDir(env);
 
   return Object.fromEntries(
     ["TMPDIR", "TMP", "TEMP"]

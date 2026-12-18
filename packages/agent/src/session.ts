@@ -105,6 +105,7 @@ import syntaxCheck from "./extensions/syntax-check.js";
 import testRunner from "./extensions/test-runner.js";
 import toolCallRepair from "./extensions/tool-call-repair.js";
 import toolTimeouts from "./extensions/tool-timeouts.js";
+import uiClaimGuard from "./extensions/ui-claim-guard.js";
 import { VerifyLoop } from "./extensions/verify-loop.js";
 import { endTurnOnClosedReply } from "./forever/reply-end.js";
 import { callsTool, TurnReply } from "./forever/turn-reply.js";
@@ -125,6 +126,7 @@ import {
 } from "./mcp/index.js";
 import { McpToolSync } from "./mcp/tool-sync.js";
 import { buildMcpToolDefinitions } from "./mcp/tools.js";
+import { listedTools, MediaAskCue } from "./media-ask-cue.js";
 import {
   ChatMemory,
   MEMORY_CONTEXT_TYPE,
@@ -248,6 +250,7 @@ import { ToolHeartbeat } from "./tool-heartbeat.js";
 import { type ToolOrigin, type UnattendedPolicy } from "./tool-policy.js";
 import { TOOLS_ARRIVED_TYPE, toolsArrivedPrompt } from "./tools-arrived.js";
 import { setTrashMover, TRASH_TIMEOUT_MS } from "./trash.js";
+import { TurnLanguageCue } from "./turn-language-cue.js";
 import {
   classifyAttempt,
   EMPTY_REPLY_FAILURE,
@@ -845,7 +848,12 @@ export class AbacusBotSession {
   });
   /** What a turn may spend, and the context it may carry; see spend-governor.ts. */
   private readonly governor = new SpendGovernor({
-    kind: process.env.ABACUSAI_BOT_ROUTINE_RUN === "1" ? "routine" : "attended",
+    kind:
+      process.env.ABACUSAI_BOT_ROUTINE_RUN === "1"
+        ? "routine"
+        : process.env.ABACUSAI_BOT_PHONE_RUN === "1"
+          ? "phone"
+          : "attended",
     laneOf: (model) => laneOfModel(model, this.openLlmActive),
     onCreditsLow: (left) =>
       this.emitAgentEvent({
@@ -939,6 +947,10 @@ export class AbacusBotSession {
   private readonly wordsLanguage = new WordsLanguage();
   /** Keeps the saved reply language with the language the user writes in. */
   private readonly languageFollower = new LanguageFollower();
+  /** The turn's language, named once more right after the user's message. */
+  private readonly languageCue = new TurnLanguageCue();
+  /** A free-plan ask that names a video, an image or a voice: paid_feature first (media-ask-cue.ts). */
+  private readonly mediaAskCue = new MediaAskCue();
   /** The app started this turn for the person: judged against their saved language. */
   private appTurn = false;
   /** A progress note between tool calls drifted and the model was told; once per turn. */
@@ -1046,8 +1058,12 @@ export class AbacusBotSession {
     // The desktop owns the app's Python; a shell command that needs it asks.
     setPythonProvisioner(
       hostServices
-        ? () =>
-            this.hostServices.request("python_env", {}, PYTHON_SETUP_TIMEOUT_MS)
+        ? (options) =>
+            this.hostServices.request(
+              "python_env",
+              options ?? {},
+              PYTHON_SETUP_TIMEOUT_MS
+            )
         : null
     );
     const toolNames = new Set([
@@ -1258,6 +1274,11 @@ export class AbacusBotSession {
               name: "abacusai-bot-syntax-check",
               factory: syntaxCheck as unknown as (pi: ExtensionAPI) => void,
             },
+            // A page this run changed is not on screen until something looked.
+            {
+              name: "abacusai-bot-ui-claim-guard",
+              factory: uiClaimGuard as unknown as (pi: ExtensionAPI) => void,
+            },
             // Before output-repair: a text tool call this recovers into a real
             // one leaves nothing for the nudge to complain about.
             {
@@ -1292,6 +1313,15 @@ export class AbacusBotSession {
               factory: createBudgets({
                 closing: () => this.governor.closing(),
               }) as unknown as (pi: ExtensionAPI) => void,
+            },
+            {
+              name: "abacusai-bot-media-ask",
+              factory: this.mediaAskCue.extension,
+            },
+            // Last: its line follows every other note on the turn.
+            {
+              name: "abacusai-bot-turn-language",
+              factory: this.languageCue.extension,
             },
           ]) satisfies InlineExtension[],
     });
@@ -1734,7 +1764,21 @@ export class AbacusBotSession {
               { deliverAs: "nextTurn" }
             );
         }
-        await session.prompt(routineFireAsInstructed(text, turn?.userText));
+        // Voice uses English. A sender's language is independent of the owner's.
+        if (turn?.userText?.voice !== true && !isSenderChat())
+          this.languageCue.arm(words, [
+            ...this.userWords.recent,
+            readStandingInstructions(),
+            readPersona(),
+          ]);
+        this.mediaAskCue.arm(words, listedTools(session));
+        try {
+          await session.prompt(routineFireAsInstructed(text, turn?.userText));
+        } finally {
+          // Unspent when the prompt never started: no later prompt takes it.
+          this.languageCue.clear();
+          this.mediaAskCue.clear();
+        }
       }
       await this.settleRun();
       await this.verifyTurn(owned);
@@ -2328,6 +2372,7 @@ export class AbacusBotSession {
 
       if (this.pendingNextStep) {
         this.pendingNextStep = false;
+        this.nextStepAsk.sent();
         await this.session?.sendCustomMessage(
           {
             customType: NEXT_STEP_TYPE,
@@ -2939,6 +2984,7 @@ export class AbacusBotSession {
    */
   private finishTurn(): void {
     this.turnRunning = false;
+    this.nextStepAsk.close();
     this.stallWatch.clear();
     for (const subtaskId of this.componentSubtasks.values()) {
       this.emitAgentEvent(
@@ -3664,8 +3710,11 @@ export class AbacusBotSession {
           ? full.slice(this.streamedText.length)
           : "";
 
-        this.showText(this.noteGate.text(remainder));
-        this.showText(this.noteGate.endMessage(full, callsTool(event.message)));
+        this.showModelText(this.noteGate.text(remainder));
+        this.showModelText(
+          this.noteGate.endMessage(full, callsTool(event.message))
+        );
+        this.showText(this.nextStepAsk.words.settle());
         this.reply.messageEnded(callsTool(event.message));
         if (callsTool(event.message)) this.checkProgressLanguage(full);
 
@@ -3803,9 +3852,11 @@ export class AbacusBotSession {
 
         // A call that answered ends any outage this turn was riding out.
         if (runMadeProgress(event.messages)) this.networkWait.reset();
-        // The run that ends the turn is the last to set it.
+        // The run that ends the turn is the last to set it. The next-step
+        // note's run follows a reply already given, and nothing is an answer.
         if (this.ownedTurn != null)
-          this.ownedTurn.endedEmpty = endedEmpty(event.messages);
+          this.ownedTurn.endedEmpty =
+            !this.nextStepAsk.answering && endedEmpty(event.messages);
         // The network's failure is checked (and waited out) before anything
         // reads it as the model's: no cooldown, no rotation, no compaction.
         this.pendingNetworkFailure =
@@ -3944,11 +3995,18 @@ export class AbacusBotSession {
     });
   }
 
+  /** The model's own words: held while it answers the next-step note (NextStepWords). */
+  private showModelText(text: string): void {
+    this.showText(this.nextStepAsk.words.text(text));
+  }
+
   private onStreamEvent(streamEvent: { type: string; delta?: string }): void {
     if (streamEvent.type.startsWith("toolcall_")) {
       // The held words are a note, shown (or not) before the call they precede.
-      if (streamEvent.type === "toolcall_start")
-        this.showText(this.noteGate.toolCall());
+      if (streamEvent.type === "toolcall_start") {
+        this.showModelText(this.noteGate.toolCall());
+        this.showText(this.nextStepAsk.words.settle());
+      }
       for (const internal of this.toolCallStream.handle(streamEvent)) {
         this.emitInternal(internal);
       }
@@ -3961,7 +4019,7 @@ export class AbacusBotSession {
         if (streamEvent.delta) {
           this.settleRoutingLine();
           this.streamedText += streamEvent.delta;
-          this.showText(this.noteGate.text(streamEvent.delta));
+          this.showModelText(this.noteGate.text(streamEvent.delta));
         }
 
         return;

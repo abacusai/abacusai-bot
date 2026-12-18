@@ -25,11 +25,22 @@
     "title": "Model"
   },
   "artifacts": {
+    "columns": {
+      "location": "Lokasi",
+      "session": "Sesi",
+      "title": "Judul / Nama"
+    },
     "copied": "Disalin",
     "copyPath": "Salin jalur",
     "copyUrl": "Salin URL",
     "emptyDescription": "Berkas yang ditulis agen dan halaman yang dibukanya dikumpulkan di sini.",
     "emptyTitle": "Belum ada artefak",
+    "filters": {
+      "all": "Semua",
+      "files": "Berkas",
+      "images": "Gambar",
+      "links": "Tautan"
+    },
     "itemCount_one": "Barang {{count}}",
     "itemCount_other": "{{count}} item",
     "missingFile": "File ini tidak lagi ada di disk.",
@@ -42,48 +53,23 @@
     "unknownSession": "Sesi terhapus",
     "page": {
       "emptyTitle": "Belum ada yang dibuat",
-      "emptyDescription": "Halaman, dokumen, presentasi, dan gambar yang dibuat agen terkumpul di sini."
+      "emptyDescription": "Dokumen, dek, gambar, dan kode yang dibuat agen akan terkumpul di sini."
     },
     "sidebar": {
-      "label": "Artefak"
-    },
-    "gallery": {
-      "search": "Cari menurut nama atau obrolan",
-      "everything": "Semuanya",
-      "byChat": "Menurut obrolan",
-      "byType": "Menurut jenis",
+      "label": "Artefak",
+      "type": "Jenis",
+      "source": "Sumber",
+      "all": "Semua",
       "types": {
-        "pages": "Halaman",
-        "apps": "Aplikasi & game",
-        "documents": "Dokumen",
-        "slides": "Slide",
-        "images": "Gambar",
-        "links": "Tautan"
-      },
-      "open": "Buka",
-      "openAs": "Buka sebagai {{format}}",
-      "goChat": "Ke obrolannya",
-      "share": "Bagikan salinan",
-      "save": "Simpan salinan…",
-      "showInFolder": "Tampilkan di folder",
-      "more": "Lainnya untuk {{title}}",
-      "opened": "Dibuka {{when}}",
-      "found_one": "{{count}} hasil untuk “{{q}}”",
-      "found_other": "{{count}} hasil untuk “{{q}}”",
-      "sections": {
-        "today": "Hari ini",
-        "yesterday": "Kemarin",
-        "thisWeek": "Awal minggu ini",
-        "lastWeek": "Minggu lalu"
-      },
-      "kinds": {
-        "page": "Halaman",
-        "app": "Aplikasi",
         "document": "Dokumen",
-        "slides": "Slide",
+        "deck": "Dek",
         "image": "Gambar",
-        "link": "Tautan",
-        "file": "File"
+        "code": "Kode",
+        "other": "Lainnya"
+      },
+      "sources": {
+        "bots": "Dari bot",
+        "sessions": "Dari sesi"
       }
     }
   },
@@ -4450,6 +4436,7 @@
     "approve": "Setujui",
     "artifactGone": "File ini sudah tidak ada di disk.",
     "artifactPreview": "Pratinjau artefak",
+    "artifactView": "Tampilan artefak",
     "auto": "Otomatis",
     "category": "Kategori",
     "closePreview": "Tutup pratinjau",
@@ -4482,13 +4469,18 @@
     "followWorkspace": "Ikuti workspace",
     "fullAccess": "Akses penuh",
     "global": "Global",
+    "goSession": "Buka sebagai sesi",
+    "grid": "Kisi",
+    "items": "{{count}} item",
     "linkQr": "Kode QR untuk menautkan akun Anda",
+    "list": "Daftar",
     "marketplace": "Marketplace",
     "messagingDescription": "Pilih tempat bot Anda menerima dan mengirim pesan.",
     "messagingEnabled": "Perpesanan aktif",
     "noBot": "Tanpa bot",
     "nothingMatches": "Tidak ada yang cocok",
     "openBrowser": "Buka browser",
+    "openFile": "Buka file",
     "planned": "Direncanakan",
     "poweredSkills": "Jelajahi skills.sh",
     "reject": "Tolak",
@@ -4514,6 +4506,7 @@
     "autoReplyConfirmDescription": "Bot Anda akan menjawab obrolan ini sebagai Anda. Setiap balasan terbaca seolah Anda yang mengetiknya.",
     "autoReplyTurnOn": "Aktifkan",
     "restartSkills": "Mulai ulang aplikasi untuk memuat keterampilan yang diperbarui.",
+    "reveal": "Tampilkan",
     "installApp": "Pasang sebagai aplikasi",
     "uninstallApp": "Copot aplikasi",
     "installedApp": "Terpasang. Sekarang ada di menu aplikasimu.",
@@ -4524,11 +4517,14 @@
     "copySaved": "Salinan disimpan",
     "deleteApp": "Hapus aplikasi",
     "yourApps": "Aplikasi Anda",
+    "olderApps": "Lebih lama ({{count}})",
     "appInstalled": "Terpasang",
+    "searchArtifacts": "Cari artefak",
     "searchConnectors": "Cari konektor",
     "searchSkills": "Cari keterampilan",
     "searchTools": "Cari alat",
     "skillsDescription": "Pasang instruksi yang dapat digunakan ulang oleh agen, secara global atau untuk ruang kerja tertentu.",
+    "sort": "Urutkan",
     "toolsDescription": "Pilih alat yang dapat digunakan agen.",
     "uninstall": "Copot pemasangan",
     "uninstallSkill": "Copot pemasangan skill",
@@ -4587,17 +4583,21 @@
     "formats": {
       "pdf": "PDF",
       "word": "Word",
-      "spreadsheet": "Lembar kerja",
+      "spreadsheet": "Spreadsheet",
       "slides": "Slide",
       "markdown": "Markdown",
       "text": "Teks",
       "archive": "Arsip",
       "audio": "Audio",
       "video": "Video",
-      "file": "File",
+      "code": "Kode",
       "image": "Gambar",
-      "web": "Web",
-      "page": "Halaman web"
+      "web": "Web"
+    },
+    "sorts": {
+      "newest": "Terbaru dulu",
+      "oldest": "Terlama dulu",
+      "name": "Nama"
     },
     "skillImport": {
       "folder": "Impor folder",

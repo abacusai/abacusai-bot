@@ -7,6 +7,7 @@
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 
 import { tidyBotText } from "../bot/bot-output.js";
+import { BOT_REACTION_TOOL_NAME } from "../bot/bot-reaction-tool.js";
 import { splitReasoning } from "../reasoning-tags.js";
 
 type PiAgent = AgentSession["agent"];
@@ -14,14 +15,45 @@ type AfterToolCallContext = Parameters<
   NonNullable<PiAgent["afterToolCall"]>
 >[0];
 
-/** The app's tools a reply ends with; the name is bare because the app's own server does not prefix. */
-const REPLY_CLOSING_TOOLS: ReadonlySet<string> = new Set(["suggest_tasks"]);
+/**
+ * The tools a reply ends with; the names are bare because the app's own server
+ * does not prefix. A reaction is a badge on the user's message: called beside
+ * a written reply, a second request only wrote that reply again.
+ */
+const REPLY_CLOSING_TOOLS: ReadonlySet<string> = new Set([
+  "suggest_tasks",
+  BOT_REACTION_TOOL_NAME,
+]);
 
 /** Whether a tool closes the reply: a batch of only these may end the run. */
 export const closesReply = (name: string): boolean =>
   REPLY_CLOSING_TOOLS.has(name);
 
 type AssistantMessage = AfterToolCallContext["assistantMessage"];
+
+/** A reaction is no work: the words beside it are the reply, not narration. */
+export const isReaction = (name: unknown): boolean =>
+  name === BOT_REACTION_TOOL_NAME;
+
+interface RunMessage {
+  stopReason?: unknown;
+  content?: unknown;
+}
+
+/**
+ * Whether a run's message ended it on its words: the model stopped, or it
+ * called nothing but reactions beside them, which ends the run in code.
+ */
+export const stoppedOnWords = (message: RunMessage | undefined): boolean => {
+  if (message == null) return false;
+  const calls = (Array.isArray(message.content) ? message.content : []).filter(
+    (block) => (block as { type?: unknown })?.type === "toolCall"
+  ) as { name?: unknown }[];
+  return calls.length === 0
+    ? message.stopReason === "stop"
+    : message.stopReason === "toolUse" &&
+        calls.every((call) => isReaction(call.name));
+};
 
 /** Whether the message says anything the user sees: leaked reasoning is not a reply. */
 export const hasWords = (message: AssistantMessage): boolean => {

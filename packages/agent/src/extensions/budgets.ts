@@ -42,7 +42,10 @@ const PRESENT_TOOL = "present_deliverable";
  * When the model is asked for a line, by working time the user has heard
  * nothing (`afterMs`, or `afterCalls` tool calls once `minMs` went by), with
  * a shorter `first` wait before a turn's first line (null for none), spaced
- * `spacingMs` apart and at most `maxPerTurn` a turn.
+ * `spacingMs` apart. Past `maxPerTurn` a turn, or once UPDATE_MAX_IGNORED in
+ * a row went unanswered, they keep coming but only `lateSpacingMs` apart: a
+ * long turn that stopped being asked went on for 15 to 60 minutes with
+ * nothing in front of the user.
  */
 interface UpdateCadence {
   afterMs: number;
@@ -51,6 +54,7 @@ interface UpdateCadence {
   first: { afterMs: number; afterCalls: number; minMs: number } | null;
   spacingMs: number;
   maxPerTurn: number;
+  lateSpacingMs: number;
 }
 
 /**
@@ -65,6 +69,7 @@ const DESKTOP_CADENCE: UpdateCadence = {
   first: { afterMs: 30_000, afterCalls: 6, minMs: 15_000 },
   spacingMs: 90_000,
   maxPerTurn: 8,
+  lateSpacingMs: 5 * 60_000,
 };
 
 /**
@@ -78,9 +83,10 @@ const MESSAGING_CADENCE: UpdateCadence = {
   first: null,
   spacingMs: 4 * 60_000,
   maxPerTurn: 5,
+  lateSpacingMs: 10 * 60_000,
 };
 
-/** Two in a row unanswered end a turn's reminders. */
+/** Two in a row unanswered slow a turn's reminders to `lateSpacingMs`. */
 const UPDATE_MAX_IGNORED = 2;
 
 /**
@@ -357,12 +363,10 @@ export default function budgets(
     const due =
       unheard >= wait.afterMs ||
       (callsUnheard >= wait.afterCalls && unheard >= wait.minMs);
-    if (
-      !due ||
-      reminders >= cadence.maxPerTurn ||
-      unanswered >= UPDATE_MAX_IGNORED ||
-      (lastReminderAt != null && workedMs - lastReminderAt < cadence.spacingMs)
-    )
+    const late =
+      reminders >= cadence.maxPerTurn || unanswered >= UPDATE_MAX_IGNORED;
+    const spacing = late ? cadence.lateSpacingMs : cadence.spacingMs;
+    if (!due || (lastReminderAt != null && workedMs - lastReminderAt < spacing))
       return;
     // A show-work nudge queued this turn goes in the same request: one steer.
     if (showWorkTurn === turns) return;

@@ -110,7 +110,7 @@ export const browserRouter = impl.browser.router({
         requireMainRenderer(context);
         const checked = await checkLocalPreviewFile(
           input.filePath,
-          await context.deps.serviceHost.previewSources(input.conversationKey)
+          context.deps.serviceHost.previewSources(input.conversationKey)
         );
         // In none of the chat's folders, made by it or attached to it:
         // FORBIDDEN {outside-folders}; a type the view does not show:
@@ -130,11 +130,11 @@ export const browserRouter = impl.browser.router({
       }
     ),
     previewRoot: impl.browser.runtime.previewRoot.handler(
-      async ({ input, context }) => {
+      ({ input, context }) => {
         requireMainRenderer(context);
         return previewRootFor(
           input.filePath,
-          await context.deps.serviceHost.previewSources(input.conversationKey)
+          context.deps.serviceHost.previewSources(input.conversationKey)
         );
       }
     ),

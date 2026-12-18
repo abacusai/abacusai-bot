@@ -67,6 +67,7 @@ import {
   endFirstTaskHint,
   hasStartPrompt,
   startPromptResends,
+  startPromptTags,
   takeStartPrompt,
   type StartSessionDeps,
   type SubmissionEnvelope,
@@ -129,12 +130,14 @@ export const QueuedPrompt = ({
   useEffect(() => {
     if (!ready) return;
     const resend = startPromptResends(threadId);
+    const userText = startPromptTags(threadId);
     const text = takeStartPrompt(threadId);
     if (text == null) return;
     autoSent.set(threadId.replace(/^draft:/, ""), text);
     void submit({
       runId: crypto.randomUUID(),
       messageId: crypto.randomUUID(),
+      ...(userText != null && { userText }),
       parts: [{ type: "text", content: text }],
       forwardedProps: resend
         ? { ...forwardedProps, intent: "resend" }

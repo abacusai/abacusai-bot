@@ -11,6 +11,11 @@
  *   sub-agents and memory upkeep included, into the user's turn.
  * - Near the end of the credits (reserve) the model hears the balance and how
  *   far it goes, and keeps working in small steps. It is never told to refuse.
+ * - The last credits: a run on billed credits whose balance (the host's last
+ *   read, less what was billed since) covers little more than a close-out
+ *   finishes or undoes the change in progress and writes its closing message
+ *   while it still can. The model words it, with no line from the app; it may
+ *   work a couple more calls first, so a change is never left half made.
  * - Context: a ceiling by who pays, checked before each request through pi's
  *   own compaction threshold; one costly request summarizes before the next;
  *   a summary too big for the model runs on one whose window fits.
@@ -41,6 +46,7 @@ import {
   CONTEXT_CAP_FLOOR,
   COSTLY_REQUEST_SHARE,
   contextCap,
+  lastCredits,
   MEMORY_CREDITS,
   reserveStarts,
   runsLong,
@@ -67,8 +73,13 @@ const CLOSE_OUT_IGNORED = 2;
 const CLOSE_OUT_CALLS = 6;
 const CLOSE_OUT_TYPE = "abacusai-bot-close-out";
 const PRESENT_TOOL = "present_deliverable";
-/** What a closing run may still call: handing over what exists, never new work. */
-const HANDOVER_TOOLS = [PRESENT_TOOL, "send_media"];
+/**
+ * What a closing run may still call: handing over what exists, never new work.
+ * The buttons under the closing message (suggest_tasks) are part of it: they
+ * do no work, and refused they counted as ignoring the stop, so a run that had
+ * written its closing message was stopped as failed and lost its buttons.
+ */
+const HANDOVER_TOOLS = [PRESENT_TOOL, "send_media", "suggest_tasks"];
 
 /** Why the governor stopped the current run, or null. Cleared as the next run starts. */
 let stoppedBecause: string | null = null;
@@ -82,9 +93,23 @@ export type SpendLimitHit =
   | { cause: "time"; amount: number }
   | { cause: "budget"; amount: number };
 
+/** The close-out the model words itself as the credits run out: see the header. */
+type CreditCloseOut = "last-credits";
+
+/** Calls after the last-credits instruction that may still finish or undo the change in progress. */
+const LAST_CREDITS_GRACE = 2;
+
+/** Billed calls the last-credits estimate reads: the recent ones, as the history now costs. */
+const RECENT_CALLS = 10;
+
 /** A run closing out on a limit, and how it answers the instruction to stop. */
 interface CloseOut {
-  hit: SpendLimitHit;
+  /** The limit the app names to the user, or the credit close-out the model words. */
+  hit: SpendLimitHit | CreditCloseOut;
+  /** What the user reads if the run has to be stopped. */
+  stopped: string;
+  /** Calls after the instruction that may still work; see LAST_CREDITS_GRACE. */
+  grace: number;
   /**
    * The instruction reached the model. The call the limit was met on was
    * already on its way without it (pi takes steering before turn_start), so
@@ -223,7 +248,12 @@ const closeOutReason = (hit: SpendLimitHit): string => {
 };
 
 /** What the user reads when a run that hit a limit did not close out. */
-const stoppedMessage = (hit: SpendLimitHit): string => {
+const stoppedMessage = (hit: SpendLimitHit | CreditCloseOut): string => {
+  if (hit === "last-credits")
+    return (
+      `The credits are almost used up, so this run was stopped before it wrote its closing message. ` +
+      `Whatever it built is still in the workspace; a file it was changing may be half edited.`
+    );
   switch (hit.cause) {
     case "calls":
       return (
@@ -254,6 +284,20 @@ const finalPrompt = (turns: number, cap: number): string =>
   `message: what is done, where it is, and what is left. No more building, fixing or exploring.`;
 
 /**
+ * The last credits: what is left covers about one close-out. Finishing or
+ * undoing the change in progress comes before the closing message, so the
+ * user's project is never left half edited when the credits run out.
+ */
+const lastCreditsPrompt = (left: number): string =>
+  `Credit note: the user's Abacus.AI account is almost out of credits (about ${left} left, enough ` +
+  `for only a few more steps). Start nothing new. If you are in the middle of a change, either ` +
+  `finish just that change or undo it, so the user's project builds and runs as it did before; ` +
+  `never leave it half edited. Hand over any files the user has not been given with ` +
+  `${PRESENT_TOOL}. Then write your closing message, short, in the user's language: what is done ` +
+  `and where it is, what is half done or not started, and how to undo any change that is not ` +
+  `finished.`;
+
+/**
  * The reserve fact. It states the balance and how far it goes, and asks for
  * small steps with each deliverable handed over as it exists. It never says
  * to refuse or stop: models read "do not start new work" as "decline".
@@ -264,7 +308,8 @@ export const reservePrompt = (left: number, turns: number | null): string =>
     ? `, about ${turns} ${turns === 1 ? "turn" : "turns"} at this chat's current rate. `
     : ". ") +
   `Do what the user asks, in small steps, and hand over each deliverable with ${PRESENT_TOOL} as soon ` +
-  `as it exists, so nothing is lost if the credits run out. If the request clearly needs more than ` +
+  `as it exists, so nothing is lost if the credits run out. Keep the user's project building and ` +
+  `working between steps. If the request clearly needs more than ` +
   `${left} credits, say so first, in the user's language, and offer the smallest version that fits.`;
 
 /** The reserve note's own message type, and the one that ends it. */
@@ -495,6 +540,12 @@ export class SpendGovernor {
   private turnCredits = 0;
   /** Billed turns this session, for the reserve's "turns left". */
   private readonly turnCosts: number[] = [];
+  /**
+   * Every billed call since the balance was last read, and when: the balance
+   * the host read, less these, is what is left now. Also the recent calls'
+   * cost the last-credits estimate reads.
+   */
+  private billed: Array<{ at: number; credits: number }> = [];
   /** A follow-up nobody asked for: its call and credit allowance, and what it used. */
   private unasked: {
     calls: number;
@@ -661,6 +712,35 @@ export class SpendGovernor {
   private meter(credits: number): void {
     this.turnCredits += credits;
     if (this.kind === "memory") this.memoryCredits += credits;
+    const readAt = hostCreditBalance()?.at ?? Number.NEGATIVE_INFINITY;
+    // Calls the balance already counts are of no more use, past the recent few.
+    this.billed = this.billed.filter(
+      (call, index, all) =>
+        call.at > readAt || index >= all.length - RECENT_CALLS
+    );
+    this.billed.push({ at: Date.now(), credits });
+  }
+
+  /** The balance the host last read, less what was billed since. */
+  private creditsLeft(balance: { remaining: number; at: number }): number {
+    const since = this.billed
+      .filter((call) => call.at > balance.at)
+      .reduce((sum, call) => sum + call.credits, 0);
+    return Math.max(0, Math.floor(balance.remaining - since));
+  }
+
+  /**
+   * The last credits' instruction, when what is left covers no more than a
+   * close-out: any run on billed credits but memory upkeep (skipped in
+   * reserve already). Null otherwise.
+   */
+  private lastCreditsNote(): string | null {
+    if (this.kind === "memory" || this.lane() !== "abacus-billed") return null;
+    const balance = hostCreditBalance();
+    if (balance == null) return null;
+    const left = this.creditsLeft(balance);
+    const recent = this.billed.slice(-RECENT_CALLS).map((call) => call.credits);
+    return lastCredits(left, recent) ? lastCreditsPrompt(left) : null;
   }
 
   /**
@@ -1002,24 +1082,35 @@ export class SpendGovernor {
 
   /** Begin the close-out for `hit`: hidden instruction, visible line. */
   private startCloseOut(pi: ExtensionAPI, hit: SpendLimitHit): void {
+    this.beginCloseOut(pi, hit, closeOutPrompt(closeOutReason(hit)), 0);
+    // Memory upkeep and a follow-up nobody asked for close out unseen, as before.
+    if (this.kind !== "memory" && this.unasked == null)
+      this.options.onCloseOut?.(hit);
+  }
+
+  /**
+   * The hidden instruction. A credit close-out shows no line: the model's
+   * own message says it, in the user's language.
+   */
+  private beginCloseOut(
+    pi: ExtensionAPI,
+    hit: SpendLimitHit | CreditCloseOut,
+    content: string,
+    grace: number
+  ): void {
     this.closeOut = {
       hit,
+      stopped: stoppedMessage(hit),
+      grace,
       heard: false,
       calls: 0,
       ignored: 0,
       ignoredAt: null,
     };
     pi.sendMessage(
-      {
-        customType: CLOSE_OUT_TYPE,
-        content: closeOutPrompt(closeOutReason(hit)),
-        display: false,
-      },
+      { customType: CLOSE_OUT_TYPE, content, display: false },
       { deliverAs: "steer" }
     );
-    // Memory upkeep and a follow-up nobody asked for close out unseen, as before.
-    if (this.kind !== "memory" && this.unasked == null)
-      this.options.onCloseOut?.(hit);
   }
 
   /**
@@ -1193,9 +1284,9 @@ export class SpendGovernor {
         closeOut.calls += 1;
         if (
           closeOut.ignored >= CLOSE_OUT_IGNORED ||
-          closeOut.calls > CLOSE_OUT_CALLS
+          closeOut.calls > closeOut.grace + CLOSE_OUT_CALLS
         ) {
-          stoppedBecause = stoppedMessage(closeOut.hit);
+          stoppedBecause = closeOut.stopped;
           if (ctx.hasUI)
             ctx.ui.notify(
               "AbacusAI Bot: the run did not close out; stopping it",
@@ -1228,12 +1319,20 @@ export class SpendGovernor {
                   amount: Math.round(timeCapMs(this.kind) / 60_000),
                 }
               : this.creditLimit();
-      if (hit != null) this.startCloseOut(pi, hit);
+      if (hit != null) {
+        this.startCloseOut(pi, hit);
+        return;
+      }
+      const note = this.lastCreditsNote();
+      if (note != null)
+        this.beginCloseOut(pi, "last-credits", note, LAST_CREDITS_GRACE);
     });
 
     pi.on("tool_call", (event) => {
       const closeOut = this.closeOut;
       if (closeOut == null || isHandoverTool(event.toolName)) return;
+      // Finishing or undoing the change in progress, as it was told.
+      if (closeOut.grace > 0 && closeOut.calls <= closeOut.grace) return;
       // One count per call, however many tools it asked for at once.
       if (closeOut.heard && closeOut.ignoredAt !== closeOut.calls) {
         closeOut.ignored += 1;

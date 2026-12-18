@@ -342,8 +342,6 @@ it("calls every retained procedure under the shim through a memory transport", a
         () => abort.abort(),
         expectedFailures[name]?.code === "20" ? 1000 : 30_000
       );
-      // The stream answered with an event it was right to send.
-      let answered = false;
       try {
         const listeners = host.deps.bus.listenerCount();
         const value = await client(input, { signal: abort.signal });
@@ -361,22 +359,13 @@ it("calls every retained procedure under the shim through a memory transport", a
               await expect(first).resolves.toMatchObject({
                 value: { type: "tree-root-changed" },
               });
-            } else {
-              const got = await first;
-              // voice.whisper.prepare (called before) started downloads that
-              // fail on the offline fixture. Its files are registered after
-              // a file check, so a failure can land after this stream opens:
-              // the stream then answers with it instead of waiting.
-              answered =
-                name === "voice.whisper.progress" &&
-                got?.value?.failed === true;
-            }
+            } else await first;
           } finally {
             abort.abort();
             await value.return?.();
           }
         }
-        if (expectedFailures[name] && !answered)
+        if (expectedFailures[name])
           failures.push(
             `${name}: expected ${expectedFailures[name].code}, call succeeded`
           );

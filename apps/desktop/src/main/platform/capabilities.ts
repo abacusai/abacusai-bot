@@ -29,9 +29,6 @@ export const WEB_HOST_DENIED = [
   "system.deleteAllData",
   "system.openPath",
   "system.showItemInFolder",
-  // Card pictures are drawn in a hidden window; a hosted computer has none.
-  "files.thumbnail",
-  "files.titles",
   // A native save dialog; the browser downloads the file instead.
   "system.saveCopy",
   "system.openPrivacyPane",

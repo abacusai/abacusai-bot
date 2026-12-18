@@ -39,6 +39,11 @@ export interface RequestSources {
   read: string[];
   /** Some of what was read did not fit, so a number from it reads as not given. */
   clipped?: boolean;
+  /**
+   * This turn's reads of a file (read, pdf, batch_file_read), oldest first:
+   * each call's argument strings, compared as paths (one slash, one case).
+   */
+  readsThisTurn?: string[][];
 }
 
 /** User turns looked back over: the request and a few follow-ups. */
@@ -54,6 +59,10 @@ const OWN_FILES_MAX_CHARS = 1_200_000;
 
 /** Tools that read one file's text; this turn's calls of them are kept first. */
 const FILE_READS = new Set(["read", "pdf", "batch_file_read", "read_output"]);
+
+/** Tools that read a named file back; pdf's create and reprint write one instead. */
+const READS_BACK = new Set(["read", "pdf", "batch_file_read"]);
+const PDF_WRITES = new Set(["create", "reprint"]);
 
 /**
  * Tools whose results are the bot's own making, not something it read: a
@@ -127,6 +136,7 @@ export const requestSources = (
   const generated = new Set<string>();
   const outputPath = /(?:\.brief\.txt\b|-source[\\/])/i;
   const results: Array<{ text: string; first: boolean }> = [];
+  const readsThisTurn: string[][] = [];
   window.forEach((message, k) => {
     const role = roleOf(message);
     if (role === "assistant") {
@@ -135,10 +145,20 @@ export const requestSources = (
         const call = block as {
           type?: unknown;
           id?: unknown;
+          name?: unknown;
           arguments?: unknown;
         };
-        if (call?.type === "toolCall" && typeof call.id === "string")
-          calls.set(call.id, argStrings(call.arguments).map(samePath));
+        if (call?.type !== "toolCall" || typeof call.id !== "string") continue;
+        const args = argStrings(call.arguments).map(samePath);
+        calls.set(call.id, args);
+        const name = String(call.name);
+        const action = (call.arguments as { action?: unknown } | null)?.action;
+        if (
+          start + k > lastUser &&
+          READS_BACK.has(name) &&
+          !(name === "pdf" && PDF_WRITES.has(String(action)))
+        )
+          readsThisTurn.push(args);
       }
       return;
     }
@@ -190,7 +210,12 @@ export const requestSources = (
     size += length;
   }
   const read = results.filter((_, k) => keep[k]).map((r) => r.text);
-  return clipped ? { user, read, clipped } : { user, read };
+  return {
+    user,
+    read,
+    ...(clipped ? { clipped } : {}),
+    ...(readsThisTurn.length > 0 ? { readsThisTurn } : {}),
+  };
 };
 
 /**

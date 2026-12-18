@@ -21,6 +21,7 @@ import {
   type PosixShell,
 } from "./posix-shell-install.js";
 import {
+  bundledShellEnv,
   scriptRuntimesPrompt,
   posixShellOperations,
   toolchainPrompt,
@@ -285,6 +286,14 @@ const fakeShell = {
   overrideApplets: ";x",
 };
 
+describe("bundledShellEnv", () => {
+  it("puts curl's /dev/null launcher ahead of curl.exe (KB-023)", () => {
+    const env = bundledShellEnv({ Path: "C:/Windows/System32" }, fakeShell);
+    // First, so `curl` finds the launcher before System32's curl.exe.
+    expect(env.PATH!.split(";")[0]).toMatch(/\/dev-null\/[0-9a-f]{16}$/);
+  });
+});
+
 describe("registryPathEntries", () => {
   const registry = (values: Record<string, string>) => (key: string) =>
     values[key.startsWith("HKLM") ? "machine" : "user"];
@@ -419,7 +428,7 @@ describe("windowsShellPrompt", () => {
       "'C:/Users/Name/project'",
       "/mnt/c",
       "'C:/Program Files/...'",
-      "no /tmp",
+      '/tmp in a command is "$TMPDIR"',
       '"$TMPDIR"',
       "nohup",
       "`background`",

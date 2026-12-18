@@ -8,8 +8,11 @@ import {
   chatOf,
   docsSystemResultText,
   htmlOf,
+  markPassed,
   pathForChat,
   printFailure,
+  refusedAsPassed,
+  resetPassedForTesting,
   visibleWords,
 } from "./docs-system-task.js";
 
@@ -172,4 +175,56 @@ it("only accepts a sheet the user actually requested", async () => {
   expect(requestedPaper("Letter", ["Write a letter."])).toBeNull();
   expect(requestedPaper("Letter", ["En tamaño carta"])).toBe("Letter");
   expect(requestedPaper("A4", ["Use A4 portrait"])).toBe("A4");
+});
+
+// KB-087: the bot read its own passed PDF, found a cut question and wrong
+// numbering, and its fix was refused as a re-polish.
+describe("a document call after one passed in this turn", () => {
+  const turn = "Make a quiz";
+  const passed = (reads: string[][] = []) => {
+    resetPassedForTesting();
+    markPassed(turn, "doc", { files: ["/W/Quiz.pdf"], reads });
+  };
+
+  it("is refused as a polish when the bot did not read the file back", () => {
+    passed();
+    expect(refusedAsPassed(turn, "doc", undefined)).toBe(true);
+    // A read of another file is not a read-back.
+    expect(refusedAsPassed(turn, "doc", [["/w/notes.txt"]])).toBe(true);
+  });
+
+  it("is let through once to fix what a read-back found", () => {
+    passed();
+    expect(refusedAsPassed(turn, "doc", [["text", "/w/quiz.pdf"]])).toBe(false);
+    // The fix passed too: a second read-back earns no second fix.
+    markPassed(turn, "doc", {
+      files: ["/W/Quiz.pdf"],
+      reads: [["/w/quiz.pdf"]],
+    });
+    expect(
+      refusedAsPassed(turn, "doc", [["/w/quiz.pdf"], ["/w/quiz.pdf"]])
+    ).toBe(true);
+  });
+
+  it("matches a read by a path relative to the workspace", () => {
+    passed();
+    expect(refusedAsPassed(turn, "doc", [["./quiz.pdf"]])).toBe(false);
+  });
+
+  it("counts only reads made after the pass", () => {
+    // The turn read an earlier print of the same file before this one passed.
+    passed([["/w/quiz.pdf"]]);
+    expect(refusedAsPassed(turn, "doc", [["/w/quiz.pdf"]])).toBe(true);
+    expect(
+      refusedAsPassed(turn, "doc", [["/w/quiz.pdf"], ["/w/quiz.pdf"]])
+    ).toBe(false);
+  });
+
+  it("stays refused for a deck, and opens again on the user's next message", () => {
+    resetPassedForTesting();
+    markPassed(turn, "deck");
+    expect(refusedAsPassed(turn, "deck", [["/w/deck.pdf"]])).toBe(true);
+    passed();
+    expect(refusedAsPassed("Make it longer", "doc", undefined)).toBe(false);
+  });
 });

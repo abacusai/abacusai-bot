@@ -686,7 +686,8 @@ export class AgentManagerService {
       // Vendor resolution unavailable; the agent falls back to PATH.
     }
     // No usable system Python: the app's own goes first, ahead of a Store
-    // alias or an old interpreter, and is set up when a command first needs it.
+    // alias or an old interpreter; it is set up in the background soon after
+    // this, or by the first command that needs it if that comes sooner.
     const python = await this.options.resolveManagedPython?.();
     if (python != null) {
       inherited.PATH = [python.binDir, inherited.PATH ?? ""]

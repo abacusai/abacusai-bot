@@ -72,6 +72,15 @@ describe("retryOfferReason", () => {
       { ask: "u sure u did that?", earlierRanWork: true },
       null,
     ],
+    [
+      "work whose correct reply quotes the user's error message",
+      {
+        ranWork: true,
+        reply:
+          "> **Não foi possível concluir o cadastro!**\n\nIsso quer dizer que o código do cartão foi recusado pelo sistema.",
+      },
+      null,
+    ],
     ["a first ask", {}, null],
   ])("%s", (_, over, expected) => {
     expect(retryOfferReason(turn(over))).toBe(expected);

@@ -393,6 +393,111 @@ describe("the app's own Python", () => {
     expect(ran).toEqual([]);
   });
 
+  describe("is seen to start before a command is told it is ready", () => {
+    const envDir = path.join(os.tmpdir(), "py-env");
+    const smoke = /python(\.exe)?' -c 'import sys'$/;
+    let previous: string | undefined;
+
+    beforeEach(() => {
+      previous = process.env.ABACUSAI_BOT_PYTHON_ENV;
+      process.env.ABACUSAI_BOT_PYTHON_ENV = envDir;
+    });
+    afterEach(() => {
+      if (previous == null) delete process.env.ABACUSAI_BOT_PYTHON_ENV;
+      else process.env.ABACUSAI_BOT_PYTHON_ENV = previous;
+    });
+
+    /** Operations whose smoke run fails `failures` times, as a blocked python.exe does. */
+    const smokeFails = (failures: number) => {
+      const ran: string[] = [];
+      const timeouts: (number | undefined)[] = [];
+      let left = failures;
+      return {
+        ran,
+        timeouts,
+        operations: {
+          exec: async (
+            command: string,
+            _cwd: string,
+            options: { onData: (data: Buffer) => void; timeout?: number }
+          ) => {
+            ran.push(command);
+            if (smoke.test(command)) timeouts.push(options.timeout);
+            if (!smoke.test(command) || left <= 0) return { exitCode: 0 };
+            left -= 1;
+            options.onData(
+              Buffer.from(
+                `sh: ${envDir}/Scripts/python.exe: Invalid argument\n`
+              )
+            );
+            return { exitCode: 126 };
+          },
+        },
+      };
+    };
+
+    it("runs the environment's own interpreter once, then never again", async () => {
+      const provision = vi.fn(async () => null);
+      setPythonProvisioner(provision);
+      const { ran, timeouts, operations } = smokeFails(0);
+      const shell = withManagedPython(operations);
+
+      expect(await run(shell, "python3 -V")).toBe("");
+      expect(await run(shell, "pip -V")).toBe("");
+
+      expect(provision).toHaveBeenCalledOnce();
+      expect(ran.filter((command) => smoke.test(command))).toHaveLength(1);
+      expect(ran.find((command) => smoke.test(command))).toContain(
+        path
+          .join(envDir, process.platform === "win32" ? "Scripts" : "bin")
+          .replaceAll("\\", "/")
+      );
+      expect(ran.filter((command) => !smoke.test(command))).toEqual([
+        "python3 -V",
+        "pip -V",
+      ]);
+      // exec takes seconds: a minute for a first start behind a virus scan.
+      expect(timeouts).toEqual([60]);
+    });
+
+    it("has the desktop make it again when it does not start, and runs once it does", async () => {
+      const provision = vi.fn(async (_options?: { repair?: boolean }) => null);
+      setPythonProvisioner(provision);
+      const { ran, operations } = smokeFails(1);
+
+      const output = await run(
+        withManagedPython(operations),
+        "python -c 'print(1)'"
+      );
+
+      expect(provision.mock.calls).toEqual([[], [{ repair: true }]]);
+      expect(ran.filter((command) => smoke.test(command))).toHaveLength(2);
+      expect(ran.at(-1)).toBe("python -c 'print(1)'");
+      expect(output).not.toMatch(/does not start/);
+    });
+
+    it("says plainly when it still does not start, on every command, and repairs only once", async () => {
+      const provision = vi.fn(async (_options?: { repair?: boolean }) => null);
+      setPythonProvisioner(provision);
+      const { ran, operations } = smokeFails(Infinity);
+      const shell = withManagedPython(operations);
+
+      const first = await run(shell, "python app.py");
+      const second = await run(shell, "pip install requests");
+
+      for (const output of [first, second]) {
+        expect(output).toMatch(
+          /^\[python\] The app's Python was set up but does not start \(.*Invalid argument\)\..*use node/
+        );
+        expect(output).not.toMatch(/Python is ready/);
+      }
+      expect(provision).toHaveBeenCalledTimes(2);
+      expect(ran.filter((command) => smoke.test(command))).toHaveLength(2);
+      // The command itself still runs: its own output says the rest.
+      expect(ran.slice(-2)).toEqual(["python app.py", "pip install requests"]);
+    });
+  });
+
   it("wraps the local backend only when the desktop named the environment", () => {
     const previous = process.env.ABACUSAI_BOT_PYTHON_ENV;
     try {
@@ -852,6 +957,62 @@ describe("what counts as emptying the trash", () => {
       expect(emptiesTrash("sh ./fine.sh", dir)).toBe(false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("lets reading a script that mentions the trash through, but not running it", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trash-read-"));
+    try {
+      // A tool that skips the Recycle Bin when it walks a drive: reading it
+      // empties nothing.
+      fs.writeFileSync(
+        path.join(dir, "tools.py"),
+        'SKIP = {"$RECYCLE.BIN", "System Volume Information"}\nWORDS = re.compile(r"delete|erase")\n'
+      );
+      fs.writeFileSync(
+        path.join(dir, "tidy.sh"),
+        "rm -rf ~/.local/share/Trash/files/*\n"
+      );
+
+      for (const command of [
+        `cd "${dir}" && sed -n 1,2p tools.py`,
+        "cat tools.py",
+        "grep -n erase tools.py 2>&1 | head -5",
+        "wc -l tools.py; ls -la . | head",
+        "Get-Content tools.py -TotalCount 40",
+        "type tidy.sh",
+      ])
+        expect(emptiesTrash(command, dir), command).toBe(false);
+
+      for (const command of [
+        "python tools.py",
+        "bash tidy.sh",
+        "./tidy.sh",
+        "sed -n 1p tidy.sh && bash tidy.sh",
+        "cat tidy.sh | sh",
+        "cat tidy.sh |& bash",
+        "cat tidy.sh 2>&1 | bash",
+        'bash -c "$(cat tidy.sh)"',
+        "eval `cat tidy.sh`",
+        "source tidy.sh",
+        ". ./tidy.sh",
+        "Get-Content tidy.sh | Invoke-Expression",
+      ])
+        expect(emptiesTrash(command, dir), command).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("judges a command of many blank lines at once", () => {
+    for (const command of [
+      "\n".repeat(100_000),
+      `cat x.py${"\n".repeat(100_000)}`,
+      `cat x.py${";\n ".repeat(50_000)}x`,
+    ]) {
+      const started = performance.now();
+      expect(emptiesTrash(command, os.tmpdir())).toBe(false);
+      expect(performance.now() - started).toBeLessThan(500);
     }
   });
 

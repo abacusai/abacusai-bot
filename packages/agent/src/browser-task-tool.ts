@@ -226,7 +226,7 @@ export function buildBrowserTaskTool(
   const budgetRefusal = (): string => {
     const used =
       `Browser budget used: ${DISPATCH_LIMIT} runs in the last ${DISPATCH_WINDOW_MS / 60_000} minutes. ` +
-      `The next run can start in ${inMinutes(budget.waitMs())}. Answer from what those runs reported`;
+      `The next run can start in ${inMinutes(budget.waitMs())}. Answer from what those runs reported, and say plainly that what they did not look at is not checked yet`;
     return context.userWords != null
       ? `${used}. To go on sooner, ask the user: after they say yes, call browser_task again and it will run.`
       : `${used}, and tell the user when the next run can start.`;

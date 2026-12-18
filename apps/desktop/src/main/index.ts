@@ -1485,28 +1485,6 @@ const openLocalPath = async (filePath: string): Promise<OpenFilePathResult> => {
  */
 const appOperations: AppOperations = {
   ...nodeFileOperations,
-  async artifactThumbnail(args, signal) {
-    if (!args?.filePath || !args?.hostRoot)
-      return { success: false, error: "filePath and hostRoot are required" };
-    try {
-      const { artifactThumbnail } =
-        await import("./services/artifact-apps/thumbnails");
-      return {
-        success: true,
-        ...(await artifactThumbnail(args.filePath, args.hostRoot, signal)),
-      };
-    } catch (err) {
-      return {
-        success: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
-  },
-  async artifactTitles(files) {
-    const { artifactTitles } =
-      await import("./services/artifact-apps/thumbnails");
-    return artifactTitles(files);
-  },
   async relookDocument(path, look, design) {
     const { relookDocument } =
       await import("./services/agent-tools/docs-system/relook");
@@ -1875,8 +1853,7 @@ const appOperations: AppOperations = {
     installKept: (id) => installKeptApp(id),
     uninstall: (id) => uninstallApp(id),
     remove: (id) => deleteApp(id),
-    sendCopy: (target) =>
-      sendCopy(typeof target === "string" ? { page: target } : target),
+    sendCopy: (target) => sendCopy({ page: target }),
     open: (id) => void openInstalledAppWindow(id, "chat"),
   },
 
@@ -2221,11 +2198,6 @@ app
 
     app.setAppUserModelId("ai.abacus.bot");
     if (legacyInstall && process.platform === "linux") seedLinuxNativeFrame();
-
-    // Card pictures on the Artifacts page, by URL (thumbnails.ts).
-    void import("./services/artifact-apps/thumbnails").then((pictures) =>
-      pictures.handlePictureScheme()
-    );
 
     // Serve the renderer CSP as a response header too (see renderer-csp.ts).
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

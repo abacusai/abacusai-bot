@@ -116,8 +116,8 @@ export interface LivePage {
   updatedAt: string;
 }
 
-/** Where Share was opened: a files card row, the chat's header, the card under a reply, or the Artifacts page. */
-export const SHARE_ENTRIES = ["row", "header", "card", "artifacts"] as const;
+/** Where Share was opened: a files card row, the chat's header, or the card under a reply. */
+export const SHARE_ENTRIES = ["row", "header", "card"] as const;
 export type ShareEntry = (typeof SHARE_ENTRIES)[number];
 
 /**

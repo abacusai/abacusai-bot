@@ -25,11 +25,22 @@
     "title": "Modelle"
   },
   "artifacts": {
+    "columns": {
+      "location": "Ort",
+      "session": "Sitzung",
+      "title": "Titel / Name"
+    },
     "copied": "Kopiert",
     "copyPath": "Pfad kopieren",
     "copyUrl": "URL kopieren",
     "emptyDescription": "Dateien, die der Agent schreibt, und Seiten, die er öffnet, sammeln sich hier.",
     "emptyTitle": "Noch keine Artefakte",
+    "filters": {
+      "all": "Alle",
+      "files": "Dateien",
+      "images": "Bilder",
+      "links": "Links"
+    },
     "itemCount_one": "{{count}} Eintrag",
     "itemCount_other": "{{count}} Einträge",
     "missingFile": "Diese Datei befindet sich nicht mehr auf der Festplatte.",
@@ -42,48 +53,23 @@
     "unknownSession": "Gelöschte Sitzung",
     "page": {
       "emptyTitle": "Noch nichts erstellt",
-      "emptyDescription": "Seiten, Dokumente, Präsentationen und Bilder, die der Agent erstellt, sammeln sich hier."
+      "emptyDescription": "Dokumente, Präsentationen, Bilder und Code, die der Agent erstellt, sammeln sich hier."
     },
     "sidebar": {
-      "label": "Artefakte"
-    },
-    "gallery": {
-      "search": "Nach Name oder Chat suchen",
-      "everything": "Alles",
-      "byChat": "Nach Chat",
-      "byType": "Nach Art",
+      "label": "Artefakte",
+      "type": "Typ",
+      "source": "Quelle",
+      "all": "Alle",
       "types": {
-        "pages": "Seiten",
-        "apps": "Apps & Spiele",
-        "documents": "Dokumente",
-        "slides": "Folien",
-        "images": "Bilder",
-        "links": "Links"
+        "document": "Dokumente",
+        "deck": "Präsentationen",
+        "image": "Bilder",
+        "code": "Code",
+        "other": "Sonstiges"
       },
-      "open": "Öffnen",
-      "openAs": "Als {{format}} öffnen",
-      "goChat": "Zum Chat",
-      "share": "Kopie teilen",
-      "save": "Kopie speichern…",
-      "showInFolder": "Im Ordner zeigen",
-      "more": "Mehr zu {{title}}",
-      "opened": "Geöffnet {{when}}",
-      "found_one": "{{count}} Treffer für „{{q}}“",
-      "found_other": "{{count}} Treffer für „{{q}}“",
-      "sections": {
-        "today": "Heute",
-        "yesterday": "Gestern",
-        "thisWeek": "Früher diese Woche",
-        "lastWeek": "Letzte Woche"
-      },
-      "kinds": {
-        "page": "Seite",
-        "app": "App",
-        "document": "Dokument",
-        "slides": "Folien",
-        "image": "Bild",
-        "link": "Link",
-        "file": "Datei"
+      "sources": {
+        "bots": "Von Bots",
+        "sessions": "Aus Sitzungen"
       }
     }
   },
@@ -4450,6 +4436,7 @@
     "approve": "Genehmigen",
     "artifactGone": "Diese Datei ist nicht mehr auf der Festplatte.",
     "artifactPreview": "Artefakt-Vorschau",
+    "artifactView": "Artefakt-Ansicht",
     "auto": "Automatisch",
     "category": "Kategorie",
     "closePreview": "Vorschau schließen",
@@ -4482,13 +4469,18 @@
     "followWorkspace": "Arbeitsbereich übernehmen",
     "fullAccess": "Vollzugriff",
     "global": "Global",
+    "goSession": "Als Sitzung öffnen",
+    "grid": "Raster",
+    "items": "{{count}} Einträge",
     "linkQr": "QR-Code zum Verknüpfen deines Kontos",
+    "list": "Liste",
     "marketplace": "Marktplatz",
     "messagingDescription": "Wähle, wo deine Bots Nachrichten empfangen und senden.",
     "messagingEnabled": "Messaging aktiviert",
     "noBot": "Kein Bot",
     "nothingMatches": "Keine Treffer",
     "openBrowser": "Browser öffnen",
+    "openFile": "Datei öffnen",
     "planned": "Geplant",
     "poweredSkills": "skills.sh durchsuchen",
     "reject": "Ablehnen",
@@ -4514,6 +4506,7 @@
     "autoReplyConfirmDescription": "Dein Bot antwortet in diesen Chats als du. Jede Antwort wirkt, als hättest du sie selbst getippt.",
     "autoReplyTurnOn": "Aktivieren",
     "restartSkills": "Starte die App neu, um die aktualisierten Skills zu laden.",
+    "reveal": "Anzeigen",
     "installApp": "Als App installieren",
     "uninstallApp": "App deinstallieren",
     "installedApp": "Installiert. Sie ist jetzt in deinem App-Menü.",
@@ -4524,11 +4517,14 @@
     "copySaved": "Kopie gespeichert",
     "deleteApp": "App löschen",
     "yourApps": "Deine Apps",
+    "olderApps": "Ältere ({{count}})",
     "appInstalled": "Installiert",
+    "searchArtifacts": "Artefakte durchsuchen",
     "searchConnectors": "Konnektoren durchsuchen",
     "searchSkills": "Skills durchsuchen",
     "searchTools": "Tools durchsuchen",
     "skillsDescription": "Installiere wiederverwendbare Anweisungen für deinen Agenten, global oder für einen Arbeitsbereich.",
+    "sort": "Sortieren",
     "toolsDescription": "Wähle die Werkzeuge, die der Agent nutzen darf.",
     "uninstall": "Deinstallieren",
     "uninstallSkill": "Skill deinstallieren",
@@ -4594,10 +4590,14 @@
       "archive": "Archiv",
       "audio": "Audio",
       "video": "Video",
-      "file": "Datei",
+      "code": "Code",
       "image": "Bild",
-      "web": "Web",
-      "page": "Webseite"
+      "web": "Web"
+    },
+    "sorts": {
+      "newest": "Neueste zuerst",
+      "oldest": "Älteste zuerst",
+      "name": "Name"
     },
     "skillImport": {
       "folder": "Ordner importieren",

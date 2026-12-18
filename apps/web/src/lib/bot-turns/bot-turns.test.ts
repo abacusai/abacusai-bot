@@ -15,6 +15,8 @@ import {
   botVisibleMessage,
   spokenParts,
   turnIsSilent,
+  turnLastWords,
+  turnReplyText,
   turnsOf,
 } from "./turns";
 
@@ -493,5 +495,37 @@ describe("a turn relayed to a chat app", () => {
   it("leaves an ordinary answer as it is", () => {
     const message = assistant([text("Here is the summary.")]);
     expect(botVisibleMessage(message, [user(), message], false)).toBe(message);
+  });
+});
+
+describe("the reply a reaction ended the turn on", () => {
+  const react = liveTool(
+    "react_to_message",
+    { emoji: "👍" },
+    {
+      content: '{"emoji":"👍"}',
+    }
+  );
+  const read = liveTool("read", { path: "notes.md" });
+
+  it("is the words before the reaction when nothing follows it", () => {
+    const messages = [assistant([text("Glad it worked!"), ...react])];
+    expect(turnReplyText(messages)).toBe("Glad it worked!");
+    expect(turnLastWords(messages)).toBe("Glad it worked!");
+  });
+
+  it("gives way to words written after the reaction", () => {
+    const messages = [
+      assistant([text("Hi!"), ...react]),
+      assistant([text("Hi! What should we start with?")]),
+    ];
+    expect(turnReplyText(messages)).toBe("Hi! What should we start with?");
+    expect(turnLastWords(messages)).toBe("Hi! What should we start with?");
+  });
+
+  it("is nothing when work followed the reaction", () => {
+    const messages = [assistant([text("Checking."), ...react, ...read])];
+    expect(turnReplyText(messages)).toBe("");
+    expect(turnLastWords(messages)).toBe("");
   });
 });

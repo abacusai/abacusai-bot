@@ -1,5 +1,8 @@
 import type { AbacusAccountInfo } from "@abacus-ai/contract/contracts";
-import { websitePromptDecision } from "@abacus-ai/contract/website-prompt";
+import {
+  websitePromptDecision,
+  websitePromptTurn,
+} from "@abacus-ai/contract/website-prompt";
 
 /**
  * The website's prompt as onboarding's first task (contract
@@ -46,13 +49,17 @@ export const planWebsitePrompt = (
 /**
  * A fresh draft with the prompt queued: the start page sends it as soon as
  * its box is ready, as the person's own first message, on the house like any
- * first-run pick. Returns the draft id, which becomes the chat's id.
+ * first-run pick. One the website cut goes with a hidden note that asks for
+ * the rest. Returns the draft id, which becomes the chat's id.
  */
 export const startWebsitePrompt = (prompt: string): string => {
   const draft = { ...newStartDraft(), sponsored: true as const };
   startDraftStore.setState(() => draft);
   updateDraft(`draft:${draft.id}`, (current) => ({ ...current, text: "" }));
-  queueStartPrompt(draft.id, prompt);
+  const turn = websitePromptTurn(prompt);
+  queueStartPrompt(draft.id, turn.text, {
+    ...(turn.userText != null && { userText: turn.userText }),
+  });
   noteWebsitePromptTaken(draft.id);
   return draft.id;
 };

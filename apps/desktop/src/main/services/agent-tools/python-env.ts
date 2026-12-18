@@ -6,12 +6,15 @@
  *
  * Its interpreter is a pinned build that uv installs under the app's
  * directory; uv itself is fetched on first need from its pinned release and
- * checked against the digests below. Set up the first time a shell command
- * runs Python, never at startup.
+ * checked against the digests below. Set up in the background shortly after
+ * an agent first starts on a machine that needs it (never at app startup), or
+ * by the first shell command that runs Python, whichever comes first; both
+ * share one setup.
  */
-import { execFile } from "child_process";
+import { type ChildProcess, execFile } from "child_process";
 import { createHash } from "crypto";
 import fs from "fs/promises";
+import os from "os";
 import path from "path";
 import { promisify } from "util";
 
@@ -165,14 +168,46 @@ const uvEnv = async (): Promise<Record<string, string>> =>
     UV_PYTHON: undefined,
   });
 
+/**
+ * Whether the setup in flight was started in the background and nothing waits
+ * on it yet: on Windows its uv runs at idle priority, so it never competes
+ * with the user's own work.
+ */
+let quiet = false;
+
+/** The uv runs in flight, so a command that starts waiting can speed them up. */
+const uvRunning = new Set<ChildProcess>();
+
+/** Best effort: the system may refuse. */
+const prioritize = (child: ChildProcess, priority: number): void => {
+  if (child.pid == null) return;
+  try {
+    os.setPriority(child.pid, priority);
+  } catch {
+    // Left at the priority it has.
+  }
+};
+
 const runUv = async (uv: string, args: string[]): Promise<string> => {
-  const { stdout } = await execFileAsync(uv, args, {
+  const run = execFileAsync(uv, args, {
     env: await uvEnv(),
     timeout: SETUP_TIMEOUT_MS,
     maxBuffer: 8 * 1024 * 1024,
     windowsHide: true,
   });
-  return stdout;
+  const child = (run as { child?: ChildProcess }).child;
+  if (child != null) {
+    uvRunning.add(child);
+    // Only where a command that joins can raise it back: POSIX never lets
+    // a process undo a lowered priority, so there it runs at normal.
+    if (quiet && isWindows)
+      prioritize(child, os.constants.priority.PRIORITY_LOW);
+  }
+  try {
+    return (await run).stdout;
+  } finally {
+    if (child != null) uvRunning.delete(child);
+  }
 };
 
 const uvBinary = (): string =>
@@ -282,18 +317,94 @@ const setupError = (what: string, error: unknown): Error => {
 
 let setup: Promise<void> | undefined;
 
-/**
- * The shell's environment, set up if it is not there yet. Concurrent callers
- * share one setup; a failed one is tried again by the next caller.
- */
-export const ensureShellPython = (): Promise<void> =>
-  (setup ??= ensureShellPythonNow().catch((error: unknown) => {
+/** One setup at a time; a failed one is tried again by the next caller. */
+const sharedSetup = (rebuild = false): Promise<void> =>
+  (setup ??= ensureShellPythonNow(rebuild).catch((error: unknown) => {
     setup = undefined;
     throw setupError("Could not set up Python", error);
   }));
 
-const ensureShellPythonNow = async (): Promise<void> => {
-  if (envReady || (await envHealthy())) {
+/**
+ * Set once a command found the environment does not start: from then on
+ * Windows builds it around a copy of the base interpreter (useBaseInterpreter).
+ */
+let standalone = false;
+
+let repair: Promise<void> | undefined;
+
+/**
+ * The environment made again after a command found that it does not start,
+ * at most once per run of the app: a second rebuild would make the same files.
+ */
+const sharedRepair = (): Promise<void> =>
+  (repair ??= (async () => {
+    // A setup in flight finishes first; the rebuild replaces what it made.
+    await setup?.catch(() => undefined);
+    envReady = false;
+    standalone = isWindows;
+    setup = undefined;
+    await sharedSetup(true);
+  })().catch((error: unknown) => {
+    repair = undefined;
+    throw error;
+  }));
+
+/**
+ * The shell's environment, set up if it is not there yet. Concurrent callers
+ * share one setup, the background one included, which then stops yielding
+ * to other work since a command now waits on it. `repair` makes it again,
+ * for a command whose smoke run (backends.ts) found that it does not start;
+ * this process still never runs it.
+ */
+export const ensureShellPython = ({
+  repair: rebuild = false,
+}: { repair?: boolean } = {}): Promise<void> => {
+  if (quiet) {
+    quiet = false;
+    for (const child of uvRunning)
+      prioritize(child, os.constants.priority.PRIORITY_NORMAL);
+  }
+  return rebuild ? sharedRepair() : sharedSetup();
+};
+
+/**
+ * Windows: the python.exe `uv venv` writes is uv's trampoline, a launcher
+ * built for this machine with the base interpreter's path inside it, so no
+ * other machine has a file like it. An app control policy (Smart App Control,
+ * WDAC) that allows only known files blocks it, while the base interpreter,
+ * a published build, runs: the shell then says "Invalid argument" and `python`
+ * falls through to the Microsoft Store alias. So the environment gets a copy
+ * of the base interpreter and its DLLs instead, which finds the environment
+ * by its pyvenv.cfg (the layout uv itself uses for an embedded Python); pip's
+ * own launchers, made the same way, become .cmd files that run `python -m pip`.
+ */
+const useBaseInterpreter = async (base: string): Promise<void> => {
+  const home = path.dirname(base);
+  const scripts = binDir();
+  for (const name of await fs.readdir(scripts)) {
+    const target = path.join(scripts, name);
+    if (/^pythonw?[\d.]*\.exe$/i.test(name)) {
+      const source = path.join(
+        home,
+        /^pythonw/i.test(name) ? "pythonw.exe" : "python.exe"
+      );
+      if (await exists(source)) await fs.copyFile(source, target);
+      else await fs.rm(target, { force: true });
+    } else if (/^pip[\d.]*\.exe$/i.test(name)) {
+      await fs.rm(target, { force: true });
+      await fs.writeFile(
+        target.replace(/\.exe$/i, ".cmd"),
+        '@"%~dp0python.exe" -m pip %*\r\n'
+      );
+    }
+  }
+  for (const name of await fs.readdir(home))
+    if (/\.dll$/i.test(name))
+      await fs.copyFile(path.join(home, name), path.join(scripts, name));
+};
+
+const ensureShellPythonNow = async (rebuild: boolean): Promise<void> => {
+  if (!rebuild && (envReady || (await envHealthy()))) {
     envReady = true;
     return;
   }
@@ -304,5 +415,72 @@ const ensureShellPythonNow = async (): Promise<void> => {
   await fs.rm(envDir(), { recursive: true, force: true, maxRetries: 3 });
   // --seed puts pip in it.
   await runUv(uv, ["venv", "--clear", "--seed", "--python", base, envDir()]);
+  if (standalone) await useBaseInterpreter(base);
   envReady = true;
+};
+
+/**
+ * When the background setup runs: after an agent first starts, then again
+ * after each failed or skipped try. Its last entry ends the tries for this
+ * run of the app; a command that runs Python still sets it up on demand.
+ */
+export const WARMUP_DELAYS_MS: readonly number[] = [
+  10_000,
+  5 * 60_000,
+  30 * 60_000,
+];
+
+let warming = false;
+
+/** A failure another try in this run of the app would not fix. */
+const settledFailure = (error: unknown): boolean =>
+  /the disk is full|cannot be set up on/.test(
+    error instanceof Error ? error.message : String(error)
+  );
+
+/**
+ * Sets up the shell's environment in the background, so the first command
+ * that runs Python does not wait minutes for it mid-turn. At most once per
+ * run of the app (at idle priority on Windows), and only when `canStart`
+ * allows (online);
+ * a failed or skipped try is retried a few times, further apart, and never
+ * blocks or throws. A command that arrives meanwhile shares the setup in
+ * flight.
+ */
+export const warmShellPython = ({
+  delays = WARMUP_DELAYS_MS,
+  canStart = () => true,
+}: {
+  delays?: readonly number[];
+  canStart?: () => boolean;
+} = {}): void => {
+  if (warming || delays.length === 0) return;
+  warming = true;
+  let attempt = 0;
+  const retry = (): void => {
+    attempt += 1;
+    if (attempt < delays.length) schedule();
+  };
+  const schedule = (): void => {
+    const timer = setTimeout(() => {
+      if (!canStart()) {
+        retry();
+        return;
+      }
+      // Joining a setup a command already started leaves its priority alone.
+      if (setup == null) quiet = true;
+      sharedSetup().then(
+        () => {
+          quiet = false;
+        },
+        (error: unknown) => {
+          quiet = false;
+          if (!settledFailure(error)) retry();
+        }
+      );
+    }, delays[attempt]);
+    // Never what keeps the process alive.
+    timer.unref?.();
+  };
+  schedule();
 };

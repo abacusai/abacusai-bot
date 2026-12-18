@@ -770,8 +770,36 @@ export async function runDocsSystemTask(
  * The document and ppt tools' design-system path: the run as a subtask, and
  * its result for the bot (nothing printed is an error).
  */
-/** Output path -> the user message in whose turn its print passed. */
+/** Kind -> the user message in whose turn its print passed. */
 const passedIn = new Map<string, string>();
+
+/**
+ * A passed document's files, and how many reads of them the turn had made at
+ * the pass. A read since then is the bot looking at what it printed; one fix
+ * from that is let through a turn (fixedIn).
+ */
+const passedFiles = new Map<string, { files: string[]; reads: number }>();
+/** Kind -> the turn whose one fix after a read-back was used. */
+const fixedIn = new Map<string, string>();
+
+/** A path as compared with a read's arguments (request-facts.ts samePath). */
+const comparable = (p: string): string =>
+  p.trim().replace(/\\/g, "/").toLowerCase();
+
+/** This turn's reads naming one of `files`, by its full path or a tail of it. */
+const readsOf = (
+  files: readonly string[],
+  reads: readonly string[][] | undefined
+): number =>
+  (reads ?? []).filter((args) =>
+    args.some((arg) => {
+      const tail = arg.replace(/^\.\//, "");
+      return (
+        tail.length > 0 &&
+        files.some((file) => file === tail || file.endsWith(`/${tail}`))
+      );
+    })
+  ).length;
 
 /** The current turn's user message, if the session gives one. */
 export const turnOf = (context: {
@@ -786,8 +814,52 @@ export const turnOf = (context: {
 export const passedThisTurn = (turn: string | null, kind: string): boolean =>
   turn != null && passedIn.get(kind) === turn;
 
-export const markPassed = (turn: string | null, kind: string): void => {
-  if (turn != null) passedIn.set(kind, turn);
+export const markPassed = (
+  turn: string | null,
+  kind: string,
+  readBack?: { files: string[]; reads: readonly string[][] }
+): void => {
+  if (turn == null) return;
+  passedIn.set(kind, turn);
+  if (readBack == null) passedFiles.delete(kind);
+  else {
+    const files = readBack.files.map(comparable);
+    passedFiles.set(kind, { files, reads: readsOf(files, readBack.reads) });
+  }
+};
+
+/**
+ * Whether a call after a pass in this turn is the one fix of what the bot
+ * found reading the passed file back (9 users: wrong numbering, a cut
+ * question, blank placeholders, all seen in its own PDF, then refused). A
+ * re-polish without a read stays refused, and so does a second fix.
+ */
+const fixAfterReadBack = (
+  turn: string | null,
+  kind: string,
+  reads: readonly string[][] | undefined
+): boolean => {
+  const passed = passedFiles.get(kind);
+  if (turn == null || passed == null || fixedIn.get(kind) === turn)
+    return false;
+  if (readsOf(passed.files, reads) <= passed.reads) return false;
+  fixedIn.set(kind, turn);
+  return true;
+};
+
+/** Whether a call is refused because its kind already passed in this turn. */
+export const refusedAsPassed = (
+  turn: string | null,
+  kind: string,
+  reads: readonly string[][] | undefined
+): boolean =>
+  passedThisTurn(turn, kind) && !fixAfterReadBack(turn, kind, reads);
+
+/** Test seam: forget every pass. */
+export const resetPassedForTesting = (): void => {
+  passedIn.clear();
+  passedFiles.clear();
+  fixedIn.clear();
 };
 
 export async function runDocsSystemTool(
@@ -816,7 +888,7 @@ export async function runDocsSystemTool(
   // passed decks 2 to 6 times to polish them (deck-speed.md: 40-70% of an
   // own-file deck's time). A new user message opens it again.
   const turn = turnOf(context);
-  if (passedThisTurn(turn, o.kind))
+  if (refusedAsPassed(turn, o.kind, context.requestSources?.().readsThisTurn))
     return {
       content: [
         {
@@ -877,7 +949,19 @@ export async function runDocsSystemTool(
     made.made.dropped.length === 0 &&
     (made.made.sendBack.length === 0 || o.kind === "doc")
   )
-    markPassed(turn, o.kind);
+    markPassed(
+      turn,
+      o.kind,
+      // A document's read-back may earn one fix; a deck stays done.
+      o.kind === "doc"
+        ? {
+            files: [made.made.pdfPath, made.made.docxPath].filter(
+              (file): file is string => file != null
+            ),
+            reads: context.requestSources?.().readsThisTurn ?? [],
+          }
+        : undefined
+    );
   const renamed =
     outputPath === o.outputPath
       ? ""

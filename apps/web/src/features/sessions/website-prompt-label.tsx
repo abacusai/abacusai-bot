@@ -11,20 +11,16 @@ import { Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { Decorate } from "#renderer/components/run-report";
+import { userMessageText } from "#renderer/lib/user-message";
 
 export interface WebsitePromptActions {
   stop(): void;
   edit(text: string): void;
 }
 
-/** The message's own words, as the box would hold them. */
+/** The message's own words, as the box would hold them: never a note of the app's ahead of them. */
 export const messageText = (message: UIMessage): string =>
-  message.parts
-    .map((part) =>
-      part.type === "text" ? (part as { content: string }).content : ""
-    )
-    .join("")
-    .trim();
+  userMessageText(message).trim();
 
 const WebsitePromptLine = ({
   running,

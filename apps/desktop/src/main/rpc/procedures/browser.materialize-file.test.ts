@@ -91,7 +91,7 @@ beforeEach(async () => {
 
 /** ServiceHost's own derivation, over a real CheckoutService. */
 const previewSources = async (): Promise<
-  (key: ConversationKey) => Promise<PreviewSources>
+  (key: ConversationKey) => PreviewSources
 > => {
   const { ServiceHost } = await import("../../service-host");
   const checkouts = new CheckoutService({
@@ -134,15 +134,12 @@ const previewSources = async (): Promise<
   const host = {
     checkouts,
     sessionArtifactsService: {
-      madeFiles: async (id: string) =>
-        [
-          artifact("chat-one", path.join(artifacts, "out.pdf")),
-          // The same Auto workspace, another chat: not this chat's to show.
-          artifact("chat-two", path.join(root, "other", "x.pdf")),
-          artifact("chat-one", "https://example.com/", "link"),
-        ]
-          .filter((row) => row.sessionId === id && row.kind !== "link")
-          .map((row) => row.location),
+      list: () => [
+        artifact("chat-one", path.join(artifacts, "out.pdf")),
+        // The same Auto workspace, another chat: not this chat's to show.
+        artifact("chat-two", path.join(root, "other", "x.pdf")),
+        artifact("chat-one", "https://example.com/", "link"),
+      ],
     },
     agentSessionManagerService: {
       folders: (id: string) => (id === "chat-one" ? [added] : []),

@@ -271,3 +271,77 @@ describe("another tool", () => {
     expect(provider.calls).toHaveLength(2);
   }, 60_000);
 });
+
+describe("a bot's reaction", () => {
+  const react = { name: "react_to_message", args: { emoji: "👍" } };
+  const reacted = (): unknown[] =>
+    events.filter(
+      (event) =>
+        event.type === "tool_execution_complete" &&
+        JSON.stringify(event).includes("👍")
+    );
+
+  it("beside a written reply ends the turn: the reply is said once, with the reaction", async () => {
+    // The second answer is what the model wrote after the reaction's result:
+    // the same reply again, sent as a second message.
+    await turn([{ say: REPLY, call: react }, { say: REPLY }]);
+
+    expect(provider.calls).toHaveLength(1);
+    expect(said()).toBe(REPLY);
+    expect(reacted()).toHaveLength(1);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "turn_reply",
+        messageIds: ["m1"],
+        text: REPLY,
+        failed: false,
+      })
+    );
+    expect(events.some((event) => event.type === "error")).toBe(false);
+  }, 60_000);
+
+  it("before any text keeps the turn running, so a reply is written", async () => {
+    await turn([{ call: react }, { say: REPLY }]);
+
+    expect(provider.calls).toHaveLength(2);
+    expect(said()).toBe(REPLY);
+    expect(reacted()).toHaveLength(1);
+  }, 60_000);
+
+  it("beside another tool keeps the turn running for that tool's result", async () => {
+    await turn([
+      { say: "Saving it.", calls: [react, { name: "todo", args: {} }] },
+      { say: "Saved." },
+    ]);
+
+    expect(provider.calls).toHaveLength(2);
+    expect(said()).toContain("Saved.");
+  }, 60_000);
+
+  it("after work, in the message that writes the reply, ends the turn", async () => {
+    await turn([
+      { say: "Checking.", call: { name: "todo", args: {} } },
+      { say: REPLY, call: react },
+      { say: REPLY },
+    ]);
+
+    expect(provider.calls).toHaveLength(2);
+    expect(said()).toBe(`Checking.${REPLY}`);
+  }, 60_000);
+
+  it("still answers a message the user sent while the reply was being written", async () => {
+    let steered = false;
+    provider.script(async (_call, index) => {
+      if (index > 0) return { say: "Sure, Tuesday works." };
+      if (!steered) {
+        steered = true;
+        await bot!.steer("actually, Tuesday?");
+      }
+      return { say: REPLY, call: react };
+    });
+    await bot!.send("hi", { messageId: "m1" });
+
+    expect(provider.calls).toHaveLength(2);
+    expect(provider.calls[1]?.userText.at(-2)).toContain("Tuesday");
+  }, 60_000);
+});

@@ -13,11 +13,13 @@ import { createLocalBashOperations } from "@earendil-works/pi-coding-agent";
  * promise; the second is the one that fails silently, because a notification
  * that never arrives looks exactly like a job that is still running.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  BLIND_SLEEP_MAX_SECONDS,
   jobsTheCheckNames,
   leadingSleepSeconds,
+  splitLeadingSleep,
   withBackgroundOption,
 } from "./background-bash.js";
 import {
@@ -941,13 +943,14 @@ describe("a blind sleep while a job runs in the background", () => {
     expect(base.calls).toHaveLength(0);
   });
 
-  it("runs a sleep when nothing runs in the background, and a short one when something does", async () => {
+  it("runs a short sleep as written when something does", async () => {
     const { tool, base } = bashTool();
-    await run(tool, { command: "sleep 90; echo ok" });
     await run(tool, { command: "sleep 30", background: true });
     await run(tool, { command: "sleep 3; curl -s localhost:3000" });
 
-    expect(base.calls).toHaveLength(2);
+    expect(base.calls).toEqual([
+      { command: "sleep 3; curl -s localhost:3000" },
+    ]);
   });
 
   const sleeps: [command: string, seconds: number | null][] = [
@@ -961,6 +964,155 @@ describe("a blind sleep while a job runs in the background", () => {
   ];
   it.each(sleeps)("reads the leading sleep of %s", (command, seconds) => {
     expect(leadingSleepSeconds(command)).toBe(seconds);
+  });
+});
+
+describe("a long sleep with nothing in the background", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** The call, started; the fake clock moves it on. */
+  const start = (
+    tool: ReturnType<typeof bashTool>["tool"],
+    params: Record<string, unknown>,
+    signal?: AbortSignal
+  ) =>
+    (
+      tool.execute as unknown as (
+        id: string,
+        params: Record<string, unknown>,
+        signal?: AbortSignal
+      ) => Promise<{ content: Array<{ text: string }>; isError?: boolean }>
+    )("call-2", params, signal);
+  const textOf = (result: { content: Array<{ text: string }> }) =>
+    result.content.map((block) => block.text).join("\n");
+
+  it("is waited out by the agent, then what comes after it runs", async () => {
+    vi.useFakeTimers();
+    const { tool, base } = bashTool();
+    const call = start(tool, {
+      command: "cd app && sleep 90; echo ok",
+      timeout: 120,
+    });
+    await vi.advanceTimersByTimeAsync(89_000);
+    expect(base.calls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1_000);
+    const result = await call;
+
+    expect(base.calls).toEqual([
+      { command: "cd app && echo ok", timeout: 120 },
+    ]);
+    expect(textOf(result)).toBe("foreground ran");
+  });
+
+  it("ends when the user writes, and says what after it was not run", async () => {
+    vi.useFakeTimers();
+    const { tool, base } = bashTool();
+    const call = start(tool, {
+      command: "sleep 600; echo ready",
+      timeout: 600,
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    notifyUserMessageWaiting();
+    const result = await call;
+
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toContain("Waited 10s of the 600s sleep");
+    expect(textOf(result)).toContain("the user wrote while you waited");
+    expect(textOf(result)).toContain("(echo ready)");
+    expect(base.calls).toHaveLength(0);
+  });
+
+  it("is cut at two minutes, and the model is told to say where things stand", async () => {
+    vi.useFakeTimers();
+    const { tool, base } = bashTool();
+    const call = start(tool, {
+      command: "sleep 600; echo ready",
+      timeout: 600,
+    });
+    await vi.advanceTimersByTimeAsync(BLIND_SLEEP_MAX_SECONDS * 1_000);
+    const text = textOf(await call);
+
+    expect(base.calls).toEqual([{ command: "echo ready", timeout: 600 }]);
+    expect(text).toContain("foreground ran");
+    expect(text).toContain("The 600s sleep was cut to 120s");
+    expect(text).toContain("tell the user in one line where it stands");
+  });
+
+  it("runs nothing more when the sleep is all there is", async () => {
+    vi.useFakeTimers();
+    const { tool, base } = bashTool();
+    const short = start(tool, { command: "sleep 20" });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(textOf(await short)).toBe("Waited 20s.");
+    const long = start(tool, { command: "sleep 10m" });
+    await vi.advanceTimersByTimeAsync(BLIND_SLEEP_MAX_SECONDS * 1_000);
+    expect(textOf(await long)).toContain("The 600s sleep was cut to 120s");
+
+    expect(base.calls).toHaveLength(0);
+  });
+
+  it("stops at Stop, as pi's own bash does", async () => {
+    vi.useFakeTimers();
+    const { tool, base } = bashTool();
+    const stop = new AbortController();
+    const call = start(tool, { command: "sleep 300; ls" }, stop.signal);
+    await vi.advanceTimersByTimeAsync(5_000);
+    stop.abort();
+
+    await expect(call).rejects.toThrow("Command aborted");
+    expect(base.calls).toHaveLength(0);
+  });
+
+  it("goes to pi as written when it is short, or joined so the rest would change", async () => {
+    const { tool, base } = bashTool();
+    for (const command of [
+      "sleep 3; curl -s localhost:3000",
+      "sleep 30 & echo started",
+      "sleep 30 || echo failed",
+      "sleep 30 | cat",
+      "npm run build && sleep 90",
+    ])
+      await run(tool, { command });
+
+    expect(base.calls).toHaveLength(5);
+  });
+
+  it("goes to pi as written when its own timeout would stop it first", async () => {
+    // pi kills it at the deadline and says so; that report stays as it was.
+    const { tool, base } = bashTool();
+    await run(tool, { command: "sleep 30", timeout: 1 });
+    await run(tool, { command: "sleep 600; echo ready", timeout: 60 });
+
+    expect(base.calls).toEqual([
+      { command: "sleep 30", timeout: 1 },
+      { command: "sleep 600; echo ready", timeout: 60 },
+    ]);
+  });
+
+  const splits: [
+    command: string,
+    split: { before: string; seconds: number; rest: string } | null,
+  ][] = [
+    ["sleep 600", { before: "", seconds: 600, rest: "" }],
+    [
+      "sleep 240; echo pronto",
+      { before: "", seconds: 240, rest: "echo pronto" },
+    ],
+    [
+      "cd 'C:/Users/x y/app' && sleep 2m && ls",
+      { before: "cd 'C:/Users/x y/app' && ", seconds: 120, rest: "ls" },
+    ],
+    [
+      "sleep 30\ncurl -s localhost:3000",
+      { before: "", seconds: 30, rest: "curl -s localhost:3000" },
+    ],
+    ["sleep 30 & echo started", null],
+    ["sleep 30 || true", null],
+    ["echo sleep 90", null],
+  ];
+  it.each(splits)("splits %j", (command, split) => {
+    expect(splitLeadingSleep(command)).toEqual(split);
   });
 });
 

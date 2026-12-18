@@ -11,6 +11,7 @@ import * as path from "node:path";
 import { createLocalBashOperations } from "@earendil-works/pi-coding-agent";
 
 import { MANAGED_PYTHON_ENV } from "./child-env.js";
+import { devNullShimEnv } from "./dev-null-launcher.js";
 import { grepShimEnv } from "./grep-launcher.js";
 import { modelPath } from "./model-path.js";
 import {
@@ -81,12 +82,16 @@ export function posixShellOperations(
   };
 }
 
-/** What every agent command under the bundled shell gets: its environment, with GNU grep's launchers (grep-launcher.ts). */
+/**
+ * What every agent command under the bundled shell gets: its environment, with
+ * GNU grep's launchers (grep-launcher.ts) and curl's, which gives curl.exe NUL
+ * for /dev/null (dev-null-launcher.ts).
+ */
 export function bundledShellEnv(
   env: NodeJS.ProcessEnv,
   shell: PosixShell
 ): Record<string, string> {
-  return grepShimEnv(posixShellEnv(env, shell), shell);
+  return devNullShimEnv(grepShimEnv(posixShellEnv(env, shell), shell));
 }
 
 /** The operations for one resolved shell. */
@@ -182,7 +187,8 @@ const WINDOWS_SHELL_PROMPT = [
   "- Paths are native, with forward slashes: 'C:/Users/Name/project'. /c/..., /mnt/c and",
   "  /cygdrive/c do not exist. Quote any path with a space ('C:/Program Files/...'). Avoid",
   '  backslashes: unquoted they vanish, and a trailing one inside "..." escapes the quote.',
-  '- There is no /tmp. Scratch files go in "$TMPDIR" (the Windows temp dir; mktemp uses it).',
+  '- /tmp in a command is "$TMPDIR", the Windows temp dir (mktemp uses it too). A script',
+  "  should read the TMPDIR environment variable rather than name /tmp.",
   "- Installed programs are on PATH and take Windows arguments (npm is npm.cmd).",
   "  Look one up with `command -v name`, not `where`.",
   "- There is no nohup, setsid, mount, file, lsof or top. For a long job, use the `background`",

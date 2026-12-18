@@ -25,11 +25,22 @@
     "title": "模型"
   },
   "artifacts": {
+    "columns": {
+      "location": "位置",
+      "session": "会话",
+      "title": "标题 / 名称"
+    },
     "copied": "已复制",
     "copyPath": "复制路径",
     "copyUrl": "复制 URL",
     "emptyDescription": "智能体写入的文件和打开的页面都会汇集在这里。",
     "emptyTitle": "还没有成果",
+    "filters": {
+      "all": "全部",
+      "files": "文件",
+      "images": "图片",
+      "links": "链接"
+    },
     "itemCount_one": "{{count}} 项",
     "itemCount_other": "{{count}} 项",
     "missingFile": "此文件已不在磁盘上。",
@@ -42,48 +53,23 @@
     "unknownSession": "已删除的会话",
     "page": {
       "emptyTitle": "还没有任何成果",
-      "emptyDescription": "智能体制作的页面、文档、演示文稿和图片都会汇集在这里。"
+      "emptyDescription": "智能体制作的文档、演示文稿、图片和代码都会汇集在这里。"
     },
     "sidebar": {
-      "label": "成果"
-    },
-    "gallery": {
-      "search": "按名称或对话搜索",
-      "everything": "全部",
-      "byChat": "按对话",
-      "byType": "按类型",
+      "label": "成果",
+      "type": "类型",
+      "source": "来源",
+      "all": "全部",
       "types": {
-        "pages": "页面",
-        "apps": "应用和游戏",
-        "documents": "文档",
-        "slides": "幻灯片",
-        "images": "图片",
-        "links": "链接"
-      },
-      "open": "打开",
-      "openAs": "以 {{format}} 打开",
-      "goChat": "前往其对话",
-      "share": "分享副本",
-      "save": "保存副本…",
-      "showInFolder": "在文件夹中显示",
-      "more": "{{title}} 的更多操作",
-      "opened": "{{when}}打开过",
-      "found_one": "找到 {{count}} 项“{{q}}”",
-      "found_other": "找到 {{count}} 项“{{q}}”",
-      "sections": {
-        "today": "今天",
-        "yesterday": "昨天",
-        "thisWeek": "本周早些时候",
-        "lastWeek": "上周"
-      },
-      "kinds": {
-        "page": "页面",
-        "app": "应用",
         "document": "文档",
-        "slides": "幻灯片",
+        "deck": "演示文稿",
         "image": "图片",
-        "link": "链接",
-        "file": "文件"
+        "code": "代码",
+        "other": "其他"
+      },
+      "sources": {
+        "bots": "来自机器人",
+        "sessions": "来自会话"
       }
     }
   },
@@ -4450,6 +4436,7 @@
     "approve": "批准",
     "artifactGone": "此文件已不在磁盘上。",
     "artifactPreview": "成果预览",
+    "artifactView": "成果视图",
     "auto": "自动",
     "category": "类别",
     "closePreview": "关闭预览",
@@ -4482,13 +4469,18 @@
     "followWorkspace": "跟随工作区",
     "fullAccess": "完全访问",
     "global": "全局",
+    "goSession": "作为会话打开",
+    "grid": "网格",
+    "items": "{{count}} 项",
     "linkQr": "用于关联你账号的 QR 码",
+    "list": "列表",
     "marketplace": "市场",
     "messagingDescription": "选择你的机器人在哪里接收和发送消息。",
     "messagingEnabled": "已启用消息功能",
     "noBot": "无机器人",
     "nothingMatches": "没有匹配项",
     "openBrowser": "打开浏览器",
+    "openFile": "打开文件",
     "planned": "计划中",
     "poweredSkills": "浏览 skills.sh",
     "reject": "拒绝",
@@ -4514,6 +4506,7 @@
     "autoReplyConfirmDescription": "你的机器人将以你的身份回复这些聊天。每条回复看起来都像是你亲自输入的。",
     "autoReplyTurnOn": "开启",
     "restartSkills": "重启应用以加载更新后的技能。",
+    "reveal": "显示位置",
     "installApp": "安装为应用",
     "uninstallApp": "卸载应用",
     "installedApp": "已安装，现在可以在应用菜单中找到它。",
@@ -4524,11 +4517,14 @@
     "copySaved": "副本已保存",
     "deleteApp": "删除应用",
     "yourApps": "你的应用",
+    "olderApps": "较早的 ({{count}})",
     "appInstalled": "已安装",
+    "searchArtifacts": "搜索成果",
     "searchConnectors": "搜索连接器",
     "searchSkills": "搜索技能",
     "searchTools": "搜索工具",
     "skillsDescription": "为你的智能体安装可复用的指令，可全局安装，也可按工作区安装。",
+    "sort": "排序",
     "toolsDescription": "选择智能体可以使用哪些工具。",
     "uninstall": "卸载",
     "uninstallSkill": "卸载技能",
@@ -4594,10 +4590,14 @@
       "archive": "压缩包",
       "audio": "音频",
       "video": "视频",
-      "file": "文件",
+      "code": "代码",
       "image": "图片",
-      "web": "网页",
-      "page": "网页"
+      "web": "网页"
+    },
+    "sorts": {
+      "newest": "最新优先",
+      "oldest": "最早优先",
+      "name": "名称"
     },
     "skillImport": {
       "folder": "导入文件夹",

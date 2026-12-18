@@ -19,16 +19,15 @@ export const artifactGalleryRows: ArtifactRow[] = /* @__PURE__ */ [
   updatedAt: "2026-10-01T00:00:00Z",
 }));
 
-/** Performance fixture: the same card/preview implementation, 2000 handed-over pages. */
+/** Performance fixture: the same card/preview implementation, 300 lazy images. */
 export const artifactStressRows: ArtifactRow[] = /* @__PURE__ */ Array.from(
   { length: 2000 },
   (_, index) => ({
     ...artifactGalleryRows[0]!,
     id: `stress-artifact-${index}`,
     title: `Artifact ${String(index).padStart(4, "0")}`,
-    kind: "file",
-    location: `/gallery/page-${index}/index.html`,
-    toolName: "present_deliverable",
+    kind: index < 300 ? "image" : "file",
+    location: `/gallery/${index < 300 ? "image.png" : "report.md"}`,
     updatedAt: new Date(Date.UTC(2026, 9, 1, 0, 0, 2000 - index)).toISOString(),
   })
 );
