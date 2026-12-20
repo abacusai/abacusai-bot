@@ -113,6 +113,9 @@ export const FUNNEL_STEPS = [
   // doesn't work", "mesmo erro"), by word rules on this computer
   // (complaint.ts), on any model. Detail: the model's group.
   "user_complaint",
+  // This account's arm of an A/B test, when this run first reads it
+  // (main's app-tests.ts); detail: the test and its arm, e.g. resultcard_b.
+  "ab_arm",
   // The cost line under a top model's costly reply (router-after-upgrade.tsx),
   // once per chat; detail: the model's group (modelGroup). Then the
   // switch to the plan's router taken, or Stay.

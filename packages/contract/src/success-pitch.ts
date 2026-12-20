@@ -81,6 +81,12 @@ export interface SuccessPitchOffer {
   detail?: string | null;
   /** Where it shows; a card of its own when absent. */
   place?: SuccessPitchPlace;
+  /**
+   * The A/B test whose arm b made this offer (main's app-tests.ts):
+   * "resultcard" gives a long chat's result the full card, past half the
+   * free credits too, on its own one-day gap (RESULT_CARD_CAPS).
+   */
+  test?: "resultcard";
 }
 
 /** Where `offer` shows. */
@@ -148,6 +154,18 @@ export const KEEP_RUNNING_CAPS: PitchCaps = {
 /** The trigger's budget: "keep it running" has its own; the rest share the pitch's. */
 export const pitchCaps = (trigger: SuccessPitchTrigger): PitchCaps =>
   trigger === "keep_running" ? KEEP_RUNNING_CAPS : SUCCESS_PITCH_CAPS;
+
+/** The resultcard test's arm b: the pitch's lifetime caps, at most one a day. */
+export const RESULT_CARD_CAPS: PitchCaps = {
+  ...SUCCESS_PITCH_CAPS,
+  gapMs: 24 * 60 * 60 * 1000,
+};
+
+/** An offer's budget: its test's when it has one, else its trigger's. */
+export const offerCaps = (
+  offer: Pick<SuccessPitchOffer, "trigger" | "test">
+): PitchCaps =>
+  offer.test === "resultcard" ? RESULT_CARD_CAPS : pitchCaps(offer.trigger);
 
 /** Chats and things remembered as offered, per account. */
 export const PITCH_OFFERED_KEEP = 20;
@@ -533,3 +551,8 @@ export const isCleanReply = (reply: string): boolean =>
  */
 export const pitchUnderHalfOnly = (trigger: SuccessPitchTrigger): boolean =>
   trigger !== "plan_ask";
+
+/** An offer kept under half the free credits: by its trigger, unless its test lifts that. */
+export const offerUnderHalfOnly = (
+  offer: Pick<SuccessPitchOffer, "trigger" | "test">
+): boolean => offer.test !== "resultcard" && pitchUnderHalfOnly(offer.trigger);

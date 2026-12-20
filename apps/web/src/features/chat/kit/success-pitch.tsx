@@ -28,8 +28,8 @@ import type { FunnelStep } from "@abacus-ai/contract/funnel";
 import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
 import {
   type KeepKind,
-  pitchCaps,
-  pitchUnderHalfOnly,
+  offerCaps,
+  offerUnderHalfOnly,
   SUCCESS_PITCH_MOMENT_COPY,
   type SuccessPitchCard as SuccessPitchCardState,
   type SuccessPitchLead,
@@ -490,7 +490,7 @@ const useSuccessPitch = ({
     composer.readOnly == null &&
     !active &&
     creditsTier(account) === "free" &&
-    (!pitchUnderHalfOnly(trigger) ||
+    (!offerUnderHalfOnly(offer) ||
       underHalfOfFreeCredits(
         account?.credits_used,
         account?.credits_granted
@@ -502,7 +502,12 @@ const useSuccessPitch = ({
     eligible &&
     (card?.shownOffer === offer.id ||
       (!upgradeAsked &&
-        successPitchAllowed(card, capsMark, now, pitchCaps(trigger))));
+        successPitchAllowed(
+          card,
+          capsMark,
+          now,
+          offerCaps(offer ?? { trigger })
+        )));
   const { data: billing } = useQuery({
     ...transport.orpc.account.billingPlan.queryOptions({ input: {} }),
     enabled: visible,

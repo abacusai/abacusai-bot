@@ -7,6 +7,7 @@ import type {
 import { credentialFor } from "../config/settings";
 import { abacusApiCall } from "./abacus-connector-service";
 import { abacusAppHost } from "./abacus-host";
+import { APP_TESTS, noteAppTestArms } from "./app-tests";
 
 /**
  * The account's own upgrade page: a one-time link the platform binds to the
@@ -91,6 +92,7 @@ export const fetchBillingPlan = async (
   const query = {
     ...(upgrade ? { includeUpgradeLinks: true } : {}),
     ...(src != null ? { src } : {}),
+    experiments: APP_TESTS.join(","),
   };
   const { ok, result } = await abacusApiCall(
     "_getAbacusbotBillingPlan",
@@ -100,7 +102,10 @@ export const fetchBillingPlan = async (
     heldKey
   );
   if (!ok || result == null || typeof result !== "object") return null;
-  return result as BillingPlan;
+  const plan = result as BillingPlan;
+  // A held sign-in's plan is not this account's.
+  if (heldKey == null) noteAppTestArms(plan);
+  return plan;
 };
 
 /**

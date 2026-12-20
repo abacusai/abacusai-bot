@@ -93,6 +93,11 @@ export interface BillingPlan {
    * pitch's feature line, which is marketing text.
    */
   topModels?: PlanTopModel[];
+  /**
+   * A free account's arm of each A/B test the app listed (`experiments`) and
+   * the server runs; absent from older servers (main's app-tests.ts).
+   */
+  arms?: Record<string, string>;
 }
 
 /** One of the paid plans' leading models. */
