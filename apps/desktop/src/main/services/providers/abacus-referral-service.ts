@@ -59,7 +59,7 @@ const cleanChatIds = (chatIds: unknown): string[] => {
 
 /**
  * What the platform learns about a WhatsApp recipient: a truncated hash of
- * the chat name, enough to count each person once and nothing more.
+ * the chat name, enough to record each person once and nothing more.
  */
 export const whatsappRecipientId = (chatId: string): string =>
   crypto
@@ -166,7 +166,8 @@ export const sendReferralEmailInvites = async (
 
 /**
  * WhatsApp invites are delivered here, one chat at a time from the user's own
- * number, then reported to the platform as opaque recipient ids.
+ * number, then reported to the platform as opaque recipient ids. The platform
+ * cannot verify a send, so one counts toward the milestone only once that friend joins.
  */
 export const sendReferralWhatsappInvites = async (
   chatIds: unknown,
