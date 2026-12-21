@@ -36,6 +36,9 @@ export const routinesRouter = impl.routines.router({
     await hosted.refresh();
     return { hosted: await hosted.capability() };
   }),
+  createLimited: impl.routines.createLimited.handler(({ context }) =>
+    context.deps.serviceHost.routineCreateLimited()
+  ),
   runners: impl.routines.runners.handler(async ({ context }) => {
     const host = context.deps.serviceHost;
     // The desktop app keeps no routines on the server: the form offers none.

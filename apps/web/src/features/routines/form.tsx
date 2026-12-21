@@ -118,9 +118,37 @@ export const RoutineDialog = ({
   const [refusal, setRefusal] = useState<RoutineRefusalText | null>(null);
   const createLimited =
     !routineId && refusal?.key === "routines.refused.planOne";
+  const preview = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (createLimited) return onPlanActive(() => setRefusal(null));
-  }, [createLimited]);
+    if (routineId || IS_BROWSER || chosenRunner !== "local") return;
+    const request = new AbortController();
+    preview.current = request;
+    // Ignore a late preview after an upgrade or submission.
+    void transport.client.routines
+      .createLimited({}, { signal: request.signal })
+      .then((limited) => {
+        if (limited === true && !request.signal.aborted)
+          setRefusal({
+            key: "routines.refused.planOne",
+            upgrade: true,
+            upgradeUrl: null,
+            field: null,
+          });
+      })
+      .catch(() => {
+        // Uncertain: Create still checks the plan before saving.
+      });
+    const unsubscribe = onPlanActive(() => {
+      request.abort();
+      setRefusal((current) =>
+        current?.key === "routines.refused.planOne" ? null : current
+      );
+    });
+    return () => {
+      request.abort();
+      unsubscribe();
+    };
+  }, [routineId, chosenRunner, transport]);
   // Where this routine runs: an edited row's own runner, or the one chosen.
   const runsHosted = routineId
     ? row != null && isHosted(row)
@@ -151,6 +179,7 @@ export const RoutineDialog = ({
     }),
     validators: { onDynamic: routineFormSchema(row) },
     onSubmit: async ({ value }) => {
+      preview.current?.abort();
       const parsed = v.parse(routineFormSchema(row), value);
       setError(null);
       setScheduleError(null);
