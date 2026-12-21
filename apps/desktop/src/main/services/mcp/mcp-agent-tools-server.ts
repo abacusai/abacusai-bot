@@ -2696,6 +2696,7 @@ export class McpAgentToolsServer extends McpHttpServer {
     sessionId: string
   ): Promise<ToolResult> {
     const going: Array<{ line: string; id: string; target: string }> = [];
+    const sent: PresentationItem[] = [];
     // A URL that does not work yet is refused like a file the chat cannot carry.
     const refused: string[] = unanswered.map(oneLine);
     const unfit: string[] = [];
@@ -2709,7 +2710,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         if (kept.unfit === true) unfit.push(label);
         continue;
       }
-      notePresentation(item, args.kind, this.options.funnel);
+      sent.push(item);
       going.push({
         id: kept.id,
         target: item.target,
@@ -2755,6 +2756,9 @@ export class McpAgentToolsServer extends McpHttpServer {
       ...going.map((item) => mediaLine(item.id)),
       ...going.map((item) => artifactPathLine(oneLine(item.target))),
     ];
+    // Counted only once the delivery is going, after every check that can refuse it.
+    for (const item of sent)
+      notePresentation(item, args.kind, this.options.funnel);
     return this.ok(lines.join("\n"));
   }
 

@@ -93,11 +93,12 @@ const screenshot = vi.fn(
     store.put(sessionId, SHOT)
 );
 
-const server = (phoneSeam = true): McpAgentToolsServer =>
+const server = (phoneSeam = true, extra = {}): McpAgentToolsServer =>
   new McpAgentToolsServer({
     skillsService: {} as never,
     enabledToolsets: () => new Set(["todo", "memory", "cronjob", "pdf"]),
     workspacePath: () => workspace,
+    ...extra,
     botIdForSession: (session: string) =>
       session === "bot-session" ? "bot-1" : null,
     ...(phoneSeam
@@ -429,6 +430,25 @@ describe("present_deliverable on the phone", () => {
     expect(text).toContain("empty.pdf: The file is empty.");
     expect(text).toContain("huge.png: it is an image larger than 5 MB");
     expect(screenshot).not.toHaveBeenCalled();
+  });
+
+  it("counts a site sent to the chat only once it is going", async () => {
+    const funnel = vi.fn();
+    shared = server(true, { funnel });
+    const folder = path.join(workspace, "blank-site");
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "index.html"), "");
+    const blank = { path: "blank-site/index.html", kind: "site" };
+    const sites = () =>
+      funnel.mock.calls.filter(([step]) => step === "site_type");
+    expect(
+      (await call("present_deliverable", { items: [blank] })).isError
+    ).toBe(true);
+    expect(sites()).toEqual([]);
+    await call("present_deliverable", {
+      items: [blank, { path: "page.htm", kind: "site", category: "shop" }],
+    });
+    expect(sites()).toEqual([["site_type", "shop"]]);
   });
 
   it("says plainly what cannot go, and fails when nothing can", async () => {
