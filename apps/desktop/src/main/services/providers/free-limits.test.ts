@@ -41,7 +41,7 @@ it("only a second local Abacus routine in free arm b is refused", () => {
   expect(routineOverFreeLimit("free", own, count)).toBe(false);
   expect(routineOverFreeLimit("paid", null, count)).toBe(false);
   expect(routineOverFreeLimit("free", "abacus/model", count)).toBe(true);
-  expect(reportFunnelStep).toHaveBeenCalledWith("ab_limit", "routines");
+  expect(reportFunnelStep).not.toHaveBeenCalled();
   setAppTestArmsForTests({ routines: "a" });
   expect(routineOverFreeLimit("free", null, count)).toBe(false);
   const file = path.join(home, "history");
@@ -51,7 +51,7 @@ it("only a second local Abacus routine in free arm b is refused", () => {
     "routine_count",
     "routines_a_1"
   );
-  expect(reportFunnelStep).toHaveBeenCalledTimes(2);
+  expect(reportFunnelStep).toHaveBeenCalledTimes(1);
   retireOnceJob(once.id);
   expect(count()).toBe(0);
 });
@@ -59,21 +59,30 @@ it("only a second local Abacus routine in free arm b is refused", () => {
 it("counts new Abacus folders over seven days and keeps old sites editable across chats and restarts", () => {
   const file = path.join(home, "history");
   let history = new FreeLimitHistory(file);
+  const deliver = (...args: Parameters<FreeLimitHistory["reserve"]>) => {
+    const finish = history.reserve(...args);
+    if (typeof finish === "function") finish(true);
+    return finish !== false;
+  };
   const now = Date.now();
   const week = 7 * 86400000;
   const make = (dir: string, at = now) =>
-    history.admit([dir], "free", "abacus/model", at);
+    deliver([dir], "free", "abacus/model", at);
   setAppTestArmsForTests({ sites: "a" });
-  expect(history.admit(["a", "b", "c"], "free", null)).toBe(true);
+  expect(deliver(["a", "b", "c"], "free", null)).toBe(true);
   setAppTestArmsForTests({ sites: "b" });
-  expect(history.admit(["own"], "free", "openrouter/model")).toBe(true);
-  expect(history.admit(["a", "./a", "b"], "free", null, now)).toBe(true);
+  expect(deliver(["own"], "free", "openrouter/model")).toBe(true);
+  const failed = history.reserve(["lost"], "free", null, now);
+  if (typeof failed !== "function") throw Error("expected a reservation");
+  expect(deliver(["a", "b"], "free", null, now)).toBe(false);
+  failed(false);
+  expect(deliver(["a", "./a", "b"], "free", null, now)).toBe(true);
   history = new FreeLimitHistory(file);
   expect(make("c")).toBe(false);
-  expect(reportFunnelStep).toHaveBeenCalledWith("ab_limit", "sites");
+  expect(reportFunnelStep).not.toHaveBeenCalled();
   expect(make("a")).toBe(true);
-  expect(history.admit(["d"], "basic", null)).toBe(true);
-  expect(history.admit(["e"], "free", "anthropic/model")).toBe(true);
+  expect(deliver(["d"], "basic", null)).toBe(true);
+  expect(deliver(["e"], "free", "anthropic/model")).toBe(true);
   expect(make("c", now + week)).toBe(true);
   expect(make("d", now + week)).toBe(true);
   expect(make("a", now + week)).toBe(true);

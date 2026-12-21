@@ -40,10 +40,7 @@ export const routineOverFreeLimit = (
   model: string | null,
   count: () => number
 ): boolean => {
-  if (!limited("routines", tier) || !onAbacus(model) || count() < 1)
-    return false;
-  reportFunnelStep("ab_limit", "routines");
-  return true;
+  return limited("routines", tier) && onAbacus(model) && count() >= 1;
 };
 
 let reportCount: (() => void) | undefined;
@@ -52,10 +49,15 @@ export const setRoutineReporter = (report: () => void): void => {
 };
 export const reportRoutineCount = (): void => reportCount?.();
 
+/** False refuses, true has nothing to record, otherwise settle after delivery. */
+export type SiteAdmission = boolean | ((accepted: boolean) => void);
+
 /** One local history per account. Keep old folders so edits never restart the clock. */
 export class FreeLimitHistory {
   private sites = new Map<string, number>();
   private reportedDay?: string;
+  // Concurrent handoffs of the same folder share one pending slot.
+  private pending = new Map<string, number>();
 
   constructor(private readonly file: string) {
     try {
@@ -101,12 +103,12 @@ export class FreeLimitHistory {
   }
 
   /** A batch is all or nothing. A BYO-created folder stays editable for free. */
-  admit(
+  reserve(
     dirs: string[],
     tier: AbacusPlanTier,
     model: string | null,
     now = Date.now()
-  ): boolean {
+  ): SiteAdmission {
     if (!limited("sites", tier)) return true;
     const fresh = new Set<string>();
     for (const dir of dirs) {
@@ -124,13 +126,24 @@ export class FreeLimitHistory {
     const used = [...this.sites.values()].filter(
       (at) => at !== 0 && at > now - WEEK
     ).length;
-    if (billable && used + fresh.size > 2) {
-      reportFunnelStep("ab_limit", "sites");
+    if (billable && used + new Set([...this.pending.keys(), ...fresh]).size > 2)
       return false;
-    }
-    for (const id of fresh) this.sites.set(id, billable ? now : 0);
-    this.save();
-    return true;
+    if (billable)
+      for (const id of fresh)
+        this.pending.set(id, (this.pending.get(id) ?? 0) + 1);
+    return (accepted) => {
+      for (const id of fresh) {
+        if (billable) {
+          const remaining = (this.pending.get(id) ?? 1) - 1;
+          if (remaining === 0) this.pending.delete(id);
+          else this.pending.set(id, remaining);
+        }
+        if (accepted && !this.sites.has(id))
+          this.sites.set(id, billable ? now : 0);
+        if (accepted) this.pending.delete(id);
+      }
+      if (accepted) this.save();
+    };
   }
 }
 

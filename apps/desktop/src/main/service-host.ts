@@ -631,7 +631,10 @@ import {
   abacusUserAgent,
   hostPublicBase,
 } from "./services/providers/abacus-host";
-import { fetchBillingPlan } from "./services/providers/abacus-upgrade";
+import {
+  confirmFreeLimit,
+  fetchBillingPlan,
+} from "./services/providers/abacus-upgrade";
 import { readAccountState } from "./services/providers/account-service";
 import {
   CreditThresholdWatch,
@@ -2093,7 +2096,7 @@ export class ServiceHost {
       return new Set(Object.keys(states).filter((id) => states[id]));
     },
     planTier: () => abacusPlanTier(cachedAbacusAccount()),
-    admitSites: (dirs, sessionId) => {
+    admitSites: async (dirs, sessionId) => {
       const account = cachedAbacusAccount();
       const tier = abacusPlanTier(account);
       if (!limited("sites", tier)) return true;
@@ -2103,14 +2106,22 @@ export class ServiceHost {
           : this.agentSessionManagerService.get(sessionId)?.model) ??
         readSettings().defaultModel ??
         OPENLLM_ID;
-      return limitHistory(
-        abacusBotHome(),
-        creditAccountKey(account) ?? "local"
-      ).admit(
-        dirs.filter((dir) => !previouslyPresentedSite(dir)),
-        tier,
-        model
-      );
+      const key = creditAccountKey(account);
+      if (key == null) return true;
+      const history = limitHistory(abacusBotHome(), key);
+      const reserve = () =>
+        history.reserve(
+          dirs.filter((dir) => !previouslyPresentedSite(dir)),
+          tier,
+          model
+        );
+      const admission = reserve();
+      if (admission !== false) return admission;
+      if (!(await confirmFreeLimit("sites"))) return true;
+      // A pending delivery may have failed while billing was in flight.
+      const checked = reserve();
+      if (checked === false) reportFunnelStep("ab_limit", "sites");
+      return checked;
     },
     nextStep: nextStepOn,
     routineOfferClosed: () => {
@@ -10341,9 +10352,13 @@ export class ServiceHost {
         abacusPlanTier(cachedAbacusAccount()),
         model,
         countLocalRoutines
-      )
-    )
+      ) &&
+      (await confirmFreeLimit("routines")) &&
+      countLocalRoutines() >= 1
+    ) {
+      reportFunnelStep("ab_limit", "routines");
       throw new HostedRoutineRefusal("plan_limit", { freeLimit: "routines" });
+    }
     const job = createJob(
       {
         ...input,

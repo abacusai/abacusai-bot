@@ -7,7 +7,13 @@ import type {
 import { credentialFor } from "../config/settings";
 import { abacusApiCall } from "./abacus-connector-service";
 import { abacusAppHost } from "./abacus-host";
-import { APP_TESTS, noteAppTestArms } from "./app-tests";
+import {
+  APP_TESTS,
+  appTestArm,
+  beginAppTestRead,
+  noteAppTestArms,
+  setAppTestAccount,
+} from "./app-tests";
 import { reportRoutineCount } from "./free-limits";
 
 /**
@@ -88,8 +94,12 @@ export const fetchBillingPlan = async (
   /** A held sign-in's key, in place of the stored one. */
   heldKey?: string,
   /** The surface the upgrade links are for ("whatsapp"); the server's default otherwise. */
-  src?: string
+  src?: string,
+  verifyingLimit = false
 ): Promise<BillingPlan | null> => {
+  if (heldKey != null) setAppTestAccount(null);
+  const key = heldKey ?? credentialFor("ABACUS_API_KEY");
+  const request = beginAppTestRead();
   const query = {
     ...(upgrade ? { includeUpgradeLinks: true } : {}),
     ...(src != null ? { src } : {}),
@@ -99,17 +109,32 @@ export const fetchBillingPlan = async (
     "_getAbacusbotBillingPlan",
     "GET",
     query,
-    undefined,
-    heldKey
+    verifyingLimit ? 5000 : undefined,
+    key
   );
   if (!ok || result == null || typeof result !== "object") return null;
   const plan = result as BillingPlan;
-  // A held sign-in's plan is not this account's.
-  if (heldKey == null) {
-    noteAppTestArms(plan);
-    if (plan.arms?.routines != null) reportRoutineCount();
-  }
-  return plan;
+  if (heldKey != null) return plan;
+  if (key !== credentialFor("ABACUS_API_KEY")) return null;
+  const accepted = noteAppTestArms(plan, request);
+  if (accepted && plan.current?.plan === "free" && plan.arms?.routines != null)
+    reportRoutineCount();
+  // A limit check must never use a superseded reply.
+  return verifyingLimit && !accepted ? null : plan;
+};
+
+/** Require a fresh, explicit free-plan verdict before refusing work. */
+export const confirmFreeLimit = async (
+  test: "routines" | "sites"
+): Promise<boolean> => {
+  const plan = await fetchBillingPlan(false, undefined, undefined, true).catch(
+    () => null
+  );
+  return (
+    plan?.current?.plan === "free" &&
+    plan.arms?.[test] === "b" &&
+    appTestArm(test) === "b"
+  );
 };
 
 /**

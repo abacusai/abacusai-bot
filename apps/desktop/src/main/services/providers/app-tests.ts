@@ -14,28 +14,46 @@ export const APP_TESTS = ["resultcard", "routines", "sites"] as const;
 export type AppTest = (typeof APP_TESTS)[number];
 export type AppTestArm = "a" | "b";
 
-let arms: Partial<Record<AppTest, AppTestArm>> = {};
+type Arms = Partial<Record<AppTest, AppTestArm>>;
 
-/** The arms in a billing_plan reply, kept for this run; each new one is reported once. */
-export const noteAppTestArms = (plan: BillingPlan | null): void => {
-  if (plan == null) return;
-  const next: Partial<Record<AppTest, AppTestArm>> = {};
-  for (const test of APP_TESTS) {
-    const arm = plan.arms?.[test];
-    if (arm === "a" || arm === "b") next[test] = arm;
+let account: string | null = null;
+let latestRead = 0;
+let arms: Arms = {};
+
+/** A credential change, payment hold or upgrade invalidates even in-flight reads. */
+export const setAppTestAccount = (key: string | null): void => {
+  if (key != null && account === key) return;
+  account = key;
+  latestRead++;
+  arms = {};
+};
+
+/** Only a read started on this free account may replace its assignments. */
+export const beginAppTestRead = () => ++latestRead;
+
+export const noteAppTestArms = (
+  plan: BillingPlan,
+  request: number
+): boolean => {
+  if (request !== latestRead || account == null) return false;
+  const next: Arms = {};
+  if (plan.current?.plan === "free") {
+    for (const test of APP_TESTS) {
+      const arm = plan.arms?.[test];
+      if (arm === "a" || arm === "b") next[test] = arm;
+    }
   }
   for (const test of APP_TESTS)
     if (next[test] != null && next[test] !== arms[test])
       reportFunnelStep("ab_arm", funnelDetail(`${test}_${next[test]}`));
   arms = next;
+  return true;
 };
 
-/** This account's arm of `test`: "a" until the server says otherwise. */
 export const appTestArm = (test: AppTest): AppTestArm => arms[test] ?? "a";
 
 /** Tests only. */
-export const setAppTestArmsForTests = (
-  next: Partial<Record<AppTest, AppTestArm>>
-): void => {
+export const setAppTestArmsForTests = (next: Arms): void => {
+  setAppTestAccount(null);
   arms = next;
 };

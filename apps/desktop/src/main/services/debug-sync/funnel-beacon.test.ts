@@ -423,3 +423,17 @@ describe("usage report: the turn's opening message decides its kind", () => {
     else expect(onStreak).toHaveBeenCalledExactlyOnceWith(expected);
   });
 });
+
+it("keeps experiment steps out of logs and sends nothing after opt-out", () => {
+  settings.current = { serverDebugSync: false };
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    reportFunnelStep("ab_arm", "sites_b");
+    reportFunnelStep("ab_limit", "sites");
+    reportFunnelStep("routine_count", "routines_b_1");
+    expect(log).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
