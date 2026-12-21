@@ -52,10 +52,28 @@ export const reportRoutineCount = (): void => reportCount?.();
 /** False refuses, true has nothing to record, otherwise settle after delivery. */
 export type SiteAdmission = boolean | ((accepted: boolean) => void);
 
+/** Install and site export may fail after reserving a slot. */
+export async function deliverSite<T>(
+  admission: SiteAdmission,
+  deliver: () => Promise<T>,
+  accepted: (result: T) => boolean = () => true
+): Promise<T | null> {
+  if (admission === false) return null;
+  let success = false;
+  try {
+    const result = await deliver();
+    success = accepted(result);
+    return result;
+  } finally {
+    if (typeof admission === "function") admission(success);
+  }
+}
+
 /** One local history per account. Keep old folders so edits never restart the clock. */
 export class FreeLimitHistory {
   private sites = new Map<string, number>();
   private reportedDay?: string;
+  private sitesStartedAt?: number;
   // Concurrent handoffs of the same folder share one pending slot.
   private pending = new Map<string, number>();
 
@@ -65,6 +83,8 @@ export class FreeLimitHistory {
       for (const [id, at] of Object.entries(saved.sites))
         if (typeof at === "number") this.sites.set(id, at);
       this.reportedDay = saved.reportedDay;
+      if (typeof saved.sitesStartedAt === "number")
+        this.sitesStartedAt = saved.sitesStartedAt;
     } catch {
       // No history yet.
     }
@@ -77,6 +97,7 @@ export class FreeLimitHistory {
         JSON.stringify({
           sites: Object.fromEntries(this.sites),
           reportedDay: this.reportedDay,
+          sitesStartedAt: this.sitesStartedAt,
         })
       );
     } catch {
@@ -102,19 +123,32 @@ export class FreeLimitHistory {
     );
   }
 
+  /** First confirmed sites-b plan, or first admission if the host missed it. */
+  startSites(now = Date.now()): number {
+    if (this.sitesStartedAt == null) {
+      this.sitesStartedAt = now;
+      this.save();
+    }
+    return this.sitesStartedAt;
+  }
+
   /** A batch is all or nothing. A BYO-created folder stays editable for free. */
   reserve(
-    dirs: string[],
+    units: string[],
     tier: AbacusPlanTier,
     model: string | null,
     now = Date.now()
   ): SiteAdmission {
     if (!limited("sites", tier)) return true;
+    const started = this.startSites(now);
     const fresh = new Set<string>();
-    for (const dir of dirs) {
-      let root = path.resolve(dir);
+    for (const unit of units) {
+      let root = path.resolve(unit);
       try {
         root = fs.realpathSync.native(root);
+        // Loose page or dedicated folder. Edits change mtime, not birthtime.
+        const created = fs.statSync(root).birthtimeMs;
+        if (created > 0 && created < started) continue;
       } catch {
         // Use the resolved path if the filesystem cannot canonicalize it.
       }

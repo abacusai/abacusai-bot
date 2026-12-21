@@ -53,7 +53,7 @@ const READS: Record<string, string> = {
   models: "list",
   notch: "events layout openCommands status",
   referrals: "gmailContacts summary whatsappContacts",
-  routines: "events hostedRuns runners",
+  routines: "createLimited events hostedRuns runners",
   servers: "list",
   sessions: "turnState",
   shares: "list page pages",

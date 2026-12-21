@@ -424,6 +424,11 @@ describe("present_deliverable on the phone", () => {
     fs.writeFileSync(path.join(folder, "index.html"), "");
     setAppTestArmsForTests({ sites: "b" });
     try {
+      const report = await call("present_deliverable", {
+        items: [{ path: "love.pdf", kind: "document" }],
+      });
+      expect(report.text).toContain("[artifact]");
+      expect(admitSites).not.toHaveBeenCalled();
       const empty = { path: "empty-site/index.html", kind: "site" };
       expect(
         (await call("present_deliverable", { items: [empty] })).isError
@@ -432,7 +437,10 @@ describe("present_deliverable on the phone", () => {
       await call("present_deliverable", {
         items: [empty, { path: "page.htm", kind: "site" }],
       });
-      expect(admitSites).toHaveBeenCalledWith([workspace], PHONE);
+      expect(admitSites).toHaveBeenCalledWith(
+        [fs.realpathSync.native(path.join(workspace, "page.htm"))],
+        PHONE
+      );
       expect(finish).toHaveBeenCalledWith(true);
     } finally {
       setAppTestArmsForTests({});

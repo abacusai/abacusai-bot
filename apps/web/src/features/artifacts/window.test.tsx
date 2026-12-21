@@ -1,6 +1,7 @@
+import { FREE_LIMIT_PREFIX } from "@abacus-ai/contract/billing-plan";
 import { contract } from "@abacus-ai/contract/contract";
 import { sessionConversationKey } from "@abacus-ai/contract/conversation-scope";
-import { implement } from "@orpc/server";
+import { implement, ORPCError } from "@orpc/server";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -155,3 +156,44 @@ it.each(["pdf", "html"])(
     expect(close).toHaveBeenCalledWith(lease);
   }
 );
+
+it("shows the sites upgrade card for a refused Install from Artifacts", async () => {
+  const seed = defaultSeed();
+  seed.artifacts = [
+    {
+      ...artifactStressRows[400]!,
+      title: "Timer",
+      kind: "file",
+      location: "/guest/timer.html",
+    },
+  ];
+  const apps = implement(contract).system.artifactApps;
+  app = await renderApp("/artifacts", {
+    seed,
+    procedures: {
+      system: {
+        artifactApps: {
+          status: apps.status.handler(() => ({
+            installable: true,
+            appId: null,
+            installed: false,
+            kind: "site" as const,
+          })),
+          install: apps.install.handler(() => {
+            throw new ORPCError("BAD_REQUEST", {
+              message: FREE_LIMIT_PREFIX.sites,
+            });
+          }),
+        },
+      },
+    },
+  });
+  const menu = await screen.findByRole("button", { name: "Manage Timer" });
+  fireEvent.keyDown(menu, { key: "ArrowDown" });
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Install as app" })
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Install as app" });
+  expect(dialog.textContent).toContain("limit for new sites");
+  expect(document.body.textContent).not.toContain("[paid_feature:sites]");
+});

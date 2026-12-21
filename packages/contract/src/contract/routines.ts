@@ -91,6 +91,7 @@ export const routines = {
   runners: query
     .input(NoInput)
     .output(type<{ hosted: boolean; default: RoutineRunner }>()),
+  createLimited: query.input(NoInput).output(v.boolean()),
   /**
    * Re-read the account's hosted routines into the table; `hosted` says
    * whether the server runs them right now.

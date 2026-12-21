@@ -50,6 +50,7 @@ export const WEB_HOST_DENIED = [
   "shares",
   // The app delivers local routine runs' reports; the server delivers hosted ones.
   "routines.replyToRun",
+  "routines.createLimited",
   // The desktop's status board (routines and chat apps on this computer).
   "status",
   // "Try another look" reprints a document with the desktop's print engine.

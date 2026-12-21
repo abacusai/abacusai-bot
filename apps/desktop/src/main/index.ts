@@ -1891,7 +1891,10 @@ const appOperations: AppOperations = {
   artifactApps: {
     list: () => appsList(),
     status: (target, sessionId) => appStatus(target, sessionId),
-    install: (target, sessionId) => installApp(target, sessionId),
+    install: (target, sessionId) =>
+      workspaceServiceHost.deliverPage(target, sessionId, () =>
+        installApp(target, sessionId)
+      ),
     installKept: (id) => installKeptApp(id),
     uninstall: (id) => uninstallApp(id),
     remove: (id) => deleteApp(id),

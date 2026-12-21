@@ -237,6 +237,71 @@ describe("Free limit pitches", () => {
     ).toBe("button");
   };
 
+  it("shows the compact limit before the first Create press", async () => {
+    const app = await renderApp("/routines/new", {
+      procedures: {
+        ...procedures,
+        routines: {
+          createLimited: os.routines.createLimited.handler(() => true),
+        },
+      },
+    });
+    cleanup = async () => {
+      app.view.unmount();
+      await app.cleanup();
+    };
+    const upgrade = await screen.findByRole(
+      "button",
+      { name: "Upgrade to Basic" },
+      { timeout: 5000 }
+    );
+    expect(upgrade.closest('[data-slot="free-limit"]')).not.toBeNull();
+    expect(upgrade.closest(".overflow-y-auto")).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Create" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+  });
+
+  it("leaves Create enabled when the opening check fails", async () => {
+    const check = vi.fn(() => {
+      throw new Error("offline");
+    });
+    const app = await renderApp("/routines/new", {
+      procedures: {
+        ...procedures,
+        routines: { createLimited: os.routines.createLimited.handler(check) },
+      },
+    });
+    cleanup = async () => {
+      app.view.unmount();
+      await app.cleanup();
+    };
+    const create = await screen.findByRole("button", { name: "Create" });
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    expect((create as HTMLButtonElement).disabled).toBe(false);
+    expect(
+      screen.queryByRole("button", { name: "Upgrade to Basic" })
+    ).toBeNull();
+  });
+
+  it("skips the creation limit when editing an existing routine", async () => {
+    const check = vi.fn(() => true);
+    const app = await renderApp("/routines/morning-digest/edit", {
+      procedures: {
+        ...procedures,
+        routines: { createLimited: os.routines.createLimited.handler(check) },
+      },
+    });
+    cleanup = async () => {
+      app.view.unmount();
+      await app.cleanup();
+    };
+    const save = await screen.findByRole("button", { name: "Save" });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    expect(check).not.toHaveBeenCalled();
+  });
+
   it("disables Create and keeps the compact upgrade action outside the scrolling fields", async () => {
     const app = await renderApp("/routines/new", { procedures });
     cleanup = async () => {

@@ -711,6 +711,8 @@ export class AgentManagerService {
         // Lets the agent pick this chat back up; without it the restored
         // transcript is visible on screen and unknown to the model.
         ABACUSAI_BOT_SESSION_ID: request.sessionId,
+        // The agent ends with this process, even if it crashes (host-watch.ts).
+        ABACUSAI_BOT_HOST_PID: String(process.pid),
       },
       this.options.resolveAuthEnv(),
       await this.options.resolveAdditionalConfigEnv(request.sessionId),
