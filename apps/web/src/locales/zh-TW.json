@@ -1835,6 +1835,7 @@
     "refused": {
       "planInterval": "在免費版中，自動執行的例行工作最多每天執行一次。升級後可以更頻繁。",
       "planKind": "免費版僅包含任務。升級後可使用其他類型。",
+      "planOne": "免費版包含一個例行工作。升級後可以新增更多。",
       "noHost": "請在網頁上開啟一次 AbacusAI Bot，然後再試一次。",
       "notActive": "這個例行工作已結束或未啟用，因此無法這樣變更。",
       "busy": "這個例行工作正在變更中。請稍後再試。",
@@ -3790,6 +3791,7 @@
       "drawing": "正在繪製圖表"
     },
     "paidFeature": {
+      "siteLimit": "免費版每週可建立兩個新網站。升級至 Basic 即可解除此限制。",
       "title": "Basic 包含 {{feature}}",
       "webTitle": "Basic 包含 {{feature}}，可在網頁版 Abacus AI Agent 中使用",
       "webBody": "Basic 包含建立和編輯圖片與影片，以及製作音訊，這些功能可在網頁版 Abacus AI Agent 中使用。",

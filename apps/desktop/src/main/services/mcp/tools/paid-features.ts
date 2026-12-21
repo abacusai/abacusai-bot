@@ -1,4 +1,8 @@
-import type { BillingPlan } from "@abacus-ai/contract/billing-plan";
+import {
+  FREE_LIMIT_PREFIX,
+  type FreeLimit,
+  type BillingPlan,
+} from "@abacus-ai/contract/billing-plan";
 import type { AbacusPlanTier } from "@abacus-ai/contract/models";
 import {
   abacusAgentPromptUrl,
@@ -54,6 +58,27 @@ const names = (features: readonly PaidFeature[]): string =>
  * reply; a routine's result carries the link.
  */
 export type PaidFeatureReply = "card" | "chat" | "routine";
+
+export function freeLimitResult(
+  host: { ok(text: string): ToolResult },
+  limit: FreeLimit,
+  reply: PaidFeatureReply
+): ToolResult {
+  const reason =
+    limit === "routines"
+      ? "No routine was created. The free plan includes one routine."
+      : "The files are saved but were not handed over. Do not give a preview URL. The free plan includes two new sites a week. Existing sites can still be edited.";
+  return host.ok(
+    [
+      FREE_LIMIT_PREFIX[limit],
+      reason,
+      "Basic removes the limit. Explain briefly in the user's language. Do not retry.",
+      reply === "card"
+        ? "The upgrade card is shown automatically."
+        : `Upgrade link: ${botUpgradePage("paid_feature")}`,
+    ].join(" ")
+  );
+}
 
 /** Where a call stands when it runs, which can differ from when it was listed. */
 interface PaidFeatureCall {

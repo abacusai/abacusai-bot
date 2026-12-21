@@ -8,6 +8,7 @@ import { credentialFor } from "../config/settings";
 import { abacusApiCall } from "./abacus-connector-service";
 import { abacusAppHost } from "./abacus-host";
 import { APP_TESTS, noteAppTestArms } from "./app-tests";
+import { reportRoutineCount } from "./free-limits";
 
 /**
  * The account's own upgrade page: a one-time link the platform binds to the
@@ -104,7 +105,10 @@ export const fetchBillingPlan = async (
   if (!ok || result == null || typeof result !== "object") return null;
   const plan = result as BillingPlan;
   // A held sign-in's plan is not this account's.
-  if (heldKey == null) noteAppTestArms(plan);
+  if (heldKey == null) {
+    noteAppTestArms(plan);
+    if (plan.arms?.routines != null) reportRoutineCount();
+  }
   return plan;
 };
 

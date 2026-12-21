@@ -1835,6 +1835,7 @@
     "refused": {
       "planInterval": "Im kostenlosen Plan läuft eine selbstständige Routine höchstens einmal am Tag. Mit einem Upgrade öfter.",
       "planKind": "Der kostenlose Plan enthält nur Aufgaben. Mit einem Upgrade auch die anderen Arten.",
+      "planOne": "Der kostenlose Plan enthält eine Routine. Mit einem Upgrade mehr.",
       "noHost": "Öffne AbacusAI Bot einmal im Web und versuche es dann erneut.",
       "notActive": "Diese Routine ist beendet oder nicht aktiv und lässt sich so nicht ändern.",
       "busy": "Diese Routine wird gerade geändert. Versuche es gleich noch einmal.",
@@ -3790,6 +3791,7 @@
       "drawing": "Grafik wird gezeichnet"
     },
     "paidFeature": {
+      "siteLimit": "Im kostenlosen Tarif sind zwei neue Websites pro Woche enthalten. Mit Basic entfällt dieses Limit.",
       "title": "{{feature}} ist in Basic enthalten",
       "webTitle": "{{feature}} ist in Basic enthalten, in Abacus AI Agent im Web",
       "webBody": "Basic umfasst das Erstellen und Bearbeiten von Bildern und Videos sowie das Erzeugen von Audio, im Web in Abacus AI Agent.",

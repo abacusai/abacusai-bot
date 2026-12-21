@@ -1,3 +1,5 @@
+import { NOTHING_PRESENTED } from "./deliverables";
+
 /**
  * The account's plan, credits and ways up, as the platform's billing plan
  * call reads them live, and the words every surface builds from it: the
@@ -417,3 +419,16 @@ export function planPitch(
     .map(line)
     .filter((text): text is string => text != null && text.length > 0);
 }
+
+/** Successful tool replies that show the upgrade card without another model call. */
+export const FREE_LIMIT_PREFIX = {
+  routines: "[paid_feature:routines]",
+  sites: `${NOTHING_PRESENTED} [paid_feature:sites]`,
+} as const;
+export type FreeLimit = keyof typeof FREE_LIMIT_PREFIX;
+export const freeLimitOf = (text: string): FreeLimit | null =>
+  text.startsWith(FREE_LIMIT_PREFIX.routines)
+    ? "routines"
+    : text.startsWith(FREE_LIMIT_PREFIX.sites)
+      ? "sites"
+      : null;

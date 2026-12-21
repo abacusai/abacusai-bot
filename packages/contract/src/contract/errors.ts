@@ -35,6 +35,8 @@ export type PreconditionReason =
   | "plan-interval"
   /** The free plan's hosted routines are tasks only. */
   | "plan-kind"
+  /** The free plan's one routine is in use; upgrading allows more. */
+  | "plan-one-routine"
   /** A paid plan's hosted routines of that kind are all in use. */
   | "routine-limit"
   /** No hosted bot to run it on yet. */

@@ -10,7 +10,7 @@ import { reportFunnelStep } from "../debug-sync/funnel-beacon";
  * plan not yet read is arm "a", today's behaviour. One word per test: the
  * server's reply keys are camel-cased.
  */
-export const APP_TESTS = ["resultcard"] as const;
+export const APP_TESTS = ["resultcard", "routines", "sites"] as const;
 export type AppTest = (typeof APP_TESTS)[number];
 export type AppTestArm = "a" | "b";
 

@@ -164,6 +164,7 @@ import {
   fetchBillingPlan,
   WHATSAPP_UPGRADE_SRC,
 } from "../providers/abacus-upgrade";
+import { limited, onAbacus } from "../providers/free-limits";
 import type {
   PreviewOutcome,
   PreviewTargets,
@@ -212,6 +213,7 @@ import type {
 } from "./tools/definition";
 import {
   type PaidFeatureReply,
+  freeLimitResult,
   paidFeaturePlace,
   paidFeatureResult,
   phoneHandoffResult,
@@ -342,6 +344,7 @@ export interface McpAgentToolsServerOptions {
   enabledToolsets: () => Set<string>;
   /** The account's plan as last read; absent or unknown, no plan-locked capability is offered. */
   planTier?: () => AbacusPlanTier;
+  admitSites?: (directories: string[], sessionId?: string) => boolean;
   /** The plan's name as last read, for bot_help; null before the first read. */
   planName?: () => string | null;
   /** The model catalog with what runs now, for bot_help. */
@@ -1597,7 +1600,9 @@ export class McpAgentToolsServer extends McpHttpServer {
 
         const where =
           " It runs on this computer, only while the computer is on and AbacusAI Bot is open;" +
-          " routines here are unlimited on every plan, though each run spends credits like a chat turn." +
+          (limited("routines", this.planTier()) && onAbacus(job.model ?? null)
+            ? " the free plan includes one routine on Abacus models, and each run spends credits like a chat turn."
+            : " routines here are unlimited on every plan, though each run spends credits like a chat turn.") +
           " Its runs have full access, like this conversation.";
         const note = alwaysOnNote(
           (await this.options.routines?.alwaysOnNote?.(callerSession)) ?? null
@@ -1746,6 +1751,15 @@ export class McpAgentToolsServer extends McpHttpServer {
 
       return this.err(`Unknown action "${action}".`);
     } catch (error) {
+      if (
+        error instanceof HostedRoutineRefusal &&
+        error.details.freeLimit === "routines"
+      )
+        return freeLimitResult(
+          this,
+          "routines",
+          this.paidFeatureReply(callerSession)
+        );
       if (error instanceof HostedRoutineRefusal)
         return this.ok(hostedRefusalNote(error, action));
       return this.err(error instanceof Error ? error.message : String(error));
@@ -1812,6 +1826,9 @@ export class McpAgentToolsServer extends McpHttpServer {
       const routine = await this.options.routines!.create(input, {
         byAgent: true,
         runAtText,
+        ...(limited("routines", this.planTier())
+          ? { fromSession: callerSession }
+          : {}),
       });
       this.options.onCronChanged?.();
       const row = this.options.routines!.hosted.find(routine.id);
@@ -1821,6 +1838,11 @@ export class McpAgentToolsServer extends McpHttpServer {
           : `Created ${routine.id}.`
       );
     } catch (error) {
+      if (
+        error instanceof HostedRoutineRefusal &&
+        error.details.freeLimit === "routines"
+      )
+        throw error;
       if (error instanceof HostedRoutineRefusal)
         return this.ok(hostedRefusalNote(error));
       if (error instanceof HostedRoutineUnconfirmed)
@@ -2464,13 +2486,35 @@ export class McpAgentToolsServer extends McpHttpServer {
       );
     }
 
+    // Only presentation knows whether the preview is a site, a document
+    // or a game. A local preview alone is not a delivery.
+    const defaultKind = typeof args.kind === "string" ? args.kind : undefined;
+    const sitesAllowed = () => {
+      if (!this.options.admitSites || !limited("sites", this.planTier()))
+        return true;
+      const dirs = valid.flatMap((item) => {
+        const kind = item.kind ?? defaultKind;
+        if (!isPageItem(item) || (kind != null && kind !== "site")) return [];
+        const dir = item.isUrl
+          ? previewDirectory(item.target)
+          : path.dirname(item.target);
+        return dir == null ? [] : [dir];
+      });
+      return dirs.length === 0 || this.options.admitSites(dirs, callerSession);
+    };
     const channel = this.channelFor(callerSession);
     const chatMedia = this.options.chatMedia?.() ?? null;
     if (
       (channel.media || channel.documents) &&
       chatMedia != null &&
       callerSession != null
-    )
+    ) {
+      if (!sitesAllowed())
+        return freeLimitResult(
+          this,
+          "sites",
+          this.paidFeatureReply(callerSession)
+        );
       return this.sendToChat(
         valid,
         missing,
@@ -2479,7 +2523,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         chatMedia,
         callerSession
       );
-
+    }
     // A file is opened the way a viewer would before it is handed over. Only
     // here, where the pane opens it anyway: the chat path has its own checks
     // on what may leave the computer.
@@ -2507,6 +2551,12 @@ export class McpAgentToolsServer extends McpHttpServer {
     if (valid.length === 0)
       return this.err(
         `${NOTHING_PRESENTED}: none of those exist, answer or open.\n\n${[...missing, ...unanswered].join("\n")}`
+      );
+    if (!sitesAllowed())
+      return freeLimitResult(
+        this,
+        "sites",
+        this.paidFeatureReply(callerSession)
       );
     const presented = valid.map((item) => item.target).join("\n");
     const signature = fileProblems.join("\n");
@@ -2540,8 +2590,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         const kept = await this.options
           .presentPage(
             page.target,
-            page.kind ??
-              (typeof args.kind === "string" ? args.kind : undefined),
+            page.kind ?? defaultKind,
             callerSession ?? null,
             unanswered.length === 0,
             withServer

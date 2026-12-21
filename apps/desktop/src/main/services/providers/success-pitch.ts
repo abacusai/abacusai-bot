@@ -41,6 +41,7 @@ import type {
   DesktopEvent,
   UserTextTags,
 } from "@abacus-ai/contract/agent-types";
+import { freeLimitOf } from "@abacus-ai/contract/billing-plan";
 import { isSuggestTasksTool } from "@abacus-ai/contract/bots/suggested-tasks";
 import type { PrefsPatch, PrefsRow } from "@abacus-ai/contract/contract/rows";
 import type { AbacusAccountInfo } from "@abacus-ai/contract/contracts";
@@ -437,6 +438,10 @@ export class SuccessPitchWatch {
     else if (event.tool.input.after_result === true) {
       facts.nextTask = firstWorkTask(event.tool.input.tasks);
       facts.endedOnNextStep = true;
+    }
+    if (freeLimitOf(event.result.content) != null) {
+      facts.troubled = true;
+      return;
     }
     if (event.result.rejected === true) {
       facts.failed = true;
