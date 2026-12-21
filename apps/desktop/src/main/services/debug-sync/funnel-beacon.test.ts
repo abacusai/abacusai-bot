@@ -56,7 +56,7 @@ import {
   reportPendingFunnelSteps,
   resetFunnelOnceForTests,
 } from "./funnel-beacon";
-import { createUsageReporter } from "./usage-report";
+import { createUsageReporter, reportSignal } from "./usage-report";
 
 const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
 
@@ -422,4 +422,49 @@ describe("usage report: the turn's opening message decides its kind", () => {
     if (expected == null) expect(onStreak).not.toHaveBeenCalled();
     else expect(onStreak).toHaveBeenCalledExactlyOnceWith(expected);
   });
+});
+
+it("sends only scoped digests and fixed codes for presentations and routine turns", () => {
+  settings.current = { apiKeys: { [PROVIDER_ENV_VARS.abacus]: "test-key" } };
+  reportSignal("site", home.current, "shop");
+  reportSignal("site", path.join(home.current, "."), "invalid-private-label");
+  const report = createUsageReporter(
+    "desktop",
+    {
+      laneOf: () => null,
+      isRoutineSession: () => true,
+      model: () => "openrouter/private-model",
+      routineId: () => "private-job",
+    },
+    () => undefined
+  );
+  report({
+    sessionId: "private-session",
+    turnId: "internal",
+    kind: "reply",
+    startedAt: 0,
+    endedAt: 1,
+  });
+  const bodies = (
+    fetchMock.mock.calls as unknown as [string, RequestInit][]
+  ).map(([, init]) => JSON.parse(String(init.body)));
+  expect(bodies[0]).toMatchObject({
+    feature: "site",
+    category: "shop",
+    site_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  expect(bodies[1]).toMatchObject({
+    category: "other",
+    site_hash: bodies[0].site_hash,
+  });
+  expect(bodies[2]).toMatchObject({
+    kind: "routine",
+    provider: "own",
+    routine_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  expect(JSON.stringify(bodies)).not.toContain(home.current);
+  expect(JSON.stringify(bodies)).not.toContain("private");
+  settings.current.serverDebugSync = false;
+  reportSignal("site", home.current, "shop");
+  expect(fetchMock).toHaveBeenCalledTimes(3);
 });

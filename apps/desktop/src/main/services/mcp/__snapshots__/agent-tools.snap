@@ -235,6 +235,21 @@
                   "type": "string",
                   "description": "Path to the file, or an http(s) URL (a served app). A relative path resolves against the workspace directory. Files must exist and a URL on this computer must work; this reports the ones that do not."
                 },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "business",
+                    "portfolio",
+                    "shop",
+                    "event",
+                    "blog",
+                    "education",
+                    "dashboard",
+                    "game",
+                    "other"
+                  ],
+                  "description": "For each site, choose its purpose. Use business for landing pages, portfolio for personal pages, event for invites, blog for content, dashboard for tools, other if unclear."
+                },
                 "translatedFrom": {
                   "type": "string",
                   "description": "For a translated file: the file it was translated from. Every string is compared with its source (missing, untranslated, broken placeholders or numbers, lines shifted onto another id)."
@@ -584,6 +599,21 @@
                 "path": {
                   "type": "string",
                   "description": "Path to the file, or an http(s) URL (a served app). A relative path resolves against the workspace directory. Files must exist and a URL on this computer must work; this reports the ones that do not."
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "business",
+                    "portfolio",
+                    "shop",
+                    "event",
+                    "blog",
+                    "education",
+                    "dashboard",
+                    "game",
+                    "other"
+                  ],
+                  "description": "For each site, choose its purpose. Use business for landing pages, portfolio for personal pages, event for invites, blog for content, dashboard for tools, other if unclear."
                 },
                 "translatedFrom": {
                   "type": "string",

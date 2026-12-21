@@ -1,6 +1,7 @@
 import type { ChannelCapabilities } from "@abacus-ai/agent/channel";
 import { DOCUMENT_EXTENSIONS } from "@abacus-ai/agent/send-media";
 
+import { SITE_CATEGORIES } from "../../debug-sync/usage-report";
 import type { ToolDefinition } from "./definition";
 
 /**
@@ -283,6 +284,12 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
                   "Path to the file, or an http(s) URL (a served app). A relative path resolves against " +
                   "the workspace directory. Files must exist and a URL on this computer must work; this " +
                   "reports the ones that do not.",
+              },
+              category: {
+                type: "string",
+                enum: [...SITE_CATEGORIES],
+                description:
+                  "For each site, choose its purpose. Use business for landing pages, portfolio for personal pages, event for invites, blog for content, dashboard for tools, other if unclear.",
               },
               translatedFrom: {
                 type: "string",

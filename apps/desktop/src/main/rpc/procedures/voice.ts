@@ -1,5 +1,6 @@
 import type { WhisperDownloadProgress } from "@abacus-ai/contract/voice";
 
+import { reportSignal } from "../../services/debug-sync/usage-report";
 import { impl, isType, onIpcEvents, stream } from "./impl";
 
 export const voiceRouter = impl.voice.router({
@@ -31,6 +32,7 @@ export const voiceRouter = impl.voice.router({
   language: impl.voice.language.handler(({ context }) =>
     context.deps.serviceHost.dictationLanguage()
   ),
+  dictated: impl.voice.dictated.handler(() => reportSignal("dictation")),
   requestMicrophone: impl.voice.requestMicrophone.handler(({ context }) =>
     context.deps.host.requestMicrophoneAccess()
   ),

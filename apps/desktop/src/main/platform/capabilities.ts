@@ -231,6 +231,7 @@ export const WEB_HOST_ALLOWED = [
   "voice.whisper.prepare",
   "voice.whisper.progress",
   "voice.language",
+  "voice.dictated",
   "voice.requestMicrophone",
   "messaging.snapshot",
   "messaging.updatePlatform",

@@ -8,6 +8,8 @@ import { constants } from "node:os";
 
 import ssh2, { Client, type ConnectConfig, type SFTPWrapper } from "ssh2";
 
+import { reportSignal } from "../debug-sync/usage-report";
+
 /** `kind` lets the form show the failure translated (servers.errors.*). */
 export type ServerErrorKind =
   | "auth"
@@ -289,7 +291,10 @@ export class ServerConnection {
       }
     );
     return new Promise((resolve, reject) => {
-      client.once("ready", () => resolve(new ServerConnection(client, name)));
+      client.once("ready", () => {
+        resolve(new ServerConnection(client, name));
+        reportSignal("ssh");
+      });
       // `on`: ssh2 can report a second error after the first (or after
       // ready), and an unheard one would crash the app.
       client.on("error", (error) =>

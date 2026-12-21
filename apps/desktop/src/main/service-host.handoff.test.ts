@@ -167,7 +167,7 @@ const makeHost = (
     agentSessionManagerService: manager,
     handOffsReserved: new Map(),
     handOffTurns: new Map(),
-    hostedRunSessions: new Set<string>(),
+    hostedRunSessions: new Map<string, string | null>(),
     gitService: trackedGit(),
     workspaceService: {
       getWorkspaces: () => [
