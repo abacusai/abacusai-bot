@@ -10298,6 +10298,23 @@ export class ServiceHost {
     return this.platform === "web-host" && this.hostedRoutines.capableNow();
   }
 
+  /** The form previews this verdict. Creating always checks again. */
+  routineCreateLimited(
+    model = newRoutineModel(null, undefined)
+  ): false | Promise<boolean> {
+    return (
+      this.platform !== "web-host" &&
+      routineOverFreeLimit(
+        abacusPlanTier(cachedAbacusAccount()),
+        model,
+        countLocalRoutines
+      ) &&
+      confirmFreeLimit("routines").then(
+        (free) => free && countLocalRoutines() >= 1
+      )
+    );
+  }
+
   /**
    * The one create path, for the `cronjob` tool, the Routines form and a
    * bot's own forms: local into this computer's store, or hosted on the
@@ -10375,16 +10392,10 @@ export class ServiceHost {
       input.botId == null ? null : getBot(input.botId)?.model,
       options.chatModel
     );
-    if (
-      this.platform !== "web-host" &&
-      routineOverFreeLimit(
-        abacusPlanTier(cachedAbacusAccount()),
-        model,
-        countLocalRoutines
-      ) &&
-      (await confirmFreeLimit("routines")) &&
-      countLocalRoutines() >= 1
-    ) {
+    // Keep the first count and insert synchronous so concurrent creates
+    // cannot both see an empty store.
+    const limit = this.routineCreateLimited(model);
+    if (limit && (await limit)) {
       reportFunnelStep("ab_limit", "routines");
       throw new HostedRoutineRefusal("plan_limit", { freeLimit: "routines" });
     }
