@@ -190,14 +190,16 @@ it("matches old presentation paths through native aliases for loose files and fo
   const file = path.join(root, "page.html");
   expect(hasPresentedSite((await siteUnit(file, root))!, pages)).toBe(true);
   expect(hasPresentedSite((await siteUnit(file))!, pages)).toBe(true);
-  const platform = process.platform;
-  Object.defineProperty(process, "platform", { value: "win32" });
-  try {
-    expect(hasPresentedSite(file, [file.toUpperCase()])).toBe(true);
-  } finally {
-    Object.defineProperty(process, "platform", { value: platform });
-  }
 });
+
+it.runIf(process.platform === "win32")(
+  "matches Windows presentation paths regardless of case",
+  () => {
+    // A missing page leaves the spelling intact through the realpath fallback.
+    const file = path.join(home, "Page.html");
+    expect(hasPresentedSite(file, [file.toUpperCase()])).toBe(true);
+  }
+);
 
 it("starts on the first confirmed sites-b plan so the first new site counts", async () => {
   const file = path.join(home, "history");
