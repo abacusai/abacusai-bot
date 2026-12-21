@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HOST_PID_ENV, processAlive, watchHost } from "./host-watch.js";
@@ -11,12 +13,15 @@ describe("watchHost", () => {
     vi.useFakeTimers();
     let alive = true;
     const onGone = vi.fn();
+    const env: NodeJS.ProcessEnv = { [HOST_PID_ENV]: "4242" };
     watchHost({
-      env: { [HOST_PID_ENV]: "4242" },
+      env,
       intervalMs: 1000,
       alive: () => alive,
       onGone,
     });
+    // What this process starts does not inherit the pid.
+    expect(env[HOST_PID_ENV]).toBeUndefined();
 
     vi.advanceTimersByTime(5000);
     expect(onGone).not.toHaveBeenCalled();
@@ -48,6 +53,8 @@ describe("watchHost", () => {
 describe("processAlive", () => {
   it("knows this process and not a pid nothing holds", () => {
     expect(processAlive(process.pid)).toBe(true);
-    expect(processAlive(2 ** 22 + 12345)).toBe(false);
+    // A child that has exited and been reaped: its pid names nothing now.
+    const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+    expect(processAlive(gone)).toBe(false);
   });
 });

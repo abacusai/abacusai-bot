@@ -4,8 +4,9 @@
  * keeps running with no one to show it to. On Windows the agent and every
  * `node` it starts run as the app's own executable, so the installer then
  * finds the app still running and cannot close it. The desktop names its pid
- * at spawn; when that process is gone, this process and everything it
- * started end.
+ * at spawn; when that process is gone, this process ends, and on Windows
+ * everything it started ends with it. On macOS and Linux only the agent exits,
+ * as with Stop today.
  */
 import { execFileSync } from "node:child_process";
 
@@ -16,17 +17,22 @@ export const HOST_PID_ENV = "ABACUSAI_BOT_HOST_PID";
 
 const CHECK_MS = 2_000;
 
-/** Whether `pid` still names a process (EPERM: it exists, owned by someone else). */
+/**
+ * Whether `pid` still names a process. Only ESRCH says it is gone: any other
+ * failure (EPERM, a lookup error) keeps the agent, never ends it. A hung app
+ * is still a live process. A reused pid reads as alive, which leaves things
+ * as they were before this check, never kills more.
+ */
 export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
   }
 }
 
-/** End this process and its descendants: taskkill /T on Windows, which kill() does not reach. */
+/** End this process; on Windows its descendants too (taskkill /T), elsewhere only itself. */
 export function exitWithTree(
   platform: NodeJS.Platform = process.platform
 ): void {
@@ -52,7 +58,11 @@ export interface HostWatchOptions {
 
 /** Watch the app's process; a no-op when the desktop named none. Returns a stop function. */
 export function watchHost(options: HostWatchOptions = {}): () => void {
-  const raw = (options.env ?? process.env)[HOST_PID_ENV];
+  const env = options.env ?? process.env;
+  const raw = env[HOST_PID_ENV];
+  // Only this process watches: a shell or nested agent it starts must not
+  // inherit the pid (in another pid namespace it would read as gone).
+  delete env[HOST_PID_ENV];
   const pid = raw != null ? Number(raw) : NaN;
   if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid)
     return () => {};
