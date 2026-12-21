@@ -10898,6 +10898,11 @@ export class ServiceHost {
     };
   }
 
+  /** An accepted dictation, counted without its audio or text. */
+  dictated(): void {
+    reportSignal("dictation");
+  }
+
   /** The user's language for dictation: the reply-language resolver's answer and the app's tag. */
   dictationLanguage(): DictationLanguage {
     const locale = this.appLanguage();
