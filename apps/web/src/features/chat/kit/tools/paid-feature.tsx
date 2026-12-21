@@ -3,7 +3,6 @@
  * account gets the plan's price and the upgrade; a paid one whose plan makes
  * it on the web gets Abacus AI Agent there, with the request filled in.
  */
-import type { FreeLimit } from "@abacus-ai/contract/billing-plan";
 import {
   abacusAgentPromptUrl,
   PAID_FEATURES,
@@ -32,12 +31,10 @@ type Tier = Awaited<ReturnType<ChatHostActions["accountTier"]>>;
 
 export const PaidFeatureCard = ({
   feature,
-  limit,
   prompt,
   host,
 }: {
   feature: string;
-  limit?: FreeLimit;
   /** The request in the user's words, carried to the web. */
   prompt?: string;
   host: Pick<ChatHostActions, "accountTier" | "openUpgrade" | "openExternal">;
@@ -46,10 +43,7 @@ export const PaidFeatureCard = ({
   const [tier, setTier] = useState<Tier>("unknown");
   const known = PAID_FEATURES.find((entry) => entry.feature === feature);
   const free = tier === "free";
-  const web =
-    limit == null &&
-    (tier === "basic" || tier === "paid") &&
-    known?.inApp === false;
+  const web = (tier === "basic" || tier === "paid") && known?.inApp === false;
   useEffect(() => {
     let live = true;
     const read = () =>
@@ -67,8 +61,8 @@ export const PaidFeatureCard = ({
       stop();
     };
   }, [host]);
-  if (known == null && limit == null) return null;
-  const name = limit == null ? t(`capabilities.toolsets.${feature}.label`) : "";
+  if (known == null) return null;
+  const name = t(`capabilities.toolsets.${known.feature}.label`);
   return (
     <div data-slot="paid-feature" data-feature={feature}>
       {(free || web) && (
@@ -79,21 +73,17 @@ export const PaidFeatureCard = ({
               className="size-4 shrink-0 text-violet-600 dark:text-violet-400"
             />
             <span className="text-sm font-medium">
-              {limit === "routines"
-                ? t("routines.refused.planOne")
-                : limit === "sites"
-                  ? t("chat.paidFeature.siteLimit")
-                  : t(
-                      web
-                        ? "chat.paidFeature.agentTitle"
-                        : known?.inApp
-                          ? "chat.paidFeature.title"
-                          : "chat.paidFeature.webTitle",
-                      { feature: name }
-                    )}
+              {t(
+                web
+                  ? "chat.paidFeature.agentTitle"
+                  : known.inApp
+                    ? "chat.paidFeature.title"
+                    : "chat.paidFeature.webTitle",
+                { feature: name }
+              )}
             </span>
           </div>
-          {limit == null && !known?.inApp && (
+          {!known.inApp && (
             <p className="text-muted-foreground text-xs leading-4">
               {t(
                 web ? "chat.paidFeature.agentBody" : "chat.paidFeature.webBody"

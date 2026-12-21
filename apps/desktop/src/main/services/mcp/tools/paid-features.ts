@@ -72,10 +72,10 @@ export function freeLimitResult(
     [
       FREE_LIMIT_PREFIX[limit],
       reason,
-      "Basic removes the limit. Explain briefly in the user's language. Do not retry.",
-      reply === "card"
-        ? "The upgrade card is shown automatically."
-        : `Upgrade link: ${botUpgradePage("paid_feature")}`,
+      "Upgrading removes the limit. Say this plainly in the user's own words and language. Do not mention cards, buttons or other interface details. Do not retry.",
+      ...(reply === "card"
+        ? []
+        : [`Upgrade link: ${botUpgradePage("paid_feature")}`]),
     ].join(" ")
   );
 }

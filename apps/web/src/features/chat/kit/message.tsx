@@ -90,6 +90,7 @@ import {
   useSubagentScope,
   type MessageDecoration,
 } from "./context";
+import { FreeLimitCard } from "./free-limit-card";
 import { HandedOffMessage, handOffOf } from "./handed-off-message";
 import {
   MessageActions,
@@ -103,7 +104,7 @@ import { joinLabels, toolRunCounts, toolRunKind } from "./tool-run";
 import { useRunOpen } from "./tool-run-state";
 import { isMemoryTool } from "./tools/memory-tool";
 import { normalizeTool, toolInput } from "./tools/normalize";
-import { PaidFeatureCard, PaidFeatureToolCard } from "./tools/paid-feature";
+import { PaidFeatureToolCard } from "./tools/paid-feature";
 import { RunLiveOutput } from "./tools/tool-line";
 
 type Loose = Record<string, unknown>;
@@ -736,15 +737,9 @@ const withoutPlanCards = (message: UIMessage): UIMessage => {
 };
 
 const PlanCards = ({ cards }: { cards: readonly (Part | FreeLimit)[] }) => {
-  const { runtime } = useChatView();
   return cards.map((card) =>
     typeof card === "string" ? (
-      <PaidFeatureCard
-        key={card}
-        feature={card}
-        limit={card}
-        host={runtime.host}
-      />
+      <FreeLimitCard key={card} limit={card} src="paid_feature" />
     ) : card.type === "tool-call" ? (
       <PaidFeatureToolCard key={card.id} part={card as never} />
     ) : null

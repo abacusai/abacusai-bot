@@ -1835,7 +1835,7 @@
     "refused": {
       "planInterval": "在免费版中，自动运行的例行任务最多每天运行一次。升级后可以更频繁。",
       "planKind": "免费版仅包含任务。升级后可使用其他类型。",
-      "planOne": "免费版包含一个例行任务。升级后可以添加更多。",
+      "planOne": "免费版包含一个例行任务。",
       "noHost": "请在网页上打开一次 AbacusAI Bot，然后重试。",
       "notActive": "此例行任务已结束或未激活，因此不能这样更改。",
       "busy": "此例行任务正在被更改。请稍后重试。",
@@ -3791,7 +3791,8 @@
       "drawing": "正在绘制图表"
     },
     "paidFeature": {
-      "siteLimit": "免费版每周可新建两个网站。升级至 Basic 即可解除此限制。",
+      "siteLimit": "免费版每周可新建两个网站。",
+      "limitBenefit": "升级至 {{plan}} 即可解除此限制。",
       "title": "Basic 包含 {{feature}}",
       "webTitle": "Basic 包含 {{feature}}，可在网页版 Abacus AI Agent 中使用",
       "webBody": "Basic 包含创建和编辑图片与视频，以及制作音频，这些功能可在网页版 Abacus AI Agent 中使用。",

@@ -157,9 +157,10 @@ export const OfferCardFrame = ({
           </p>
         </div>
         {children}
-        {action != null && (notNow != null || secondary != null) && (
+        {action != null && (
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Button
+              type="button"
               size="sm"
               className={colors.primary}
               data-action={action.name}
