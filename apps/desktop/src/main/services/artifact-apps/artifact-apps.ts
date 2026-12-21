@@ -903,8 +903,6 @@ const readPresented = (): Presented => {
   }
   return presentedCache;
 };
-export const presentedPages = (): Readonly<Presented> => readPresented();
-
 /** A site presented before the experiment already exists, regardless of chat. */
 export const previouslyPresentedSite = (directory: string): boolean => {
   const root = realDir(directory);
@@ -1150,7 +1148,7 @@ export const presentPage = async (
     ...((kind ?? presented[key]?.kind)
       ? { kind: kind ?? presented[key]?.kind }
       : {}),
-    at: presented[key]?.at ?? (shownBefore ? 0 : Date.now()),
+    at: presented[key]?.at ?? Date.now(),
     // As last shown: shown again alone, it is judged on its own.
     ...(withServer != null && { server: withServer }),
   };

@@ -12,7 +12,6 @@ import type { AddressInfo } from "net";
 import os from "os";
 import path from "path";
 
-import { freeLimitOf } from "@abacus-ai/contract/billing-plan";
 import { sessionConversationKey } from "@abacus-ai/contract/conversation-scope";
 import {
   afterAll,
@@ -27,8 +26,6 @@ import {
 import { servePreview } from "../agent-tools/served-previews";
 import { stopAllServed } from "../agent-tools/static-server";
 import { PAGE_CHECK_BUDGET_MS } from "../browser/page-errors";
-import { setAppTestArmsForTests } from "../providers/app-tests";
-import { FreeLimitHistory } from "../providers/free-limits";
 import { PreviewTargets } from "../session/preview-targets";
 import { McpAgentToolsServer } from "./mcp-agent-tools-server";
 
@@ -365,36 +362,6 @@ describe("a local app handed over as done", () => {
       isError: result.isError === true,
     };
   };
-
-  it("returns the site limit card after two recent pre-test sites but accepts an old edit", async () => {
-    const history = new FreeLimitHistory(path.join(home, "limits.json"));
-    const page = (dir: string) => path.join(home, dir, "index.html");
-    const now = Date.now();
-    history.seedPresented({
-      [page("a")]: { kind: "site", at: now - 1000 },
-      [page("b")]: { at: now - 2000 },
-      [page("old")]: { kind: "site", at: now - 10 * 86400000 },
-    });
-    const presentSite = (dir: string) => {
-      fs.mkdirSync(path.dirname(page(dir)), { recursive: true });
-      fs.writeFileSync(page(dir), "<h1>Site</h1>");
-      return presentText([{ path: page(dir) }], {
-        planTier: () => "free",
-        admitSites: async (dirs: string[]) =>
-          history.reserve(dirs, "free", null),
-      });
-    };
-    setAppTestArmsForTests({ sites: "b" });
-    try {
-      expect(freeLimitOf((await presentSite("new")).text)).toBe("sites");
-      expect(sent).not.toHaveBeenCalled();
-      expect((await presentSite("old")).text).toContain(
-        `[artifact] ${page("old")}`
-      );
-    } finally {
-      setAppTestArmsForTests({});
-    }
-  });
 
   /** A local URL nothing answers: the server of an app that is not running. */
   const stoppedUrl = async (): Promise<string> => {

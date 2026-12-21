@@ -3791,7 +3791,7 @@
       "drawing": "Visual wordt getekend"
     },
     "paidFeature": {
-      "siteLimit": "Je hebt deze week de limiet voor nieuwe websites van het gratis abonnement bereikt.",
+      "siteLimit": "Met het gratis abonnement kun je twee nieuwe websites per week maken.",
       "limitBenefit": "Met {{plan}} vervalt die limiet.",
       "title": "{{feature}} zit in Basic",
       "webTitle": "{{feature}} zit in Basic, in Abacus AI Agent op het web",

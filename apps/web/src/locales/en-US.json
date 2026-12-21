@@ -3791,7 +3791,7 @@
       "drawing": "Drawing the visual"
     },
     "paidFeature": {
-      "siteLimit": "You've reached the free plan's limit for new sites this week.",
+      "siteLimit": "The free plan includes two new sites a week.",
       "limitBenefit": "{{plan}} removes the limit.",
       "title": "{{feature}} is included in Basic",
       "webTitle": "{{feature}} is included in Basic, in Abacus AI Agent on the web",

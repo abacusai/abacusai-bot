@@ -3935,7 +3935,7 @@
       "drawing": "Tworzę wizualizację"
     },
     "paidFeature": {
-      "siteLimit": "Limit nowych witryn w ramach darmowego planu na ten tydzień został osiągnięty.",
+      "siteLimit": "Darmowy plan obejmuje dwie nowe witryny tygodniowo.",
       "limitBenefit": "{{plan}} znosi ten limit.",
       "title": "{{feature}} jest dostępne w planie Basic",
       "webTitle": "{{feature}} jest dostępne w planie Basic, w Abacus AI Agent w przeglądarce",

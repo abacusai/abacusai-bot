@@ -3791,7 +3791,7 @@
       "drawing": "Menggambar visual"
     },
     "paidFeature": {
-      "siteLimit": "Kamu sudah mencapai batas situs baru paket gratis untuk minggu ini.",
+      "siteLimit": "Paket gratis mencakup dua situs baru per minggu.",
       "limitBenefit": "{{plan}} menghapus batas ini.",
       "title": "{{feature}} termasuk dalam Basic",
       "webTitle": "{{feature}} termasuk dalam Basic, di Abacus AI Agent di web",

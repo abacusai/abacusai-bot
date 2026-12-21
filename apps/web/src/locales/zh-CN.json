@@ -3791,7 +3791,7 @@
       "drawing": "正在绘制图表"
     },
     "paidFeature": {
-      "siteLimit": "你已达到免费版本周新建网站的上限。",
+      "siteLimit": "免费版每周可新建两个网站。",
       "limitBenefit": "升级至 {{plan}} 即可解除此限制。",
       "title": "Basic 包含 {{feature}}",
       "webTitle": "Basic 包含 {{feature}}，可在网页版 Abacus AI Agent 中使用",
