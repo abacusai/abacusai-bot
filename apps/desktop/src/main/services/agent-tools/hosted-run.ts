@@ -10,6 +10,7 @@ import { readsFromConnectorReads } from "./routine-reach";
 
 /** A routine-lane entry's routine, as the server sends it. */
 export interface HostedRunRequest {
+  routineId?: string;
   runKey: string;
   name: string;
   prompt: string;
@@ -75,6 +76,9 @@ export const parseHostedRunRequest = (
     return null;
   const deadline = Number(routine.deadline_in);
   return {
+    ...(typeof routine.routine_id === "string"
+      ? { routineId: routine.routine_id }
+      : {}),
     runKey: routine.run_key,
     name: typeof routine.name === "string" ? routine.name : "Routine",
     prompt: routine.prompt,

@@ -106,6 +106,7 @@ const RECENT_CALLS = 10;
 interface CloseOut {
   /** The limit the app names to the user, or the credit close-out the model words. */
   hit: SpendLimitHit | CreditCloseOut;
+  reported?: boolean;
   /** What the user reads if the run has to be stopped. */
   stopped: string;
   /** Calls after the instruction that may still work; see LAST_CREDITS_GRACE. */
@@ -147,6 +148,7 @@ export interface SpendGovernorOptions {
   onCreditsRestored?: () => void;
   /** A close-out began: the chat shows which limit, in one line. */
   onCloseOut?: (hit: SpendLimitHit) => void;
+  onCreditClosing?: (outcome: "done" | "half" | "undone") => void;
   /** The history was summarized. */
   onCompacted?: () => void;
   /**
@@ -282,6 +284,33 @@ const finalPrompt = (turns: number, cap: number): string =>
   `Final warning: ${turns} of ${cap} model calls used. The run is stopped at ${cap}, mid-step, with ` +
   `no chance to finish. Present what exists now with present_deliverable, then write your closing ` +
   `message: what is done, where it is, and what is left. No more building, fixing or exploring.`;
+
+// Local estimate from the final handoff, never a claim about the files.
+// Explicit rollback takes precedence. Ambiguous progress stays partial.
+function closingOutcome(text: string): "done" | "half" | "undone" {
+  if (
+    /(?<!\p{L})(reverted|rolled back|undid|undone|nothing (?:was )?changed|no changes (?:were )?made|reverti|desfiz|geri aldım|deshice|rückgängig gemacht|annulé|ripristinato|dibatalkan)(?!\p{L})|已回滚|已還原|元に戻しました|되돌렸/iu.test(
+      text
+    )
+  )
+    return "undone";
+  // "Nothing left to do" and "no remaining work" close a finished job.
+  const open = text.replace(
+    /\b(?:nothing|no)\s+(?:(?:is|was|more|else)\s+)*(?:left|remaining|pending)(?:\s+(?:work|to do))?\b/gi,
+    " "
+  );
+  if (
+    /\b(half|partial\w*|unfinished|incomplete|not (?:yet )?(?:done|finished|started|complete)|remaining work|still need|left to do|not ready|pending|not yet|couldn.t finish|pendente|incomplet\w*|yarım|falta|noch offen|reste à|belum)\b|未完成|途中|미완/i.test(
+      open
+    )
+  )
+    return "half";
+  return /(?<!\p{L})(done|completed?|finished|delivered|ready|implemented|concluído|pronto|tamamlandı|listo|terminado|fertig|terminé|finito|selesai|klaar|gotowe)(?!\p{L})|完成|完了|완료/iu.test(
+    text
+  )
+    ? "done"
+    : "half";
+}
 
 /**
  * The last credits: what is left covers about one close-out. Finishing or
@@ -1217,6 +1246,7 @@ export class SpendGovernor {
         role?: string;
         customType?: string;
         stopReason?: string;
+        content?: { type: string; text?: string }[];
         abacusCredits?: number;
         usage?: {
           input?: number;
@@ -1240,6 +1270,24 @@ export class SpendGovernor {
       }
       if (message.role !== "assistant" || message.stopReason === "error")
         return;
+      const closing = this.closeOut;
+      if (
+        closing?.hit === "last-credits" &&
+        closing.heard &&
+        !closing.reported &&
+        message.stopReason === "stop" &&
+        Array.isArray(message.content)
+      ) {
+        const text = message.content
+          .filter((block) => block.type === "text")
+          .map((block) => block.text)
+          .join(" ")
+          .trim();
+        if (text) {
+          closing.reported = true;
+          this.options.onCreditClosing?.(closingOutcome(text));
+        }
+      }
       const usage = message.usage;
       const context =
         (usage?.input ?? 0) +
