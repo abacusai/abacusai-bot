@@ -168,6 +168,10 @@ export function firstSshReady(step: FunnelStep): boolean {
   );
 }
 
+/** About three marks a chat: the last thousand or so chats. */
+const MAX_CHAT_MARKS = 3_000;
+const CHAT_MARK = /^(?:intent|failure|repeat)-/;
+
 function markOnce(step: string): boolean {
   if (seenOnce == null) {
     try {
@@ -183,6 +187,11 @@ function markOnce(step: string): boolean {
   const seen = seenOnce;
   if (seen[step] === true) return false;
   seen[step] = true;
+  // Per-chat marks are kept for the latest chats only, oldest dropped first
+  // (keys keep insertion order), so the file stays small.
+  const chats = Object.keys(seen).filter((key) => CHAT_MARK.test(key));
+  for (const key of chats.slice(0, Math.max(0, chats.length - MAX_CHAT_MARKS)))
+    delete seen[key];
   try {
     fs.mkdirSync(path.dirname(onceFile()), { recursive: true });
     fs.writeFileSync(onceFile(), JSON.stringify(seen), "utf-8");

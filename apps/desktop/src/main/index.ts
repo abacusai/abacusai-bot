@@ -194,6 +194,7 @@ import { buildZip, type ZipFile } from "./services/diagnostics/zip-write";
 import {
   cachedAbacusAccount,
   fetchAbacusAccount,
+  resolveAbacusApiKey,
 } from "./services/providers/abacus";
 import { abacusAppHost } from "./services/providers/abacus-host";
 import {
@@ -1479,6 +1480,29 @@ const openLocalPath = async (filePath: string): Promise<OpenFilePathResult> => {
 };
 
 /**
+ * The plan onboarding ended on, for the prediction report: the cached account,
+ * else read again (three tries, 20 s apart) so a free user is not left out
+ * because the first read was still in flight. Undefined without an Abacus key.
+ */
+const onboardingPlan = async (): Promise<"free" | "paid" | undefined> => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (resolveAbacusApiKey() == null) return undefined;
+    if (attempt > 0) await new Promise((done) => setTimeout(done, 20_000));
+    const account =
+      cachedAbacusAccount() ??
+      (await fetchAbacusAccount(attempt > 0).catch(() => null));
+    if (account == null) continue;
+    const tier = abacusPlanTier(account);
+    return tier === "free"
+      ? "free"
+      : tier === "basic" || tier === "paid"
+        ? "paid"
+        : undefined;
+  }
+  return undefined;
+};
+
+/**
  * The bodies of the top-level `window.api` handlers, as named operations: the
  * `ipcMain` handlers registered in `whenReady` and the oRPC procedures
  * (main/rpc) both call these, so neither carries its own copy.
@@ -1686,10 +1710,7 @@ const appOperations: AppOperations = {
       return;
     if (step === "onboarding_done") {
       // Only a confirmed free account starts the prediction clock.
-      reportFunnelStepOnce(
-        step,
-        abacusPlanTier(cachedAbacusAccount()) === "free" ? "free" : undefined
-      );
+      void onboardingPlan().then((plan) => reportFunnelStepOnce(step, plan));
     } else if (once === true) reportFunnelStepOnce(step, funnelDetail(detail));
     else reportFunnelStep(step, funnelDetail(detail));
     // The offer's steps also go on the account, whatever the diagnostics toggle:

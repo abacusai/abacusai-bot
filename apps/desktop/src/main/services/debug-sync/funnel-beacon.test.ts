@@ -510,6 +510,20 @@ it("counts one category and the second complaint per chat across restarts", () =
   ).not.toContain("private");
 });
 
+it("keeps per-chat marks for the latest chats only, and every install milestone", () => {
+  const file = path.join(home.current, "funnel-once.json");
+  const seeded: Record<string, true> = { first_message: true };
+  for (let i = 0; i < 3_000; i++) seeded[`intent-${i}`] = true;
+  fs.writeFileSync(file, JSON.stringify(seeded));
+  resetFunnelOnceForTests();
+  reportChatMilestone("new chat", "turn_sent", "site");
+  const kept = Object.keys(JSON.parse(fs.readFileSync(file, "utf8")));
+  expect(kept).toHaveLength(3_001);
+  expect(kept).toContain("first_message");
+  expect(kept).not.toContain("intent-0");
+  expect(kept).toContain("intent-2999");
+});
+
 it("reports only a fixed provider code for user turns when opted in", () => {
   settings.current = { apiKeys: { [PROVIDER_ENV_VARS.abacus]: "test-key" } };
   const onProvider = vi.fn();

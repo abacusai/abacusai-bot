@@ -77,6 +77,10 @@ describe("usageCounts", () => {
     "还是不行",
     "還是不行",
     "फिर वही गलती",
+    "it doesn't work",
+    "this is broken",
+    "não funciona",
+    "काम नहीं कर रहा",
   ])("counts a failure in %s", (text) => {
     expect(
       counted(text, OPUS).some((event) => event.type === "user_complaint")
@@ -91,6 +95,8 @@ describe("usageCounts", () => {
     "still here",
     "error: same error",
     "`same error`",
+    "çalışmıyor mu?",
+    "is it working?",
   ])("ignores %s", (text) => {
     expect(
       counted(text, OPUS).some((event) => event.type === "user_complaint")
@@ -107,6 +113,11 @@ describe("usageCounts", () => {
     ["draft an email", "writing"],
     ["make a video", "media"],
     ["hello", "other"],
+    ["build me a to-do app", "site"],
+    ["मेरे लिए एक वेबसाइट बनाओ", "site"],
+    ["kafem için bir uygulama yap", "site"],
+    ["what is my zip code", "other"],
+    ["yaz tatili için plan", "other"],
   ])("classifies %s", (text, category) => {
     expect(counted(text, OPUS)[0]?.category ?? "other").toBe(category);
   });
