@@ -34,6 +34,7 @@ import {
 } from "../protocol.js";
 import { shutdownRuntime } from "../sandbox/index.js";
 import type { AbacusBotSession } from "../session.js";
+import { isStopRequest } from "../stop-request.js";
 import { setHostWorkspaceFolders } from "../workspace-folders.js";
 import type { TurnToken } from "./runs.js";
 
@@ -807,6 +808,20 @@ export class HostCore {
     userText?: UserTextTags,
     messageId?: string
   ): { entry: QueueEntry; steered: Promise<void> } {
+    // "stop" alone, mid-turn: the Stop button, not a note to the model
+    // (KB-254). One sent while a stop or reset lands waits, as today.
+    if (!this.stopping && !this.resetting && isStopRequest(message)) {
+      const entry: QueueEntry = {
+        id: `q-${++this.queueIds}`,
+        ...(userText != null && { userText }),
+        ...(messageId != null && { messageId }),
+        message,
+        waitingFor: "step",
+      };
+
+      return { entry, steered: this.stopFromChat(message, messageId) };
+    }
+
     const entry: QueueEntry = {
       id: `q-${++this.queueIds}`,
       ...(userText != null && { userText }),
@@ -839,6 +854,19 @@ export class HostCore {
           ? this.session.steer(message, messageId)
           : Promise.resolve(),
     };
+  }
+
+  /**
+   * The user's "stop" (stop-request.ts) lands in the chat with its one-line
+   * answer, then the turn stops exactly as for the Stop button. It never
+   * joins the queue: it is answered, and what was queued behind it runs next.
+   */
+  private async stopFromChat(
+    message: string,
+    messageId?: string
+  ): Promise<void> {
+    this.session.answerStop(message, messageId);
+    await this.stop();
   }
 
   /** Whatever arrived while the stop was landing runs now, as its own turn. */

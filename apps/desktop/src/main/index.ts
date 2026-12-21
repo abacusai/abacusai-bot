@@ -31,6 +31,7 @@ import {
   onboardingOfferAccountStep,
 } from "@abacus-ai/contract/funnel";
 import { THEME_FILE_MAX_BYTES } from "@abacus-ai/contract/look";
+import { abacusPlanTier } from "@abacus-ai/contract/models";
 import { openLinkInArgv } from "@abacus-ai/contract/open-link";
 import {
   canSignOutOfAbacus,
@@ -190,7 +191,11 @@ import {
 } from "./services/diagnostics/log-dump";
 import { logStore, RETENTION_DAYS } from "./services/diagnostics/log-store";
 import { buildZip, type ZipFile } from "./services/diagnostics/zip-write";
-import { fetchAbacusAccount } from "./services/providers/abacus";
+import {
+  cachedAbacusAccount,
+  fetchAbacusAccount,
+  resolveAbacusApiKey,
+} from "./services/providers/abacus";
 import { abacusAppHost } from "./services/providers/abacus-host";
 import {
   reportFeatureIntro,
@@ -1479,6 +1484,28 @@ const openLocalPath = async (filePath: string): Promise<OpenFilePathResult> => {
 };
 
 /**
+ * The plan onboarding ended on, for the prediction report: the cached account,
+ * else read again (three tries, 20 s apart) while the account or its plan is
+ * not known yet, so a free user is not left out because the first read was
+ * still in flight. Undefined without an Abacus key or a known plan.
+ */
+const onboardingPlan = async (): Promise<"free" | "paid" | undefined> => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (resolveAbacusApiKey() == null) return undefined;
+    if (attempt > 0) await new Promise((done) => setTimeout(done, 20_000));
+    // A retry reads the account fresh: the cached one is what was unknown.
+    const account =
+      (attempt === 0 ? cachedAbacusAccount() : null) ??
+      (await fetchAbacusAccount(attempt > 0).catch(() => null));
+    // No account yet, or one whose plan is not known yet: read it again.
+    const tier = abacusPlanTier(account);
+    if (tier === "free") return "free";
+    if (tier === "basic" || tier === "paid") return "paid";
+  }
+  return undefined;
+};
+
+/**
  * The bodies of the top-level `window.api` handlers, as named operations: the
  * `ipcMain` handlers registered in `whenReady` and the oRPC procedures
  * (main/rpc) both call these, so neither carries its own copy.
@@ -1672,7 +1699,22 @@ const appOperations: AppOperations = {
   reportFunnelStep(step, detail, once) {
     if (!isFunnelStep(step)) return;
     // `once`: the persisted first-time report (spec 06 §6.5).
-    if (once === true) reportFunnelStepOnce(step, funnelDetail(detail));
+    // Main-only counts. The renderer cannot supply their details.
+    if (
+      [
+        "user_complaint_repeat",
+        "chat_category",
+        "credit_closing",
+        "paid_feature_ask",
+        "turn_provider",
+        "site_type",
+      ].includes(step)
+    )
+      return;
+    if (step === "onboarding_done") {
+      // Only a confirmed free account starts the prediction clock.
+      void onboardingPlan().then((plan) => reportFunnelStepOnce(step, plan));
+    } else if (once === true) reportFunnelStepOnce(step, funnelDetail(detail));
     else reportFunnelStep(step, funnelDetail(detail));
     // The offer's steps also go on the account, whatever the diagnostics toggle:
     // the offer is counted per account, and they carry nothing but the step.

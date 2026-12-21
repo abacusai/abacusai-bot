@@ -1857,6 +1857,7 @@
     "refused": {
       "planInterval": "W darmowym planie rutyna działająca samodzielnie uruchamia się najwyżej raz dziennie. Wyższy plan pozwala na częstsze uruchomienia.",
       "planKind": "Darmowy plan obejmuje tylko zadania. Wyższy plan odblokowuje pozostałe rodzaje.",
+      "planOne": "Limit rutyn w ramach darmowego planu został osiągnięty.",
       "noHost": "Otwórz raz AbacusAI Bot w przeglądarce, a potem spróbuj ponownie.",
       "notActive": "Ta rutyna została zakończona lub jest nieaktywna, więc nie można jej tak zmienić.",
       "busy": "Ta rutyna jest właśnie zmieniana. Spróbuj ponownie za chwilę.",
@@ -3967,6 +3968,8 @@
       "drawing": "Tworzę wizualizację"
     },
     "paidFeature": {
+      "siteLimit": "Limit nowych witryn w ramach darmowego planu na ten tydzień został osiągnięty.",
+      "limitBenefit": "{{plan}} znosi ten limit.",
       "title": "{{feature}} jest dostępne w planie Basic",
       "webTitle": "{{feature}} jest dostępne w planie Basic, w Abacus AI Agent w przeglądarce",
       "webBody": "Plan Basic obejmuje tworzenie i edycję obrazów i filmów oraz generowanie dźwięku w Abacus AI Agent w przeglądarce.",

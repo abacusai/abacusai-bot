@@ -169,6 +169,7 @@ const SuccessPitchMarkSchema = strictOf<SuccessPitchMark>()({
       name: v.optional(v.nullable(v.string())),
       detail: v.optional(v.nullable(v.string())),
       place: v.optional(v.picklist(SUCCESS_PITCH_PLACES)),
+      test: v.optional(v.picklist(["resultcard"])),
     })
   ),
   appTurns: v.number(),

@@ -137,6 +137,8 @@ export const voice = {
     .output(eventIterator(type<VoiceTalk>())),
   /** The user's language, which breaks a tie in the spoken language. */
   language: query.input(NoInput).output(type<DictationLanguage>()),
+  /** A nonempty local transcription was accepted. No audio or text. */
+  dictated: mutation.input(NoInput).output(type<void>()),
   /** macOS asks once; elsewhere this is always true. */
   requestMicrophone: mutation.input(NoInput).output(type<boolean>()),
 };

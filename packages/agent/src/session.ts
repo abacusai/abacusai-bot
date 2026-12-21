@@ -39,10 +39,7 @@ import { basePrompt } from "./base-prompt.js";
  * the user decides; edit diffs are computed from the on-disk "before".
  */
 import { timezonePrompt } from "./bot/bot-time-tool.js";
-import {
-  CHILD_SAFETY_REFUSAL,
-  requestsSexualContentWithMinor,
-} from "./child-safety.js";
+import { CHILD_SAFETY_REFUSAL, ChildSafetyGuard } from "./child-safety.js";
 import { anchorCompactions } from "./compaction-anchor.js";
 import {
   agentDir,
@@ -85,6 +82,7 @@ import orientation from "./extensions/orientation.js";
 import outputRepair from "./extensions/output-repair.js";
 import pdfRoute from "./extensions/pdf-route.js";
 import requestSize from "./extensions/request-size.js";
+import secretNote from "./extensions/secret-note.js";
 import {
   COMPACTED_ACTION,
   COMPACTED_NOTICE,
@@ -242,6 +240,8 @@ import {
   StallWatch,
   modelStallMs,
 } from "./stall-watch.js";
+import { installStopGate } from "./stop-gate.js";
+import { stopAnswer } from "./stop-request.js";
 import { continueCutReply, isStreamCut, streamCutStep } from "./stream-cut.js";
 import { partialOutputText } from "./terminal-progress.js";
 import { readTodos } from "./todo-store.js";
@@ -700,6 +700,8 @@ const APP_SERVERS: ReadonlySet<string> = new Set([
 
 export class AbacusBotSession {
   private readonly pendingSteers = new PendingSteers();
+  /** Remembers a stated age under 18 across this chat's next few messages. */
+  private readonly childSafety = new ChildSafetyGuard();
   private readonly midRunMessages = new MidRunMessages({
     unheard: isSenderChat,
   });
@@ -809,6 +811,8 @@ export class AbacusBotSession {
   private retriedCalls = 0;
   /** The turn in flight was stopped by the user; see reportTurnFailure. */
   private interrupted = false;
+  /** The Stop closed the turn itself (stop()): the send's own close adds nothing. */
+  private closedByStop = false;
   /** Continuations spent on a malformed tool call this turn. */
   private malformedContinuations = 0;
   /** The provider's usage for the turn so far, added to at each `agent_end`. */
@@ -871,6 +875,8 @@ export class AbacusBotSession {
         notificationKey: CREDITS_LOW_ACTION,
         cleared: true,
       }),
+    onCreditClosing: (outcome) =>
+      this.options.emit({ type: "credit_closing", outcome }),
     onCloseOut: (hit) =>
       this.emitAgentEvent({
         type: "notification",
@@ -1025,6 +1031,8 @@ export class AbacusBotSession {
     registerCustomProviders(registry, this.config);
     registerGeminiProvider(registry);
     await Promise.all([
+      // The first turn needs the local detector before its language cue is armed.
+      loadLanguageModel(),
       registerAbacusProvider(registry),
       refreshOpenRouterLive(),
       refreshLiveModelIds(),
@@ -1293,6 +1301,11 @@ export class AbacusBotSession {
               name: "abacusai-bot-orientation",
               factory: orientation as unknown as (pi: ExtensionAPI) => void,
             },
+            // After spill: it reads the output the model is given.
+            {
+              name: "abacusai-bot-secret-note",
+              factory: secretNote as unknown as (pi: ExtensionAPI) => void,
+            },
             {
               name: "abacusai-bot-verify-loop",
               factory: this.verifyLoop.extension,
@@ -1477,8 +1490,6 @@ export class AbacusBotSession {
     );
     // A resumed chat: its earlier turns tell whose words the replies follow.
     this.userWords.seed(this.session.messages, (text) => ownWords(text));
-    // The language model loads off the turn's path; a turn before it has is judged by script.
-    void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
     // The opening mode, so the log is a complete account rather than deltas.
     this.applyMode(this.mode, "startup");
@@ -1610,6 +1621,8 @@ export class AbacusBotSession {
   ): Promise<void> {
     const session = this.requireSession();
     this.reply.begin(turn?.messageId);
+    // A canned answer skips the model message_start that normally assigns a fresh id.
+    this.currentMessageId = null;
 
     // The last turn died on credits or credentials. Whatever the user did
     // about it (a key, a top-up, an upgrade) is on disk or on the account
@@ -1650,6 +1663,7 @@ export class AbacusBotSession {
     // Per turn: the same provider failing next turn is news again.
     this.retriedCalls = 0;
     this.interrupted = false;
+    this.closedByStop = false;
     this.malformedContinuations = 0;
     this.fitSteps = 0;
     this.pendingFit = null;
@@ -1690,7 +1704,7 @@ export class AbacusBotSession {
 
     // Sexual content involving a minor, asked for in so many words, is
     // refused here: the model never reads it, so no model can comply.
-    if (requestsSexualContentWithMinor(words.length > 0 ? words : text)) {
+    if (this.childSafety.refuses(words.length > 0 ? words : text)) {
       this.sayRefusal();
       this.finishTurn();
       this.closeOwnedTurn(owned);
@@ -2907,6 +2921,9 @@ export class AbacusBotSession {
    * file.
    */
   private reportFailedCall(message: unknown): void {
+    // A stopped turn retries nothing (stop-gate.ts), so it is not logged as one.
+    if (this.interrupted) return;
+
     const failed = message as { stopReason?: unknown; errorMessage?: unknown };
 
     if (failed?.stopReason !== "error") {
@@ -2983,6 +3000,7 @@ export class AbacusBotSession {
    * in the Agents pane forever, so it closes as a failure, not a checkmark.
    */
   private finishTurn(): void {
+    if (this.closedByStop) return;
     this.turnRunning = false;
     this.nextStepAsk.close();
     this.stallWatch.clear();
@@ -3129,6 +3147,18 @@ export class AbacusBotSession {
     this.session?.clearQueue();
   }
 
+  /**
+   * A mid-run message that only says stop (stop-request.ts), just before the
+   * host stops the turn as the Stop button does (HostCore.stopFromChat). It
+   * lands in the chat like a steer, and a chat that relays replies (a chat
+   * app, the phone) hears one line confirming it, written without a model;
+   * the app's own chat shows the turn as stopped.
+   */
+  answerStop(text: string, messageId?: string): void {
+    for (const event of stopAnswer(this.reply, text, messageId))
+      this.emitAgentEvent(event);
+  }
+
   /** A user message pi just started is one of ours if the text matches. */
   private noteSteerLanded(message: unknown): void {
     if ((message as { role?: unknown } | undefined)?.role !== "user") return;
@@ -3174,6 +3204,13 @@ export class AbacusBotSession {
     // Nothing is still running, so no pending call's arguments are wanted.
     this.toolInputs.clear();
     this.heartbeat.clear();
+    // A Stop that landed between runs (a retry's backoff, a wait) ended no
+    // run, so nothing closed the turn: it closes now, stopped, before the
+    // host says idle.
+    if (this.turnRunning && this.ownedTurn != null) {
+      this.finishTurn();
+      this.closedByStop = true;
+    }
   }
 
   setMode(raw: string): void {
@@ -3569,6 +3606,7 @@ export class AbacusBotSession {
   /** Start a fresh conversation, discarding the transcript but keeping the process. */
   async resetConversation(): Promise<void> {
     this.interrupted = true;
+    this.childSafety.reset();
     this.contextFigure = null;
     this.networkWait.cancel();
     this.busyWait.cancel();
@@ -3938,6 +3976,14 @@ export class AbacusBotSession {
       }
 
       case "auto_retry_start":
+        // A call that failed as the Stop landed (or the Stop lands now): pi
+        // arms this backoff after the Stop's own abortRetry ran, so it is
+        // cancelled here once armed (KB-266). The gate would abort the
+        // retried call anyway; this spares the Stop the wait.
+        queueMicrotask(() => {
+          if (this.interrupted) this.session?.abortRetry();
+        });
+        if (this.interrupted) return;
         // On the router the cap in capRetriesWhileRouting should leave one
         // attempt; a session in the field showed three and never rotated.
         // Enough on stderr (synced with the logs) to settle that next time.
@@ -4057,6 +4103,8 @@ export class AbacusBotSession {
     // The gate is loaded in every configuration, so it is the only safe place
     // to take the handle; it becomes live only when a session is built on it.
     this.loadedPi = pi;
+    // First, so a stopped turn's tool call never reaches the card below.
+    installStopGate(pi, () => this.interrupted);
 
     // A judged command that ran with nobody to approve it carries a note.
     pi.on("tool_result", async (event) => {

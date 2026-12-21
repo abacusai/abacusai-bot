@@ -26,3 +26,11 @@ This product depends on software from third parties:
   - eld, Efficient Language Detector (https://github.com/nitotm/efficient-language-detector-js)
     by Nito T.M., Apache License 2.0. Reads the language a message is written
     in on the device, for the reply-language check.
+
+  - Luau (https://github.com/luau-lang/luau) by Roblox Corporation, with
+    portions from Lua by Lua.org, PUC-Rio, MIT License. Its parser and
+    compiler, built to WebAssembly (scripts/build-luau-check.js), check that
+    Lua and Luau scripts compile.
+
+  - luaparse (https://github.com/fstirlitz/luaparse) by Oskar Schöldström,
+    MIT License. Checks plain Lua dialects that Luau does not accept.

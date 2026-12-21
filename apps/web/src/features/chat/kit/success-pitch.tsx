@@ -28,8 +28,8 @@ import type { FunnelStep } from "@abacus-ai/contract/funnel";
 import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
 import {
   type KeepKind,
-  pitchCaps,
-  pitchUnderHalfOnly,
+  offerCaps,
+  offerUnderHalfOnly,
   SUCCESS_PITCH_MOMENT_COPY,
   type SuccessPitchCard as SuccessPitchCardState,
   type SuccessPitchLead,
@@ -157,9 +157,10 @@ export const OfferCardFrame = ({
           </p>
         </div>
         {children}
-        {action != null && (notNow != null || secondary != null) && (
+        {action != null && (
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Button
+              type="button"
               size="sm"
               className={colors.primary}
               data-action={action.name}
@@ -205,6 +206,7 @@ export const OfferCardFrame = ({
  * no close.
  */
 export const PitchCardFrame = ({
+  compact = false,
   slot,
   moment,
   icon,
@@ -224,6 +226,8 @@ export const PitchCardFrame = ({
   line: string;
   lead: PitchLine | null;
   billing: BillingPlan;
+  /** Keep the price and action above the form footer without the full list. */
+  compact?: boolean;
   /** The Upgrade button's words; the plan's by default. */
   cta?: string;
   /** The way on beside Upgrade, in place of Not now. */
@@ -256,12 +260,14 @@ export const PitchCardFrame = ({
       <p className="-mt-2 font-semibold" data-slot="success-pitch-price">
         {planPrice(t, offer, i18n.language)}
       </p>
-      <div className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-xs font-medium">
-          {t("upgradeDialog.planTitle", { plan: offer.planName })}
-        </p>
-        <PlanPitchList billing={billing} lead={lead} />
-      </div>
+      {!compact && (
+        <div className="flex flex-col gap-2">
+          <p className="text-muted-foreground text-xs font-medium">
+            {t("upgradeDialog.planTitle", { plan: offer.planName })}
+          </p>
+          <PlanPitchList billing={billing} lead={lead} />
+        </div>
+      )}
     </OfferCardFrame>
   );
 };
@@ -490,7 +496,7 @@ const useSuccessPitch = ({
     composer.readOnly == null &&
     !active &&
     creditsTier(account) === "free" &&
-    (!pitchUnderHalfOnly(trigger) ||
+    (!offerUnderHalfOnly(offer) ||
       underHalfOfFreeCredits(
         account?.credits_used,
         account?.credits_granted
@@ -502,7 +508,12 @@ const useSuccessPitch = ({
     eligible &&
     (card?.shownOffer === offer.id ||
       (!upgradeAsked &&
-        successPitchAllowed(card, capsMark, now, pitchCaps(trigger))));
+        successPitchAllowed(
+          card,
+          capsMark,
+          now,
+          offerCaps(offer ?? { trigger })
+        )));
   const { data: billing } = useQuery({
     ...transport.orpc.account.billingPlan.queryOptions({ input: {} }),
     enabled: visible,

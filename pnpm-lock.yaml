@@ -862,6 +862,9 @@ importers:
       '@tanstack/ai-client':
         specifier: ~0.36.0
         version: 0.36.0(@opentelemetry/api@1.9.0)(zod@4.6.7)
+      '@types/luaparse':
+        specifier: 0.2.13
+        version: 0.2.13
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.5
@@ -880,6 +883,9 @@ importers:
       jszip:
         specifier: 3.10.1
         version: 3.10.1
+      luaparse:
+        specifier: 0.3.1
+        version: 0.3.1
       mammoth:
         specifier: 1.13.0
         version: 1.13.0
@@ -3835,6 +3841,9 @@ packages:
   '@types/linkify-it@5.0.0':
     resolution: {integrity: sha512-sVDA58zAw4eWAffKOaQH5/5j3XeayukzDk+ewSsnv3p4yJEZHCCzMDiZM8e0OUrRvmpGZ85jf4yDHkHsgBNr9Q==}
 
+  '@types/luaparse@0.2.13':
+    resolution: {integrity: sha512-nWs2m9b/zrMcAA2Rs+wTxdIsBkSYMo0+6ko8mpeqS5dhchU3hQN9kZGcSw96n497Vc7kGpDLtSicjdpaUrRAkw==}
+
   '@types/mdast@4.0.4':
     resolution: {integrity: sha512-kGaNbPh1k7AFzgpud/gMdvIm5xuECykRR+JnWKQno9TAXVa6WIVCGTPvYGekIDL4uwCZQSYbUxNBSb1aUo79oA==}
 
@@ -6117,6 +6126,10 @@ packages:
   lru-cache@6.0.0:
     resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}
     engines: {node: '>=10'}
+
+  luaparse@0.3.1:
+    resolution: {integrity: sha512-b21h2bFEbtGXmVqguHogbyrMAA0wOHyp9u/rx+w6Yc9pW1t9YjhGUsp87lYcp7pFRqSWN/PhFkrdIqKEUzRjjQ==}
+    hasBin: true
 
   lucide-react@1.49.0:
     resolution: {integrity: sha512-ApfaNM4/7jBrVopqLJ84Jz8TMQ1Q1JeZ1PmKh25aeS3E1FTVcMkSh1bEQB7dfzdIrwXRP8p3z4AJjTIHHb5IIA==}
@@ -10635,6 +10648,8 @@ snapshots:
 
   '@types/linkify-it@5.0.0': {}
 
+  '@types/luaparse@0.2.13': {}
+
   '@types/mdast@4.0.4':
     dependencies:
       '@types/unist': 3.0.3
@@ -12851,6 +12866,8 @@ snapshots:
   lru-cache@6.0.0:
     dependencies:
       yallist: 4.0.0
+
+  luaparse@0.3.1: {}
 
   lucide-react@1.49.0(@types/react@19.3.0)(react@19.3.0):
     dependencies:

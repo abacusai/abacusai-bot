@@ -410,11 +410,18 @@ const localNames = (
  */
 export const languagesNamedInAny = (
   text: string,
-  languages: readonly string[]
+  languages: readonly string[],
+  fallbackScript?: Script
 ): string[] => {
   const named = languagesNamedIn(text);
   const lower = text.toLowerCase();
-  for (const language of languages) {
+  // With only a script to go on, check for local language requests
+  // without guessing which of the script's languages the person speaks.
+  const locales = new Set(languages);
+  if (fallbackScript)
+    for (const [name, code] of languageCodes)
+      if (namedLanguages().get(name) === fallbackScript) locales.add(code);
+  for (const language of locales) {
     const local = localNames(language);
     if (local == null) continue;
     for (const match of lower.matchAll(local.pattern)) {

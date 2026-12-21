@@ -896,7 +896,21 @@ export type DesktopEvent =
   // spends. Each message on its own; counted by the desktop. An older agent
   // build never sends them.
   | {
+      type: "credit_closing";
+      outcome: "done" | "half" | "undone";
+    }
+  | {
       type: "turn_sent" | "user_complaint" | "credit_question";
+      category?:
+        | "site"
+        | "document"
+        | "research"
+        | "coding"
+        | "automation"
+        | "data"
+        | "writing"
+        | "media"
+        | "other";
       group: "router" | "opus_gpt" | "deepseek" | "other";
     }
   // Answered by `host_service_response` with the same `requestId`: how a tool

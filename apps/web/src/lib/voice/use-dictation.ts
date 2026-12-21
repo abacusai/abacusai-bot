@@ -34,7 +34,10 @@ export const useDictation = (
       },
       transcribe: async (clip) =>
         transcribe(await decodeForWhisper(clip.audio)),
-      transcript: (text) => callback.current(text),
+      transcript: (text) => {
+        callback.current(text);
+        void transport.client.voice.dictated({}).catch(() => undefined);
+      },
       state: (value) => {
         if (value === "starting" || value === "idle") setError(null);
         setState(value);

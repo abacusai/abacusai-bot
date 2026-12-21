@@ -25,6 +25,12 @@ import {
 } from "./attachments.js";
 import { McpHttpError } from "./client.js";
 import type { ConnectedMcp } from "./index.js";
+import {
+  pushScripts,
+  ROBLOX_PUSH_TOOL,
+  ROBLOX_STUDIO_SERVER,
+  studioModeHint,
+} from "./roblox-studio.js";
 
 interface PiToolDefinitionLike {
   name: string;
@@ -154,6 +160,26 @@ export function buildMcpToolDefinitions(
               );
             }
 
+            // The agent's own Studio tool: it reads the files and sends them
+            // through Studio's execute_luau itself (roblox-studio.ts).
+            if (
+              route.client.name === ROBLOX_STUDIO_SERVER &&
+              route.toolName === ROBLOX_PUSH_TOOL
+            ) {
+              const client = route.client;
+              const pushed = await pushScripts(
+                (name, args, stop) => client.callTool(name, args, stop),
+                callParams,
+                process.cwd(),
+                signal
+              );
+              return {
+                content: [{ type: "text" as const, text: pushed.text }],
+                details: { server: client.name, tool: route.toolName },
+                isError: pushed.isError,
+              };
+            }
+
             const result = await route.client.callTool(
               route.toolName,
               callParams,
@@ -191,8 +217,19 @@ export function buildMcpToolDefinitions(
             const byRun = browser
               ? signedInSitesOf(result.meta, SIGNED_IN_BY_RUN_META)
               : [];
+            // Studio refused a call for its mode: say which mode and the step.
+            const modeHint =
+              route.client.name === ROBLOX_STUDIO_SERVER
+                ? studioModeHint(text)
+                : null;
             return {
-              content: [{ type: "text" as const, text }, ...images],
+              content: [
+                {
+                  type: "text" as const,
+                  text: modeHint == null ? text : `${text}\n\n${modeHint}`,
+                },
+                ...images,
+              ],
               details: {
                 server: route.client.name,
                 tool: route.toolName,

@@ -34,6 +34,11 @@ import {
   type McpToolInfo,
   type McpTransport,
 } from "./client.js";
+import {
+  pushScriptTool,
+  ROBLOX_PUSH_TOOL,
+  ROBLOX_STUDIO_SERVER,
+} from "./roblox-studio.js";
 import { sanitizeMcpSchema, sanitizeMcpText } from "./sanitize.js";
 
 export interface McpServerConfig {
@@ -627,6 +632,24 @@ export async function connectMcpServers(
             tool.inputSchema ?? { type: "object", properties: {} },
             qualified
           ),
+        });
+    }
+
+    // Studio's server cannot take a file, so a long script on disk was retyped
+    // into execute_luau by the model; the agent offers its own tool for that,
+    // on top of the execute_luau this session was given (roblox-studio.ts).
+    if (
+      name === ROBLOX_STUDIO_SERVER &&
+      result.routes.get(`${name}_execute_luau`)?.client === client
+    ) {
+      const pushName = `${name}_${ROBLOX_PUSH_TOOL}`;
+      result.routes.set(pushName, { client, toolName: ROBLOX_PUSH_TOOL });
+      noteUserMcpTools([pushName], pushScriptTool, result);
+      if (advertise)
+        result.tools.push({
+          name: pushName,
+          description: pushScriptTool.description,
+          schema: pushScriptTool.inputSchema,
         });
     }
   };

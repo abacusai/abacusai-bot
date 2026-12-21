@@ -204,7 +204,10 @@ import {
   sessionConversationKey,
   type ConversationKey,
 } from "@abacus-ai/contract/conversation-scope";
-import type { CreditThresholdMark } from "@abacus-ai/contract/credit-thresholds";
+import {
+  creditAccountKey,
+  type CreditThresholdMark,
+} from "@abacus-ai/contract/credit-thresholds";
 import { DELIVERABLE_OFFER_MAX_MISSES } from "@abacus-ai/contract/deliverable-offer";
 import type {
   BackendId,
@@ -424,6 +427,7 @@ import {
   appsForAgent,
   installApp,
   presentPage,
+  previouslyPresentedSite,
   openInstalledAppWindow,
 } from "./services/artifact-apps/artifact-apps";
 import { chatMadeFile } from "./services/artifact-apps/chat-made";
@@ -537,10 +541,15 @@ import {
 import {
   reportFunnelStep,
   reportFunnelStepOnce,
+  firstSshReady,
 } from "./services/debug-sync/funnel-beacon";
 import { LogSyncService } from "./services/debug-sync/log-sync-service";
 import { syncLogFor } from "./services/debug-sync/sync-log";
-import { createUsageReporter } from "./services/debug-sync/usage-report";
+import {
+  createUsageReporter,
+  successfulWebRead,
+  reportSignal,
+} from "./services/debug-sync/usage-report";
 import { DeviceMirrorService } from "./services/device/device-mirror-service";
 import { DeviceService } from "./services/device/device-service";
 import {
@@ -633,7 +642,10 @@ import {
   abacusUserAgent,
   hostPublicBase,
 } from "./services/providers/abacus-host";
-import { fetchBillingPlan } from "./services/providers/abacus-upgrade";
+import {
+  confirmFreeLimit,
+  fetchBillingPlan,
+} from "./services/providers/abacus-upgrade";
 import { readAccountState } from "./services/providers/account-service";
 import {
   CreditThresholdWatch,
@@ -662,6 +674,13 @@ import {
   clearBackendProbeCache,
   resolveBackend,
 } from "./services/providers/exec-backend-service";
+import {
+  limitHistory,
+  limited,
+  routineCount,
+  routineOverFreeLimit,
+  setRoutineReporter,
+} from "./services/providers/free-limits";
 import { listAvailableModels, modelForTier } from "./services/providers/models";
 import {
   nextMessageModel,
@@ -1051,6 +1070,8 @@ const routineAsk = (job: CronJob): string | null =>
       readSettings().defaultModel ??
       null);
 
+const countLocalRoutines = () => routineCount(listJobs(), routineAsk);
+
 /** A run in flight at wake has this much awake time to show progress. */
 const FROZEN_RUN_GRACE_MS = 2 * 60_000;
 /** Only a sleep this long, during the run, can have frozen it. */
@@ -1107,6 +1128,12 @@ export interface UserNotice {
 
 export class ServiceHost {
   constructor(readonly platform: HostPlatform = "electron") {
+    if (platform !== "web-host")
+      setRoutineReporter(() => {
+        const key = creditAccountKey(cachedAbacusAccount());
+        if (key != null)
+          limitHistory(abacusBotHome(), key).report(countLocalRoutines);
+      });
     this.vault =
       platform === "web-host"
         ? new Vault({ client: new VaultClient(), steps: this.stepEvents })
@@ -1143,7 +1170,10 @@ export class ServiceHost {
             isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
             ask: (fields, sessionId) =>
               this.builtinToolPermissions.askOnCard(fields, sessionId),
-            funnel: (step, detail) => reportFunnelStep(step, detail),
+            funnel: (step, detail) => {
+              reportFunnelStep(step, detail);
+              if (firstSshReady(step)) reportSignal("ssh");
+            },
           });
     const base = platform === "web-host" ? hostPublicBase() : null;
     this.hostedMcp =
@@ -1171,6 +1201,12 @@ export class ServiceHost {
       platform === "web-host" ? "web" : "desktop",
       {
         laneOf: (id) => this.agentSessionManagerService.laneOf(id),
+        onProvider: (provider) => reportFunnelStep("turn_provider", provider),
+        model: (id) => this.agentSessionManagerService.get(id)?.model ?? null,
+        routineId: (id) =>
+          this.agentSessionManagerService.get(id)?.routineId ??
+          this.hostedRunSessions.get(id) ??
+          null,
         isRoutineSession: (id) =>
           this.agentSessionManagerService.isRoutineSession(id),
       },
@@ -1201,6 +1237,7 @@ export class ServiceHost {
       });
       this.debugSyncService.enqueue(record.sessionId);
       reportUsage(record);
+      this.webReads.delete(record.sessionId);
     });
     // A turn in any session (a chat, a bot, a routine with nobody watching)
     // that ends at the credit wall stamps it, so the card is there on the
@@ -2083,6 +2120,33 @@ export class ServiceHost {
       return new Set(Object.keys(states).filter((id) => states[id]));
     },
     planTier: () => abacusPlanTier(cachedAbacusAccount()),
+    admitSites: async (dirs, sessionId) => {
+      const account = cachedAbacusAccount();
+      const tier = abacusPlanTier(account);
+      if (!limited("sites", tier)) return true;
+      const model =
+        (sessionId == null
+          ? null
+          : this.agentSessionManagerService.get(sessionId)?.model) ??
+        readSettings().defaultModel ??
+        OPENLLM_ID;
+      const key = creditAccountKey(account);
+      if (key == null) return true;
+      const history = limitHistory(abacusBotHome(), key);
+      const reserve = () =>
+        history.reserve(
+          dirs.filter((dir) => !previouslyPresentedSite(dir)),
+          tier,
+          model
+        );
+      const admission = reserve();
+      if (admission !== false) return admission;
+      if (!(await confirmFreeLimit("sites"))) return true;
+      // A pending delivery may have failed while billing was in flight.
+      const checked = reserve();
+      if (checked === false) reportFunnelStep("ab_limit", "sites");
+      return checked;
+    },
     nextStep: nextStepOn,
     routineOfferClosed: () => {
       const account = cachedAbacusAccount();
@@ -4181,6 +4245,15 @@ export class ServiceHost {
           reportFunnelStep("promised_work_recovery", payload.event.model);
         for (const listener of this.agentEventListeners)
           listener(sessionId, payload);
+        if (
+          payload.type === "event" &&
+          payload.event.type === "tool_execution_complete" &&
+          successfulWebRead(payload.event.tool.name, payload.event.result)
+        ) {
+          const reads = (this.webReads.get(sessionId) ?? 0) + 1;
+          this.webReads.set(sessionId, reads);
+          if (reads === 3) reportSignal("research");
+        }
         this.noteRoutineEvent(sessionId, payload);
         this.feedTurnWaiter(sessionId, payload);
       } else if (payload.type === "permission_needed") {
@@ -4591,8 +4664,11 @@ export class ServiceHost {
         return await deckTemplates();
       case "deck_slots":
         return await deckSlots(payload as DeckSlotsRequest);
-      case "render_deck":
-        return await renderDeck(payload as RenderDeckRequest);
+      case "render_deck": {
+        const deck = await renderDeck(payload as RenderDeckRequest);
+        if (deck.pdfPath) reportSignal("deck");
+        return deck;
+      }
       // The design system's guide, and its print (docs-system/make.ts).
       case "docs_guide": {
         const { resourcePath } = await import("#main/resources");
@@ -4670,6 +4746,7 @@ export class ServiceHost {
           dropUnsupported: p.last,
           ...(namedSheet(p.paper) ? { paper: p.paper } : {}),
         });
+        if (p.kind === "deck" && made.pdfPath) reportSignal("deck");
         const { SHEETS } = await import("./services/agent-tools/paper");
         return {
           ...(p.kind === "doc" ? { paper: SHEETS[made.paper].name } : {}),
@@ -7813,8 +7890,9 @@ export class ServiceHost {
     string,
     { id: string; text: string }
   >();
-  /** Hosted routine runs on this computer: routine runs, though not stamped with a routine. */
-  private readonly hostedRunSessions = new Set<string>();
+  private readonly webReads = new Map<string, number>();
+  /** Hosted sessions lack a local job. Keep the stable server routine id when supplied. */
+  private readonly hostedRunSessions = new Map<string, string | null>();
   /** Per source chat: hand-offs still being set up, each holding a working slot. */
   private readonly handOffsReserved = new Map<string, number>();
   /** Per source chat: how many hand-offs its open turn has started. */
@@ -8240,7 +8318,7 @@ export class ServiceHost {
     const target = await this.ensureRoutineWorkspace(HOSTED_RUNS_FOLDER);
     if (target == null) return { outcome: "not-started", text: "" };
     const session = this.agentSessionManagerService.create(target);
-    this.hostedRunSessions.add(session.id);
+    this.hostedRunSessions.set(session.id, request.routineId ?? null);
     const full = request.access === "full";
     // Held before it can start; a session that cannot be held never runs.
     if (
@@ -10306,6 +10384,19 @@ export class ServiceHost {
       input.botId == null ? null : getBot(input.botId)?.model,
       options.chatModel
     );
+    if (
+      this.platform !== "web-host" &&
+      routineOverFreeLimit(
+        abacusPlanTier(cachedAbacusAccount()),
+        model,
+        countLocalRoutines
+      ) &&
+      (await confirmFreeLimit("routines")) &&
+      countLocalRoutines() >= 1
+    ) {
+      reportFunnelStep("ab_limit", "routines");
+      throw new HostedRoutineRefusal("plan_limit", { freeLimit: "routines" });
+    }
     const job = createJob(
       {
         ...input,
@@ -10909,6 +11000,11 @@ export class ServiceHost {
     // A voice stream can start while the talk request is still open.
     if (!signal?.aborted) preconnectMain(abacusRoutellmV1());
     return voiceTalk(input, credentialFor("ABACUS_API_KEY"), fetch, signal);
+  }
+
+  /** An accepted dictation, counted without its audio or text. */
+  dictated(): void {
+    reportSignal("dictation");
   }
 
   /** The user's language for dictation: the reply-language resolver's answer and the app's tag. */

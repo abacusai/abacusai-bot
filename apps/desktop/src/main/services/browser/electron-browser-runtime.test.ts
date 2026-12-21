@@ -265,11 +265,12 @@ describe("Electron browser runtime", () => {
   const addChildView = vi.fn();
   const removeChildView = vi.fn();
   const send = vi.fn();
+  const getZoomFactor = vi.fn(() => 1);
   const owner = {
     contentView: { addChildView, removeChildView },
     getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
     isDestroyed: () => false,
-    webContents: { id: 42, isDestroyed: () => false, send },
+    webContents: { id: 42, isDestroyed: () => false, send, getZoomFactor },
   };
 
   beforeEach(() => {
@@ -279,6 +280,7 @@ describe("Electron browser runtime", () => {
     mocks.page.errors = [];
     mocks.parking.created = 0;
     vi.clearAllMocks();
+    getZoomFactor.mockReturnValue(1);
   });
 
   it("leaves an existing view on its page when materialized again with a URL", async () => {
@@ -358,6 +360,29 @@ describe("Electron browser runtime", () => {
         state: expect.objectContaining({ url: "https://example.com/" }),
       })
     );
+  });
+
+  it("places the view in window pixels when the app is zoomed", async () => {
+    // The renderer reports CSS pixels; at 80% zoom the page landed left of
+    // its panel, over the chat.
+    getZoomFactor.mockReturnValue(0.8);
+    const runtime = new ElectronBrowserRuntime(() => owner as never);
+    const state = await runtime.materialize({
+      conversationKey: draftConversationKey("workspace-one"),
+      resourceId: "browser-one",
+      url: "https://example.com",
+    });
+    await runtime.present({
+      lease: state.lease,
+      presentationId: "surface-one",
+      bounds: { x: 1000, y: 50, width: 500, height: 900 },
+    });
+    expect(mocks.views[0]?.setBounds).toHaveBeenCalledWith({
+      x: 800,
+      y: 40,
+      width: 400,
+      height: 720,
+    });
   });
 
   it("keeps the native view through promotion and closes it explicitly", async () => {
@@ -929,7 +954,12 @@ describe("local files on the native surface (spec 04 §12.8, R4-T33)", () => {
     contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
     getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
     isDestroyed: () => false,
-    webContents: { id: 42, isDestroyed: () => false, send: vi.fn() },
+    webContents: {
+      id: 42,
+      isDestroyed: () => false,
+      send: vi.fn(),
+      getZoomFactor: () => 1,
+    },
   };
   const conversationKey = sessionConversationKey("workspace-one", "chat-one");
   const root = path.resolve("/work/checkout");

@@ -41,7 +41,8 @@ export type NeverRule =
   | "emptyTrash"
   | "forkBomb"
   | "appProcess"
-  | "appDebugPort";
+  | "appDebugPort"
+  | "userApp";
 
 export type Verdict = "allow" | "confirm" | "never";
 
@@ -114,7 +115,67 @@ export const RULE_REASONS: Record<ConfirmRule | NeverRule, string> = {
   appProcess:
     "would stop this app itself (its own processes match that name, pattern or process id); stop only the user's own processes, each by its own process id",
   appDebugPort: "connects to this app's own debug port",
+  userApp:
+    "would close every window of an app the user has open themselves (their browser, editor, file manager or Office), because it stops that app by name",
 };
+
+/**
+ * Apps the user has open themselves, as process names (lowercase, no
+ * `.exe`): stopping one by name closes every window of it, the user's own
+ * included. A test run's browser is stopped by its own id or profile instead.
+ */
+const USER_APPS: readonly string[] = [
+  // Browsers. Playwright's own Chromium is named chrome too, so a kill by
+  // name cannot tell a test's browser from the user's.
+  "chrome",
+  "google chrome",
+  "google-chrome",
+  "google-chrome-stable",
+  "chromium",
+  "chromium-browser",
+  "msedge",
+  "microsoft edge",
+  "microsoft-edge",
+  "firefox",
+  "brave",
+  "brave browser",
+  "brave-browser",
+  "opera",
+  "vivaldi",
+  "safari",
+  "arc",
+  // The desktop itself and the user's editors.
+  "explorer",
+  "finder",
+  "code",
+  "devenv",
+  "cursor",
+  // Office.
+  "winword",
+  "excel",
+  "powerpnt",
+  "outlook",
+];
+
+/** Where those apps run from, as `pkill -f` sees their command lines. */
+const USER_APP_COMMAND_LINES: readonly string[] = [
+  "/opt/google/chrome/chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/lib/chromium/chromium",
+  "/usr/lib/firefox/firefox",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Safari.app/Contents/MacOS/Safari",
+  "/Applications/Firefox.app/Contents/MacOS/firefox",
+  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
+  "C:\\Windows\\explorer.exe",
+];
+
+/** How to stop only what the agent started, for the refusal. */
+const OWN_PROCESSES_ONLY =
+  "Stop only the processes you started: by the id you got when you started them (kill_process for a background command, $! in bash, Start-Process -PassThru on Windows), or by a command line only yours has, such as your test browser's own profile folder (pkill -f -- '--user-data-dir=<your profile>'; on Windows Get-CimInstance Win32_Process | Where-Object CommandLine -like '*<your profile>*' | ForEach-Object { Stop-Process -Id $_.ProcessId }). For browser tests, use Playwright's bundled browser or a temporary profile, never the user's installed browser, and close it with browser.close().";
 
 /** Run scripts read to see what they run: bounded size and nesting. */
 const MAX_SCRIPT_BYTES = 256 * 1024;
@@ -320,6 +381,15 @@ export function neverMessage(judgement: Judgement): string {
   // The Trash keeps its own wording (trash.ts), shared with the shell guard.
   if (judgement.findings.some((finding) => finding.rule === "emptyTrash"))
     return emptyTrashMessage();
+  const nevers = judgement.findings.filter((f) => f.tier === "never");
+  // Closing the user's own apps has a safe way round, which is the answer:
+  // the run goes on with it instead of stopping to tell the user.
+  if (nevers.length > 0 && nevers.every((f) => f.rule === "userApp"))
+    return (
+      `Refused: this command ${RULE_REASONS.userApp}. That is never run by the agent, even with approval. ` +
+      `${OWN_PROCESSES_ONLY} ` +
+      "If the user asked you to close that app, tell them, in their language, to close it themselves."
+    );
   const reasons = judgement.findings
     .filter((finding) => finding.tier === "never")
     .map((finding) => RULE_REASONS[finding.rule]);
@@ -1675,8 +1745,11 @@ function judgeVerb(
   )
     add(context, "power", "confirm", text);
 
+  const before = context.findings.length;
   judgeKill(context, tool, args, operands, text);
-  judgeAppKill(context, tool, args, operands, text, scope.source);
+  // A kill of every process is killAll's card, not a kill of one app.
+  const killsAll = context.findings.length > before;
+  judgeAppKill(context, tool, args, operands, text, scope.source, killsAll);
 
   if (tool === "git" && rewritesRemote(args))
     add(context, "forcePush", "confirm", text);
@@ -1783,7 +1856,8 @@ function judgeAppKill(
   args: readonly string[],
   operands: readonly string[],
   text: string,
-  source: string
+  source: string,
+  killsAll = false
 ): void {
   // Windows' own tools, run from the bundled shell: their words, read as cmd.
   if (tool === "taskkill") {
@@ -1797,6 +1871,7 @@ function judgeAppKill(
   };
   const flag = (short: string, long: string): boolean =>
     args.some((arg) => arg === long || isFlagWith(raw(arg), short));
+  if (!killsAll) judgeUserAppKill(context, tool, named, flag, text, source);
   if (tool === "kill") {
     const pids = named.filter((operand) => /^\d+$/.test(operand)).map(Number);
     if (pids.length > 0) hits((app) => pids.some((pid) => app.pids.has(pid)));
@@ -1836,6 +1911,50 @@ function judgeAppKill(
         )
       )
     );
+  }
+}
+
+/**
+ * `pkill`, `killall` or a `pgrep` feeding a kill, by a name or pattern that
+ * matches an app the user has open themselves (USER_APPS).
+ */
+function judgeUserAppKill(
+  context: Context,
+  tool: string,
+  named: readonly string[],
+  flag: (short: string, long: string) => boolean,
+  text: string,
+  source: string
+): void {
+  const targets = USER_APPS.flatMap((name) => [name, `${name}.exe`]);
+  if (
+    tool === "pkill" ||
+    (tool === "pgrep" && /\b(?:kill|taskkill)\b/.test(source))
+  ) {
+    const full = flag("f", "--full");
+    const patterns = named
+      .map((operand) =>
+        // Process names are matched as the system shows them: any case.
+        patternOf(operand, flag("x", "--exact"), true)
+      )
+      .filter((pattern): pattern is RegExp => pattern != null);
+    const against = full ? [...targets, ...USER_APP_COMMAND_LINES] : targets;
+    if (patterns.some((pattern) => against.some((t) => pattern.test(t))))
+      add(context, "userApp", "never", text);
+    return;
+  }
+  if (tool === "killall") {
+    const regex = flag("r", "--regexp");
+    if (
+      named.some((operand) =>
+        regex
+          ? targets.some(
+              (t) => patternOf(operand, false, true)?.test(t) ?? false
+            )
+          : USER_APPS.includes(operand.toLowerCase().replace(/\.exe$/, ""))
+      )
+    )
+      add(context, "userApp", "never", text);
   }
 }
 
@@ -1883,6 +2002,23 @@ function judgeWindowsAppKill(
   });
   const kills = tokens.some((token) => KILLS.test(token));
   if (!kills || names.length + pids.length === 0) return;
+  // By name, unless a filter narrows it to some of them (`Where-Object`, or a
+  // taskkill filter on something other than the image name or the user).
+  const narrowed = tokens.some(
+    (token) =>
+      /^(?:where-object|where|\?)$/i.test(token) ||
+      /^(?:pid|windowtitle|modules|services|memusage|cputime)\s+(?:eq|ne|gt|lt|ge|le)\s/i.test(
+        token
+      )
+  );
+  if (
+    !narrowed &&
+    names.some((name) => {
+      const pattern = wildcard(name);
+      return USER_APPS.some((own) => pattern.test(own));
+    })
+  )
+    add(context, "userApp", "never", text);
   const app = context.options.app();
   if (
     pids.some((pid) => app.pids.has(pid)) ||
