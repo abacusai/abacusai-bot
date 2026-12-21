@@ -294,9 +294,14 @@ function closingOutcome(text: string): "done" | "half" | "undone" {
     )
   )
     return "undone";
+  // "Nothing left to do" and "no remaining work" close a finished job.
+  const open = text.replace(
+    /\b(?:nothing|no)\s+(?:(?:is|was|more|else)\s+)*(?:left|remaining|pending)(?:\s+(?:work|to do))?\b/gi,
+    " "
+  );
   if (
     /\b(half|partial\w*|unfinished|incomplete|not (?:yet )?(?:done|finished|started|complete)|remaining work|still need|left to do|not ready|pending|not yet|couldn.t finish|pendente|incomplet\w*|yarım|falta|noch offen|reste à|belum)\b|未完成|途中|미완/i.test(
-      text
+      open
     )
   )
     return "half";

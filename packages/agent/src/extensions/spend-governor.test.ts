@@ -401,6 +401,7 @@ describe("the last credits: a close-out the model words itself", () => {
   it.each([
     ["All done.", "done"],
     ["Half done, two files left.", "half"],
+    ["Done. Nothing left to do, no remaining work.", "done"],
     ["I reverted the changes.", "undone"],
   ])(
     "counts only a written credit closing once (%s)",
