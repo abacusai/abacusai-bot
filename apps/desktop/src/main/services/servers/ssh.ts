@@ -289,7 +289,9 @@ export class ServerConnection {
       }
     );
     return new Promise((resolve, reject) => {
-      client.once("ready", () => resolve(new ServerConnection(client, name)));
+      client.once("ready", () => {
+        resolve(new ServerConnection(client, name));
+      });
       // `on`: ssh2 can report a second error after the first (or after
       // ready), and an unheard one would crash the app.
       client.on("error", (error) =>

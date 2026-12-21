@@ -869,6 +869,8 @@ export class AbacusBotSession {
         notificationKey: CREDITS_LOW_ACTION,
         cleared: true,
       }),
+    onCreditClosing: (outcome) =>
+      this.options.emit({ type: "credit_closing", outcome }),
     onCloseOut: (hit) =>
       this.emitAgentEvent({
         type: "notification",

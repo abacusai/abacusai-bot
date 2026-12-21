@@ -531,10 +531,15 @@ import {
 import {
   reportFunnelStep,
   reportFunnelStepOnce,
+  firstSshReady,
 } from "./services/debug-sync/funnel-beacon";
 import { LogSyncService } from "./services/debug-sync/log-sync-service";
 import { syncLogFor } from "./services/debug-sync/sync-log";
-import { createUsageReporter } from "./services/debug-sync/usage-report";
+import {
+  createUsageReporter,
+  successfulWebRead,
+  reportSignal,
+} from "./services/debug-sync/usage-report";
 import { DeviceMirrorService } from "./services/device/device-mirror-service";
 import { DeviceService } from "./services/device/device-service";
 import {
@@ -1134,7 +1139,10 @@ export class ServiceHost {
             isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
             ask: (fields, sessionId) =>
               this.builtinToolPermissions.askOnCard(fields, sessionId),
-            funnel: (step, detail) => reportFunnelStep(step, detail),
+            funnel: (step, detail) => {
+              reportFunnelStep(step, detail);
+              if (firstSshReady(step)) reportSignal("ssh");
+            },
           });
     const base = platform === "web-host" ? hostPublicBase() : null;
     this.hostedMcp =
@@ -1162,6 +1170,12 @@ export class ServiceHost {
       platform === "web-host" ? "web" : "desktop",
       {
         laneOf: (id) => this.agentSessionManagerService.laneOf(id),
+        onProvider: (provider) => reportFunnelStep("turn_provider", provider),
+        model: (id) => this.agentSessionManagerService.get(id)?.model ?? null,
+        routineId: (id) =>
+          this.agentSessionManagerService.get(id)?.routineId ??
+          this.hostedRunSessions.get(id) ??
+          null,
         isRoutineSession: (id) =>
           this.agentSessionManagerService.isRoutineSession(id),
       },
@@ -1192,6 +1206,7 @@ export class ServiceHost {
       });
       this.debugSyncService.enqueue(record.sessionId);
       reportUsage(record);
+      this.webReads.delete(record.sessionId);
     });
     // A turn in any session (a chat, a bot, a routine with nobody watching)
     // that ends at the credit wall stamps it, so the card is there on the
@@ -4172,6 +4187,15 @@ export class ServiceHost {
           reportFunnelStep("promised_work_recovery", payload.event.model);
         for (const listener of this.agentEventListeners)
           listener(sessionId, payload);
+        if (
+          payload.type === "event" &&
+          payload.event.type === "tool_execution_complete" &&
+          successfulWebRead(payload.event.tool.name, payload.event.result)
+        ) {
+          const reads = (this.webReads.get(sessionId) ?? 0) + 1;
+          this.webReads.set(sessionId, reads);
+          if (reads === 3) reportSignal("research");
+        }
         this.noteRoutineEvent(sessionId, payload);
         this.feedTurnWaiter(sessionId, payload);
       } else if (payload.type === "permission_needed") {
@@ -4582,8 +4606,11 @@ export class ServiceHost {
         return await deckTemplates();
       case "deck_slots":
         return await deckSlots(payload as DeckSlotsRequest);
-      case "render_deck":
-        return await renderDeck(payload as RenderDeckRequest);
+      case "render_deck": {
+        const deck = await renderDeck(payload as RenderDeckRequest);
+        if (deck.pdfPath) reportSignal("deck");
+        return deck;
+      }
       // The design system's guide, and its print (docs-system/make.ts).
       case "docs_guide": {
         const { resourcePath } = await import("#main/resources");
@@ -4661,6 +4688,7 @@ export class ServiceHost {
           dropUnsupported: p.last,
           ...(namedSheet(p.paper) ? { paper: p.paper } : {}),
         });
+        if (p.kind === "deck" && made.pdfPath) reportSignal("deck");
         const { SHEETS } = await import("./services/agent-tools/paper");
         return {
           ...(p.kind === "doc" ? { paper: SHEETS[made.paper].name } : {}),
@@ -7804,8 +7832,9 @@ export class ServiceHost {
     string,
     { id: string; text: string }
   >();
-  /** Hosted routine runs on this computer: routine runs, though not stamped with a routine. */
-  private readonly hostedRunSessions = new Set<string>();
+  private readonly webReads = new Map<string, number>();
+  /** Hosted sessions lack a local job. Keep the stable server routine id when supplied. */
+  private readonly hostedRunSessions = new Map<string, string | null>();
   /** Per source chat: hand-offs still being set up, each holding a working slot. */
   private readonly handOffsReserved = new Map<string, number>();
   /** Per source chat: how many hand-offs its open turn has started. */
@@ -8231,7 +8260,7 @@ export class ServiceHost {
     const target = await this.ensureRoutineWorkspace(HOSTED_RUNS_FOLDER);
     if (target == null) return { outcome: "not-started", text: "" };
     const session = this.agentSessionManagerService.create(target);
-    this.hostedRunSessions.add(session.id);
+    this.hostedRunSessions.set(session.id, request.routineId ?? null);
     const full = request.access === "full";
     // Held before it can start; a session that cannot be held never runs.
     if (
@@ -10870,6 +10899,11 @@ export class ServiceHost {
         ? { ABACUSAI_BOT_APP_FOLDERS: appFolders().join(path.delimiter) }
         : {}),
     };
+  }
+
+  /** An accepted dictation, counted without its audio or text. */
+  dictated(): void {
+    reportSignal("dictation");
   }
 
   /** The user's language for dictation: the reply-language resolver's answer and the app's tag. */

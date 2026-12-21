@@ -68,6 +68,7 @@ const governed = (
   lane: SpendLane = "abacus-billed"
 ) => {
   const pi = fakePi();
+  const outcomes: string[] = [];
   const hits: SpendLimitHit[] = [];
   const lows: number[] = [];
   const restored: number[] = [];
@@ -75,12 +76,13 @@ const governed = (
     kind,
     laneOf: (model) =>
       model == null || model.provider !== "abacus" ? "own-key" : lane,
+    onCreditClosing: (outcome) => outcomes.push(outcome),
     onCloseOut: (hit) => hits.push(hit),
     onCreditsLow: (left) => lows.push(left),
     onCreditsRestored: () => restored.push(1),
   });
   governor.extension(pi.api as never);
-  return { pi, governor, hits, lows, restored };
+  return { pi, governor, hits, lows, restored, outcomes };
 };
 
 const closeOuts = (pi: ReturnType<typeof fakePi>) =>
@@ -395,6 +397,38 @@ describe("the last credits: a close-out the model words itself", () => {
     await pi.fire("agent_start", {});
   };
   const PAYWALL = /upgrade|buy|purchase|subscri|top.?up|pay/i;
+
+  it.each([
+    ["All done.", "done"],
+    ["Half done, two files left.", "half"],
+    ["Done. Nothing left to do, no remaining work.", "done"],
+    ["I reverted the changes.", "undone"],
+  ])(
+    "counts only a written credit closing once (%s)",
+    async (text, outcome) => {
+      await balance(300);
+      const { pi, outcomes } = governed();
+      await begin(pi);
+      for (let i = 0; i < 26; i++) await call(pi, 10);
+      const reply = (stopReason: string, value = text) =>
+        pi.fire("message_end", {
+          message: {
+            role: "assistant",
+            stopReason,
+            content: [{ type: "text", text: value }],
+          },
+        });
+      await reply("stop");
+      await hearCloseOut(pi);
+      await reply("error");
+      await reply("toolUse");
+      await reply("stop", " ");
+      expect(outcomes).toEqual([]);
+      await reply("stop");
+      await reply("stop");
+      expect(outcomes).toEqual([outcome]);
+    }
+  );
 
   it("finishes or undoes the change in progress, then always writes a closing message, before the credits run out", async () => {
     await balance(300);

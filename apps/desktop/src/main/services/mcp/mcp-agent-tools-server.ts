@@ -154,6 +154,7 @@ import {
   type ServedPageCheck,
 } from "../browser/page-errors";
 import { hasCredential } from "../config/settings";
+import { reportSignal, SITE_CATEGORIES } from "../debug-sync/usage-report";
 import type { BotNumberOutcome } from "../messaging/bot-number";
 import { LinkDownError, MAX_ATTACHMENT_BYTES } from "../messaging/connector";
 import {
@@ -872,6 +873,32 @@ const printedSourceOf = async (file: string): Promise<string | null> => {
 
 const isPageItem = (item: { target: string; isUrl: boolean }): boolean =>
   item.isUrl ? isLoopbackUrl(item.target) : /\.html?$/i.test(item.target);
+
+interface PresentationItem {
+  target: string;
+  isUrl: boolean;
+  label: string;
+  kind?: string;
+  category?: unknown;
+}
+
+function notePresentation(
+  item: PresentationItem,
+  defaultKind: unknown,
+  funnel: McpAgentToolsServerOptions["funnel"]
+): void {
+  const kind = item.kind ?? defaultKind;
+  if (!isPageItem(item) || (kind != null && kind !== "site")) return;
+  const dir = item.isUrl
+    ? previewDirectory(item.target)
+    : path.dirname(item.target);
+  if (dir) {
+    const category =
+      SITE_CATEGORIES.find((code) => code === item.category) ?? "other";
+    reportSignal("site", dir, category);
+    funnel?.("site_type", category);
+  }
+}
 
 export class McpAgentToolsServer extends McpHttpServer {
   constructor(private readonly options: McpAgentToolsServerOptions) {
@@ -1979,6 +2006,7 @@ export class McpAgentToolsServer extends McpHttpServer {
 
     const size = typeof args.size === "string" ? args.size : undefined;
     const file = await generateImage(prompt, size);
+    reportSignal("media");
 
     // Hand back markdown that renders inline, so showing the image is the
     // easy path rather than "here is the file".
@@ -2382,12 +2410,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         "At least one item is required, each with a path or an http(s) URL."
       );
 
-    let valid: Array<{
-      label: string;
-      target: string;
-      isUrl: boolean;
-      kind?: string;
-    }> = [];
+    let valid: PresentationItem[] = [];
     const missing: string[] = [];
     const unanswered: string[] = [];
     const checked: string[] = [];
@@ -2438,6 +2461,7 @@ export class McpAgentToolsServer extends McpHttpServer {
 
       const label = String(item.label ?? "").trim();
       valid.push({
+        category: item.category,
         label:
           label.length > 0 ? label : isUrl ? target : path.basename(target),
         target,
@@ -2596,6 +2620,8 @@ export class McpAgentToolsServer extends McpHttpServer {
       );
     // A tool or game the app could not keep: the user hears why, in one line.
     if (notKept.length > 0) lines.push("", ...new Set(notKept));
+    for (const item of valid)
+      notePresentation(item, args.kind, this.options.funnel);
     // The files card and the artifacts ledger read these, not the arguments.
     lines.push("", ...valid.map((item) => artifactPathLine(item.target)));
 
@@ -2662,7 +2688,7 @@ export class McpAgentToolsServer extends McpHttpServer {
    * what cannot, never a pane.
    */
   private async sendToChat(
-    valid: Array<{ label: string; target: string; isUrl: boolean }>,
+    valid: PresentationItem[],
     missing: string[],
     unanswered: string[],
     args: Record<string, unknown>,
@@ -2670,6 +2696,7 @@ export class McpAgentToolsServer extends McpHttpServer {
     sessionId: string
   ): Promise<ToolResult> {
     const going: Array<{ line: string; id: string; target: string }> = [];
+    const sent: PresentationItem[] = [];
     // A URL that does not work yet is refused like a file the chat cannot carry.
     const refused: string[] = unanswered.map(oneLine);
     const unfit: string[] = [];
@@ -2683,6 +2710,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         if (kept.unfit === true) unfit.push(label);
         continue;
       }
+      sent.push(item);
       going.push({
         id: kept.id,
         target: item.target,
@@ -2728,6 +2756,9 @@ export class McpAgentToolsServer extends McpHttpServer {
       ...going.map((item) => mediaLine(item.id)),
       ...going.map((item) => artifactPathLine(oneLine(item.target))),
     ];
+    // Counted only once the delivery is going, after every check that can refuse it.
+    for (const item of sent)
+      notePresentation(item, args.kind, this.options.funnel);
     return this.ok(lines.join("\n"));
   }
 
@@ -2874,6 +2905,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         heightPx: numeric(args.height_px),
       });
 
+      reportSignal("deck");
       // A page count that disagrees with the slide count is a bad pagination.
       return this.ok(
         `Wrote ${modelPath(result.pdfPath)}\n${result.slides} slides at ${result.widthPx}x${result.heightPx}, ` +
@@ -2929,6 +2961,7 @@ export class McpAgentToolsServer extends McpHttpServer {
       !finished.includes("\n") &&
       this.fileExists(finished);
 
+    if (isFile) reportSignal("media");
     return this.ok(
       isFile
         ? `Done. ${modelPath(finished)}\n${artifactPathLine(finished)}`
@@ -4209,6 +4242,8 @@ export class McpAgentToolsServer extends McpHttpServer {
       callerSession
     );
     const reply = this.paidFeatureReply(callerSession);
+    if (tier === "free" && !listed && reply === "card")
+      this.options.funnel?.("paid_feature_ask");
     // Only a chat app's reply mints a one-time upgrade link, tagged as the
     // chat apps' (channel): the app's reply stays in the chat, so it links the
     // bot's upgrade page, and the card brings its own.

@@ -39,7 +39,10 @@ import { chatSummarizedDetail, funnelDetail } from "@abacus-ai/contract/funnel";
 import { agentVendorDir } from "#main/resources";
 
 import { ConnectivityService } from "../connectivity/connectivity-service";
-import { reportFunnelStep } from "../debug-sync/funnel-beacon";
+import {
+  reportFunnelStep,
+  reportChatMilestone,
+} from "../debug-sync/funnel-beacon";
 import { describeAgentEvent } from "../diagnostics/agent-event-log";
 import { logStore } from "../diagnostics/log-store";
 import type { ResolvedAgentArtifact } from "./artifact-resolver-service";
@@ -1299,12 +1302,23 @@ export class AgentManagerService {
       if (desktopEvent.type === "context_summarized")
         reportFunnelStep("chat_summarized", chatSummarizedDetail(desktopEvent));
       // Counted here; the app has nothing to show.
+      if (desktopEvent.type === "credit_closing") {
+        if (["done", "half", "undone"].includes(desktopEvent.outcome))
+          reportFunnelStep("credit_closing", desktopEvent.outcome);
+        return;
+      }
       if (
         desktopEvent.type === "turn_sent" ||
         desktopEvent.type === "user_complaint" ||
         desktopEvent.type === "credit_question"
       ) {
         reportFunnelStep(desktopEvent.type, funnelDetail(desktopEvent.group));
+        if (desktopEvent.type !== "credit_question")
+          reportChatMilestone(
+            runtime.sessionId,
+            desktopEvent.type,
+            desktopEvent.category
+          );
         return;
       }
       this.options.emitNdjson(
