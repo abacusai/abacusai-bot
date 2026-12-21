@@ -3791,7 +3791,7 @@
       "drawing": "Grafik wird gezeichnet"
     },
     "paidFeature": {
-      "siteLimit": "Im kostenlosen Tarif sind zwei neue Websites pro Woche enthalten.",
+      "siteLimit": "Du hast das Limit für neue Websites im kostenlosen Tarif für diese Woche erreicht.",
       "limitBenefit": "Mit {{plan}} entfällt dieses Limit.",
       "title": "{{feature}} ist in Basic enthalten",
       "webTitle": "{{feature}} ist in Basic enthalten, in Abacus AI Agent im Web",

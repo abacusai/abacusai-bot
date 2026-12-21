@@ -422,6 +422,7 @@ import {
   installApp,
   presentPage,
   previouslyPresentedSite,
+  presentedPages,
   openInstalledAppWindow,
 } from "./services/artifact-apps/artifact-apps";
 import { chatMadeFile } from "./services/artifact-apps/chat-made";
@@ -2109,6 +2110,7 @@ export class ServiceHost {
       const key = creditAccountKey(account);
       if (key == null) return true;
       const history = limitHistory(abacusBotHome(), key);
+      history.seedPresented(presentedPages());
       const reserve = () =>
         history.reserve(
           dirs.filter((dir) => !previouslyPresentedSite(dir)),

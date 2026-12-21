@@ -3791,7 +3791,7 @@
       "drawing": "ビジュアルを描画中"
     },
     "paidFeature": {
-      "siteLimit": "無料プランでは週に2つまでサイトを新規作成できます。",
+      "siteLimit": "無料プランで今週作成できる新しいサイトの上限に達しました。",
       "limitBenefit": "{{plan}} ではこの制限がなくなります。",
       "title": "{{feature}}はBasicに含まれています",
       "webTitle": "{{feature}}はBasicに含まれています(Web版のAbacus AI Agentで利用できます)",

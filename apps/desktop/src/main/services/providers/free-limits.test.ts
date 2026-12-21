@@ -88,3 +88,34 @@ it("counts new Abacus folders over seven days and keeps old sites editable acros
   expect(make("a", now + week)).toBe(true);
   expect(make("f", now + week)).toBe(false);
 });
+
+it("seeds each site once at its earliest date and leaves undated folders editable", () => {
+  setAppTestArmsForTests({ sites: "b" });
+  const file = path.join(home, "limits");
+  const history = new FreeLimitHistory(file);
+  const now = Date.now();
+  const week = 7 * 86400000;
+  history.seedPresented(
+    {
+      "old/new.html": { kind: "site", at: now },
+      "old/index.html": { kind: "site", at: now - week },
+      "undated/index.html": {},
+      "game/index.html": { kind: "game", at: now },
+      "report/index.html": { kind: "document", at: now },
+      "recent/index.html": { at: now - week + 1000 },
+      "recent/more.html": { kind: "site", at: now },
+    },
+    now
+  );
+  const reopened = new FreeLimitHistory(file);
+  const reserve = (dir: string, at = now) =>
+    reopened.reserve([dir], "free", null, at);
+  const finish = reserve("second");
+  if (typeof finish !== "function") throw Error("expected one slot left");
+  finish(true);
+  expect(reserve("third")).toBe(false);
+  expect(reserve("undated")).toBe(true);
+  expect(reserve("old")).toBe(true);
+  expect(reserve("recent")).toBe(true);
+  expect(reserve("third", now + 1000)).toBeTypeOf("function");
+});

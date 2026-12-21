@@ -287,7 +287,9 @@ describe("Free limit pitches", () => {
       );
       cleanup = rendered.cleanup;
       await expectPitch("The free plan includes one routine.");
-      await expectPitch("The free plan includes two new sites a week.");
+      await expectPitch(
+        "You've reached the free plan's limit for new sites this week."
+      );
       const { messages } = rendered.runtime.session(relay.threadId).hostStore
         .state;
       expect(shareOfferTarget(messages)).toBeNull();

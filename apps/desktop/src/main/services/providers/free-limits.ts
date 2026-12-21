@@ -13,6 +13,16 @@ const WEEK = 7 * 24 * 60 * 60_000;
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 
+const siteId = (dir: string): string => {
+  let root = path.resolve(dir);
+  try {
+    root = fs.realpathSync.native(root);
+  } catch {
+    // Use the resolved path if the filesystem cannot canonicalize it.
+  }
+  return hash(process.platform === "win32" ? root.toLowerCase() : root);
+};
+
 // On a free account a null routine pin is the plan router. Other providers
 // (including OpenRouter) run on the user's own credentials.
 export const onAbacus = (model: string | null): boolean =>
@@ -55,6 +65,7 @@ export type SiteAdmission = boolean | ((accepted: boolean) => void);
 /** One local history per account. Keep old folders so edits never restart the clock. */
 export class FreeLimitHistory {
   private sites = new Map<string, number>();
+  private seeded = false;
   private reportedDay?: string;
   // Concurrent handoffs of the same folder share one pending slot.
   private pending = new Map<string, number>();
@@ -64,6 +75,7 @@ export class FreeLimitHistory {
       const saved = JSON.parse(fs.readFileSync(file, "utf8"));
       for (const [id, at] of Object.entries(saved.sites))
         if (typeof at === "number") this.sites.set(id, at);
+      this.seeded = saved.seeded === true;
       this.reportedDay = saved.reportedDay;
     } catch {
       // No history yet.
@@ -76,12 +88,35 @@ export class FreeLimitHistory {
         this.file,
         JSON.stringify({
           sites: Object.fromEntries(this.sites),
+          seeded: this.seeded,
           reportedDay: this.reportedDay,
         })
       );
     } catch {
       // Keep counting in memory if the profile cannot be written.
     }
+  }
+
+  /** Import once, before the first reservation. Later deliveries are recorded
+   * only on acceptance, with their model exemption intact. */
+  seedPresented(
+    pages: Readonly<Record<string, { kind?: string; at?: number }>>,
+    now = Date.now()
+  ): void {
+    if (this.seeded) return;
+    for (const [page, entry] of Object.entries(pages)) {
+      if (!entry || (entry.kind != null && entry.kind !== "site")) continue;
+      const id = siteId(path.dirname(page));
+      // Missing dates prove the folder exists, but cannot establish recency.
+      const at =
+        typeof entry.at === "number" && entry.at > 0 && entry.at <= now
+          ? entry.at
+          : 0;
+      const first = this.sites.get(id);
+      if (first == null || at < first) this.sites.set(id, at);
+    }
+    this.seeded = true;
+    this.save();
   }
 
   report(count: () => number): void {
@@ -112,13 +147,7 @@ export class FreeLimitHistory {
     if (!limited("sites", tier)) return true;
     const fresh = new Set<string>();
     for (const dir of dirs) {
-      let root = path.resolve(dir);
-      try {
-        root = fs.realpathSync.native(root);
-      } catch {
-        // Use the resolved path if the filesystem cannot canonicalize it.
-      }
-      const id = hash(process.platform === "win32" ? root.toLowerCase() : root);
+      const id = siteId(dir);
       if (!this.sites.has(id)) fresh.add(id);
     }
     if (fresh.size === 0) return true;
