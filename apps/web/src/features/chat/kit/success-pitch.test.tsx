@@ -8,6 +8,7 @@ import type {
   SuccessPitchCard,
   SuccessPitchOffer,
 } from "@abacus-ai/contract/success-pitch";
+import { ORPCError } from "@orpc/client";
 import { implement } from "@orpc/server";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterContextProvider } from "@tanstack/react-router";
@@ -18,7 +19,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DbProvider } from "#renderer/data/db";
 import { fixturePrefs } from "#renderer/data/fixture-db/rows";
@@ -27,13 +28,16 @@ import {
   requestPlanDialog,
   upgradeDialogStore,
 } from "#renderer/lib/upgrade-dialog";
-import { createHarness, defaultSeed } from "#renderer/test-support/app-harness";
+import {
+  createHarness,
+  defaultSeed,
+  renderApp,
+} from "#renderer/test-support/app-harness";
 
-import { RoutineRefusalNotice } from "../../routines/refusal-notice";
 import { deliverablesAfter } from "../../sessions/chat/deliverables";
 import * as b from "../fixtures/builders";
 import { FakeRelay } from "../fixtures/relay";
-import { renderRelay, renderWithDb } from "../testing";
+import { renderRelay } from "../testing";
 import { ChatViewProvider, type ChatViewContextValue } from "./context";
 import { shareOfferTarget } from "./share-offer";
 import { NextStepPlanRow, SuccessPitchRow } from "./success-pitch";
@@ -233,22 +237,44 @@ describe("Free limit pitches", () => {
     ).toBe("button");
   };
 
-  it("shows the routine pitch inside the form without submitting it", async () => {
-    const rendered = await renderWithDb(
-      <form>
-        <RoutineRefusalNotice
-          refusal={{
-            key: "routines.refused.planOne",
-            upgrade: true,
-            upgradeUrl: null,
-            field: null,
-          }}
-        />
-      </form>,
-      procedures
-    );
-    cleanup = rendered.cleanup;
-    await expectPitch("The free plan includes one routine.");
+  it("disables Create and keeps the compact upgrade action outside the scrolling fields", async () => {
+    const app = await renderApp("/routines/new", { procedures });
+    cleanup = async () => {
+      app.view.unmount();
+      await app.cleanup();
+    };
+    const insert = vi
+      .spyOn(app.appDb.collections.routines, "insert")
+      .mockImplementation(() => {
+        throw new ORPCError("PRECONDITION_FAILED", {
+          defined: true,
+          status: 412,
+          data: { reason: "plan-one-routine" },
+        });
+      });
+    fireEvent.change(await screen.findByRole("textbox", { name: /^Name/ }), {
+      target: { value: "Brief" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Instruction" }), {
+      target: { value: "Summarize today" },
+    });
+    const create = screen.getByRole("button", {
+      name: "Create",
+    }) as HTMLButtonElement;
+    fireEvent.click(create);
+    const upgrade = await screen.findByRole("button", {
+      name: "Upgrade to Basic",
+    });
+    const box = upgrade.closest('[data-slot="free-limit"]')!;
+    expect(box.textContent).toContain("The free plan includes one routine.");
+    expect(box.textContent).toContain("Basic removes the limit.");
+    expect(box.textContent).toContain("$7 your first month, then $10/month");
+    expect(box.querySelector('[data-slot="upgrade-pitch"]')).toBeNull();
+    expect(box.closest(".overflow-y-auto")).toBeNull();
+    expect(upgrade.getAttribute("type")).toBe("button");
+    expect(create.disabled).toBe(true);
+    fireEvent.submit(create.form!);
+    expect(insert).toHaveBeenCalledTimes(1);
   });
 
   it.each(["session", "bot"] as const)(

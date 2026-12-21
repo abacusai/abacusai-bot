@@ -43,6 +43,7 @@ export const FreeLimitCard = ({
       <UpgradeSeen src={src} />
       <PitchCardFrame
         slot="free-limit"
+        compact={src === "app_routines"}
         moment={limit}
         icon={<Sparkles className="size-4" />}
         title={title}

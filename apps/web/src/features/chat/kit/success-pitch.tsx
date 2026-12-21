@@ -206,6 +206,7 @@ export const OfferCardFrame = ({
  * no close.
  */
 export const PitchCardFrame = ({
+  compact = false,
   slot,
   moment,
   icon,
@@ -225,6 +226,8 @@ export const PitchCardFrame = ({
   line: string;
   lead: PitchLine | null;
   billing: BillingPlan;
+  /** Keep the price and action above the form footer without the full list. */
+  compact?: boolean;
   /** The Upgrade button's words; the plan's by default. */
   cta?: string;
   /** The way on beside Upgrade, in place of Not now. */
@@ -257,12 +260,14 @@ export const PitchCardFrame = ({
       <p className="-mt-2 font-semibold" data-slot="success-pitch-price">
         {planPrice(t, offer, i18n.language)}
       </p>
-      <div className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-xs font-medium">
-          {t("upgradeDialog.planTitle", { plan: offer.planName })}
-        </p>
-        <PlanPitchList billing={billing} lead={lead} />
-      </div>
+      {!compact && (
+        <div className="flex flex-col gap-2">
+          <p className="text-muted-foreground text-xs font-medium">
+            {t("upgradeDialog.planTitle", { plan: offer.planName })}
+          </p>
+          <PlanPitchList billing={billing} lead={lead} />
+        </div>
+      )}
     </OfferCardFrame>
   );
 };
