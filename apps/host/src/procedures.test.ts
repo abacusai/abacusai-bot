@@ -22,6 +22,7 @@ vi.mock("./unsupported", async (importOriginal) => {
 });
 import { rmSync } from "node:fs";
 
+import { WHISPER_BASE_MODEL_ID } from "@abacus-ai/contract/voice";
 import * as v from "valibot";
 
 import { supportsProcedure } from "#main/platform/capabilities";
@@ -220,10 +221,6 @@ const expectedFailures: Record<string, { code: string; message: string }> = {
     code: "NOT_FOUND",
     message: "No terminal terminal-1",
   },
-  "voice.whisper.progress": {
-    code: "20",
-    message: "This operation was aborted",
-  },
   "messaging.events": {
     code: "20",
     message: "This operation was aborted",
@@ -359,6 +356,29 @@ it("calls every retained procedure under the shim through a memory transport", a
               await expect(first).resolves.toMatchObject({
                 value: { type: "tree-root-changed" },
               });
+            } else if (name === "voice.whisper.progress") {
+              // prepare runs in the background. Its own download failures
+              // can reach this subscription before our fixture does.
+              await vi.waitFor(() =>
+                expect(host.deps.bus.listenerCount()).toBeGreaterThan(listeners)
+              );
+              const progress = {
+                model: WHISPER_BASE_MODEL_ID,
+                file: "fixture.onnx",
+                loadedBytes: 1,
+                totalBytes: 2,
+                done: false,
+                modelReady: false,
+              } as const;
+              host.deps.bus.dispatch({
+                type: "voice-download-progress",
+                progress,
+                emittedAt: new Date().toISOString(),
+              });
+              let next = await first;
+              while (!next.done && next.value.file !== progress.file)
+                next = await value.next();
+              expect(next).toMatchObject({ done: false, value: progress });
             } else await first;
           } finally {
             abort.abort();
