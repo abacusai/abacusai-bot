@@ -1,0 +1,80 @@
+Make me a calculator app
+Show me the preview
+Open my latest project
+What can you do
+Read the last message
+Build a chess game
+Start a new chat
+Tell me a joke
+Make the text larger
+How much is left
+Switch to dark mode
+Find my notes
+What is the weather
+Create a budget tracker
+Show the weekly report
+Turn off the music
+Build a shopping list and let me check off each item
+Find a train to London and show me the cheapest ticket
+Make a timer that rings when my coffee is ready
+Summarize this document and read the first sentence aloud
+When the download finishes show me where the file went
+Give me three ideas for dinner using only these ingredients
+Build a website for my bakery and add a contact form
+Show me the changes before you publish anything
+If it rains tomorrow move the picnic to Sunday
+Find my last invoice and tell me how much I owe
+Create a small calendar with a reminder for each event
+Make a quiz about space and explain each answer
+Sort these photos by date and put them in one folder
+Check my schedule and find a free hour after lunch
+Draw a chart with months across the bottom and sales on the left
+Tell me what went wrong and how to fix it
+What is the capital of Austria
+Set an alarm for eight a m
+Can I buy lunch for seven dollars
+What time is it in Vienna
+Call Sarah at five thirty
+Convert seven dollars to euros
+How far is Boston from New York
+Show me room twenty three
+Remind me on April first
+Is Alex available at noon
+What is twelve times nine
+Book a table for six
+How many days until Friday
+Find flights from Austria to Italy
+Move the meeting to eight a m
+Set the price to seven dollars
+No I meant Austria
+No I meant the other window
+Actually make that tomorrow morning
+Sorry I said fifteen not fifty
+No keep the original title
+I meant seven dollars not seventy
+Change that to blue instead
+Wait I meant the second one
+No do not send it yet
+Actually show me the first version
+Not Tuesday I meant Thursday
+No make it a little smaller
+I said eight not nine
+Wait use my work calendar
+No I meant a calculator
+Sorry I meant the other Alex
+Stop what time is it
+Stop how much does it cost
+Stop can you show me the map
+Stop who wrote that book
+Stop where is the file
+Stop what is the next step
+Stop how do I open it
+Stop is the build ready
+Stop what happened yesterday
+Stop when is my next call
+Stop what does that mean
+Stop can I see the preview
+Stop how long will it take
+Stop what is the total
+Stop where is Vienna
+Stop can you explain that again
