@@ -154,7 +154,7 @@ import {
   type ServedPageCheck,
 } from "../browser/page-errors";
 import { hasCredential } from "../config/settings";
-import { reportSignal } from "../debug-sync/usage-report";
+import { reportSignal, SITE_CATEGORIES } from "../debug-sync/usage-report";
 import type { BotNumberOutcome } from "../messaging/bot-number";
 import { LinkDownError, MAX_ATTACHMENT_BYTES } from "../messaging/connector";
 import {
@@ -882,13 +882,22 @@ interface PresentationItem {
   category?: unknown;
 }
 
-function notePresentation(item: PresentationItem, defaultKind: unknown): void {
+function notePresentation(
+  item: PresentationItem,
+  defaultKind: unknown,
+  funnel: McpAgentToolsServerOptions["funnel"]
+): void {
   const kind = item.kind ?? defaultKind;
   if (!isPageItem(item) || (kind != null && kind !== "site")) return;
   const dir = item.isUrl
     ? previewDirectory(item.target)
     : path.dirname(item.target);
-  if (dir) reportSignal("site", dir, item.category);
+  if (dir) {
+    const category =
+      SITE_CATEGORIES.find((code) => code === item.category) ?? "other";
+    reportSignal("site", dir, category);
+    funnel?.("site_type", category);
+  }
 }
 
 export class McpAgentToolsServer extends McpHttpServer {
@@ -2611,7 +2620,8 @@ export class McpAgentToolsServer extends McpHttpServer {
       );
     // A tool or game the app could not keep: the user hears why, in one line.
     if (notKept.length > 0) lines.push("", ...new Set(notKept));
-    for (const item of valid) notePresentation(item, args.kind);
+    for (const item of valid)
+      notePresentation(item, args.kind, this.options.funnel);
     // The files card and the artifacts ledger read these, not the arguments.
     lines.push("", ...valid.map((item) => artifactPathLine(item.target)));
 
@@ -2699,7 +2709,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         if (kept.unfit === true) unfit.push(label);
         continue;
       }
-      notePresentation(item, args.kind);
+      notePresentation(item, args.kind, this.options.funnel);
       going.push({
         id: kept.id,
         target: item.target,
@@ -4228,6 +4238,8 @@ export class McpAgentToolsServer extends McpHttpServer {
       callerSession
     );
     const reply = this.paidFeatureReply(callerSession);
+    if (tier === "free" && !listed && reply === "card")
+      this.options.funnel?.("paid_feature_ask");
     // Only a chat app's reply mints a one-time upgrade link, tagged as the
     // chat apps' (channel): the app's reply stays in the chat, so it links the
     // bot's upgrade page, and the card brings its own.

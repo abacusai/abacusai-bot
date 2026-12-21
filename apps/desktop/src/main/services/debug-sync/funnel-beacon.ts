@@ -1,3 +1,4 @@
+import fs from "fs";
 /**
  * Reports first-run milestones (shared/funnel.ts) so setup drop-off can be
  * counted per install, including before sign-in, when no other upload runs.
@@ -8,7 +9,7 @@
  * not an API method: the server answers 404 and only the request is recorded.
  * Off when the diagnostics toggle is.
  */
-import fs from "fs";
+import { createHash } from "node:crypto";
 import path from "path";
 
 import {
@@ -70,6 +71,12 @@ const appFacts = (): { version: string; build: string } => {
 const UNLOGGED_STEPS: ReadonlySet<FunnelStep> = new Set([
   "turn_sent",
   "user_complaint",
+  "user_complaint_repeat",
+  "chat_category",
+  "credit_closing",
+  "paid_feature_ask",
+  "turn_provider",
+  "site_type",
   "credit_question",
   "reply_thumbs",
   "cost_note_shown",
@@ -120,6 +127,48 @@ export function resetFunnelOnceForTests(): void {
 
 /** Report `step` the first time this install reaches it, and never again. */
 export function reportFunnelStepOnce(step: FunnelStep, detail?: string): void {
+  if (markOnce(step)) reportFunnelStep(step, detail);
+}
+
+// Keep only local digests for chat milestones. No session identifier or digest
+// goes into the beacon. The second complaint counts once, even after restart.
+export function reportChatMilestone(
+  session: string,
+  step: "turn_sent" | "user_complaint",
+  category?: unknown
+): void {
+  if (!funnelSyncEnabled()) return;
+  const key = createHash("sha256").update(session).digest("hex");
+  if (step === "turn_sent") {
+    if (markOnce("intent-" + key)) {
+      const code = [
+        "site",
+        "document",
+        "research",
+        "coding",
+        "automation",
+        "data",
+        "writing",
+        "media",
+        "other",
+      ].find((value) => value === category);
+      reportFunnelStep("chat_category", code ?? "other");
+    }
+  } else if (!markOnce("failure-" + key) && markOnce("repeat-" + key)) {
+    reportFunnelStep("user_complaint_repeat");
+  }
+}
+
+// A successful save, or first use of a previously configured server.
+export function firstSshReady(step: FunnelStep): boolean {
+  return (
+    (step === "server_add" || step === "server_work") &&
+    funnelSyncEnabled() &&
+    markOnce("ssh-ready")
+  );
+}
+
+function markOnce(step: string): boolean {
   if (seenOnce == null) {
     try {
       seenOnce = JSON.parse(fs.readFileSync(onceFile(), "utf-8")) as Record<
@@ -132,7 +181,7 @@ export function reportFunnelStepOnce(step: FunnelStep, detail?: string): void {
     }
   }
   const seen = seenOnce;
-  if (seen[step] === true) return;
+  if (seen[step] === true) return false;
   seen[step] = true;
   try {
     fs.mkdirSync(path.dirname(onceFile()), { recursive: true });
@@ -140,7 +189,7 @@ export function reportFunnelStepOnce(step: FunnelStep, detail?: string): void {
   } catch {
     // Unwritable home: it may report again next time, which is harmless.
   }
-  reportFunnelStep(step, detail);
+  return true;
 }
 
 const pendingFile = (): string =>

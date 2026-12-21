@@ -555,6 +555,8 @@ export class ForeverEngine {
           notificationKey: CREDITS_LOW_ACTION,
           cleared: true,
         }),
+      onCreditClosing: (outcome) =>
+        this.options.emit({ type: "credit_closing", outcome }),
       onCloseOut: (hit) => {
         // A hidden turn's limit is its own: never a line, never a chat-app send.
         if (this.hiddenTurn) return;

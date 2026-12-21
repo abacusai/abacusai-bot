@@ -289,7 +289,7 @@ export const DELIVERABLES_TOOLS: ToolDefinition[] = [
                 type: "string",
                 enum: [...SITE_CATEGORIES],
                 description:
-                  "For each site, choose its purpose. Use business for landing pages, portfolio for personal pages, event for invites, blog for content, dashboard for tools, other if unclear.",
+                  "For each site, choose its purpose. Use business for landing pages, portfolio for personal pages, shop for stores, event for invites, blog for content, education for learning, dashboard for tools, game for games, other if unclear.",
               },
               translatedFrom: {
                 type: "string",

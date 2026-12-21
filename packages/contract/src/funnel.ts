@@ -111,8 +111,15 @@ export const FUNNEL_STEPS = [
   "credit_question",
   // Each message turn_sent counts that complains about the result ("still
   // doesn't work", "mesmo erro"), by word rules on this computer
-  // (complaint.ts), on any model. Detail: the model's group.
+  // (usage-intent.ts), on any model. Detail: the model's group.
   "user_complaint",
+  // Second failure in a chat, first request category, credit handoff and usage signals.
+  "user_complaint_repeat",
+  "chat_category",
+  "credit_closing",
+  "paid_feature_ask",
+  "turn_provider",
+  "site_type",
   // The cost line under a top model's costly reply (router-after-upgrade.tsx),
   // once per chat; detail: the model's group (modelGroup). Then the
   // switch to the plan's router taken, or Stay.

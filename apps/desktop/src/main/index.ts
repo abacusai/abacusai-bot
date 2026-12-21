@@ -31,6 +31,7 @@ import {
   onboardingOfferAccountStep,
 } from "@abacus-ai/contract/funnel";
 import { THEME_FILE_MAX_BYTES } from "@abacus-ai/contract/look";
+import { abacusPlanTier } from "@abacus-ai/contract/models";
 import { openLinkInArgv } from "@abacus-ai/contract/open-link";
 import {
   canSignOutOfAbacus,
@@ -190,7 +191,10 @@ import {
 } from "./services/diagnostics/log-dump";
 import { logStore, RETENTION_DAYS } from "./services/diagnostics/log-store";
 import { buildZip, type ZipFile } from "./services/diagnostics/zip-write";
-import { fetchAbacusAccount } from "./services/providers/abacus";
+import {
+  cachedAbacusAccount,
+  fetchAbacusAccount,
+} from "./services/providers/abacus";
 import { abacusAppHost } from "./services/providers/abacus-host";
 import {
   reportFeatureIntro,
@@ -1668,7 +1672,25 @@ const appOperations: AppOperations = {
   reportFunnelStep(step, detail, once) {
     if (!isFunnelStep(step)) return;
     // `once`: the persisted first-time report (spec 06 §6.5).
-    if (once === true) reportFunnelStepOnce(step, funnelDetail(detail));
+    // Main-only counts. The renderer cannot supply their details.
+    if (
+      [
+        "user_complaint_repeat",
+        "chat_category",
+        "credit_closing",
+        "paid_feature_ask",
+        "turn_provider",
+        "site_type",
+      ].includes(step)
+    )
+      return;
+    if (step === "onboarding_done") {
+      // Only a confirmed free account starts the prediction clock.
+      reportFunnelStepOnce(
+        step,
+        abacusPlanTier(cachedAbacusAccount()) === "free" ? "free" : undefined
+      );
+    } else if (once === true) reportFunnelStepOnce(step, funnelDetail(detail));
     else reportFunnelStep(step, funnelDetail(detail));
     // The offer's steps also go on the account, whatever the diagnostics toggle:
     // the offer is counted per account, and they carry nothing but the step.

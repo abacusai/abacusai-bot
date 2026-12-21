@@ -13,10 +13,10 @@ const counted = (text: string, model: string, userText?: UserTextTags) =>
 describe("usageCounts", () => {
   it("counts each message with the model's group", () => {
     expect(counted("hello", DEEPSEEK)).toEqual([
-      { type: "turn_sent", group: "deepseek" },
+      { type: "turn_sent", category: "other", group: "deepseek" },
     ]);
     expect(counted("and this", OPUS)).toEqual([
-      { type: "turn_sent", group: "opus_gpt" },
+      { type: "turn_sent", category: "other", group: "opus_gpt" },
     ]);
   });
 
@@ -40,23 +40,75 @@ describe("usageCounts", () => {
 
   it("counts each complaint and each question about spend, message by message", () => {
     expect(counted("it still doesn't open", OPUS)).toEqual([
-      { type: "turn_sent", group: "opus_gpt" },
+      { type: "turn_sent", category: "other", group: "opus_gpt" },
       { type: "user_complaint", group: "opus_gpt" },
     ]);
     // The same question twice counts twice: nothing is remembered, so a
     // stopped, edited or reopened chat cannot count it differently.
     for (let i = 0; i < 2; i++)
       expect(counted("why is this using so many credits", OPUS)).toEqual([
-        { type: "turn_sent", group: "opus_gpt" },
+        { type: "turn_sent", category: "other", group: "opus_gpt" },
         { type: "credit_question", group: "opus_gpt" },
       ]);
     expect(
       counted("it ate my credits and it still doesn't work", OPUS)
     ).toEqual([
-      { type: "turn_sent", group: "opus_gpt" },
+      { type: "turn_sent", category: "other", group: "opus_gpt" },
       { type: "user_complaint", group: "opus_gpt" },
       { type: "credit_question", group: "opus_gpt" },
     ]);
+  });
+
+  it.each([
+    "still doesn’t work",
+    "same error",
+    "it failed again",
+    "mesmo erro",
+    "çalışmıyor",
+    "sigue sin funcionar",
+    "funktioniert immer noch nicht",
+    "même erreur",
+    "ancora non funziona",
+    "masih tidak berfungsi",
+    "het werkt nog steeds niet",
+    "nadal nie działa",
+    "また同じエラーです",
+    "아직도 안 돼",
+    "还是不行",
+    "還是不行",
+    "फिर वही गलती",
+  ])("counts a failure in %s", (text) => {
+    expect(
+      counted(text, OPUS).some((event) => event.type === "user_complaint")
+    ).toBe(true);
+  });
+
+  it.each([
+    "no, make it blue",
+    "do not change this",
+    "handle an error",
+    "again please",
+    "still here",
+    "error: same error",
+    "`same error`",
+  ])("ignores %s", (text) => {
+    expect(
+      counted(text, OPUS).some((event) => event.type === "user_complaint")
+    ).toBe(false);
+  });
+
+  it.each([
+    ["build a landing page", "site"],
+    ["make a pitch deck", "document"],
+    ["research tax rules", "research"],
+    ["debug my code", "coding"],
+    ["automate updates", "automation"],
+    ["analyze this CSV", "data"],
+    ["draft an email", "writing"],
+    ["make a video", "media"],
+    ["hello", "other"],
+  ])("classifies %s", (text, category) => {
+    expect(counted(text, OPUS)[0]?.category ?? "other").toBe(category);
   });
 
   it("reads a long run of whitespace at once", () => {

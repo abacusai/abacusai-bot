@@ -531,11 +531,13 @@ import {
 import {
   reportFunnelStep,
   reportFunnelStepOnce,
+  firstSshReady,
 } from "./services/debug-sync/funnel-beacon";
 import { LogSyncService } from "./services/debug-sync/log-sync-service";
 import { syncLogFor } from "./services/debug-sync/sync-log";
 import {
   createUsageReporter,
+  successfulWebRead,
   reportSignal,
 } from "./services/debug-sync/usage-report";
 import { DeviceMirrorService } from "./services/device/device-mirror-service";
@@ -1137,7 +1139,10 @@ export class ServiceHost {
             isUnattended: (sessionId) => this.isUnattendedSession(sessionId),
             ask: (fields, sessionId) =>
               this.builtinToolPermissions.askOnCard(fields, sessionId),
-            funnel: (step, detail) => reportFunnelStep(step, detail),
+            funnel: (step, detail) => {
+              reportFunnelStep(step, detail);
+              if (firstSshReady(step)) reportSignal("ssh");
+            },
           });
     const base = platform === "web-host" ? hostPublicBase() : null;
     this.hostedMcp =
@@ -1165,6 +1170,7 @@ export class ServiceHost {
       platform === "web-host" ? "web" : "desktop",
       {
         laneOf: (id) => this.agentSessionManagerService.laneOf(id),
+        onProvider: (provider) => reportFunnelStep("turn_provider", provider),
         model: (id) => this.agentSessionManagerService.get(id)?.model ?? null,
         routineId: (id) =>
           this.agentSessionManagerService.get(id)?.routineId ??
@@ -4184,10 +4190,7 @@ export class ServiceHost {
         if (
           payload.type === "event" &&
           payload.event.type === "tool_execution_complete" &&
-          !payload.event.result.rejected &&
-          ["web_search", "web_fetch", "x_search"].includes(
-            payload.event.tool.name
-          )
+          successfulWebRead(payload.event.tool.name, payload.event.result)
         ) {
           const reads = (this.webReads.get(sessionId) ?? 0) + 1;
           this.webReads.set(sessionId, reads);
