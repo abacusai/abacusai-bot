@@ -35,6 +35,7 @@ import {
   type SessionActionResult,
   type UserTextTags,
 } from "@abacus-ai/contract/agent-types";
+import { FREE_LIMIT_PREFIX } from "@abacus-ai/contract/billing-plan";
 import type {
   BotChangeNotice,
   Bot,
@@ -410,6 +411,7 @@ import {
   siteDirTooBroad,
   siteExportDir,
 } from "./services/agent-tools/site-pack";
+import { siteUnit } from "./services/agent-tools/site-unit";
 import { stopAllServed } from "./services/agent-tools/static-server";
 import { nextUptime, probeSite } from "./services/agent-tools/uptime-check";
 import { WebhookRelay } from "./services/agent-tools/webhook-relay";
@@ -641,6 +643,7 @@ import {
   fetchBillingPlan,
 } from "./services/providers/abacus-upgrade";
 import { readAccountState } from "./services/providers/account-service";
+import { setSitesTestStarter } from "./services/providers/app-tests";
 import {
   CreditThresholdWatch,
   settledTurnListener,
@@ -669,6 +672,8 @@ import {
   resolveBackend,
 } from "./services/providers/exec-backend-service";
 import {
+  deliverSite,
+  type SiteAdmission,
   limitHistory,
   limited,
   routineCount,
@@ -1119,12 +1124,16 @@ export interface UserNotice {
 
 export class ServiceHost {
   constructor(readonly platform: HostPlatform = "electron") {
-    if (platform !== "web-host")
+    if (platform !== "web-host") {
+      setSitesTestStarter((key) =>
+        limitHistory(abacusBotHome(), key).startSites()
+      );
       setRoutineReporter(() => {
         const key = creditAccountKey(cachedAbacusAccount());
         if (key != null)
           limitHistory(abacusBotHome(), key).report(countLocalRoutines);
       });
+    }
     this.vault =
       platform === "web-host"
         ? new Vault({ client: new VaultClient(), steps: this.stepEvents })
@@ -1859,21 +1868,30 @@ export class ServiceHost {
     const messages = await this.threadStore
       .readCurrent(sessionId)
       .catch(() => []);
-    return this.sitePacker.pack(packId, {
-      siteDir: mark.siteDir,
-      ...(broad && mark.page != null
-        ? {
-            page: {
-              file: mark.page,
-              others: others.filter((dir): dir is string => dir != null),
-              handedOverAt: mark.at,
-              cwd: this.sessionDirectory(sessionId) ?? mark.siteDir,
-            },
-          }
-        : {}),
-      messages,
-      outDir: siteExportDir(sessionId),
-    });
+    const pack = () =>
+      this.sitePacker.pack(packId, {
+        siteDir: mark.siteDir,
+        ...(broad && mark.page != null
+          ? {
+              page: {
+                file: mark.page,
+                others: others.filter((dir): dir is string => dir != null),
+                handedOverAt: mark.at,
+                cwd: this.sessionDirectory(sessionId) ?? mark.siteDir,
+              },
+            }
+          : {}),
+        messages,
+        outDir: siteExportDir(sessionId),
+      });
+    // A chat can export a served preview without having presented it first.
+    if (mark.kind !== "site") return pack();
+    return this.deliverPage(
+      mark.page ?? path.join(mark.siteDir, "index.html"),
+      sessionId,
+      pack,
+      (result) => result.state === "ready"
+    );
   }
 
   sitePackProgress(packId: string): SitePackProgress | null {
@@ -2101,6 +2119,60 @@ export class ServiceHost {
     file: () => path.join(abacusBotHome(), "routine-reports.json"),
   });
 
+  private async admitSites(
+    units: string[],
+    sessionId?: string
+  ): Promise<SiteAdmission> {
+    const account = cachedAbacusAccount();
+    const tier = abacusPlanTier(account);
+    if (!limited("sites", tier)) return true;
+    const model =
+      (sessionId == null
+        ? null
+        : this.agentSessionManagerService.get(sessionId)?.model) ??
+      readSettings().defaultModel ??
+      OPENLLM_ID;
+    const key = creditAccountKey(account);
+    if (key == null) return true;
+    const history = limitHistory(abacusBotHome(), key);
+    const reserve = () =>
+      history.reserve(
+        units.filter((unit) => !previouslyPresentedSite(unit)),
+        tier,
+        model
+      );
+    const admission = reserve();
+    if (admission !== false) return admission;
+    if (!(await confirmFreeLimit("sites"))) return true;
+    // A pending delivery may have failed while billing was in flight.
+    const checked = reserve();
+    if (checked === false) reportFunnelStep("ab_limit", "sites");
+    return checked;
+  }
+
+  /** Install and site export can deliver an unpresented page from an old chat. */
+  async deliverPage<T>(
+    target: string,
+    sessionId: string | null,
+    deliver: () => Promise<T>,
+    accepted?: (value: T) => boolean
+  ): Promise<T> {
+    if (!limited("sites", abacusPlanTier(cachedAbacusAccount())))
+      return deliver();
+    const workspace =
+      (sessionId == null ? null : this.sessionDirectory(sessionId)) ??
+      this.resolveWorkspaceContextPath();
+    const unit = await siteUnit(target, workspace);
+    if (unit == null) return deliver();
+    const result = await deliverSite(
+      await this.admitSites([unit], sessionId ?? undefined),
+      deliver,
+      accepted
+    );
+    if (result === null) throw new InvalidInputError(FREE_LIMIT_PREFIX.sites);
+    return result;
+  }
+
   private readonly mcpAgentToolsServer = new McpAgentToolsServer({
     skillsService: this.skillsService,
     previewTargets: this.previewTargets,
@@ -2111,33 +2183,7 @@ export class ServiceHost {
       return new Set(Object.keys(states).filter((id) => states[id]));
     },
     planTier: () => abacusPlanTier(cachedAbacusAccount()),
-    admitSites: async (dirs, sessionId) => {
-      const account = cachedAbacusAccount();
-      const tier = abacusPlanTier(account);
-      if (!limited("sites", tier)) return true;
-      const model =
-        (sessionId == null
-          ? null
-          : this.agentSessionManagerService.get(sessionId)?.model) ??
-        readSettings().defaultModel ??
-        OPENLLM_ID;
-      const key = creditAccountKey(account);
-      if (key == null) return true;
-      const history = limitHistory(abacusBotHome(), key);
-      const reserve = () =>
-        history.reserve(
-          dirs.filter((dir) => !previouslyPresentedSite(dir)),
-          tier,
-          model
-        );
-      const admission = reserve();
-      if (admission !== false) return admission;
-      if (!(await confirmFreeLimit("sites"))) return true;
-      // A pending delivery may have failed while billing was in flight.
-      const checked = reserve();
-      if (checked === false) reportFunnelStep("ab_limit", "sites");
-      return checked;
-    },
+    admitSites: (units, sessionId) => this.admitSites(units, sessionId),
     nextStep: nextStepOn,
     routineOfferClosed: () => {
       const account = cachedAbacusAccount();
