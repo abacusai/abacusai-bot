@@ -1481,23 +1481,22 @@ const openLocalPath = async (filePath: string): Promise<OpenFilePathResult> => {
 
 /**
  * The plan onboarding ended on, for the prediction report: the cached account,
- * else read again (three tries, 20 s apart) so a free user is not left out
- * because the first read was still in flight. Undefined without an Abacus key.
+ * else read again (three tries, 20 s apart) while the account or its plan is
+ * not known yet, so a free user is not left out because the first read was
+ * still in flight. Undefined without an Abacus key or a known plan.
  */
 const onboardingPlan = async (): Promise<"free" | "paid" | undefined> => {
   for (let attempt = 0; attempt < 3; attempt++) {
     if (resolveAbacusApiKey() == null) return undefined;
     if (attempt > 0) await new Promise((done) => setTimeout(done, 20_000));
+    // A retry reads the account fresh: the cached one is what was unknown.
     const account =
-      cachedAbacusAccount() ??
+      (attempt === 0 ? cachedAbacusAccount() : null) ??
       (await fetchAbacusAccount(attempt > 0).catch(() => null));
-    if (account == null) continue;
+    // No account yet, or one whose plan is not known yet: read it again.
     const tier = abacusPlanTier(account);
-    return tier === "free"
-      ? "free"
-      : tier === "basic" || tier === "paid"
-        ? "paid"
-        : undefined;
+    if (tier === "free") return "free";
+    if (tier === "basic" || tier === "paid") return "paid";
   }
   return undefined;
 };
