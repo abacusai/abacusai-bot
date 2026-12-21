@@ -266,7 +266,9 @@ describe("Free limit pitches", () => {
       name: "Upgrade to Basic",
     });
     const box = upgrade.closest('[data-slot="free-limit"]')!;
-    expect(box.textContent).toContain("The free plan includes one routine.");
+    expect(box.textContent).toContain(
+      "You've reached the free plan's routine limit."
+    );
     expect(box.textContent).toContain("Basic removes the limit.");
     expect(box.textContent).toContain("$7 your first month, then $10/month");
     expect(box.querySelector('[data-slot="upgrade-pitch"]')).toBeNull();
@@ -312,8 +314,10 @@ describe("Free limit pitches", () => {
         procedures
       );
       cleanup = rendered.cleanup;
-      await expectPitch("The free plan includes one routine.");
-      await expectPitch("The free plan includes two new sites a week.");
+      await expectPitch("You've reached the free plan's routine limit.");
+      await expectPitch(
+        "You've reached the free plan's limit for new sites this week."
+      );
       const { messages } = rendered.runtime.session(relay.threadId).hostStore
         .state;
       expect(shareOfferTarget(messages)).toBeNull();

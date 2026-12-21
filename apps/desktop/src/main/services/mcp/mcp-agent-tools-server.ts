@@ -1608,7 +1608,7 @@ export class McpAgentToolsServer extends McpHttpServer {
         const where =
           " It runs on this computer, only while the computer is on and AbacusAI Bot is open;" +
           (limited("routines", this.planTier()) && onAbacus(job.model ?? null)
-            ? " the free plan includes one routine on Abacus models, and each run spends credits like a chat turn."
+            ? " the free plan limits routines on Abacus models, and each run spends credits like a chat turn."
             : " routines here are unlimited on every plan, though each run spends credits like a chat turn.") +
           " Its runs have full access, like this conversation.";
         const note = alwaysOnNote(

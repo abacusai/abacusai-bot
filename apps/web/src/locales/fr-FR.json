@@ -1835,7 +1835,7 @@
     "refused": {
       "planInterval": "Avec l'offre gratuite, une routine qui s'exécute toute seule tourne au plus une fois par jour. Passer à une offre supérieure permet plus souvent.",
       "planKind": "L'offre gratuite inclut uniquement les tâches. Passer à une offre supérieure permet les autres types.",
-      "planOne": "L'offre gratuite inclut une routine.",
+      "planOne": "Vous avez atteint la limite de routines de l’offre gratuite.",
       "noHost": "Ouvrez AbacusAI Bot sur le web une fois, puis réessayez.",
       "notActive": "Cette routine est terminée ou inactive, elle ne peut donc pas être modifiée ainsi.",
       "busy": "Cette routine est en cours de modification. Réessayez dans un instant.",
@@ -3791,7 +3791,7 @@
       "drawing": "Création du visuel"
     },
     "paidFeature": {
-      "siteLimit": "L’offre gratuite inclut deux nouveaux sites par semaine.",
+      "siteLimit": "Vous avez atteint la limite de nouveaux sites de l’offre gratuite pour cette semaine.",
       "limitBenefit": "{{plan}} supprime cette limite.",
       "title": "{{feature}} est inclus dans Basic",
       "webTitle": "{{feature}} est inclus dans Basic, dans Abacus AI Agent sur le web",

@@ -66,13 +66,13 @@ export function freeLimitResult(
 ): ToolResult {
   const reason =
     limit === "routines"
-      ? "No routine was created. The free plan includes one routine."
-      : "The files are saved but were not handed over. Do not give a preview URL. The free plan includes two new sites a week. Existing sites can still be edited.";
+      ? "No routine was created. You've reached the free plan's routine limit. Basic removes the limit."
+      : "The files are saved but were not handed over. Do not give a preview URL. You've reached the free plan's limit for new sites this week. Basic removes the limit. Existing sites can still be edited.";
   return host.ok(
     [
       FREE_LIMIT_PREFIX[limit],
       reason,
-      "Upgrading removes the limit. Say this plainly in the user's own words and language. Do not mention cards, buttons or other interface details. Do not retry.",
+      "Explain the limit and upgrade plainly in the user's language. Do not mention numbers, cards, buttons or other interface details. Do not retry.",
       ...(reply === "card"
         ? []
         : [`Upgrade link: ${botUpgradePage("paid_feature")}`]),

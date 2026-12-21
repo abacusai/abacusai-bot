@@ -1835,7 +1835,7 @@
     "refused": {
       "planInterval": "Di paket gratis, rutinitas yang berjalan sendiri berjalan paling banyak sekali sehari. Upgrade untuk lebih sering.",
       "planKind": "Paket gratis hanya mencakup tugas. Upgrade untuk jenis lainnya.",
-      "planOne": "Paket gratis mencakup satu rutinitas.",
+      "planOne": "Kamu sudah mencapai batas rutinitas paket gratis.",
       "noHost": "Buka AbacusAI Bot di web sekali, lalu coba lagi.",
       "notActive": "Rutinitas ini sudah selesai atau tidak aktif, jadi tidak bisa diubah seperti itu.",
       "busy": "Rutinitas ini sedang diubah. Coba lagi sebentar lagi.",
@@ -3791,7 +3791,7 @@
       "drawing": "Menggambar visual"
     },
     "paidFeature": {
-      "siteLimit": "Paket gratis mencakup dua situs baru per minggu.",
+      "siteLimit": "Kamu sudah mencapai batas situs baru paket gratis untuk minggu ini.",
       "limitBenefit": "{{plan}} menghapus batas ini.",
       "title": "{{feature}} termasuk dalam Basic",
       "webTitle": "{{feature}} termasuk dalam Basic, di Abacus AI Agent di web",
