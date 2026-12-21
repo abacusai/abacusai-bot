@@ -88,9 +88,11 @@ const TextField = ({
   );
 };
 const SubmitButton = ({
+  disabled = false,
   label,
   className,
 }: {
+  disabled?: boolean;
   label: string;
   className?: string;
 }) => {
@@ -106,7 +108,7 @@ const SubmitButton = ({
           type="submit"
           className={cn("aria-busy:opacity-100", className)}
           aria-busy={busy}
-          disabled={busy || (!canSubmit && attempts > 0)}
+          disabled={disabled || busy || (!canSubmit && attempts > 0)}
         >
           {busy && <Spinner />}
           {label}

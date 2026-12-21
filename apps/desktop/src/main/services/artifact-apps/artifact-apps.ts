@@ -903,6 +903,15 @@ const readPresented = (): Presented => {
   }
   return presentedCache;
 };
+/** A site presented before the experiment already exists, regardless of chat. */
+export const previouslyPresentedSite = (directory: string): boolean => {
+  const root = realDir(directory);
+  return Object.entries(readPresented()).some(
+    ([page, entry]) =>
+      (entry.kind == null || entry.kind === "site") && dirname(page) === root
+  );
+};
+
 const pageKey = (source: Source): string =>
   join(realDir(source.dir), source.entry);
 

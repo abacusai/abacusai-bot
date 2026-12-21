@@ -1,4 +1,5 @@
 import { modelPath } from "@abacus-ai/agent/model-path";
+import { freeLimitOf } from "@abacus-ai/contract/billing-plan";
 import {
   declaredArtifactTargets,
   isDeliverableUrl,
@@ -138,13 +139,16 @@ export function turnDeliverables(
     });
   };
 
+  let siteRefused = false;
   for (const tool of tools) {
     if (componentToolBase(tool.name) !== "present_deliverable") continue;
+    if (freeLimitOf(tool.text) === "sites") siteRefused = true;
     for (const item of presentedDeliverables(tool.input, tool.text))
       add(item.path, item.label, item.kind);
   }
-  // A presentation that accepted nothing does not suppress the fallback.
-  if (out.length > 0) return out;
+  // A refused site was written but never delivered. Falling back to writes
+  // would offer Share and Install for it. Keep only explicit handovers.
+  if (siteRefused || out.length > 0) return out;
 
   for (const tool of tools)
     for (const path of writtenPaths(tool))

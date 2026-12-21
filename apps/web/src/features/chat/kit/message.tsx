@@ -1,3 +1,4 @@
+import { freeLimitOf, type FreeLimit } from "@abacus-ai/contract/billing-plan";
 import { isSuggestTasksTool } from "@abacus-ai/contract/bots/suggested-tasks";
 import {
   isPastedText,
@@ -89,6 +90,7 @@ import {
   useSubagentScope,
   type MessageDecoration,
 } from "./context";
+import { FreeLimitCard } from "./free-limit-card";
 import { HandedOffMessage, handOffOf } from "./handed-off-message";
 import {
   MessageActions,
@@ -101,7 +103,7 @@ import { ReplyQuote, jumpToMessage } from "./reply";
 import { joinLabels, toolRunCounts, toolRunKind } from "./tool-run";
 import { useRunOpen } from "./tool-run-state";
 import { isMemoryTool } from "./tools/memory-tool";
-import { toolInput } from "./tools/normalize";
+import { normalizeTool, toolInput } from "./tools/normalize";
 import { PaidFeatureToolCard } from "./tools/paid-feature";
 import { RunLiveOutput } from "./tools/tool-line";
 
@@ -666,7 +668,7 @@ const isPlanCard = (part: Part): boolean =>
 export const turnPlanCards = (
   messages: readonly UIMessage[],
   message: UIMessage
-): { carried: boolean; cards: Part[] } => {
+): { carried: boolean; cards: (Part | FreeLimit)[] } => {
   const none = { carried: false, cards: [] };
   if (message.role !== "assistant") return none;
   const index = messageIndexOf(messages, message.id);
@@ -681,10 +683,28 @@ export const turnPlanCards = (
   if (messages[next]?.role === "assistant") return { carried: true, cards: [] };
   let start = index;
   while (start > 0 && messages[start - 1]!.role !== "user") start--;
-  const cards = messages
+  const parts = messages
     .slice(start, next)
     .filter((item) => item.role === "assistant")
-    .flatMap((item) => item.parts.filter(isPlanCard));
+    .flatMap((item) => item.parts);
+  const cards: (Part | FreeLimit)[] = parts.filter(isPlanCard);
+  // A refusal is itself the result of the create or presentation tool. A model retry
+  // in the same turn still gets just one upgrade button for that limit.
+  for (const call of parts) {
+    if (
+      call.type !== "tool-call" ||
+      !/(^|_)(cronjob|present_deliverable)$/.test(call.name)
+    )
+      continue;
+    const result = parts.find(
+      (part): part is ToolResult =>
+        part.type === "tool-result" && part.toolCallId === call.id
+    );
+    const limit = freeLimitOf(
+      normalizeTool(call, result, {}, { runActive: false }).text
+    );
+    if (limit != null && !cards.includes(limit)) cards.push(limit);
+  }
   return { carried: false, cards };
 };
 
@@ -716,12 +736,15 @@ const withoutPlanCards = (message: UIMessage): UIMessage => {
   };
 };
 
-const PlanCards = ({ cards }: { cards: readonly Part[] }) =>
-  cards.map((card) =>
-    card.type === "tool-call" ? (
+const PlanCards = ({ cards }: { cards: readonly (Part | FreeLimit)[] }) => {
+  return cards.map((card) =>
+    typeof card === "string" ? (
+      <FreeLimitCard key={card} limit={card} src="paid_feature" />
+    ) : card.type === "tool-call" ? (
       <PaidFeatureToolCard key={card.id} part={card as never} />
     ) : null
   );
+};
 
 const useTurnEnd = (
   message: UIMessage

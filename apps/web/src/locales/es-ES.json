@@ -1835,6 +1835,7 @@
     "refused": {
       "planInterval": "En el plan gratuito, una rutina que se ejecuta sola lo hace como mucho una vez al día. Si mejoras el plan, más a menudo.",
       "planKind": "El plan gratuito incluye solo tareas. Si mejoras el plan, también los otros tipos.",
+      "planOne": "Has alcanzado el límite de rutinas del plan gratuito.",
       "noHost": "Abre AbacusAI Bot en la web una vez y vuelve a intentarlo.",
       "notActive": "Esta rutina ha terminado o no está activa, así que no se puede cambiar de esa forma.",
       "busy": "Esta rutina se está cambiando ahora mismo. Vuelve a intentarlo en un momento.",
@@ -3790,6 +3791,8 @@
       "drawing": "Dibujando el visual"
     },
     "paidFeature": {
+      "siteLimit": "Has alcanzado el límite de sitios nuevos del plan gratuito para esta semana.",
+      "limitBenefit": "Con {{plan}} no hay límite.",
       "title": "{{feature}} está incluida en Basic",
       "webTitle": "{{feature}} está incluida en Basic, en Abacus AI Agent en la web",
       "webBody": "Basic incluye crear y editar imágenes y vídeos, y generar audio, en la web en Abacus AI Agent.",

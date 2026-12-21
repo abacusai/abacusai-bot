@@ -436,6 +436,20 @@ describe("usage report: the turn's opening message decides its kind", () => {
   });
 });
 
+it("keeps experiment steps out of logs and sends nothing after opt-out", () => {
+  settings.current = { serverDebugSync: false };
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    reportFunnelStep("ab_arm", "sites_b");
+    reportFunnelStep("ab_limit", "sites");
+    reportFunnelStep("routine_count", "routines_b_1");
+    expect(log).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
+
 it("sends only scoped digests and fixed codes for presentations and routine turns", () => {
   settings.current = { apiKeys: { [PROVIDER_ENV_VARS.abacus]: "test-key" } };
   reportSignal("site", home.current, "shop");

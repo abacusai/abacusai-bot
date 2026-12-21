@@ -69,6 +69,9 @@ const appFacts = (): { version: string; build: string } => {
  * with the account once it is turned on.
  */
 const UNLOGGED_STEPS: ReadonlySet<FunnelStep> = new Set([
+  "ab_arm",
+  "ab_limit",
+  "routine_count",
   "turn_sent",
   "user_complaint",
   "user_complaint_repeat",

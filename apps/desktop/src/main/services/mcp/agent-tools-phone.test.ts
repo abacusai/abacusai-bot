@@ -19,6 +19,7 @@ import {
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MediaStore } from "../messaging/media-store";
+import { setAppTestArmsForTests } from "../providers/app-tests";
 import { Vault } from "../vault/vault-tools";
 import { McpAgentToolsServer, unfitNote } from "./mcp-agent-tools-server";
 import { McpBrowserServer } from "./mcp-browser-server";
@@ -411,6 +412,30 @@ describe("present_deliverable on the phone", () => {
       expect(text).toContain("love.pdf: it changed while being read");
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it("counts only site folders accepted for chat delivery", async () => {
+    const finish = vi.fn();
+    const admitSites = vi.fn(async () => finish);
+    shared = server(true, { planTier: () => "free", admitSites });
+    const folder = path.join(workspace, "empty-site");
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "index.html"), "");
+    setAppTestArmsForTests({ sites: "b" });
+    try {
+      const empty = { path: "empty-site/index.html", kind: "site" };
+      expect(
+        (await call("present_deliverable", { items: [empty] })).isError
+      ).toBe(true);
+      expect(admitSites).not.toHaveBeenCalled();
+      await call("present_deliverable", {
+        items: [empty, { path: "page.htm", kind: "site" }],
+      });
+      expect(admitSites).toHaveBeenCalledWith([workspace], PHONE);
+      expect(finish).toHaveBeenCalledWith(true);
+    } finally {
+      setAppTestArmsForTests({});
     }
   });
 

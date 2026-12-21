@@ -84,13 +84,16 @@ const hostedRefusalError = (error: unknown): unknown => {
       typeof upgrade.url === "string" && upgrade.url.startsWith("https://")
         ? upgrade.url
         : undefined;
-    // Which of the free plan's limits: its kinds, its daily floor, or its one routine.
+    // Which of the free plan's limits: its kinds, its daily floor, its one
+    // routine already in use, or none at all.
     const reason =
       typeof details.kind === "string"
         ? "plan-kind"
         : details.min_interval_secs != null
           ? "plan-interval"
-          : "plan-required";
+          : details.freeLimit === "routines"
+            ? "plan-one-routine"
+            : "plan-required";
     return preconditionFailed(reason, url);
   }
   const reason = REFUSAL_REASONS[code];

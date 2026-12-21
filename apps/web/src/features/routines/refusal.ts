@@ -15,6 +15,7 @@ const PLAN_KEYS: Record<string, string> = {
   "plan-required": "routines.hosted.planRequired",
   "plan-interval": "routines.refused.planInterval",
   "plan-kind": "routines.refused.planKind",
+  "plan-one-routine": "routines.refused.planOne",
 };
 
 const REASON_KEYS: Record<string, string> = {

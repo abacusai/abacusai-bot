@@ -199,7 +199,10 @@ import {
   sessionConversationKey,
   type ConversationKey,
 } from "@abacus-ai/contract/conversation-scope";
-import type { CreditThresholdMark } from "@abacus-ai/contract/credit-thresholds";
+import {
+  creditAccountKey,
+  type CreditThresholdMark,
+} from "@abacus-ai/contract/credit-thresholds";
 import { DELIVERABLE_OFFER_MAX_MISSES } from "@abacus-ai/contract/deliverable-offer";
 import type {
   BackendId,
@@ -418,6 +421,7 @@ import {
   appsForAgent,
   installApp,
   presentPage,
+  previouslyPresentedSite,
   openInstalledAppWindow,
 } from "./services/artifact-apps/artifact-apps";
 import { chatMadeFile } from "./services/artifact-apps/chat-made";
@@ -632,7 +636,10 @@ import {
   abacusUserAgent,
   hostPublicBase,
 } from "./services/providers/abacus-host";
-import { fetchBillingPlan } from "./services/providers/abacus-upgrade";
+import {
+  confirmFreeLimit,
+  fetchBillingPlan,
+} from "./services/providers/abacus-upgrade";
 import { readAccountState } from "./services/providers/account-service";
 import {
   CreditThresholdWatch,
@@ -661,6 +668,13 @@ import {
   clearBackendProbeCache,
   resolveBackend,
 } from "./services/providers/exec-backend-service";
+import {
+  limitHistory,
+  limited,
+  routineCount,
+  routineOverFreeLimit,
+  setRoutineReporter,
+} from "./services/providers/free-limits";
 import { listAvailableModels, modelForTier } from "./services/providers/models";
 import {
   nextMessageModel,
@@ -1047,6 +1061,8 @@ const routineAsk = (job: CronJob): string | null =>
       readSettings().defaultModel ??
       null);
 
+const countLocalRoutines = () => routineCount(listJobs(), routineAsk);
+
 /** A run in flight at wake has this much awake time to show progress. */
 const FROZEN_RUN_GRACE_MS = 2 * 60_000;
 /** Only a sleep this long, during the run, can have frozen it. */
@@ -1103,6 +1119,12 @@ export interface UserNotice {
 
 export class ServiceHost {
   constructor(readonly platform: HostPlatform = "electron") {
+    if (platform !== "web-host")
+      setRoutineReporter(() => {
+        const key = creditAccountKey(cachedAbacusAccount());
+        if (key != null)
+          limitHistory(abacusBotHome(), key).report(countLocalRoutines);
+      });
     this.vault =
       platform === "web-host"
         ? new Vault({ client: new VaultClient(), steps: this.stepEvents })
@@ -2089,6 +2111,33 @@ export class ServiceHost {
       return new Set(Object.keys(states).filter((id) => states[id]));
     },
     planTier: () => abacusPlanTier(cachedAbacusAccount()),
+    admitSites: async (dirs, sessionId) => {
+      const account = cachedAbacusAccount();
+      const tier = abacusPlanTier(account);
+      if (!limited("sites", tier)) return true;
+      const model =
+        (sessionId == null
+          ? null
+          : this.agentSessionManagerService.get(sessionId)?.model) ??
+        readSettings().defaultModel ??
+        OPENLLM_ID;
+      const key = creditAccountKey(account);
+      if (key == null) return true;
+      const history = limitHistory(abacusBotHome(), key);
+      const reserve = () =>
+        history.reserve(
+          dirs.filter((dir) => !previouslyPresentedSite(dir)),
+          tier,
+          model
+        );
+      const admission = reserve();
+      if (admission !== false) return admission;
+      if (!(await confirmFreeLimit("sites"))) return true;
+      // A pending delivery may have failed while billing was in flight.
+      const checked = reserve();
+      if (checked === false) reportFunnelStep("ab_limit", "sites");
+      return checked;
+    },
     nextStep: nextStepOn,
     routineOfferClosed: () => {
       const account = cachedAbacusAccount();
@@ -10326,6 +10375,19 @@ export class ServiceHost {
       input.botId == null ? null : getBot(input.botId)?.model,
       options.chatModel
     );
+    if (
+      this.platform !== "web-host" &&
+      routineOverFreeLimit(
+        abacusPlanTier(cachedAbacusAccount()),
+        model,
+        countLocalRoutines
+      ) &&
+      (await confirmFreeLimit("routines")) &&
+      countLocalRoutines() >= 1
+    ) {
+      reportFunnelStep("ab_limit", "routines");
+      throw new HostedRoutineRefusal("plan_limit", { freeLimit: "routines" });
+    }
     const job = createJob(
       {
         ...input,
