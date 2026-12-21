@@ -19,6 +19,11 @@ type Arms = Partial<Record<AppTest, AppTestArm>>;
 let account: string | null = null;
 let latestRead = 0;
 let arms: Arms = {};
+let startSites: ((key: string) => void) | undefined;
+
+export const setSitesTestStarter = (start?: (key: string) => void): void => {
+  startSites = start;
+};
 
 /** A credential change, payment hold or upgrade invalidates even in-flight reads. */
 export const setAppTestAccount = (key: string | null): void => {
@@ -46,6 +51,7 @@ export const noteAppTestArms = (
   for (const test of APP_TESTS)
     if (next[test] != null && next[test] !== arms[test])
       reportFunnelStep("ab_arm", funnelDetail(`${test}_${next[test]}`));
+  if (next.sites === "b" && arms.sites !== "b") startSites?.(account);
   arms = next;
   return true;
 };

@@ -83,6 +83,7 @@ import {
   siteDirTooBroad,
   walkPage,
 } from "../agent-tools/site-pack";
+import { hasPresentedSite } from "../agent-tools/site-unit";
 import { htmlPagesIn } from "../agent-tools/static-server";
 import { BROWSER_PARTITION } from "../browser/connected-sites";
 import { nativeLocaleTag, nativeT } from "../config/native-language";
@@ -904,13 +905,11 @@ const readPresented = (): Presented => {
   return presentedCache;
 };
 /** A site presented before the experiment already exists, regardless of chat. */
-export const previouslyPresentedSite = (directory: string): boolean => {
-  const root = realDir(directory);
-  return Object.entries(readPresented()).some(
-    ([page, entry]) =>
-      (entry.kind == null || entry.kind === "site") && dirname(page) === root
+export const previouslyPresentedSite = (unit: string): boolean =>
+  hasPresentedSite(unit, Object.keys(readPresented())) ||
+  installedApps().some(
+    (app) => !app.detached && hasPresentedSite(unit, [pageOf(app)])
   );
-};
 
 const pageKey = (source: Source): string =>
   join(realDir(source.dir), source.entry);

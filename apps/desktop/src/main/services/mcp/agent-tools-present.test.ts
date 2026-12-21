@@ -12,6 +12,7 @@ import type { AddressInfo } from "net";
 import os from "os";
 import path from "path";
 
+import { freeLimitOf } from "@abacus-ai/contract/billing-plan";
 import { sessionConversationKey } from "@abacus-ai/contract/conversation-scope";
 import {
   afterAll,
@@ -26,8 +27,10 @@ import {
 import { servePreview } from "../agent-tools/served-previews";
 import { stopAllServed } from "../agent-tools/static-server";
 import { PAGE_CHECK_BUDGET_MS } from "../browser/page-errors";
+import { setAppTestArmsForTests } from "../providers/app-tests";
 import { PreviewTargets } from "../session/preview-targets";
 import { McpAgentToolsServer } from "./mcp-agent-tools-server";
+import { createArtifact } from "./tools/artifact-files";
 
 const sent = vi.fn();
 
@@ -362,6 +365,148 @@ describe("a local app handed over as done", () => {
       isError: result.isError === true,
     };
   };
+
+  it.each(["tool", "game", "document"])(
+    "checks HTML classified as %s before keeping or opening it",
+    async (kind) => {
+      const folder = fs.mkdtempSync(path.join(home, "limited-"));
+      const page = path.join(folder, "index.html");
+      fs.writeFileSync(page, "<h1>Test</h1>");
+      const presentPage = vi.fn();
+      const admitSites = vi.fn(async () => false);
+      const host = server({
+        planTier: () => "free",
+        admitSites,
+        presentPage,
+      }) as unknown as Executable;
+      setAppTestArmsForTests({ sites: "b" });
+      try {
+        const result = await host.executeTool(
+          "present_deliverable",
+          kind === "tool"
+            ? { items: [{ path: page, kind }] }
+            : { kind, items: [{ path: page }] },
+          "session-1"
+        );
+        expect(freeLimitOf(result.content[0]!.text!)).toBe("sites");
+        expect(admitSites).toHaveBeenCalledWith(
+          [fs.realpathSync.native(folder)],
+          "session-1"
+        );
+        expect(presentPage).not.toHaveBeenCalled();
+        expect(sent).not.toHaveBeenCalled();
+      } finally {
+        setAppTestArmsForTests({});
+      }
+    }
+  );
+
+  it("exempts an artifact document but checks an explicit tool", async () => {
+    const page = await createArtifact(home, "Report", "<p>Sales</p>");
+    const admitSites = vi.fn(async () => false);
+    const host = server({
+      workspacePath: () => home,
+      planTier: () => "free",
+      admitSites,
+    }) as unknown as Executable;
+    setAppTestArmsForTests({ sites: "b" });
+    try {
+      const show = (kind: string) =>
+        host.executeTool(
+          "present_deliverable",
+          {
+            kind: "site",
+            items: [{ path: page.path, kind }],
+          },
+          "session-1"
+        );
+      expect((await show("document")).content[0]!.text).toContain("[artifact]");
+      expect(admitSites).not.toHaveBeenCalled();
+      expect(freeLimitOf((await show("tool")).content[0]!.text!)).toBe("sites");
+    } finally {
+      setAppTestArmsForTests({});
+    }
+  });
+
+  it("without a kind, exempts artifact reports but counts ordinary HTML", async () => {
+    const report = await createArtifact(home, "Summary", "<p>Sales</p>");
+    const ordinary = path.join(home, "summary.html");
+    fs.writeFileSync(ordinary, "<p>Sales</p>");
+    const admitSites = vi.fn(async () => false);
+    const show = (file: string) =>
+      presentText([{ path: file }], { planTier: () => "free", admitSites });
+    setAppTestArmsForTests({ sites: "b" });
+    try {
+      expect((await show(report.path)).text).toContain("[artifact]");
+      expect(admitSites).not.toHaveBeenCalled();
+      expect(freeLimitOf((await show(ordinary)).text)).toBe("sites");
+      expect(admitSites).toHaveBeenCalledOnce();
+    } finally {
+      setAppTestArmsForTests({});
+    }
+  });
+
+  it("exempts a non-HTML document", async () => {
+    const file = path.join(home, "report.txt");
+    fs.writeFileSync(file, "Report");
+    const admitSites = vi.fn(async () => false);
+    setAppTestArmsForTests({ sites: "b" });
+    try {
+      const { text } = await presentText([{ path: file }], {
+        planTier: () => "free",
+        admitSites,
+      });
+      expect(text).toContain(`[artifact] ${file}`);
+      expect(admitSites).not.toHaveBeenCalled();
+    } finally {
+      setAppTestArmsForTests({});
+    }
+  });
+
+  it("checks the nested page folder behind a served root", async () => {
+    const root = fs.mkdtempSync(path.join(home, "served-"));
+    const folder = path.join(root, "nested");
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, "index.html"), "<h1>Test</h1>");
+    const served = await servePreview(root);
+    const admitSites = vi.fn(async () => false);
+    setAppTestArmsForTests({ sites: "b" });
+    try {
+      await presentText([{ path: served.url + "/nested/index.html" }], {
+        planTier: () => "free",
+        admitSites,
+      });
+      expect(admitSites).toHaveBeenCalledWith(
+        [fs.realpathSync.native(folder)],
+        "session-1"
+      );
+    } finally {
+      setAppTestArmsForTests({});
+    }
+  });
+
+  it("checks install_app before keeping a refused page", async () => {
+    const file = path.join(home, "refused.html");
+    fs.writeFileSync(file, "<h1>Test</h1>");
+    const installApp = vi.fn();
+    const host = server({
+      planTier: () => "free",
+      admitSites: async () => false,
+      installApp,
+    }) as unknown as Executable;
+    setAppTestArmsForTests({ sites: "b" });
+    try {
+      const result = await host.executeTool(
+        "install_app",
+        { target: file },
+        "session-1"
+      );
+      expect(freeLimitOf(result.content[0]!.text!)).toBe("sites");
+      expect(installApp).not.toHaveBeenCalled();
+    } finally {
+      setAppTestArmsForTests({});
+    }
+  });
 
   /** A local URL nothing answers: the server of an app that is not running. */
   const stoppedUrl = async (): Promise<string> => {

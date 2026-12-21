@@ -132,6 +132,7 @@ import {
   servePreview,
   stopPreview,
 } from "../agent-tools/served-previews";
+import { siteUnit } from "../agent-tools/site-unit";
 import { listServed, htmlPagesIn } from "../agent-tools/static-server";
 import { renderTodos, readTodos, setTodos } from "../agent-tools/todo-store";
 import type { AgentApp } from "../artifact-apps/artifact-apps";
@@ -168,6 +169,7 @@ import {
 import {
   limited,
   onAbacus,
+  deliverSite,
   type SiteAdmission,
 } from "../providers/free-limits";
 import type {
@@ -349,10 +351,7 @@ export interface McpAgentToolsServerOptions {
   enabledToolsets: () => Set<string>;
   /** The account's plan as last read; absent or unknown, no plan-locked capability is offered. */
   planTier?: () => AbacusPlanTier;
-  admitSites?: (
-    directories: string[],
-    sessionId?: string
-  ) => Promise<SiteAdmission>;
+  admitSites?: (units: string[], sessionId?: string) => Promise<SiteAdmission>;
   /** The plan's name as last read, for bot_help; null before the first read. */
   planName?: () => string | null;
   /** The model catalog with what runs now, for bot_help. */
@@ -2223,6 +2222,21 @@ export class McpAgentToolsServer extends McpHttpServer {
     return outcome ?? "sent";
   }
 
+  private async admitPages(
+    targets: { target: string; kind?: string }[],
+    sessionId?: string
+  ): Promise<SiteAdmission> {
+    if (!this.options.admitSites || !limited("sites", this.planTier()))
+      return true;
+    const workspace = this.options.workspacePath(sessionId);
+    const units = (
+      await Promise.all(
+        targets.map(({ target, kind }) => siteUnit(target, workspace, kind))
+      )
+    ).filter((unit) => unit != null);
+    return units.length === 0 || this.options.admitSites(units, sessionId);
+  }
+
   /** `install_app`: only in the app's own chat, after the user said yes. */
   async installApp(
     args: Record<string, unknown>,
@@ -2240,12 +2254,20 @@ export class McpAgentToolsServer extends McpHttpServer {
         "Installing works only in a chat in the desktop app, where the page's row has Install."
       );
     try {
-      const { title } = await this.options.installApp(
-        /^https?:\/\//i.test(target)
-          ? target
-          : this.resolveOutputPath(target, callerSession),
-        callerSession ?? null
+      const page = /^https?:\/\//i.test(target)
+        ? target
+        : this.resolveOutputPath(target, callerSession);
+      const installed = await deliverSite(
+        await this.admitPages([{ target: page }], callerSession),
+        () => this.options.installApp!(page, callerSession ?? null)
       );
+      if (installed == null)
+        return freeLimitResult(
+          this,
+          "sites",
+          this.paidFeatureReply(callerSession)
+        );
+      const { title } = installed;
       return this.ok(
         `Installed "${title}": it is open in its own window and in the computer's apps (Start menu, Applications, the app launcher). It opens without the bot, and its data stays on this computer. Tell the user in one line, in their language.`
       );
@@ -2438,11 +2460,8 @@ export class McpAgentToolsServer extends McpHttpServer {
       const result = await this.prepareDelivery(
         args,
         callerSession,
-        async (dirs) => {
-          const admission = await this.options.admitSites?.(
-            dirs,
-            callerSession
-          );
+        async (targets) => {
+          const admission = await this.admitPages(targets, callerSession);
           if (typeof admission === "function") finish = admission;
           return admission !== false;
         }
@@ -2457,7 +2476,7 @@ export class McpAgentToolsServer extends McpHttpServer {
   private async prepareDelivery(
     args: Record<string, unknown>,
     callerSession: string | undefined,
-    admit: (dirs: string[]) => Promise<boolean>
+    admit: (targets: { target: string; kind?: string }[]) => Promise<boolean>
   ): Promise<ToolResult> {
     const rawItems = Array.isArray(args.items) ? args.items : [];
 
@@ -2548,18 +2567,19 @@ export class McpAgentToolsServer extends McpHttpServer {
     // or a game. A local preview alone is not a delivery.
     const defaultKind = typeof args.kind === "string" ? args.kind : undefined;
     const sitesAllowed = async (accepted?: Set<string>) => {
-      if (!this.options.admitSites || !limited("sites", this.planTier()))
-        return true;
-      const dirs = valid.flatMap((item) => {
-        if (accepted && !accepted.has(item.target)) return [];
-        const kind = item.kind ?? defaultKind;
-        if (!isPageItem(item) || (kind != null && kind !== "site")) return [];
-        const dir = item.isUrl
-          ? previewDirectory(item.target)
-          : path.dirname(item.target);
-        return dir == null ? [] : [dir];
-      });
-      return dirs.length === 0 || admit(dirs);
+      // Check before auto-keep. Only documents created by artifact are exempt HTML.
+      const pages = valid.filter(
+        (item) => isPageItem(item) && (!accepted || accepted.has(item.target))
+      );
+      return (
+        pages.length === 0 ||
+        admit(
+          pages.map(({ target, kind }) => ({
+            target,
+            kind: kind ?? defaultKind,
+          }))
+        )
+      );
     };
     const channel = this.channelFor(callerSession);
     const chatMedia = this.options.chatMedia?.() ?? null;

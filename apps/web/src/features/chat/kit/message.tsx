@@ -693,7 +693,7 @@ export const turnPlanCards = (
   for (const call of parts) {
     if (
       call.type !== "tool-call" ||
-      !/(^|_)(cronjob|present_deliverable)$/.test(call.name)
+      !/(^|_)(cronjob|present_deliverable|install_app)$/.test(call.name)
     )
       continue;
     const result = parts.find(
