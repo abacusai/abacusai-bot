@@ -102,10 +102,37 @@ const rms = (samples: Float32Array): number => {
   return Math.sqrt(sum / Math.max(1, samples.length));
 };
 const silent = (samples: Float32Array): boolean => rms(samples) < SILENCE_RMS;
+// Moonshine switches between digits and spoken numbers as it gains
+// context. Compare like forms without changing the transcript or actions.
+const SMALL_NUMBERS =
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
+    " "
+  );
+const TENS =
+  "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+const comparisonWords = (text: string): string[] => {
+  const words = wordsOf(text);
+  const result: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    const ten = TENS.indexOf(word);
+    if (ten >= 2) {
+      const unit = SMALL_NUMBERS.indexOf(words[i + 1] ?? "");
+      const compound = unit > 0 && unit < 10;
+      result.push(String(10 * ten + (compound ? unit : 0)));
+      if (compound) i++;
+    } else {
+      const n = SMALL_NUMBERS.indexOf(word);
+      result.push(n < 0 ? word : String(n));
+    }
+  }
+  return result;
+};
+
 // Live recognition is a rolling window, not necessarily the opening words.
 const conflicts = (heard: string, live: string): boolean => {
-  const words = wordsOf(heard);
-  const early = wordsOf(live);
+  const words = comparisonWords(heard);
+  const early = comparisonWords(live);
   if (!early.length) return false;
   const negative = (list: string[]) =>
     list.some((word) =>
@@ -296,10 +323,11 @@ const STOP_WORD_MS = 200;
 const LIVE_WORDS_FRAMES = 10;
 
 /**
- * After a pause Smart Turn hears as unfinished, this much more silence ends
+ * When neither the words nor Smart Turn sound finished, this much more silence ends
  * the turn anyway (with the pause's own, about 2.4 s): a thinking pause.
  */
 const SMART_TURN_EXTEND_MS = 2_000;
+const FRAGMENT_EXTEND_MS = 480;
 
 /**
  * A turn that only says to stop ("Stop.", "Wait a second", "OK, stop
@@ -309,6 +337,31 @@ export const onlyStop = (text: string): boolean =>
   /^(?:(?:ok|okay|hey|please|just|no)\s+)*(?:stop|wait|pause|hold on|quiet|enough|shh+|be quiet)(?:\s+(?:please|now|there|it|a (?:second|sec|moment|minute)))*$/u.test(
     wordsOf(text).join(" ")
   );
+
+// Give a fragment a short chance to continue even with final intonation.
+// Conversely, when only the words sound complete, keep the ordinary grace
+// period instead of waiting out a full thinking pause.
+const smartExtension = (
+  heard: string,
+  finished: boolean,
+  interrupting: boolean
+): number => {
+  const complete = soundsFinished(heard);
+  const short = wordsOf(heard).length <= 2;
+  const punctuated = /[.?!]$/.test(heard);
+  if (!finished)
+    return complete && !short && punctuated
+      ? DEFAULT_TURN_TAKING.extendMs
+      : SMART_TURN_EXTEND_MS;
+  if (
+    interrupting ||
+    !heard ||
+    onlyStop(heard) ||
+    /^(yes|no|ok|okay|thanks)$/i.test(heard)
+  )
+    return 0;
+  return !complete || (short && !punctuated) ? FRAGMENT_EXTEND_MS : 0;
+};
 
 /** How much of what voice mode said lately an overheard stretch is matched against. */
 const SAID_WORDS = 80;
@@ -339,6 +392,7 @@ interface Turn {
   entry: { role: "user" | "event"; content: string };
   protected: boolean;
   disagreed: boolean;
+  quiet?: boolean;
   text: string;
   /** What was heard may be wrong (few words, or the live words read it otherwise): work waits for a yes. */
   unsure: boolean;
@@ -430,7 +484,24 @@ async function* startBuild(
 }
 
 const MIN_ONSET = 0.009;
+const QUIET_ONSET = 0.0045;
 const CLEAR_LEVEL = 0.017;
+
+// A lone word decoded from a sustained wash of sound is often an
+// invention. Ignore edge silence and look for a syllable rising above
+// the rest of the clip. Never use this to veto an interruption.
+const steadyBackground = (audio: Float32Array): boolean => {
+  const levels: number[] = [];
+  for (let i = 0; i + FRAME_SAMPLES <= audio.length; i += FRAME_SAMPLES) {
+    const level = rms(audio.subarray(i, i + FRAME_SAMPLES));
+    if (level >= SILENCE_RMS) levels.push(level);
+  }
+  if (levels.length * FRAME_MS < 640) return false;
+  const peak = Math.max(...levels);
+  return (
+    levels.filter((level) => level < peak / 3).length < levels.length * 0.1
+  );
+};
 
 class VoiceLoop {
   alive = true;
@@ -541,6 +612,7 @@ class VoiceLoop {
           build &&
           !input.final &&
           !turn?.disagreed &&
+          !turn?.quiet &&
           !this.#store().runs.active &&
           !this.#store().permissions.items.length
         ) {
@@ -1139,6 +1211,20 @@ class VoiceLoop {
     const segmented = this.#segmented;
     this.#segmented = false;
     const weak = this.#peak < CLEAR_LEVEL || this.#prob < 0.75;
+    // Quiet local speech needs a strong VAD peak and the same phrase in
+    // two decodes. Never promote a single confirmation or an interruption.
+    // Keep the original weak gate for cloud audio and stale continuations.
+    const quiet =
+      weak &&
+      this.#peak >= 0.008 &&
+      this.#prob >= 0.99 &&
+      !segmented &&
+      !this.#held &&
+      !this.#turn &&
+      !this.#notice &&
+      !this.#carry &&
+      wordsOf(mine).length >= 3 &&
+      sameWords(mine, live);
     this.#peak = this.#prob = 0;
     let heard = mine;
     let engine = "Moonshine";
@@ -1185,6 +1271,15 @@ class VoiceLoop {
     this.#log(
       `hearing: ${segmented ? "Moonshine + " : ""}${engine}, peak ${weak ? "weak" : "clear"}`
     );
+    if (
+      engine !== "Gemini" &&
+      !prefix &&
+      wordsOf(heard).length === 1 &&
+      !onlyStop(heard) &&
+      !this.#turn &&
+      steadyBackground(audio)
+    )
+      heard = "";
     const words = joinSegments(prefix, heard);
     if (generation !== this.#generation) {
       // A fresh onset aborted cloud recognition after the previous pause
@@ -1202,7 +1297,7 @@ class VoiceLoop {
     }
     this.#disagreed = !sameWords(mine, heard);
     this.#unclear =
-      weak ||
+      (weak && !quiet) ||
       rejected ||
       unclear(words) ||
       conflicts(heard, live) ||
@@ -1215,7 +1310,7 @@ class VoiceLoop {
         this.#set(this.#turn.speaker.busy() ? "speaking" : "thinking");
       return;
     }
-    await this.#send(this.#decide(words), speechEnd, called);
+    await this.#send(this.#decide(words), speechEnd, called, quiet);
   }
 
   #store() {
@@ -1374,8 +1469,12 @@ class VoiceLoop {
         if (++this.#micFrames <= MIC_SETTLE_FRAMES) return;
         const raw = await this.#vad.probability(frame);
         const level = rms(frame);
+        const floor =
+          raw >= 0.95 && !this.#turn && !this.#notice && !this.#tail?.sounding()
+            ? QUIET_ONSET
+            : MIN_ONSET;
         const probability =
-          this.#turns.phase === "waiting" && level < MIN_ONSET ? 0 : raw;
+          this.#turns.phase === "waiting" && level < floor ? 0 : raw;
         if (probability >= this.#turns.options.on) {
           this.#peak = Math.max(this.#peak, level);
           this.#prob = Math.max(this.#prob, probability);
@@ -1479,6 +1578,15 @@ class VoiceLoop {
               .then(({ heard, finished }) => {
                 if (!this.alive || generation !== this.#generation) return;
                 this.#settled = heard;
+                if (this.#turnEnd) {
+                  const extension = smartExtension(
+                    heard,
+                    finished,
+                    this.#held || this.#turn != null
+                  );
+                  this.#turns.options.extendMs = extension;
+                  finished = extension === 0;
+                }
                 if (this.#turns.settle(event.id, finished).length)
                   return this.#complete(event.audio, heard, end);
               })
@@ -1539,7 +1647,12 @@ class VoiceLoop {
     };
   }
 
-  async #send(heard: string, speechEnd: number, called: number): Promise<void> {
+  async #send(
+    heard: string,
+    speechEnd: number,
+    called: number,
+    quiet = false
+  ): Promise<void> {
     const transcribed = performance.now();
     if (!heard && this.#turn) return;
     const text = [this.#carry, heard.trim()].filter(Boolean).join(" ");
@@ -1598,6 +1711,7 @@ class VoiceLoop {
     }
     const finalWords = wordsOf(text);
     const uncertain =
+      quiet ||
       this.#disagreed ||
       /[?…]$/.test(text) ||
       wordsOf(this.#liveHeard).some(
@@ -1665,14 +1779,19 @@ class VoiceLoop {
     }
     void this.#talk(
       { role: "user", content: text },
-      { speechEnd, called, transcribed }
+      { speechEnd, called, transcribed, quiet }
     );
   }
 
   /** The talker's reply, said sentence by sentence as it streams. */
   async #talk(
     entry: { role: "user" | "event"; content: string },
-    times: { speechEnd: number; called: number; transcribed: number },
+    times: {
+      speechEnd: number;
+      called: number;
+      transcribed: number;
+      quiet?: boolean;
+    },
     /** For news: said if the talker cannot tell it, so it is never lost. */
     fallback?: string
   ): Promise<void> {
@@ -1683,7 +1802,8 @@ class VoiceLoop {
       text: entry.role === "user" ? entry.content : "",
       unsure:
         entry.role === "user" &&
-        (this.#disagreed ||
+        (times.quiet ||
+          this.#disagreed ||
           (wordsOf(entry.content).length <= 3 &&
             !/^(?:please )?(?:build|create|make|open|show|find|write) (?!it\b|that\b|(?:small |simple )?app\b)/i.test(
               entry.content

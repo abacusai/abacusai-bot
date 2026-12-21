@@ -382,6 +382,77 @@ describe("voice mode's loop", () => {
     hook.unmount();
   });
 
+  it("accepts a low, stable phrase locally but asks before starting work", async () => {
+    mocked.prefs = { voiceCloudHearing: true };
+    const hook = await mount();
+    const request = "Build a calculator.";
+    mocked.heard.push(request, request);
+    talker.replies.push(act_("start_task", { instructions: request }));
+    await frames(0.998, 14, 0.0085);
+    await frames(0.05, 14, 0);
+    await settle();
+    expect(mocked.cloudCalls).toBe(0);
+    expect(sent).toEqual([]);
+    expect(lastCall()).toContain(request);
+    expect(mocked.speakers.at(-1)?.said).toEqual([
+      "Should I go ahead with that request?",
+    ]);
+    hook.unmount();
+  });
+
+  it.each(["Yes.", "Open my old project."])(
+    "never promotes a quiet confirmation or changed phrase (%s)",
+    async (live) => {
+      const hook = await mount();
+      mocked.heard.push(live, live === "Yes." ? live : "Open my new project.");
+      await frames(0.998, 14, 0.0085);
+      await frames(0.05, 14, 0);
+      await settle();
+      expect(talker.calls).toEqual([]);
+      expect(mocked.speakers.at(-1)?.said).toEqual(["Could you repeat that?"]);
+      hook.unmount();
+    }
+  );
+
+  it("discards a single word decoded from sustained level background sound", async () => {
+    const hook = await mount();
+    mocked.heard.push("Right", "Right", "Right");
+    await frames(0.993, 25, 0.03);
+    await frames(0.05, 14, 0);
+    await settle();
+    expect(mocked.asrCalls).toBe(3);
+    expect(talker.calls).toEqual([]);
+    expect(mocked.speakers).toEqual([]);
+    hook.unmount();
+  });
+
+  it("compares live digits with spoken numbers and preserves the final transcript", async () => {
+    const hook = await mount();
+    mocked.heard.push("Room 23 upstairs", "Show me room twenty three.");
+    await frames(0.98, 14);
+    await frames(0.05, 14, 0);
+    await settle();
+    expect(lastCall()).toContain("Show me room twenty three.");
+    hook.unmount();
+  });
+
+  it("lets a short opening fragment continue across a thinking pause", async () => {
+    mocked.finished = 0.95;
+    try {
+      const hook = await mount();
+      await speak("Find");
+      await settle();
+      expect(talker.calls).toHaveLength(0);
+      await speak("Find the train schedule.");
+      await settle();
+      expect(talker.calls).toHaveLength(1);
+      expect(lastCall()).toContain("Find the train schedule.");
+      hook.unmount();
+    } finally {
+      mocked.finished = null;
+    }
+  });
+
   it("rejects garbled input before a call and checks streamed output before speech, actions and history", async () => {
     const hook = await mount();
     await speak("Blarp flirp zork baz.");
@@ -503,7 +574,24 @@ describe("voice mode's loop", () => {
     hook.unmount();
   });
 
-  it("Smart Turn decides the end of a turn by how it was said, not its words; an unfinished one still ends after a long silence", async () => {
+  it("keeps a thinking pause when the words and intonation both sound unfinished", async () => {
+    mocked.finished = 0.1;
+    try {
+      const hook = await mount();
+      await speak("Find a flight from");
+      await frames(0.05, 30);
+      await settle();
+      expect(talker.calls).toHaveLength(0);
+      await frames(0.05, 30);
+      await settle();
+      expect(talker.calls).toHaveLength(1);
+      hook.unmount();
+    } finally {
+      mocked.finished = null;
+    }
+  });
+
+  it("limits the wait for unfinished intonation and gives a trailing preposition a shorter extension", async () => {
     talker.replies.push(say("Canberra."));
     mocked.finished = 0.1;
     try {
@@ -512,17 +600,20 @@ describe("voice mode's loop", () => {
       await speak("What's the capital of Australia?");
       await settle();
       expect(talker.calls).toHaveLength(0);
-      // Two more seconds of silence end the turn.
-      // The settled local verdict is reused.
-      await frames(0.05, 70);
+      // A complete question uses the ordinary grace period and reuses
+      // the local verdict without another recognition pass.
+      await frames(0.05, 24);
       await settle();
       expect(talker.calls).toHaveLength(1);
-      // Reads unfinished, sounds finished: it ends at the pause.
+      // A trailing preposition gets a brief extension even with final intonation.
       act(() => mocked.speakers.at(-1)!.idle());
       await settle();
       mocked.finished = 0.9;
       talker.replies.push(say("Sure, for how many?"));
       await speak("I want to book a table for");
+      await settle();
+      expect(talker.calls).toHaveLength(1);
+      await frames(0.05, 10);
       await settle();
       expect(talker.calls).toHaveLength(2);
       hook.unmount();
