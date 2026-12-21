@@ -23,6 +23,7 @@ import { useBundledTools, useScriptRuntime } from "./bundled-tools.js";
 import { ELECTRON_INTERNAL_ENV } from "./child-env.js";
 import { applyStoredApiKeys } from "./config.js";
 import { followGithubToken } from "./github-token.js";
+import { watchHost } from "./host-watch.js";
 import { probeGrammars } from "./lang.js";
 import { sandboxAvailability } from "./sandbox/index.js";
 import { parseUnattendedPolicy } from "./tool-policy.js";
@@ -87,6 +88,8 @@ async function main(): Promise<void> {
     return;
   }
 
+  // A crashed app takes this process and what it started with it (host-watch.ts).
+  watchHost();
   // Every shell this process starts deletes to the trash (trash.ts).
   useTrashLaunchers();
   // In the background, so the syntax check has its grammars by the first write.
