@@ -401,7 +401,7 @@ describe("a local app handed over as done", () => {
     }
   );
 
-  it("exempts an artifact report only when presented as a document", async () => {
+  it("exempts an artifact document but checks an explicit tool", async () => {
     const page = await createArtifact(home, "Report", "<p>Sales</p>");
     const admitSites = vi.fn(async () => false);
     const host = server({
@@ -423,6 +423,24 @@ describe("a local app handed over as done", () => {
       expect((await show("document")).content[0]!.text).toContain("[artifact]");
       expect(admitSites).not.toHaveBeenCalled();
       expect(freeLimitOf((await show("tool")).content[0]!.text!)).toBe("sites");
+    } finally {
+      setAppTestArmsForTests({});
+    }
+  });
+
+  it("without a kind, exempts artifact reports but counts ordinary HTML", async () => {
+    const report = await createArtifact(home, "Summary", "<p>Sales</p>");
+    const ordinary = path.join(home, "summary.html");
+    fs.writeFileSync(ordinary, "<p>Sales</p>");
+    const admitSites = vi.fn(async () => false);
+    const show = (file: string) =>
+      presentText([{ path: file }], { planTier: () => "free", admitSites });
+    setAppTestArmsForTests({ sites: "b" });
+    try {
+      expect((await show(report.path)).text).toContain("[artifact]");
+      expect(admitSites).not.toHaveBeenCalled();
+      expect(freeLimitOf((await show(ordinary)).text)).toBe("sites");
+      expect(admitSites).toHaveBeenCalledOnce();
     } finally {
       setAppTestArmsForTests({});
     }

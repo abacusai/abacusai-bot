@@ -55,7 +55,7 @@ export async function siteUnit(
   // The artifact tool writes a versioned index. A document label alone
   // must not exempt an arbitrary HTML page.
   if (
-    kind === "document" &&
+    (kind == null || kind === "document") &&
     path.basename(page) === "index.html" &&
     path.basename(path.dirname(dir)) === "artifacts" &&
     fs.existsSync(path.join(dir, "versions", "v1.html"))
