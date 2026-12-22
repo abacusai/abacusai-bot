@@ -42,6 +42,12 @@ const TARGETS = {
         "the user added; the worst case is one of those crashing the app it " +
         "was added to. Delete when the desktop moves to zod 4 or zod 3 ships " +
         "a patched release.",
+      "GHSA-rwwr-mcmf-whxp":
+        "plist 3.1.0 (electron-builder's packaging tools only, not in the " +
+        "app): the flaw is in the binary property-list parser, which 3.1.0 " +
+        "does not have; it reads XML only. The patched 5.0.1 is ESM-only and " +
+        "outside electron-builder's ^3 range. Delete when electron-builder " +
+        "moves to a patched plist.",
     },
   },
 };
