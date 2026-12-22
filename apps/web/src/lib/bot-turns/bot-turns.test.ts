@@ -63,7 +63,7 @@ const liveTool = (
 const migratedTool = (
   name: string,
   input: Record<string, unknown>,
-  content: string,
+  content: string | Part[],
   status: "success" | "rejected" = "success"
 ): Part[] => {
   const id = `m-${(seq += 1)}`;
@@ -107,6 +107,17 @@ const turn = (...tools: Part[][]): UIMessage[] => [
 ];
 
 describe("deliverables: a declared handover", () => {
+  it("keeps an appended guard note out of the last presented file path", () => {
+    const path = "/w/Business website/index.html";
+    const tools = turn(
+      migratedTool("present_deliverable", { items: [{ path }] }, [
+        text(`[artifact] ${path}`),
+        text("Not looked at: nothing this turn has looked at the page."),
+      ])
+    );
+    expect(turnDeliverables(tools)).toEqual([{ path, isUrl: false }]);
+  });
+
   it("never offers a refused site through the file-write fallback", () => {
     const tools = turn(
       liveTool("write", { file_path: "/w/cocoa-site/index.html" }),
