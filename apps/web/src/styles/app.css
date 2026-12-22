@@ -399,15 +399,6 @@ html:not([data-palette="default"]):is([data-palette]) :is(:is([data-slot="alert-
 .popup-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 [data-slot="tooltip-content"] { overflow: visible; white-space: normal; }
 .popup-tooltip-label { min-width: 0; max-height: calc(min(var(--available-height, calc(100dvh - 16px)), 24rem) - 12px); overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; }
-/* Plan dialogs replace the default dialog slot but need the same scroll limit. */
-[data-slot="dialog-content"],
-[data-slot="payment-required-dialog"],
-[data-slot="upgrade-dialog"],
-[data-slot="credit-threshold-card"] {
-  max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-}
-
 /* Dialogs, alert dialogs, sheets and drawers stay their own width whatever
    they hold, and a footer keeps its main action at the end.
    - The dialog column has no content minimum: a truncated row truncates
@@ -426,6 +417,12 @@ html:not([data-palette="default"]):is([data-palette]) :is(:is([data-slot="alert-
    its choice wins. Everything else sits in the components layer, under
    every utility. */
 @layer components {
+  /* A popup can rename its slot. Nested dialogs have no backdrop. */
+  :is([data-slot="dialog-content"], [data-slot="dialog-overlay"] ~ [role="dialog"],
+      [role="dialog"][data-nested]:not(.ui-popup, [data-slot="sheet-content"])) {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
   :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"],
       [data-slot="dialog-overlay"] ~ [role="dialog"], [role="alertdialog"],
       [role="dialog"][data-nested]:not(.ui-popup, [data-slot="sheet-content"])) {

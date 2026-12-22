@@ -390,7 +390,7 @@ export const SessionStartPage = ({
   return (
     <div
       data-slot="sessions-start"
-      className="phone:justify-end phone:px-0 phone:pt-6 phone:pb-3 relative isolate flex size-full min-h-0 flex-col items-center justify-center px-6 py-8"
+      className="phone:justify-end-safe phone:px-0 phone:pt-6 phone:pb-3 relative isolate flex size-full min-h-0 flex-col items-center justify-center-safe overflow-y-auto px-6 py-8"
     >
       <div aria-hidden className="phone-glow phone:block hidden" />
       {/* Phones read bottom-up like a native agent screen: headline, a

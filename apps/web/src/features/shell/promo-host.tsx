@@ -39,7 +39,7 @@ export const PromoOutlet = ({ floating }: { floating: boolean }) => {
     <div
       ref={element}
       data-slot="promo-outlet"
-      className="mx-2 mb-2 shrink-0 empty:hidden has-[>[data-slot=promo-portal]:empty]:hidden"
+      className="mx-2 mb-2 max-h-3/4 shrink-0 overflow-y-auto empty:hidden has-[>[data-slot=promo-portal]:empty]:hidden"
     />
   );
 };
