@@ -399,7 +399,14 @@ html:not([data-palette="default"]):is([data-palette]) :is(:is([data-slot="alert-
 .popup-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 [data-slot="tooltip-content"] { overflow: visible; white-space: normal; }
 .popup-tooltip-label { min-width: 0; max-height: calc(min(var(--available-height, calc(100dvh - 16px)), 24rem) - 12px); overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; }
-[data-slot="dialog-content"] { max-height: calc(100dvh - 16px); overflow-y: auto; }
+/* Plan dialogs replace the default dialog slot but need the same scroll limit. */
+[data-slot="dialog-content"],
+[data-slot="payment-required-dialog"],
+[data-slot="upgrade-dialog"],
+[data-slot="credit-threshold-card"] {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}
 
 /* Dialogs, alert dialogs, sheets and drawers stay their own width whatever
    they hold, and a footer keeps its main action at the end.

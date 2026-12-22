@@ -362,7 +362,7 @@ const PaymentPlanPanel = ({
               price: planPrice(t, offer, i18n.language),
             })}
           </p>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-1.5 text-left">
             {planPitch(t, billing, i18n.language).map((feature) => (
               <li key={feature} className="flex gap-2 text-sm/5">
                 <Check
