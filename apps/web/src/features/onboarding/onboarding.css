@@ -20,6 +20,7 @@
     color-mix(in oklch, var(--primary) 18%, transparent),
     transparent 60%
   );
+  background-origin: border-box;
 }
 
 .onboarding-navigation {
