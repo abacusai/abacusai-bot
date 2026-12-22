@@ -64,7 +64,7 @@
     "extract-zip": "^2.0.1",
     "image-size": "2.0.3",
     "ipaddr.js": "2.2.0",
-    "parse5": "8.0.1",
+    "parse5": "8.1.1",
     "pdf-lib": "1.17.1",
     "pptxgenjs": "^4.0.1",
     "qrcode": "1.5.4",
