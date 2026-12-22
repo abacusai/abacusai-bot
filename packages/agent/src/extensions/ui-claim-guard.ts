@@ -51,12 +51,12 @@ const isTool = (name: string, tool: string): boolean =>
   name === tool || name.endsWith(`_${tool}`);
 
 export const WROTE_PAGE_NOTE =
-  "\nNote: this changes what the user sees. Until a browser_task (or a screenshot) shows the change on the page, " +
+  "Note: this changes what the user sees. Until a browser_task (or a screenshot) shows the change on the page, " +
   "say you changed the code and what to check, not that it is visible, fixed or working.";
 
 export const presentNote = (files: readonly string[]): string =>
   [
-    `\nNot looked at: nothing this turn has looked at the page since you changed ${files.join(", ")}.`,
+    `Not looked at: nothing this turn has looked at the page since you changed ${files.join(", ")}.`,
     "present_deliverable only checks that the page loads; it does not click anything or see your change.",
     'Before you tell the user it is on the page or works, look once: one browser_task that opens it and checks exactly that change ("is the X button visible, and does clicking it do Y?").',
     "If you can't look (no browser, or its budget is used), tell the user what you changed in the code and ask them to check it in the preview. Don't say it is visible, fixed or working.",
