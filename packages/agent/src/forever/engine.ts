@@ -3538,7 +3538,8 @@ function resultText(result: unknown): string {
             ? String((block as { text: unknown }).text)
             : ""
         )
-        .join("");
+        .filter(Boolean)
+        .join("\n");
     }
   }
 
