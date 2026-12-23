@@ -97,6 +97,9 @@ const ALLOWED = new Set([
   // Which folders may join a chat, and their env name: the zone map and the
   // path leaves (child-env, model-path, secret-paths), node's fs, os and path.
   "@abacus-ai/agent/workspace-folders",
+  // Whether an image prompt is sexual, and the refusal (paid_feature): term
+  // lists and the child-safety leaf, neither importing anything.
+  "@abacus-ai/agent/sexual-content",
 ]);
 
 const MAIN_DIR = resolve(import.meta.dirname);
