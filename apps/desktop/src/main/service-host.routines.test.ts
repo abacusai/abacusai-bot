@@ -85,7 +85,10 @@ afterEach(() => {
 });
 const host = (hostedOnly = false, platform = "web-host") =>
   Object.assign(
-    { createRoutine: ServiceHost.prototype.createRoutine },
+    {
+      createRoutine: ServiceHost.prototype.createRoutine,
+      routineCreateLimited: ServiceHost.prototype.routineCreateLimited,
+    },
     {
       platform,
       hostedOnly: () => hostedOnly,
@@ -113,6 +116,42 @@ const assertNoCreation = (service: ReturnType<typeof host>) => {
   expect(service.webhookRelay.refreshNow).not.toHaveBeenCalled();
 };
 describe("routine creation plan admission", () => {
+  it("previews the form default over RPC and fails open on stale billing", async () => {
+    const { setAppTestAccount } =
+      await import("./services/providers/app-tests");
+    const api = await import("./services/providers/abacus-connector-service");
+    const billing = vi.spyOn(api, "abacusApiCall").mockResolvedValue({
+      ok: true,
+      result: { current: { plan: "free" }, arms: { routines: "b" } },
+    });
+    const service = host(false, "electron");
+    const connection = connectInProcess(fakeDeps({ serviceHost: service }));
+    try {
+      tier.current = "free";
+      const { fetchBillingPlan } =
+        await import("./services/providers/abacus-upgrade");
+      const funnel = await import("./services/debug-sync/funnel-beacon");
+      vi.spyOn(funnel, "reportFunnelStep").mockImplementation(() => {});
+      setAppTestAccount("test");
+      await fetchBillingPlan(false);
+      billing.mockClear();
+      createJob({ ...input, model: null });
+      const check = connection.client.routines.createLimited;
+      expect(await check({})).toBe(true);
+      expect(billing).toHaveBeenCalledOnce();
+      billing.mockRejectedValueOnce(new Error("offline"));
+      expect(await check({})).toBe(false);
+      billing.mockResolvedValueOnce({
+        ok: true,
+        result: { current: { plan: "basic" } },
+      });
+      expect(await check({})).toBe(false);
+    } finally {
+      setAppTestAccount(null);
+      connection.closeClient();
+      connection.closeServer();
+    }
+  });
   it.each(["local", "hosted"] as const)(
     "blocks free %s insertion through the real RPC without persisting the optimistic id",
     async (runner) => {

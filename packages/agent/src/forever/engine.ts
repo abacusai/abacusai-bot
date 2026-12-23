@@ -38,10 +38,7 @@ import {
   BROWSER_CHECKOUT_TOOL_NAME,
   withCheckoutToken,
 } from "../checkout-run.js";
-import {
-  CHILD_SAFETY_REFUSAL,
-  requestsSexualContentWithMinor,
-} from "../child-safety.js";
+import { CHILD_SAFETY_REFUSAL, ChildSafetyGuard } from "../child-safety.js";
 import { anchorCompactions } from "../compaction-anchor.js";
 import {
   agentDir,
@@ -299,6 +296,8 @@ function approvalTimeoutMs(): number {
 
 export class ForeverEngine {
   private readonly pendingSteers = new PendingSteers();
+  /** Remembers a stated age under 18 across this chat's next few messages. */
+  private readonly childSafety = new ChildSafetyGuard();
   private readonly midRunMessages = new MidRunMessages({
     progressTools: () => this.profile.checkIns?.tools,
     unheard: isSenderChat,
@@ -559,6 +558,8 @@ export class ForeverEngine {
           notificationKey: CREDITS_LOW_ACTION,
           cleared: true,
         }),
+      onCreditClosing: (outcome) =>
+        this.options.emit({ type: "credit_closing", outcome }),
       onCloseOut: (hit) => {
         // A hidden turn's limit is its own: never a line, never a chat-app send.
         if (this.hiddenTurn) return;
@@ -629,6 +630,8 @@ export class ForeverEngine {
     registerCustomProviders(registry, this.config);
     registerGeminiProvider(registry);
     await Promise.all([
+      // The first turn needs the local detector before its language cue is armed.
+      loadLanguageModel(),
       registerAbacusProvider(registry),
       refreshOpenRouterLive(),
       refreshLiveModelIds(),
@@ -903,8 +906,6 @@ export class ForeverEngine {
     this.applyReactionRule();
     // A resumed chat: its earlier turns tell whose words the replies follow.
     this.userWords.seed(this.session.messages, (text) => ownWords(text));
-    // The language model loads off the turn's path; a turn before it has is judged by script.
-    void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
     // A degenerate summary from a cheap model must not erase the history.
     anchorCompactions(this.session.sessionManager, {
@@ -1021,6 +1022,8 @@ export class ForeverEngine {
   ): Promise<void> {
     const session = this.requireSession();
     this.reply.begin(turn?.messageId);
+    // A canned answer skips the model message_start that normally assigns a fresh id.
+    this.currentMessageId = null;
 
     // A bot spawned while the account was signed out has no model. The key
     // may have arrived since; read it and pick a model before prompting, or
@@ -1111,7 +1114,7 @@ export class ForeverEngine {
     // routine's run has no words of the user's; its prompt is read instead.
     const asked = ownWords(text, turn?.userText);
     const read = asked.length > 0 ? asked : text;
-    if (requestsSexualContentWithMinor(read)) {
+    if (this.childSafety.refuses(read)) {
       this.sayRefusal(CHILD_SAFETY_REFUSAL);
       this.finishTurn();
       this.closeOwnedTurn(owned);
@@ -2570,6 +2573,7 @@ export class ForeverEngine {
 
   async resetConversation(): Promise<void> {
     this.interrupted = true;
+    this.childSafety.reset();
     this.networkWait.cancel();
     this.busyWait.cancel();
     this.rejectAllPending("Conversation reset.");
@@ -3551,7 +3555,8 @@ function resultText(result: unknown): string {
             ? String((block as { text: unknown }).text)
             : ""
         )
-        .join("");
+        .filter(Boolean)
+        .join("\n");
     }
   }
 

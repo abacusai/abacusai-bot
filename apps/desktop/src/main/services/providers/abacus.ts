@@ -10,7 +10,10 @@ import {
   type AbacusPaymentRequired,
   type AbacusStreak,
 } from "@abacus-ai/contract/contracts";
-import { creditMilestonePlan } from "@abacus-ai/contract/credit-thresholds";
+import {
+  creditAccountKey,
+  creditMilestonePlan,
+} from "@abacus-ai/contract/credit-thresholds";
 import {
   abacusPlanTier,
   type AbacusPlanTier,
@@ -24,6 +27,7 @@ import { websitePromptText } from "@abacus-ai/contract/website-prompt";
 import { abacusBotHome } from "../../paths";
 import { credentialFor, hasCredential } from "../config/settings";
 import { abacusRoutellmV1, abacusUserAgent } from "./abacus-host";
+import { setAppTestAccount } from "./app-tests";
 
 /**
  * Abacus.AI's live model catalog. The list is per-account (org policy flags
@@ -136,6 +140,7 @@ export function onAbacusPaymentChange(listener: () => void): () => void {
 
 const setPaymentRequired = (next: AbacusPaymentRequired | null): void => {
   paymentRequired = next;
+  if (next != null) setAppTestAccount(null);
   const verdict = next == null ? null : (next.reason ?? "unknown");
   if (verdict === announcedPayment) return;
   announcedPayment = verdict;
@@ -469,6 +474,7 @@ const withCurrentConfigured = (
   );
 };
 
+let accountEpoch = 0;
 let accountCache: { value: AbacusAccountInfo; at: number } | null = null;
 /** The streak a finished turn's report was answered with, and when. */
 let streakNote: { streak: AbacusStreak; at: number } | null = null;
@@ -547,6 +553,9 @@ export function onAbacusPlanChange(listener: PlanListener): () => void {
 const remember = (value: AbacusAccountInfo): void => {
   accountCache = { value, at: Date.now() };
   const tier = abacusPlanTier(value);
+  setAppTestAccount(
+    tier === "free" && paymentRequired == null ? creditAccountKey(value) : null
+  );
   if (tier !== knownPlanTier) {
     const from = knownPlanTier;
     // The catalog is per plan; the first read of a session moved nothing.
@@ -569,6 +578,8 @@ const remember = (value: AbacusAccountInfo): void => {
  * behind it. `remember` is what announces the change.
  */
 export const accountMovedPlan = (plan: string | null): void => {
+  accountEpoch++;
+  setAppTestAccount(null);
   const tier = plan?.trim().toLowerCase() ?? "";
   // The old plan's balance is not the new one's: until the fresh read lands
   // no credits are known, so nothing speaks from the free plan's numbers.
@@ -589,6 +600,8 @@ export const accountMovedPlan = (plan: string | null): void => {
 };
 
 export const clearAbacusCache = (): void => {
+  accountEpoch++;
+  setAppTestAccount(null);
   cache = null;
   // Another key's free models are not this one's.
   freeModelIds = [];
@@ -766,6 +779,7 @@ export const fetchAbacusAccount = async (
   const key = resolveKey();
   if (key == null || key.length === 0) {
     accountCache = null;
+    setAppTestAccount(null);
     setPaymentRequired(null);
 
     return null;
@@ -779,7 +793,9 @@ export const fetchAbacusAccount = async (
   }
 
   const sentAt = Date.now();
+  const epoch = accountEpoch;
   const read = await requestAbacusAccount(key);
+  if (epoch !== accountEpoch || key !== resolveKey()) return null;
   switch (read.kind) {
     case "account": {
       setPaymentRequired(null);
@@ -789,6 +805,7 @@ export const fetchAbacusAccount = async (
     }
     case "rejected":
       credentialRejected = true;
+      setAppTestAccount(null);
       accountCache = null;
       return null;
     case "payment-required":

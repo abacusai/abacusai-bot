@@ -3,11 +3,19 @@
  * refuse shows why in its menu, never a button that fails on click. A page
  * kept by itself says so.
  */
+import { FREE_LIMIT_PREFIX } from "@abacus-ai/contract/billing-plan";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { initI18n } from "#renderer/lib/i18n";
 
+const install = vi.hoisted(() => vi.fn());
+const requestPlanDialog = vi.hoisted(() => vi.fn());
+vi.mock("#renderer/lib/upgrade-dialog", () => ({ requestPlanDialog }));
+vi.mock("#renderer/lib/toast", () => ({
+  showError: vi.fn(),
+  showInfo: vi.fn(),
+}));
 const status = vi.hoisted(() => vi.fn());
 vi.mock("#renderer/lib/platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("#renderer/lib/platform")>()),
@@ -20,7 +28,7 @@ vi.mock("#renderer/lib/use-app-context", () => ({
         system: {
           artifactApps: {
             status,
-            install: vi.fn(),
+            install,
             open: vi.fn(),
             sendCopy: vi.fn(),
           },
@@ -103,5 +111,25 @@ it("says nothing more once it is installed", async () => {
   });
   row();
   await screen.findByText("Open app");
+  expect(screen.queryByText("Kept in Your apps")).toBeNull();
+});
+
+it("asks for the plan when a previous chat's Install hits the site limit", async () => {
+  status.mockResolvedValue({
+    installable: true,
+    appId: null,
+    installed: false,
+    kind: "app",
+  });
+  install.mockRejectedValueOnce(new Error(FREE_LIMIT_PREFIX.sites));
+  row();
+  fireEvent.click(await screen.findByRole("button", { name: "Install" }));
+  await waitFor(() =>
+    expect(requestPlanDialog).toHaveBeenCalledWith("paid_feature")
+  );
+  expect(install).toHaveBeenCalledWith({
+    target: "/w/site/index.html",
+    sessionId: "s1",
+  });
   expect(screen.queryByText("Kept in Your apps")).toBeNull();
 });

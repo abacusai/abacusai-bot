@@ -41,6 +41,7 @@ import type {
   DesktopEvent,
   UserTextTags,
 } from "@abacus-ai/contract/agent-types";
+import { freeLimitOf } from "@abacus-ai/contract/billing-plan";
 import { isSuggestTasksTool } from "@abacus-ai/contract/bots/suggested-tasks";
 import type { PrefsPatch, PrefsRow } from "@abacus-ai/contract/contract/rows";
 import type { AbacusAccountInfo } from "@abacus-ai/contract/contracts";
@@ -61,7 +62,6 @@ import {
   type KeepKind,
   keepThingKey,
   pitchCaps,
-  pitchUnderHalfOnly,
   rememberOffered,
   isCleanReply,
   isComplaint,
@@ -72,6 +72,8 @@ import {
   type SuccessPitchMoment,
   type SuccessPitchOffer,
   type SuccessPitchPlace,
+  offerCaps,
+  offerUnderHalfOnly,
   successPitchAllowed,
   type SuccessPitchTrigger,
   underHalfOfFreeCredits,
@@ -81,6 +83,7 @@ import { previewDirectory } from "../agent-tools/served-previews";
 import { servedPage } from "../agent-tools/site-pack";
 import { handedOverArtifacts } from "../session/session-artifacts.utils";
 import type { TurnRecord } from "../session/turn-ledger";
+import { appTestArm } from "./app-tests";
 
 /** What a result handed over. */
 type Delivered = "site" | "file";
@@ -169,6 +172,14 @@ const startedJob = (content: string): string | null =>
 /** Chats whose totals are kept: the most recent ones. */
 const CHATS_KEPT = 50;
 
+/**
+ * The "resultcard" A/B test's arm b: a result in a chat the user has worked
+ * in this long gets the full card, not the next step's plan row, past half
+ * the free credits too, at most one a day (RESULT_CARD_CAPS). Payers
+ * pay mid-session, a median 20 turns in, right after a file or a site.
+ */
+const RESULT_CARD_TURNS = 10;
+
 /** One offer the turn could make, in order of preference. */
 interface Signal {
   trigger: SuccessPitchTrigger;
@@ -180,6 +191,8 @@ interface Signal {
   place?: SuccessPitchPlace;
   /** Remembered as offered, so it comes once: the chat, or the thing. */
   once?: { list: "bigTaskChats" | "keepOffered"; item: string };
+  /** The A/B test whose arm b made it (SuccessPitchOffer `test`). */
+  test?: "resultcard";
 }
 
 /** A session's last closed reply, which a reaction can point at. */
@@ -320,6 +333,8 @@ export class SuccessPitchWatch {
   private readonly lastReply = new Map<string, LastReply>();
   /** Per chat: the files it has written so far, for the big-build card. */
   private readonly chats = new Map<string, Set<string>>();
+  /** The user's own turns per chat, for the resultcard test (the same chats as `chats`). */
+  private readonly chatTurns = new Map<string, number>();
 
   constructor(private readonly deps: SuccessPitchDeps) {}
 
@@ -423,6 +438,10 @@ export class SuccessPitchWatch {
     else if (event.tool.input.after_result === true) {
       facts.nextTask = firstWorkTask(event.tool.input.tasks);
       facts.endedOnNextStep = true;
+    }
+    if (freeLimitOf(event.result.content) != null) {
+      facts.troubled = true;
+      return;
     }
     if (event.result.rejected === true) {
       facts.failed = true;
@@ -660,15 +679,28 @@ export class SuccessPitchWatch {
     }
     // With the next step on, a result's offer rides in its card, or waits. As
     // a row there it needs no spotless turn: many builds have a tool fail.
+    // The resultcard test's arm b gives a long chat's result the full card.
+    const resultCard =
+      where === "app" &&
+      (this.chatTurns.get(record.sessionId) ?? 0) >= RESULT_CARD_TURNS &&
+      appTestArm("resultcard") === "b";
     if (
       facts.delivered != null &&
-      (nextStep ? settled && facts.endedOnNextStep : clean)
+      (resultCard
+        ? settled
+        : nextStep
+          ? settled && facts.endedOnNextStep
+          : clean)
     )
       signals.push({
         trigger: "deliverable",
         moment: facts.delivered,
         lead,
-        ...(nextStep ? { place: "next_step" as const } : {}),
+        ...(resultCard
+          ? { test: "resultcard" as const }
+          : nextStep
+            ? { place: "next_step" as const }
+            : {}),
       });
     else if (facts.praise && previous?.clean === true)
       signals.push({
@@ -685,12 +717,15 @@ export class SuccessPitchWatch {
   private addUp(sessionId: string, facts: TurnFacts): number {
     const files = this.chats.get(sessionId) ?? new Set<string>();
     for (const file of facts.files) files.add(file);
+    if (facts.byUser)
+      this.chatTurns.set(sessionId, (this.chatTurns.get(sessionId) ?? 0) + 1);
     // Most recent last, so the oldest chat is the first to go.
     this.chats.delete(sessionId);
     this.chats.set(sessionId, files);
     for (const old of this.chats.keys()) {
       if (this.chats.size <= CHATS_KEPT) break;
       this.chats.delete(old);
+      this.chatTurns.delete(old);
     }
     return files.size;
   }
@@ -953,8 +988,7 @@ export class SuccessPitchWatch {
       account.credits_used,
       account.credits_granted
     );
-    if (!underHalf && signals.every((each) => pitchUnderHalfOnly(each.trigger)))
-      return;
+    if (!underHalf && signals.every(offerUnderHalfOnly)) return;
     const row = prefs.get();
     const marks = row.successPitch ?? {};
     let mark: SuccessPitchMark = marks[key] ?? EMPTY_SUCCESS_PITCH_MARK;
@@ -970,7 +1004,7 @@ export class SuccessPitchWatch {
       });
     const signal =
       signals.find((each) => {
-        if (!underHalf && pitchUnderHalfOnly(each.trigger)) return false;
+        if (!underHalf && offerUnderHalfOnly(each)) return false;
         if (each.once != null && mark[each.once.list]?.includes(each.once.item))
           return false;
         return each.trigger === "keep_running"
@@ -983,7 +1017,8 @@ export class SuccessPitchWatch {
           : successPitchAllowed(
               row.dismissals.successPitchCards?.[key],
               mark,
-              now
+              now,
+              offerCaps(each)
             );
       }) ?? null;
     if (signal == null) {

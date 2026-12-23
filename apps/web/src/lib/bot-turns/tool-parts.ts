@@ -58,7 +58,8 @@ const contentText = (result: ResultPart): string =>
     ? result.content
     : result.content
         .map((part) => (part.type === "text" ? (part.content ?? "") : ""))
-        .join("");
+        .filter(Boolean)
+        .join("\n");
 
 const inputOf = (call: CallPart): Loose => {
   const input = asRecord(call.input);

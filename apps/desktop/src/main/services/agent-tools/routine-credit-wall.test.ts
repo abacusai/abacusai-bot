@@ -328,7 +328,7 @@ it("marks every session nobody is in, and no chat", async () => {
   const routine = sessions.create("w", job.id, null, "schedule");
   const chat = sessions.create("w");
   const hosted = sessions.create("w");
-  internals.hostedRunSessions.add(hosted.id);
+  internals.hostedRunSessions.set(hosted.id, null);
   const ask = sessions.create("w");
   vi.spyOn(internals, "isBotAskSession").mockImplementation(
     (...args: unknown[]) => args[0] === ask.id

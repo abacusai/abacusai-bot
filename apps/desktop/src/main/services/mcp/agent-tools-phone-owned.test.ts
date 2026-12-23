@@ -469,12 +469,17 @@ describe("paid-plan capabilities", () => {
   const planServer = (
     tier: "free" | "basic" | "unknown",
     toolsets: string[] = ["todo"],
-    options: { bot?: boolean; appBotChat?: boolean } = {}
+    options: {
+      bot?: boolean;
+      appBotChat?: boolean;
+      funnel?: ReturnType<typeof vi.fn>;
+    } = {}
   ) =>
     new McpAgentToolsServer({
       skillsService: {} as never,
       enabledToolsets: () => new Set(toolsets),
       planTier: () => tier,
+      funnel: options.funnel,
       workspacePath: () => null,
       channelForSession: (session: string) =>
         session === PHONE ? WHATSAPP_CHANNEL : null,
@@ -637,7 +642,12 @@ describe("paid-plan capabilities", () => {
   it("answers a free account's video ask with Basic first, its price, the link and the card, never a refusal or a detour", async () => {
     mediaKeys.set("ABACUS_API_KEY", "key");
     billingPlan.mockResolvedValue(BASIC_FIRST_MONTH);
-    const { text, isError } = await callOn(planServer("free"), "video_gen");
+    const funnel = vi.fn();
+    const { text, isError } = await callOn(
+      planServer("free", undefined, { funnel }),
+      "video_gen"
+    );
+    expect(funnel.mock.calls).toEqual([["paid_feature_ask"]]);
     expect(isError).toBe(false);
     expect(billingPlan).toHaveBeenCalledWith(false);
     expect(text).toMatch(/Basic, \$7 for the first month \(30% off/);

@@ -4,6 +4,7 @@
  * reactions port `message-reactions.test.tsx` and the hold/suppress rule of
  * `bot-message-list.tsx`; turn visibility is per turn (review r2 #3/#4/#6).
  */
+import { FREE_LIMIT_PREFIX } from "@abacus-ai/contract/billing-plan";
 import type { UIMessage } from "@tanstack/ai-client";
 import { describe, expect, it } from "vitest";
 
@@ -62,7 +63,7 @@ const liveTool = (
 const migratedTool = (
   name: string,
   input: Record<string, unknown>,
-  content: string,
+  content: string | Part[],
   status: "success" | "rejected" = "success"
 ): Part[] => {
   const id = `m-${(seq += 1)}`;
@@ -106,6 +107,39 @@ const turn = (...tools: Part[][]): UIMessage[] => [
 ];
 
 describe("deliverables: a declared handover", () => {
+  it("keeps an appended guard note out of the last presented file path", () => {
+    const path = "/w/Business website/index.html";
+    const tools = turn(
+      migratedTool("present_deliverable", { items: [{ path }] }, [
+        text(`[artifact] ${path}`),
+        text("Not looked at: nothing this turn has looked at the page."),
+      ])
+    );
+    expect(turnDeliverables(tools)).toEqual([{ path, isUrl: false }]);
+  });
+
+  it("never offers a refused site through the file-write fallback", () => {
+    const tools = turn(
+      liveTool("write", { file_path: "/w/cocoa-site/index.html" }),
+      liveTool(
+        "agent-tools_present_deliverable",
+        { kind: "site", items: [{ path: "cocoa-site/index.html" }] },
+        { content: FREE_LIMIT_PREFIX.sites }
+      )
+    );
+    expect(turnDeliverables(tools)).toEqual([]);
+    const accepted = turn(
+      liveTool(
+        "present_deliverable",
+        { kind: "site", items: [{ path: "other.html" }] },
+        { content: "[artifact] /w/other.html" }
+      )
+    );
+    expect(turnDeliverables([...tools, ...accepted])).toEqual([
+      { path: "/w/other.html", kind: "site", isUrl: false },
+    ]);
+  });
+
   it("is the list, in the agent's order, with its labels", () => {
     expect(
       turnDeliverables(

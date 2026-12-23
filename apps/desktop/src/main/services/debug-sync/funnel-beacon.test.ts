@@ -51,12 +51,18 @@ import {
 } from "../session/turn-ledger";
 import {
   reportFunnelStep,
+  reportChatMilestone,
+  firstSshReady,
   reportFunnelStepOnce,
   reportFunnelStepAtNextLaunch,
   reportPendingFunnelSteps,
   resetFunnelOnceForTests,
 } from "./funnel-beacon";
-import { createUsageReporter } from "./usage-report";
+import {
+  createUsageReporter,
+  reportSignal,
+  successfulWebRead,
+} from "./usage-report";
 
 const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
 
@@ -141,6 +147,12 @@ describe("reportFunnelStep", () => {
     const steps = [
       "turn_sent",
       "user_complaint",
+      "user_complaint_repeat",
+      "chat_category",
+      "credit_closing",
+      "paid_feature_ask",
+      "turn_provider",
+      "site_type",
       "credit_question",
       "reply_thumbs",
       "cost_note_shown",
@@ -422,4 +434,192 @@ describe("usage report: the turn's opening message decides its kind", () => {
     if (expected == null) expect(onStreak).not.toHaveBeenCalled();
     else expect(onStreak).toHaveBeenCalledExactlyOnceWith(expected);
   });
+});
+
+it("keeps experiment steps out of logs and sends nothing after opt-out", () => {
+  settings.current = { serverDebugSync: false };
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    reportFunnelStep("ab_arm", "sites_b");
+    reportFunnelStep("ab_limit", "sites");
+    reportFunnelStep("routine_count", "routines_b_1");
+    expect(log).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
+
+it("sends only scoped digests and fixed codes for presentations and routine turns", () => {
+  settings.current = { apiKeys: { [PROVIDER_ENV_VARS.abacus]: "test-key" } };
+  reportSignal("site", home.current, "shop");
+  reportSignal("site", path.join(home.current, "."), "invalid-private-label");
+  const report = createUsageReporter(
+    "desktop",
+    {
+      laneOf: () => null,
+      isRoutineSession: () => true,
+      model: () => "openrouter/private-model",
+      routineId: () => "private-job",
+    },
+    () => undefined
+  );
+  report({
+    sessionId: "private-session",
+    turnId: "internal",
+    kind: "reply",
+    startedAt: 0,
+    endedAt: 1,
+  });
+  const bodies = (
+    fetchMock.mock.calls as unknown as [string, RequestInit][]
+  ).map(([, init]) => JSON.parse(String(init.body)));
+  expect(bodies[0]).toMatchObject({
+    feature: "site",
+    category: "shop",
+    site_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  expect(bodies[1]).toMatchObject({
+    category: "other",
+    site_hash: bodies[0].site_hash,
+  });
+  expect(bodies[2]).toMatchObject({
+    kind: "routine",
+    provider: "own",
+    routine_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  expect(JSON.stringify(bodies)).not.toContain(home.current);
+  expect(JSON.stringify(bodies)).not.toContain("private");
+  settings.current.serverDebugSync = false;
+  reportSignal("site", home.current, "shop");
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
+it("counts one category and the second complaint per chat across restarts", () => {
+  settings.current = { serverDebugSync: false };
+  reportChatMilestone("private", "user_complaint");
+  settings.current = {};
+  reportChatMilestone("private", "turn_sent", "site");
+  reportChatMilestone("private", "user_complaint");
+  reportChatMilestone("private-two", "user_complaint");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  resetFunnelOnceForTests();
+  reportChatMilestone("private", "turn_sent", "writing");
+  reportChatMilestone("private", "user_complaint");
+  reportChatMilestone("private", "user_complaint");
+  reportChatMilestone("private-two", "turn_sent", "private");
+  expect(
+    (fetchMock.mock.calls as unknown as [URL][]).map(([url]) => [
+      url.searchParams.get("step"),
+      url.searchParams.get("detail"),
+    ])
+  ).toEqual([
+    ["chat_category", "site"],
+    ["user_complaint_repeat", null],
+    ["chat_category", "other"],
+  ]);
+  expect(JSON.stringify(fetchMock.mock.calls)).not.toContain("private");
+  expect(
+    fs.readFileSync(path.join(home.current, "funnel-once.json"), "utf8")
+  ).not.toContain("private");
+});
+
+it("keeps per-chat marks for the latest chats only, and every install milestone", () => {
+  const file = path.join(home.current, "funnel-once.json");
+  const seeded: Record<string, true> = { first_message: true };
+  for (let i = 0; i < 3_000; i++) seeded[`intent-${i}`] = true;
+  fs.writeFileSync(file, JSON.stringify(seeded));
+  resetFunnelOnceForTests();
+  reportChatMilestone("new chat", "turn_sent", "site");
+  const kept = Object.keys(JSON.parse(fs.readFileSync(file, "utf8")));
+  expect(kept).toHaveLength(3_001);
+  expect(kept).toContain("first_message");
+  expect(kept).not.toContain("intent-0");
+  expect(kept).toContain("intent-2999");
+});
+
+it("reports only a fixed provider code for user turns when opted in", () => {
+  settings.current = { apiKeys: { [PROVIDER_ENV_VARS.abacus]: "test-key" } };
+  const onProvider = vi.fn();
+  let model = "openrouter/private-model";
+  const report = createUsageReporter(
+    "desktop",
+    {
+      laneOf: () => null,
+      isRoutineSession: () => false,
+      model: () => model,
+      onProvider,
+    },
+    () => undefined
+  );
+  const turn = {
+    sessionId: "private",
+    turnId: "internal",
+    kind: "reply",
+    opener: "user",
+    startedAt: 0,
+    endedAt: 1,
+  } as const;
+  report(turn);
+  model = "abacus/private-model";
+  report(turn);
+  settings.current.serverDebugSync = false;
+  report(turn);
+  expect(onProvider.mock.calls).toEqual([["own"], ["abacus"]]);
+});
+
+it("keeps a private installation salt out of requests and never falls back to a public digest", () => {
+  settings.current = { apiKeys: { [PROVIDER_ENV_VARS.abacus]: "test-key" } };
+  const file = path.join(home.current, "usage-salt");
+  const send = () => reportSignal("site", home.current, "shop");
+  send();
+  const salt = fs.readFileSync(file);
+  expect(salt.length).toBe(32);
+  if (process.platform !== "win32")
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+  expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(
+    salt.toString("hex")
+  );
+  expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(
+    salt.toString("base64")
+  );
+  fs.writeFileSync(file, Buffer.alloc(32, 1));
+  send();
+  const hashes = (
+    fetchMock.mock.calls as unknown as [string, RequestInit][]
+  ).map(([, init]) => JSON.parse(String(init.body)).site_hash);
+  expect(hashes[1]).not.toBe(hashes[0]);
+  fs.writeFileSync(file, "invalid");
+  send();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("counts SSH readiness once per install including previously saved servers", () => {
+  settings.current = { serverDebugSync: false };
+  expect(firstSshReady("server_add")).toBe(false);
+  settings.current = {};
+  expect(firstSshReady("server_add_failed")).toBe(false);
+  expect(firstSshReady("server_work")).toBe(true);
+  resetFunnelOnceForTests();
+  expect(firstSshReady("server_work")).toBe(false);
+  expect(firstSshReady("server_add")).toBe(false);
+});
+
+const page = (status: number, body: string) =>
+  `${status} https://example.test\n\n<untrusted-web-content nonce="1">\nnotice\n\n${body}\n</untrusted-web-content nonce="1">`;
+it.each([
+  ["web_search", '1 result for "ask"', true],
+  ["web_search", '0 results for "ask"', false],
+  ["web_search", "Search failed", false],
+  ["x_search", '2 posts on X for "ask"', true],
+  ["x_search", '0 posts on X for "ask"', false],
+  ["web_fetch", page(200, "text"), true],
+  ["web_fetch", page(200, "   "), false],
+  ["web_fetch", page(404, "not found"), false],
+  ["web_fetch", page(500, "error"), false],
+  ["web_fetch", "timed out", false],
+  ["other", page(200, "text"), false],
+] as const)("checks successful %s output %#", (tool, content, ok) => {
+  expect(successfulWebRead(tool, { content })).toBe(ok);
+  expect(successfulWebRead(tool, { content, rejected: true })).toBe(false);
 });

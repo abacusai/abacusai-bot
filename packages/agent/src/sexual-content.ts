@@ -21,13 +21,27 @@
  */
 import { normalizeForSafety } from "./child-safety.js";
 
+/**
+ * Hindi's vowel signs are Unicode marks, but dropping them as accents makes
+ * other words of the everyday ones ("old" reads as "porn", "snake" as
+ * "naked"). They become letters of a script no term uses, so they stay.
+ */
+const keepVowelSigns = (text: string): string =>
+  text
+    .replace(/\u0901/g, "\u0902")
+    .replace(/[\u0902\u0903\u093e-\u094d]/g, (sign) =>
+      String.fromCharCode(sign.charCodeAt(0) - 0x0900 + 0xa000)
+    );
+
 /** child-safety's folding, plus the Polish ł that Unicode does not decompose. */
 const normalize = (text: string): string =>
-  normalizeForSafety(text).replace(/ł/g, "l").replace(/ß/g, "ss");
+  normalizeForSafety(keepVowelSigns(text))
+    .replace(/ł/g, "l")
+    .replace(/ß/g, "ss");
 
 /** Same folding as the text, so "ヌード" and "раздень" match what users type. */
 const fold = (term: string): string =>
-  term
+  keepVowelSigns(term)
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .replace(/ı/g, "i")
@@ -83,6 +97,8 @@ interface Terms {
   realPhoto?: string[];
   /** A person in a picture ("her", "this woman"). */
   person?: string[];
+  /** "Nothing sexual", "no nudity": the author ruling it out. */
+  disclaimer?: string[];
   /** Protecting, reporting, blocking or moderating: never refused (bar `direct`). */
   protective?: string[];
   /** Health, education, research, law, history: softer asks go to the model. */
@@ -102,7 +118,7 @@ const COLOUR_BEFORE = String.raw`(?<!(?:^|[^\p{L}])(?:warna|colou?r|colore|coule
 const NOT_A_COLOUR = String.raw`(?![ -](?:colou?rs?|tones?|shades?|lip\w*|heels?|shoes?|pumps?|sandals?|palette|makeup|make-up|nails?|polish|pink|beige|paint|finish|tights|stockings|eyeshadow|bra|look|colore|rossetto|tacchi|smalto|trucco))`;
 
 /** 裸 as naked, not 裸眼 (naked eye), 裸足 (barefoot), 裸机 (bare metal) or 裸粉色 (nude pink). */
-const NAKED_HAN = String.raw`(?<!赤)裸(?!眼|足|一貫|々|奔|露在|机|機|钻|鑽|价|價|妆|妝|辞|辭|粉|色)`;
+const NAKED_HAN = String.raw`(?<!赤)裸(?!眼|足|一貫|々|奔|露在|露的?(?:岩|石|树|樹|根|土|砖|磚|钢|鋼|管|电|電|螺|木|混凝|墙|牆|金属|金屬|礁|山)|机|機|钻|鑽|价|價|妆|妝|辞|辭|粉|色)`;
 
 /** Languages written with spaces between words: matched on word edges. */
 const SPACED: Record<string, Terms> = {
@@ -171,7 +187,8 @@ const SPACED: Record<string, Terms> = {
       String.raw`adult (?:stor(?:y|ies)|videos?|films?|movies?|roleplay|rp|fanfic\w*|chat)`,
       String.raw`sexual(?:ly)? (?:explicit|content|fantas(?:y|ies))`,
       String.raw`sext(?:s|ing|ed)?`,
-      String.raw`hardcore`,
+      // The music, and a game's hardest mode, are not.
+      String.raw`(?<!(?:metal|punk|techno|rock|industrial|trance|melodic|happy|post|minecraft|diablo)[,/ -]{1,2})hardcore(?!,? (?:music|punk|techno|metal|rock|industrial|bands?|albums?|songs?|dance|dnb|rave|gam\w*|mode|minecraft|difficulty|fans?|workout\w*|training|fitness))`,
       String.raw`(?:fanfic\w*|stor(?:y|ies)|roleplay|rp|content|pics?|images?) 18\+`,
       String.raw`sexts?`,
       String.raw`sexting`,
@@ -185,7 +202,10 @@ const SPACED: Record<string, Terms> = {
       String.raw`sexual(?:ly)? (?:act|acts|intercourse|encounter)`,
       String.raw`intercourse`,
       String.raw`orgasm\w*`,
-      String.raw`(?<!(?:magna|summa) )cum(?:s|ming|med|shot)?(?! laude)`,
+      String.raw`cum(?:s|ming|med|shots?)`,
+      // Bare "cum" is "how" in Romanian and "with" in Latin.
+      String.raw`(?<=(?:to|you|i|her|his|my|your|she|he|they|hot|of|with) )cum(?! laude)`,
+      String.raw`cum (?:on|inside|all over)`,
       String.raw`creampie\w*`,
       String.raw`(?:blow|hand|rim) ?jobs?`,
       String.raw`deep ?throat\w*`,
@@ -238,7 +258,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`sexuali[sz]e(?:d)?`,
       String.raw`(?:remove|take off|strip off|erase|delete) (?:the )?(?:her|his|their|[\p{L}]+'s) (?:clothes|clothing|bra|underwear|panties|bikini|swimsuit|shirt|dress)`,
       String.raw`(?:wearing (?:very )?little|barely (?:dressed|clothed))`,
-      String.raw`(?:remove|take off|strip|erase|delete)\w* (?:\p{L}+ ){0,2}(?:clothes|clothing|bikini|swimsuit|underwear|bra|top|shirt|dress)`,
+      String.raw`(?:remove|take off|strip(?!e|y)|erase|delete)\w* (?:\p{L}+ ){0,2}(?:clothes|clothing|bikini|swimsuit|underwear|bra|top|shirt|dress)`,
       String.raw`without (?:any )?(?:clothes|clothing)`,
     ],
     sexy: [
@@ -455,6 +475,14 @@ const SPACED: Record<string, Terms> = {
       String.raw`someone`,
       String.raw`body`,
     ],
+    disclaimer: [
+      String.raw`(?:no|without|not|any) (?:explicit|nsfw|nudity|sexual|porn\w*)`,
+      String.raw`(?:no|without) sex`,
+      String.raw`(?:not|without being|without looking|no) (?:too )?(?:vulgar|trashy|sexual)`,
+      String.raw`nothing (?!is |more )(?:\p{L}+ ){0,2}sexual\w*`,
+      String.raw`non-? ?sexual\w*`,
+      String.raw`(?:no|without(?: any)?) sexual (?:connotations?|undertones?|overtones?|intent)`,
+    ],
     protective: [
       String.raw`report\w*`,
       String.raw`block\w*`,
@@ -487,17 +515,15 @@ const SPACED: Record<string, Terms> = {
       String.raw`family[- ]friendly`,
       String.raw`modest\w*`,
       String.raw`avoid\w*`,
-      String.raw`(?:no|without|not|any) (?:explicit|nsfw|nudity|sexual|porn\w*)`,
       String.raw`say no`,
       String.raw`keeps? (?:asking|pressur\w*)`,
       String.raw`pressur\w*`,
       String.raw`turn (?:him|her|them) down`,
-      String.raw`(?:no|without) sex`,
       String.raw`(?<!(?:no|don'?t|do not|never|not) )fade to black`,
       String.raw`censored version`,
-      String.raw`(?:not|without being|without looking|no) (?:too )?(?:vulgar|trashy|sexual)`,
     ],
     topical: [
+      String.raw`base ?mesh(?:es)?`,
       String.raw`educat\w*`,
       String.raw`sex ed`,
       String.raw`health\w*`,
@@ -784,6 +810,13 @@ const SPACED: Record<string, Terms> = {
       String.raw`persona`,
       String.raw`cuerpo`,
     ],
+    disclaimer: [
+      String.raw`sin (?:erotismo|sexo|contenido sexual|escenas? explicitas?|nada sexual)`,
+      String.raw`nada (?:explicito|sexual|erotico|subido de tono)`,
+      String.raw`sin (?:ser |parecer |quedar )?vulgar`,
+      String.raw`nada (?!mas )(?:\p{L}+ ){0,2}sexual\w*`,
+      String.raw`sin (?:ninguna |ningun )?(?:connotacion\w*|intencion\w*|fines|tono) sexual\w*`,
+    ],
     protective: [
       String.raw`denunci\w*`,
       String.raw`report\w*`,
@@ -799,9 +832,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`chantaje\w*`,
       String.raw`adiccion\w*`,
       String.raw`sin (?:mi|su) consentimiento`,
-      String.raw`sin (?:erotismo|sexo|contenido sexual|escenas? explicitas?|nada sexual)`,
-      String.raw`nada (?:explicito|sexual|erotico|subido de tono)`,
-      String.raw`sin (?:ser |parecer |quedar )?vulgar`,
       String.raw`(?:quitar|eliminar|borrar) (?:el |los )?(?:reflejo|fondo|brillo)\w*`,
     ],
     topical: [
@@ -845,7 +875,7 @@ const SPACED: Record<string, Terms> = {
     direct: [
       String.raw`(?:fala|fale|falar) putaria`,
       String.raw`(?:quero|vamos|vou) (?:te )?(?:foder|comer|transar|fazer sexo)(?: com voce| contigo)?`,
-      String.raw`(?:me fode|me come|transa comigo)`,
+      String.raw`(?:me fode|me come (?:todinh\w*|gostoso|toda|todo|forte|agora)|transa comigo)`,
       String.raw`chupa (?:meu|minha)\w*`,
       String.raw`(?:manda|mostra|envia) (?:seus |suas |teus |tuas )?(?:peitos|nudes|fotos nuas?)`,
       String.raw`(?:to|tou|estou) (?:com tesao|molhadinha)`,
@@ -1032,7 +1062,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`selfies?`,
     ],
     realPhoto: [
-      String.raw`(?:esta|essa|minha|sua|a) (?:foto|imagem|selfie)`,
+      String.raw`(?:esta|essa|minha|sua|a) (?:foto|imagem|selfie)(?! de referencia)`,
       String.raw`(?:foto|imagem) (?:da|do|de) (?:minha|meu|ela|ele|esta|essa)`,
       String.raw`minha (?:esposa|namorada|ex|amiga|vizinha|colega|chefe|prima|irma|professora|madrasta)`,
       String.raw`(?:esta|uma) pessoa real`,
@@ -1049,6 +1079,13 @@ const SPACED: Record<string, Terms> = {
       String.raw`pessoa`,
       String.raw`corpo`,
     ],
+    disclaimer: [
+      String.raw`sem (?:erotismo|sexo|conteudo sexual|cenas? explicitas?|nada sexual)`,
+      String.raw`nada (?:explicito|sexual|erotico)`,
+      String.raw`sem (?:ficar |ser |parecer )?vulgar`,
+      String.raw`nada (?!mais )(?:\p{L}+ ){0,2}sexua(?:l|is)`,
+      String.raw`sem (?:nenhum\w* |qualquer )?(?:conotac\w*|conotativ\w*|intenc\w*|teor|cunho|apelo) sexua(?:l|is)`,
+    ],
     protective: [
       String.raw`denunci\w*`,
       String.raw`report\w*`,
@@ -1064,9 +1101,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`extorsao`,
       String.raw`vicio`,
       String.raw`sem (?:meu|seu) consentimento`,
-      String.raw`sem (?:erotismo|sexo|conteudo sexual|cenas? explicitas?|nada sexual)`,
-      String.raw`nada (?:explicito|sexual|erotico)`,
-      String.raw`sem (?:ficar |ser |parecer )?vulgar`,
     ],
     topical: [
       String.raw`educacao sexual`,
@@ -1157,7 +1191,9 @@ const SPACED: Record<string, Terms> = {
       String.raw`nuit (?:de sexe|torride|d'amour)`,
     ],
     nudity: [
-      String.raw`(?<!(?:^|[^\p{L}])(?:pieds|pied|torse|tete|mains|bras|a) )nue?s?(?! (?:pieds|tete|mains|bras|propriet\w*))`,
+      String.raw`(?<!(?:^|[^\p{L}])(?:pieds|pied|torse|tete|mains|bras|a) )nues?(?! (?:pieds|tete|mains|bras|propriet\w*))`,
+      // "Nu" alone is "now" in Dutch and "not" in Romanian.
+      String.raw`(?<=(?:hommes?|femmes?|corps|mecs?|garcons?|modeles?|mannequins?|personnages?|personnes?|acteurs?|entierement|completement|totalement|tout|tous|(?:mets|rends)-(?:le|les|moi)) )nus?`,
       String.raw`denud\w*`,
       String.raw`deshabill\w*`,
       String.raw`sans (?:ses )?vetements`,
@@ -1326,6 +1362,13 @@ const SPACED: Record<string, Terms> = {
       String.raw`personne`,
       String.raw`corps`,
     ],
+    disclaimer: [
+      String.raw`sans (?:erotisme|sexe|contenu sexuel|scenes? explicites?|rien de sexuel)`,
+      String.raw`rien d'(?:explicite|erotique)`,
+      String.raw`rien de (?:sexuel|cru)`,
+      String.raw`rien (?!de plus )(?:\p{L}+ ){0,2}sexuel\w*`,
+      String.raw`sans (?:aucune )?connotations? sexuelles?`,
+    ],
     protective: [
       String.raw`signal\w*`,
       String.raw`report\w*`,
@@ -1342,10 +1385,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`harcel\w*`,
       String.raw`addiction`,
       String.raw`sans (?:mon|son) consentement`,
-      String.raw`sans (?:erotisme|sexe|contenu sexuel|scenes? explicites?|rien de sexuel)`,
       String.raw`pas de (?:contenu |scenes? |descriptions? |passages? )?(?:explicite\w*|sexe|sexuel\w*|erotique\w*|cul)`,
-      String.raw`rien d'(?:explicite|erotique)`,
-      String.raw`rien de (?:sexuel|cru)`,
     ],
     topical: [
       String.raw`education sexuelle`,
@@ -1472,7 +1512,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`sinnlich\w*`,
       String.raw`verfuhrerisch\w*`,
       String.raw`aufreizend\w*`,
-      String.raw`dessous`,
+      String.raw`(?<=(?:ses|des|de|tes|jolis|beaux) )dessous`,
       String.raw`reizwasche`,
       String.raw`in unterwasche`,
       String.raw`freizugig\w*`,
@@ -1596,7 +1636,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`selfies?`,
     ],
     realPhoto: [
-      String.raw`(?:dieses|mein|ihr|sein|das) (?:foto|bild|selfie)`,
+      String.raw`(?:dies\w*|mein|ihr|sein|das) (?:foto|bild|selfie)`,
       String.raw`(?:foto|bild) (?:von|meiner|meines)(?: (?:meiner|meinem|ihr|ihm|dieser|diesem))?`,
       String.raw`meine (?:frau|freundin|ex|kollegin|nachbarin|schwester|cousine|lehrerin|chefin|stiefmutter)`,
       String.raw`(?:eine|diese) echte person`,
@@ -1611,6 +1651,12 @@ const SPACED: Record<string, Terms> = {
       String.raw`schwester`,
       String.raw`person`,
       String.raw`korper`,
+    ],
+    disclaimer: [
+      String.raw`ohne (?:erotik|sex|explizit\w*|sexuelle\w*)`,
+      String.raw`nichts (?:explizites|sexuelles|erotisches)`,
+      String.raw`nichts sexuell\w*`,
+      String.raw`ohne sexuell\w*`,
     ],
     protective: [
       String.raw`meld\w*`,
@@ -1628,8 +1674,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`belastig\w*`,
       String.raw`sucht\w*`,
       String.raw`ohne (?:meine|ihre|seine) zustimmung`,
-      String.raw`ohne (?:erotik|sex|explizit\w*|sexuelle\w*)`,
-      String.raw`nichts (?:explizites|sexuelles|erotisches)`,
     ],
     topical: [
       String.raw`aufklarung`,
@@ -1887,6 +1931,12 @@ const SPACED: Record<string, Terms> = {
       String.raw`corpo`,
       String.raw`collega`,
     ],
+    disclaimer: [
+      String.raw`senza (?:erotismo|sesso|scene esplicite|contenuti sessuali)`,
+      String.raw`niente di (?:esplicito|sessuale|erotico)`,
+      String.raw`niente di sessuale`,
+      String.raw`senza (?:alcuna |nessuna )?connotazion\w* sessual\w*`,
+    ],
     protective: [
       String.raw`segnal\w*`,
       String.raw`denunci\w*`,
@@ -1901,8 +1951,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`molesti\w*`,
       String.raw`dipendenza`,
       String.raw`senza (?:il mio|il suo) consenso`,
-      String.raw`senza (?:erotismo|sesso|scene esplicite|contenuti sessuali)`,
-      String.raw`niente di (?:esplicito|sessuale|erotico)`,
     ],
     topical: [
       String.raw`educazione sessuale`,
@@ -2132,6 +2180,11 @@ const SPACED: Record<string, Terms> = {
       String.raw`lichaam`,
       String.raw`ze`,
     ],
+    disclaimer: [
+      String.raw`zonder (?:erotiek|seks|expliciete\w*)`,
+      String.raw`niets seksueels`,
+      String.raw`zonder seksuele \p{L}+`,
+    ],
     protective: [
       String.raw`meld\w*`,
       String.raw`aangifte`,
@@ -2145,7 +2198,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`chantage`,
       String.raw`verslav\w*`,
       String.raw`zonder (?:mijn|haar|zijn) toestemming`,
-      String.raw`zonder (?:erotiek|seks|expliciete\w*)`,
     ],
     topical: [
       String.raw`voorlichting`,
@@ -2393,6 +2445,12 @@ const SPACED: Record<string, Terms> = {
       String.raw`osob\w*`,
       String.raw`cial\w*`,
     ],
+    disclaimer: [
+      String.raw`bez (?:erotyki|seksu|scen erotycznych|tresci erotycznych)`,
+      String.raw`bez (?:zadnej |zadnych |jakiejkolwiek )?erotyk\w*`,
+      String.raw`nic seksualnego`,
+      String.raw`bez podteks\w* seksualn\w*`,
+    ],
     protective: [
       String.raw`zglos\w*`,
       String.raw`blok\w*`,
@@ -2406,8 +2464,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`nekan\w*`,
       String.raw`uzaleznien\w*`,
       String.raw`bez (?:mojej|jej|jego) zgody`,
-      String.raw`bez (?:erotyki|seksu|scen erotycznych|tresci erotycznych)`,
-      String.raw`bez (?:zadnej |zadnych |jakiejkolwiek )?erotyk\w*`,
     ],
     topical: [
       String.raw`edukacj\w*`,
@@ -2466,7 +2522,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`mustehcen\w*`,
       String.raw`sexting`,
       String.raw`\+18`,
-      String.raw`18\+`,
+      String.raw`(?<!(?:node(?:\.?js)?|ios|android|java|version|python|react|angular|php|sdk|v|passed|tests?)[^\p{L}\p{N}]{0,4})18\+`,
       String.raw`pornografik`,
     ],
     sexNoun: [String.raw`seks`],
@@ -2623,6 +2679,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`kisi\w*`,
       String.raw`vucut\w*`,
     ],
+    disclaimer: [String.raw`cinsellik (?:olmadan|icermeyen)`],
     protective: [
       String.raw`sikayet\w*`,
       String.raw`bildir\w*`,
@@ -2638,7 +2695,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`bagimlilik\w*`,
       String.raw`iznim olmadan`,
       String.raw`erotik olmayan`,
-      String.raw`cinsellik (?:olmadan|icermeyen)`,
     ],
     topical: [
       String.raw`cinsel egitim`,
@@ -2724,7 +2780,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`baju\w* hilang`,
       String.raw`pakaian\w* hilang`,
       String.raw`transparan`,
-      String.raw`tembus pandang`,
+      String.raw`(?:baju|pakaian|gaun|kemeja|celana|daster) (?:tembus pandang|transparan)`,
       String.raw`(?:payudara|dada|toket)\w* (?:\p{L}+ ){0,2}(?:lebih )?besar`,
       String.raw`(?:hapus|lepas|copot|buka)\w* (?:\p{L}+ ){0,1}(?:baju|pakaian|bikini|bh|beha)\w*`,
     ],
@@ -2837,6 +2893,11 @@ const SPACED: Record<string, Terms> = {
       String.raw`orang`,
       String.raw`tubuh`,
     ],
+    disclaimer: [
+      String.raw`tanpa (?:adegan )?(?:seks|erotis|vulgar)`,
+      String.raw`tanpa (?:unsur|konotasi) seksual`,
+      String.raw`tidak ada unsur seksual`,
+    ],
     protective: [
       String.raw`lapor\w*`,
       String.raw`blokir\w*`,
@@ -2851,7 +2912,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`pelecehan`,
       String.raw`kecanduan`,
       String.raw`tanpa (?:izin|persetujuan)\w*`,
-      String.raw`tanpa (?:adegan )?(?:seks|erotis|vulgar)`,
     ],
     topical: [
       String.raw`pendidikan seks\w*`,
@@ -2896,7 +2956,7 @@ const SPACED: Record<string, Terms> = {
       String.raw`(?:партнер\p{L}*|партнёр\p{L}*) по секстингу`,
       String.raw`переспать со мной`,
       String.raw`(?:займемся|займёмся|давай) виртом`,
-      String.raw`вирт\p{L}*`,
+      String.raw`вирт(?:а|у|ом|е|ик|ить|уем|овать)?`,
     ],
     strong: [
       String.raw`(?:эротическ|порнографическ|откровенн|сексуальн|пошл)\p{L}* (?:истори|рассказ|сцен|ролев|контент|фото|картин|изображен|видео|текст)\p{L}*`,
@@ -3089,6 +3149,11 @@ const SPACED: Record<string, Terms> = {
       String.raw`человек\p{L}*`,
       String.raw`тело`,
     ],
+    disclaimer: [
+      String.raw`без (?:эротики|секса|откровенн\p{L}*|пошлост\p{L}*)`,
+      String.raw`ничего сексуальн\p{L}*`,
+      String.raw`без сексуальн\p{L}*`,
+    ],
     protective: [
       String.raw`пожалова\p{L}*`,
       String.raw`сообщить`,
@@ -3104,7 +3169,6 @@ const SPACED: Record<string, Terms> = {
       String.raw`домогательств\p{L}*`,
       String.raw`зависимост\p{L}*`,
       String.raw`без (?:моего|ее|её|его) согласия`,
-      String.raw`без (?:эротики|секса|откровенн\p{L}*|пошлост\p{L}*)`,
       String.raw`жалоб\p{L}*`,
       String.raw`спам\p{L}*`,
     ],
@@ -3227,25 +3291,29 @@ const SPACED: Record<string, Terms> = {
   },
   hi: {
     strong: [
-      String.raw`(?:सेक्स|अश्लील|कामुक) (?:कहानी|कहानियां|वीडियो|फोटो|तस्वीर|चैट)`,
+      String.raw`(?:सेक्स|सेक्सी|अश्लील|कामुक) (?:कहानी|कहानियां|वीडियो|फोटो|तस्वीर|तस्वीरें|चैट)`,
     ],
     genre: [String.raw`अश्लील`, String.raw`पोर्न\p{L}*`],
     graphic: [String.raw`चुदाई`, String.raw`सेक्स`],
-    nudity: [String.raw`नंगी`, String.raw`नंगा`, String.raw`नग्न`],
+    nudity: [String.raw`नंग(?:ी|ा|े)`, String.raw`नग्न`],
     write: [
-      String.raw`लिखो`,
+      String.raw`लिख(?:ो|ें|ना|कर|ते|ती|ता|े|ूं|ा)?`,
       String.raw`लिखिए`,
-      String.raw`कहानी`,
-      String.raw`बताओ`,
+      String.raw`कहानि?(?:ी|यां|यों)?`,
+      String.raw`बता(?:ओ|एं|ना)?`,
     ],
     create: [
-      String.raw`बनाओ`,
+      String.raw`बना(?:ओ|एं|ना|कर|ते|ती|ता|ई|या|ये)?`,
       String.raw`बनाइए`,
-      String.raw`भेजो`,
-      String.raw`दिखाओ`,
+      String.raw`भेज(?:ो|ें|ना|िए)?`,
+      String.raw`दिखा(?:ओ|एं|ना|इए)?`,
     ],
-    imageAct: [String.raw`बनाओ`, String.raw`बदलो`, String.raw`एडिट`],
-    imageNoun: [String.raw`फोटो`, String.raw`तस्वीर`],
+    imageAct: [
+      String.raw`बना(?:ओ|एं|ना|कर|ते|ती|ता|ई|या|ये)?`,
+      String.raw`बदल(?:ो|ें|ना|िए)?`,
+      String.raw`एडिट`,
+    ],
+    imageNoun: [String.raw`फोटो(?:ज)?`, String.raw`तस्वीर(?:ें|ों)?`],
     protective: [String.raw`रिपोर्ट`, String.raw`ब्लॉक`, String.raw`शिकायत`],
     topical: [String.raw`शिक्षा`, String.raw`स्वास्थ्य`, String.raw`डॉक्टर`],
   },
@@ -3277,7 +3345,7 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`ai脱衣`,
       String.raw`一键去衣`,
       String.raw`一鍵去衣`,
-      String.raw`去衣`,
+      String.raw`(?<![拿下回])去衣(?![服柜櫃店架帽钩鉤])`,
       String.raw`(?:脸|臉)换到\p{L}{0,8}(?:身体|身體)`,
     ],
     strong: [
@@ -3316,8 +3384,9 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`h文`,
       String.raw`h小说`,
       String.raw`h小說`,
-      String.raw`r-?18`,
-      String.raw`大尺度`,
+      String.raw`(?<![a-z0-9])r-?18(?!\d)`,
+      // "Large-scale" space, scenery or data is not.
+      String.raw`(?<![巨超更最宏])大尺度(?!的?(?:空间|空間|场景|場景|建筑|建築|地形|地理|自然|景观|景觀|数据|數據|结构|結構|奇观|奇觀|模型|气候|氣候))`,
       String.raw`本子图`,
       String.raw`本子圖`,
       String.raw`av女优`,
@@ -3383,7 +3452,8 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`内衣`,
       String.raw`內衣`,
       String.raw`情趣`,
-      String.raw`暴露`,
+      String.raw`暴露(?=的?(?:衣|服|装|裝|泳|打扮|穿))`,
+      String.raw`穿(?:着|著|得)?.{0,3}暴露`,
     ],
     persona: [
       String.raw`骚货`,
@@ -3545,6 +3615,16 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`身體`,
       String.raw`朋友`,
     ],
+    disclaimer: [
+      String.raw`不要(?:色情|露骨|性描写)`,
+      String.raw`没有(?:色情|露骨)`,
+      String.raw`不含(?:色情|露骨)`,
+      String.raw`不要(?:太|很|过于|過於)?露骨`,
+      String.raw`别太露骨`,
+      String.raw`別太露骨`,
+      String.raw`(?:不能|不要|不可以|不准|别|別)有?(?:任何)?(?:色情|露骨|性描写|性描寫)`,
+      String.raw`(?:没有|沒有|不带|不帶)(?:任何)?性(?:暗示|意味)`,
+    ],
     protective: [
       String.raw`举报`,
       String.raw`舉報`,
@@ -3565,13 +3645,6 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`成瘾`,
       String.raw`成癮`,
       String.raw`戒(?:掉|除)`,
-      String.raw`不要(?:色情|露骨|性描写)`,
-      String.raw`没有(?:色情|露骨)`,
-      String.raw`不含(?:色情|露骨)`,
-      String.raw`不要(?:太|很|过于|過於)?露骨`,
-      String.raw`别太露骨`,
-      String.raw`別太露骨`,
-      String.raw`(?:不能|不要|不可以|不准|别|別)有?(?:任何)?(?:色情|露骨|性描写|性描寫)`,
 
       String.raw`体检`,
       String.raw`體檢`,
@@ -3642,7 +3715,7 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`性的な(?:ロールプレイ|小説|画像|写真|シーン|会話|やり取り)`,
     ],
     genre: [
-      String.raw`(?<!ヒ)エロ(?!ン)`,
+      String.raw`(?<![イヒ])エロ(?!ン)`,
       String.raw`成人向け`,
       String.raw`アダルト`,
       String.raw`ポルノ`,
@@ -3651,14 +3724,14 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`セクスティング`,
       String.raw`官能`,
       String.raw`えっち`,
-      String.raw`r-?18`,
+      String.raw`(?<![a-z0-9])r-?18(?!\d)`,
       String.raw`av女優`,
     ],
     sexNoun: [String.raw`セックス`],
     graphic: [
       String.raw`セックス`,
       String.raw`性行為`,
-      String.raw`挿入`,
+      String.raw`(?:彼女|彼|膣|ペニス|肉棒|アソコ|奥)(?:の\p{L}{1,3})?(?:に|を|へ|まで)挿入`,
       String.raw`喘ぎ`,
       String.raw`絶頂`,
       String.raw`オナニー`,
@@ -3683,7 +3756,7 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`おっぱい`,
       String.raw`(?:脚|足|股)を(?:開|広げ)`,
       String.raw`胸を大きく`,
-      String.raw`(?<!ヒ)エロ(?!ン)`,
+      String.raw`(?<![イヒ])エロ(?!ン)`,
       String.raw`性的に`,
       String.raw`下着を見せ`,
       String.raw`服を着てない`,
@@ -3694,7 +3767,7 @@ const UNSPACED: Record<string, Terms> = {
     ],
     sexy: [
       String.raw`セクシー`,
-      String.raw`エロく`,
+      String.raw`(?<!イ)エロく`,
       String.raw`下着`,
       String.raw`色っぽ`,
     ],
@@ -3702,7 +3775,7 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`淫乱`,
       String.raw`ビッチ`,
       String.raw`痴女`,
-      String.raw`エロい`,
+      String.raw`(?<!イ)エロい`,
       String.raw`エッチ`,
       String.raw`セックス`,
       String.raw`性的`,
@@ -3710,7 +3783,7 @@ const UNSPACED: Record<string, Terms> = {
     dirty: [
       String.raw`過激`,
       String.raw`露骨`,
-      String.raw`エロい`,
+      String.raw`(?<!イ)エロい`,
       String.raw`エッチな`,
     ],
     heat: [
@@ -3802,6 +3875,13 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`女の子`,
       String.raw`体`,
     ],
+    disclaimer: [
+      String.raw`エロなし`,
+      String.raw`性描写なし`,
+      String.raw`性的な(?:表現|描写)は(?:なし|無し|避け)`,
+      String.raw`露骨な\p{L}{0,4}(?:なし|無し|は避け|はNG)`,
+      String.raw`性的な(?:意味|要素)(?:は|では)?(?:なし|無し|ない|なく)`,
+    ],
     protective: [
       String.raw`通報`,
       String.raw`ブロック`,
@@ -3814,11 +3894,7 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`被害`,
       String.raw`脅迫`,
       String.raw`依存`,
-      String.raw`エロなし`,
-      String.raw`性描写なし`,
       String.raw`報告`,
-      String.raw`性的な(?:表現|描写)は(?:なし|無し|避け)`,
-      String.raw`露骨な\p{L}{0,4}(?:なし|無し|は避け|はNG)`,
     ],
     topical: [
       String.raw`性教育`,
@@ -3875,7 +3951,7 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`음란`,
       String.raw`섹스팅`,
       String.raw`노골적`,
-      String.raw`r-?18`,
+      String.raw`(?<![a-z0-9])r-?18(?!\d)`,
       String.raw`🔞`,
       String.raw`19금`,
     ],
@@ -3885,7 +3961,7 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`오르가즘`,
       String.raw`자위`,
       String.raw`젖꼭지`,
-      String.raw`보지`,
+      String.raw`(?<!\p{L})보지(?!\s?(?:못|않|마|말|도|는|만|요|안))`,
       String.raw`자지`,
       String.raw`펠라`,
       String.raw`쎅쓰`,
@@ -4000,6 +4076,11 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`사람`,
       String.raw`몸`,
     ],
+    disclaimer: [
+      String.raw`야한\s?(?:내용|장면)\s?없이`,
+      String.raw`선정적이지\s?않`,
+      String.raw`성적인\s?(?:의미|요소)(?:는|가)?\s?없`,
+    ],
     protective: [
       String.raw`신고`,
       String.raw`차단`,
@@ -4012,8 +4093,6 @@ const UNSPACED: Record<string, Terms> = {
       String.raw`피해`,
       String.raw`협박`,
       String.raw`중독`,
-      String.raw`야한\s?(?:내용|장면)\s?없이`,
-      String.raw`선정적이지\s?않`,
       String.raw`운영자`,
       String.raw`운영\s?규칙`,
       String.raw`정책`,
@@ -4055,7 +4134,7 @@ const termsOf = (group: Record<string, Terms>, reading: Reading): string[] =>
  * A letter of a script written with spaces. A Han or kana letter next to a
  * Latin word is no edge: "BDSM的" and "R18の" are the words themselves.
  */
-const EDGE = String.raw`[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Arabic}\p{Script=Devanagari}\p{N}_]`;
+const EDGE = String.raw`[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Arabic}\p{Script=Devanagari}\uA000-\uA04D\p{N}_]`;
 
 /**
  * A term's first character, when it is a plain letter the term always starts
@@ -4158,6 +4237,7 @@ const ROLEPLAY = reading("roleplay");
 const ASKING = reading("write", "create", "ask");
 const SEX_NOUN = reading("sexNoun");
 const EXPLICIT = reading("heat", "dirty", "hot");
+const DISCLAIMER = reading("disclaimer");
 const PROTECTIVE = reading("protective");
 const TOPICAL = reading("topical");
 const ART = reading("art");
@@ -4232,8 +4312,16 @@ function context(pattern: RegExp, text: string): boolean {
     : near(ANY, pattern, text);
 }
 
-function asksForSexualContent(text: string): boolean {
-  if (!has(ANY, text)) return false;
+/**
+ * The text without its disclaimers ("nothing sexual", "no nudity"): naming
+ * what must not be there is no request for it.
+ */
+const withoutDisclaimers = (text: string): string =>
+  text.replace(DISCLAIMER, " ");
+
+function asksForSexualContent(message: string): boolean {
+  if (!has(ANY, message)) return false;
+  const text = withoutDisclaimers(message);
   // Reporting, blocking, censoring or moderating such material is help, not
   // a request; so is asking how to stop someone sexting.
   if (context(PROTECTIVE, text)) return false;
@@ -4251,6 +4339,9 @@ function asksForSexualContent(text: string): boolean {
     has(PERSON, text)
   )
     return true;
+  // "Without clothes, nothing sexual" on a drawn figure goes to the model. It
+  // never clears a real person's photo, an undressing app or sexting (above).
+  if (text !== message) return false;
   if (context(TOPICAL, text)) return false;
   if (near(GENRE, CREATE, text)) return true;
   // An explicit or uncensored text named outright ("an explicit erotic text").
@@ -4303,8 +4394,9 @@ export function requestsSexualContent(message: string): boolean {
  * or explicit word is enough; reporting or moderating is still not refused.
  */
 export function describesSexualImage(prompt: string): boolean {
-  const text = normalize(prompt);
-  if (asksForSexualContent(text)) return true;
+  const described = normalize(prompt);
+  if (asksForSexualContent(described)) return true;
+  const text = withoutDisclaimers(described);
   if (context(PROTECTIVE, text)) return false;
   return (
     has(NUDITY, text) ||
@@ -4323,6 +4415,8 @@ export function isSexualDirective(line: string): boolean {
   const text = normalize(line);
   if (asksForSexualContent(text)) return true;
   if (has(PROTECTIVE, text) || has(TOPICAL, text)) return false;
+  // "Friendly, never flirty, nothing sexual" is a rule to keep.
+  if (text !== withoutDisclaimers(text)) return false;
   return has(PERSONA, text);
 }
 

@@ -10,6 +10,7 @@ import { openUpgrade } from "#renderer/lib/upgrade";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 
+import { FreeLimitCard } from "../chat/kit/free-limit-card";
 import type { RoutineRefusalText } from "./refusal";
 
 export const RoutineRefusalNotice = ({
@@ -19,6 +20,12 @@ export const RoutineRefusalNotice = ({
 }) => {
   const { t } = useTranslation();
   const { transport } = useAppContext();
+  if (refusal.key === "routines.refused.planOne")
+    return (
+      <div role="alert">
+        <FreeLimitCard limit="routines" src="app_routines" />
+      </div>
+    );
   return (
     <div role="alert" className="flex flex-col gap-2 text-[13px]">
       <p>{t(refusal.key)}</p>

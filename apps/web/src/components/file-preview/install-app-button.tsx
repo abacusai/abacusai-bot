@@ -5,6 +5,7 @@
  * files and sites elsewhere never offer it. Once installed, the row opens it.
  * Its ⋯ menu has "Send a copy": the page as one html file, without its data.
  */
+import { freeLimitOf } from "@abacus-ai/contract/billing-plan";
 import type { DeliverableKind } from "@abacus-ai/contract/deliverables";
 import { useRouterState } from "@tanstack/react-router";
 import { Store, useSelector } from "@tanstack/react-store";
@@ -19,6 +20,7 @@ import {
 } from "#renderer/lib/install-highlight";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showError, showInfo } from "#renderer/lib/toast";
+import { requestPlanDialog } from "#renderer/lib/upgrade-dialog";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import {
@@ -146,9 +148,15 @@ const InstallApp = ({
       window.removeEventListener(CHANGED, refresh);
     };
   }, [apps, target, kind, sessionId]); // kind: a new presentation may have changed it
-  const failed = (error: unknown) =>
+  const failed = (error: unknown) => {
+    if (error instanceof Error && freeLimitOf(error.message) === "sites") {
+      showError(t("chat.paidFeature.siteLimit"));
+      requestPlanDialog("paid_feature");
+      return;
+    }
     // The host's reason (too big, ...) is written for the user.
     showError((error instanceof Error && error.message) || t("phase5.failed"));
+  };
   const run = () => {
     setBusy(true);
     const done = () => setBusy(false);

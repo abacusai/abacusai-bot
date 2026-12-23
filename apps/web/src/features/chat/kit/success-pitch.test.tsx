@@ -1,10 +1,14 @@
-import type { BillingPlan } from "@abacus-ai/contract/billing-plan";
+import {
+  FREE_LIMIT_PREFIX,
+  type BillingPlan,
+} from "@abacus-ai/contract/billing-plan";
 import { contract } from "@abacus-ai/contract/contract";
 import type { PrefsRow } from "@abacus-ai/contract/contract/rows";
 import type {
   SuccessPitchCard,
   SuccessPitchOffer,
 } from "@abacus-ai/contract/success-pitch";
+import { ORPCError } from "@orpc/client";
 import { implement } from "@orpc/server";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterContextProvider } from "@tanstack/react-router";
@@ -15,7 +19,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DbProvider } from "#renderer/data/db";
 import { fixturePrefs } from "#renderer/data/fixture-db/rows";
@@ -24,9 +28,18 @@ import {
   requestPlanDialog,
   upgradeDialogStore,
 } from "#renderer/lib/upgrade-dialog";
-import { createHarness, defaultSeed } from "#renderer/test-support/app-harness";
+import {
+  createHarness,
+  defaultSeed,
+  renderApp,
+} from "#renderer/test-support/app-harness";
 
+import { deliverablesAfter } from "../../sessions/chat/deliverables";
+import * as b from "../fixtures/builders";
+import { FakeRelay } from "../fixtures/relay";
+import { renderRelay } from "../testing";
 import { ChatViewProvider, type ChatViewContextValue } from "./context";
+import { shareOfferTarget } from "./share-offer";
 import { NextStepPlanRow, SuccessPitchRow } from "./success-pitch";
 
 const BILLING: BillingPlan = {
@@ -205,6 +218,180 @@ const settled = async () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
     });
 };
+
+describe("Free limit pitches", () => {
+  const os = implement(contract);
+  const procedures = {
+    account: { billingPlan: os.account.billingPlan.handler(() => BILLING) },
+  };
+  const expectPitch = async (limit: string) => {
+    await screen.findAllByText("Basic removes the limit.");
+    const box = (await screen.findByText(limit)).closest(
+      '[data-slot="free-limit"]'
+    )!;
+    expect(box.textContent).toContain("Basic removes the limit.");
+    expect(box.textContent).toContain("$7 your first month, then $10/month");
+    expect(box.querySelector('[data-slot="upgrade-pitch"] li')).toBeTruthy();
+    expect(
+      box.querySelector('button[data-action="upgrade"]')?.getAttribute("type")
+    ).toBe("button");
+  };
+
+  it("shows the compact limit before the first Create press", async () => {
+    const app = await renderApp("/routines/new", {
+      procedures: {
+        ...procedures,
+        routines: {
+          createLimited: os.routines.createLimited.handler(() => true),
+        },
+      },
+    });
+    cleanup = async () => {
+      app.view.unmount();
+      await app.cleanup();
+    };
+    const upgrade = await screen.findByRole(
+      "button",
+      { name: "Upgrade to Basic" },
+      { timeout: 5000 }
+    );
+    expect(upgrade.closest('[data-slot="free-limit"]')).not.toBeNull();
+    expect(upgrade.closest(".overflow-y-auto")).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Create" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+  });
+
+  it("leaves Create enabled when the opening check fails", async () => {
+    const check = vi.fn(() => {
+      throw new Error("offline");
+    });
+    const app = await renderApp("/routines/new", {
+      procedures: {
+        ...procedures,
+        routines: { createLimited: os.routines.createLimited.handler(check) },
+      },
+    });
+    cleanup = async () => {
+      app.view.unmount();
+      await app.cleanup();
+    };
+    const create = await screen.findByRole("button", { name: "Create" });
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    expect((create as HTMLButtonElement).disabled).toBe(false);
+    expect(
+      screen.queryByRole("button", { name: "Upgrade to Basic" })
+    ).toBeNull();
+  });
+
+  it("skips the creation limit when editing an existing routine", async () => {
+    const check = vi.fn(() => true);
+    const app = await renderApp("/routines/morning-digest/edit", {
+      procedures: {
+        ...procedures,
+        routines: { createLimited: os.routines.createLimited.handler(check) },
+      },
+    });
+    cleanup = async () => {
+      app.view.unmount();
+      await app.cleanup();
+    };
+    const save = await screen.findByRole("button", { name: "Save" });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("disables Create and keeps the compact upgrade action outside the scrolling fields", async () => {
+    const app = await renderApp("/routines/new", { procedures });
+    cleanup = async () => {
+      app.view.unmount();
+      await app.cleanup();
+    };
+    const insert = vi
+      .spyOn(app.appDb.collections.routines, "insert")
+      .mockImplementation(() => {
+        throw new ORPCError("PRECONDITION_FAILED", {
+          defined: true,
+          status: 412,
+          data: { reason: "plan-one-routine" },
+        });
+      });
+    fireEvent.change(await screen.findByRole("textbox", { name: /^Name/ }), {
+      target: { value: "Brief" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Instruction" }), {
+      target: { value: "Summarize today" },
+    });
+    const create = screen.getByRole("button", {
+      name: "Create",
+    }) as HTMLButtonElement;
+    fireEvent.click(create);
+    const upgrade = await screen.findByRole("button", {
+      name: "Upgrade to Basic",
+    });
+    const box = upgrade.closest('[data-slot="free-limit"]')!;
+    expect(box.textContent).toContain(
+      "You've reached the free plan's routine limit."
+    );
+    expect(box.textContent).toContain("Basic removes the limit.");
+    expect(box.textContent).toContain("$7 your first month, then $10/month");
+    expect(box.querySelector('[data-slot="upgrade-pitch"]')).toBeNull();
+    expect(box.closest(".overflow-y-auto")).toBeNull();
+    expect(upgrade.getAttribute("type")).toBe("button");
+    expect(create.disabled).toBe(true);
+    fireEvent.submit(create.form!);
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["session", "bot"] as const)(
+    "shows both pitches in %s chat",
+    async (skin) => {
+      const relay = new FakeRelay();
+      relay.emitAll([
+        ...b.sessionReady(),
+        b.runStarted("card"),
+        b.textStart("calls"),
+        ...b.toolCall("c1", "agent-tools_cronjob", "calls", {
+          action: "create",
+        }),
+        b.toolResult("c1", { text: FREE_LIMIT_PREFIX.routines }),
+        ...b.toolCall("write-site", "write", "calls", {
+          file_path: "/repo/site.html",
+        }),
+        b.toolResult("write-site", { text: "Saved." }),
+        ...b.toolCall("c2", "agent-tools_present_deliverable", "calls", {
+          items: [{ path: "site.html" }],
+        }),
+        b.toolResult("c2", { text: FREE_LIMIT_PREFIX.sites }),
+        b.textEnd("calls"),
+        b.textStart("reply"),
+        b.textDelta("reply", "Limit reached."),
+        b.textEnd("reply"),
+        b.runFinished("card"),
+      ]);
+      const rendered = await renderRelay(
+        relay,
+        skin,
+        {},
+        {},
+        undefined,
+        procedures
+      );
+      cleanup = rendered.cleanup;
+      await expectPitch("You've reached the free plan's routine limit.");
+      await expectPitch(
+        "You've reached the free plan's limit for new sites this week."
+      );
+      const { messages } = rendered.runtime.session(relay.threadId).hostStore
+        .state;
+      expect(shareOfferTarget(messages)).toBeNull();
+      expect(
+        deliverablesAfter(messages, messages.length - 1, false)
+      ).toBeNull();
+    }
+  );
+});
 
 describe("SuccessPitchRow", () => {
   it("shows the result, the price and the plan's whole pitch led by apps after a site", async () => {

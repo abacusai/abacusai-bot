@@ -4,9 +4,9 @@
 {"type":"mcp_servers","servers":[]}
 {"type":"event","event":{"type":"status_changed","status":"submitted"}}
 {"type":"event","event":{"type":"status_changed","status":"streaming"}}
-{"type":"turn_sent","group":"other"}
+{"type":"turn_sent","group":"other","category":"other"}
 {"type":"queue_updated","messages":[{"id":"q-1","message":"a","waitingFor":"step"}],"dequeued":null}
-{"type":"turn_sent","group":"other"}
+{"type":"turn_sent","group":"other","category":"other"}
 {"type":"queue_updated","messages":[{"id":"q-1","message":"a","waitingFor":"step"},{"id":"q-2","message":"b","waitingFor":"step"}],"dequeued":null}
 {"type":"queue_updated","messages":[{"id":"q-2","message":"b","waitingFor":"step"}],"dequeued":null}
 {"type":"queue_updated","messages":[],"dequeued":null}

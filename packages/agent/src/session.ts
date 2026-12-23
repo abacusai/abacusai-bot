@@ -39,10 +39,7 @@ import { basePrompt } from "./base-prompt.js";
  * the user decides; edit diffs are computed from the on-disk "before".
  */
 import { timezonePrompt } from "./bot/bot-time-tool.js";
-import {
-  CHILD_SAFETY_REFUSAL,
-  requestsSexualContentWithMinor,
-} from "./child-safety.js";
+import { CHILD_SAFETY_REFUSAL, ChildSafetyGuard } from "./child-safety.js";
 import { anchorCompactions } from "./compaction-anchor.js";
 import {
   agentDir,
@@ -701,6 +698,8 @@ const APP_SERVERS: ReadonlySet<string> = new Set([
 
 export class AbacusBotSession {
   private readonly pendingSteers = new PendingSteers();
+  /** Remembers a stated age under 18 across this chat's next few messages. */
+  private readonly childSafety = new ChildSafetyGuard();
   private readonly midRunMessages = new MidRunMessages({
     unheard: isSenderChat,
   });
@@ -874,6 +873,8 @@ export class AbacusBotSession {
         notificationKey: CREDITS_LOW_ACTION,
         cleared: true,
       }),
+    onCreditClosing: (outcome) =>
+      this.options.emit({ type: "credit_closing", outcome }),
     onCloseOut: (hit) =>
       this.emitAgentEvent({
         type: "notification",
@@ -1026,6 +1027,8 @@ export class AbacusBotSession {
     registerCustomProviders(registry, this.config);
     registerGeminiProvider(registry);
     await Promise.all([
+      // The first turn needs the local detector before its language cue is armed.
+      loadLanguageModel(),
       registerAbacusProvider(registry),
       refreshOpenRouterLive(),
       refreshLiveModelIds(),
@@ -1483,8 +1486,6 @@ export class AbacusBotSession {
     );
     // A resumed chat: its earlier turns tell whose words the replies follow.
     this.userWords.seed(this.session.messages, (text) => ownWords(text));
-    // The language model loads off the turn's path; a turn before it has is judged by script.
-    void loadLanguageModel();
     endTurnOnClosedReply(this.session.agent);
     // The opening mode, so the log is a complete account rather than deltas.
     this.applyMode(this.mode, "startup");
@@ -1616,6 +1617,8 @@ export class AbacusBotSession {
   ): Promise<void> {
     const session = this.requireSession();
     this.reply.begin(turn?.messageId);
+    // A canned answer skips the model message_start that normally assigns a fresh id.
+    this.currentMessageId = null;
 
     // The last turn died on credits or credentials. Whatever the user did
     // about it (a key, a top-up, an upgrade) is on disk or on the account
@@ -1698,7 +1701,7 @@ export class AbacusBotSession {
     // Sexual content involving a minor, asked for in so many words, is
     // refused here: the model never reads it, so no model can comply.
     const asked = words.length > 0 ? words : text;
-    if (requestsSexualContentWithMinor(asked)) {
+    if (this.childSafety.refuses(asked)) {
       this.sayRefusal(CHILD_SAFETY_REFUSAL);
       this.finishTurn();
       this.closeOwnedTurn(owned);
@@ -3594,6 +3597,7 @@ export class AbacusBotSession {
   /** Start a fresh conversation, discarding the transcript but keeping the process. */
   async resetConversation(): Promise<void> {
     this.interrupted = true;
+    this.childSafety.reset();
     this.contextFigure = null;
     this.networkWait.cancel();
     this.busyWait.cancel();
@@ -5119,7 +5123,8 @@ function resultText(result: unknown): string {
             ? String((block as { text: unknown }).text)
             : ""
         )
-        .join("");
+        .filter(Boolean)
+        .join("\n");
     }
   }
 

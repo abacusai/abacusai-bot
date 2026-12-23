@@ -24,6 +24,7 @@ import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { IS_BROWSER } from "#renderer/lib/platform";
 import { FORM_ROUTINE_TEMPLATES as ROUTINE_TEMPLATES } from "#renderer/lib/routines/templates";
 import { showError } from "#renderer/lib/toast";
+import { onPlanActive } from "#renderer/lib/upgrade";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import {
@@ -115,6 +116,39 @@ export const RoutineDialog = ({
     runner ?? (runners.data?.hosted === true ? runners.data.default : "local");
   /** Why the server would not take it, in words. */
   const [refusal, setRefusal] = useState<RoutineRefusalText | null>(null);
+  const createLimited =
+    !routineId && refusal?.key === "routines.refused.planOne";
+  const preview = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (routineId || IS_BROWSER || chosenRunner !== "local") return;
+    const request = new AbortController();
+    preview.current = request;
+    // Ignore a late preview after an upgrade or submission.
+    void transport.client.routines
+      .createLimited({}, { signal: request.signal })
+      .then((limited) => {
+        if (limited === true && !request.signal.aborted)
+          setRefusal({
+            key: "routines.refused.planOne",
+            upgrade: true,
+            upgradeUrl: null,
+            field: null,
+          });
+      })
+      .catch(() => {
+        // Uncertain: Create still checks the plan before saving.
+      });
+    const unsubscribe = onPlanActive(() => {
+      request.abort();
+      setRefusal((current) =>
+        current?.key === "routines.refused.planOne" ? null : current
+      );
+    });
+    return () => {
+      request.abort();
+      unsubscribe();
+    };
+  }, [routineId, chosenRunner, transport]);
   // Where this routine runs: an edited row's own runner, or the one chosen.
   const runsHosted = routineId
     ? row != null && isHosted(row)
@@ -145,6 +179,7 @@ export const RoutineDialog = ({
     }),
     validators: { onDynamic: routineFormSchema(row) },
     onSubmit: async ({ value }) => {
+      preview.current?.abort();
       const parsed = v.parse(routineFormSchema(row), value);
       setError(null);
       setScheduleError(null);
@@ -326,7 +361,7 @@ export const RoutineDialog = ({
             onChangeCapture={() => setError(null)}
             onSubmit={(e) => {
               e.preventDefault();
-              void form.handleSubmit();
+              if (!createLimited) void form.handleSubmit();
             }}
           >
             {error && <SendError error={error} />}
@@ -597,7 +632,9 @@ export const RoutineDialog = ({
               </form.Subscribe>
               {remote && <p role="status">{t("phase5.remoteChanged")}</p>}
 
-              {refusal && <RoutineRefusalNotice refusal={refusal} />}
+              {refusal && !createLimited && (
+                <RoutineRefusalNotice refusal={refusal} />
+              )}
               <form.Subscribe selector={(s) => s.errors}>
                 {(errors) =>
                   errors.length > 0 ? (
@@ -606,6 +643,11 @@ export const RoutineDialog = ({
                 }
               </form.Subscribe>
             </FieldGroup>
+            {createLimited && (
+              <div className="shrink-0">
+                <RoutineRefusalNotice refusal={refusal} />
+              </div>
+            )}
             <DialogFooter className="mt-4 shrink-0 border-t pt-4">
               <Button
                 type="button"
@@ -619,6 +661,7 @@ export const RoutineDialog = ({
               </Button>
               <form.AppForm>
                 <form.SubmitButton
+                  disabled={createLimited}
                   label={t(routineId ? "phase5.save" : "phase5.create")}
                 />
               </form.AppForm>

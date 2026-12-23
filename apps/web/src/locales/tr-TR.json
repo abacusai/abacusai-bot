@@ -1835,6 +1835,7 @@
     "refused": {
       "planInterval": "Ücretsiz planda kendi kendine çalışan bir rutin en fazla günde bir kez çalışır. Yükseltirsen daha sık çalışabilir.",
       "planKind": "Ücretsiz plan yalnızca görevleri içerir. Yükseltirsen diğer türleri de kullanabilirsin.",
+      "planOne": "Ücretsiz planın rutin sınırına ulaştın.",
       "noHost": "AbacusAI Bot'u bir kez web'de aç, ardından yeniden dene.",
       "notActive": "Bu rutin bitti veya etkin değil, bu yüzden bu şekilde değiştirilemez.",
       "busy": "Bu rutin şu anda değiştiriliyor. Biraz sonra yeniden dene.",
@@ -3790,6 +3791,8 @@
       "drawing": "Görsel çiziliyor"
     },
     "paidFeature": {
+      "siteLimit": "Ücretsiz planda bu hafta oluşturabileceğin yeni site sınırına ulaştın.",
+      "limitBenefit": "{{plan}} bu sınırı kaldırır.",
       "title": "{{feature}} Basic'e dahildir",
       "webTitle": "{{feature}} Basic'e dahildir, web'deki Abacus AI Agent'ta",
       "webBody": "Basic, web'de Abacus AI Agent'ta görsel ve video oluşturmayı ve düzenlemeyi, ayrıca ses oluşturmayı içerir.",

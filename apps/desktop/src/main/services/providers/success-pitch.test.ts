@@ -7,6 +7,7 @@ import { SUCCESS_PITCH_GAP_MS } from "@abacus-ai/contract/success-pitch";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TurnRecord } from "../session/turn-ledger";
+import { setAppTestArmsForTests } from "./app-tests";
 import {
   SERVER_WAIT_MS,
   SuccessPitchWatch,
@@ -217,6 +218,33 @@ describe("SuccessPitchWatch: a deliverable on a clean turn", () => {
       }),
     ]);
     expect(t.offer()).toMatchObject({ id: "turn-2", place: "next_step" });
+  });
+
+  it("the resultcard test's arm b gives a long chat's result the full card, past half the credits", async () => {
+    const pastHalf = { ...FREE, credits_used: 1500, credits_granted: 2000 };
+    const longChat = async (arm: "a" | "b") => {
+      setAppTestArmsForTests({ resultcard: arm });
+      const t = setup({ account: pastHalf, deps: { nextStep: () => true } });
+      for (let i = 0; i < 9; i += 1) await t.run("And this", [text("Done.")]);
+      await t.run("Build a one-page site for my bakery", [
+        presentSite,
+        text(LONG_REPLY),
+      ]);
+      return t;
+    };
+    try {
+      expect((await longChat("a")).offer()).toBeNull();
+      const b = await longChat("b");
+      expect(b.offer()).toMatchObject({
+        id: "turn-10",
+        trigger: "deliverable",
+        moment: "site",
+      });
+      expect(b.offer()).not.toHaveProperty("place");
+      expect(b.offer()).toMatchObject({ test: "resultcard" });
+    } finally {
+      setAppTestArmsForTests({});
+    }
   });
 
   it("with the next step on, a result that does not end on one offers nothing", async () => {

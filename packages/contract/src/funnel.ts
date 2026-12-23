@@ -111,8 +111,24 @@ export const FUNNEL_STEPS = [
   "credit_question",
   // Each message turn_sent counts that complains about the result ("still
   // doesn't work", "mesmo erro"), by word rules on this computer
-  // (complaint.ts), on any model. Detail: the model's group.
+  // (usage-intent.ts), on any model. Detail: the model's group.
   "user_complaint",
+  // This account's arm of an A/B test, when this run first reads it
+  // (main's app-tests.ts); detail: the test and its arm, e.g. resultcard_b.
+  "ab_arm",
+  // A free-limit test's limit refused something (main's free-limits.ts);
+  // detail: the test, routines or sites.
+  "ab_limit",
+  // Once a day for an account in the routines test: its arm and how many
+  // local Abacus routines it keeps; detail: routines_b_2, routines_a_3plus.
+  "routine_count",
+  // Second failure in a chat, first request category, credit handoff and usage signals.
+  "user_complaint_repeat",
+  "chat_category",
+  "credit_closing",
+  "paid_feature_ask",
+  "turn_provider",
+  "site_type",
   // The cost line under a top model's costly reply (router-after-upgrade.tsx),
   // once per chat; detail: the model's group (modelGroup). Then the
   // switch to the plan's router taken, or Stay.

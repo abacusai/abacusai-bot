@@ -1835,6 +1835,7 @@
     "refused": {
       "planInterval": "Met het gratis abonnement draait een automatische routine maximaal één keer per dag. Upgrade voor vaker.",
       "planKind": "Het gratis abonnement bevat alleen taken. Upgrade voor de andere soorten.",
+      "planOne": "Je hebt de limiet voor routines van het gratis abonnement bereikt.",
       "noHost": "Open AbacusAI Bot één keer op het web en probeer het dan opnieuw.",
       "notActive": "Deze routine is voltooid of niet actief, dus deze wijziging is niet mogelijk.",
       "busy": "Deze routine wordt op dit moment gewijzigd. Probeer het zo opnieuw.",
@@ -3790,6 +3791,8 @@
       "drawing": "Visual wordt getekend"
     },
     "paidFeature": {
+      "siteLimit": "Je hebt deze week de limiet voor nieuwe websites van het gratis abonnement bereikt.",
+      "limitBenefit": "Met {{plan}} vervalt die limiet.",
       "title": "{{feature}} zit in Basic",
       "webTitle": "{{feature}} zit in Basic, in Abacus AI Agent op het web",
       "webBody": "Met Basic kun je op het web in Abacus AI Agent afbeeldingen en video's maken en bewerken, en audio maken.",

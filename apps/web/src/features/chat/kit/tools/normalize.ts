@@ -86,7 +86,8 @@ const resultText = (result: ToolResultPart | undefined): string => {
         ? ((part as { content?: string }).content ?? "")
         : ""
     )
-    .join("");
+    .filter(Boolean)
+    .join("\n");
 };
 
 const parseJson = (text: string): Loose | undefined => {

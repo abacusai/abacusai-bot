@@ -14,15 +14,17 @@
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-import { identifyLanguage } from "./language-id.js";
+import { identifyCueLanguage } from "./language-id.js";
 import {
   dominantScript,
   languageCodeOfName,
+  languageCodeScript,
   languageNameOfCode,
   languageScript,
   languagesNamedInAny,
   type ReplyLanguage,
   sameLanguage,
+  wordsScript,
 } from "./reply-language.js";
 import { accountReplyLanguage } from "./user-language.js";
 
@@ -41,12 +43,10 @@ export const turnLanguageCueText = (name: string): string =>
   ].join("\n");
 
 /**
- * The language this turn is answered in, as the reply-language block says,
- * or null when a cue would add nothing or could be wrong: English; words
- * typed in another script than the saved language's (Hindi typed in Latin
- * letters is answered in Latin letters, not Devanagari); or another language
- * named in `words` or `context` (their earlier words, their standing
- * instructions, the bot's persona).
+ * A clear non-Latin script can rule out the saved language, even when
+ * the user chose it. If the detector cannot name the language, point to
+ * the message itself. Keep Latin transliterations and explicit language
+ * requests with the prompt's existing rules.
  *
  * `words` are the user's own words this turn ("" for a turn the app
  * started); `identify` reads their language on the device, null when unsure.
@@ -55,9 +55,24 @@ export const turnLanguageName = (
   words: string,
   account: ReplyLanguage,
   context: readonly string[] = [],
-  identify: (text: string) => string | null = identifyLanguage
+  identify: typeof identifyCueLanguage = identifyCueLanguage
 ): string | null => {
-  const read = account.chosen ? null : identify(words);
+  const script = wordsScript(words);
+  const nonLatin = script != null && script !== "latin";
+  const useChoice =
+    account.chosen && (!nonLatin || script === languageScript(account.name));
+  const read = useChoice ? null : identify(words, script);
+  const text = [...context, words].join("\n");
+  if (
+    nonLatin &&
+    !useChoice &&
+    (read == null || languageCodeScript(read) !== script)
+  ) {
+    const saved = languageCodeOfName(account.name);
+    return languagesNamedInAny(text, saved ? [saved] : [], script).length
+      ? null
+      : "the language of the user's message above";
+  }
   const name = read != null ? languageNameOfCode(read) : account.name;
   const code = read ?? languageCodeOfName(name);
   if (code == null || sameLanguage(code, "en")) return null;
@@ -65,7 +80,7 @@ export const turnLanguageName = (
     const typed = dominantScript(words);
     if (typed != null && typed !== languageScript(name)) return null;
   }
-  const named = languagesNamedInAny([...context, words].join("\n"), [code]);
+  const named = languagesNamedInAny(text, [code]);
   if (named.some((other) => !sameLanguage(other, code))) return null;
   return name;
 };

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { identifyLanguage, loadLanguageModel } from "./language-id.js";
 import { turnLanguageCueText, turnLanguageName } from "./turn-language-cue.js";
 
+const HINDI =
+  "कृपया मेरे लिए एक छोटी सी वेबसाइट बनाकर दिखाओ और उसे चलाने का तरीका बताओ।";
 const PORTUGUESE =
   "Analise meu projeto e corrija o erro que aparece quando eu clico em salvar.";
 const ENGLISH =
@@ -46,6 +49,46 @@ describe("the language a turn is cued in", () => {
     expect(
       turnLanguageName(ENGLISH, account("Turkish", true), [], identify)
     ).toBe("Turkish");
+  });
+
+  it("uses a close same-script result only for the turn cue", async () => {
+    await loadLanguageModel();
+    for (const [words, language] of [
+      ["मेरे लिए एक कार्य-सूची ऐप बनाकर तैयार करो और मुझे उपलब्ध कराओ।", "Hindi"],
+      ["मेरे लिए एक छोटी सी वेबसाइट बनाओ जिसमें मेरी बेकरी का मेनू हो।", "Hindi"],
+      ["माझ्यासाठी आजच्या कामांची यादी तयार करा आणि ती मला दाखवा.", "Marathi"],
+    ] as const) {
+      expect(identifyLanguage(words)).toBeNull();
+      expect(turnLanguageName(words, account("English"))).toBe(language);
+      expect(turnLanguageName(words, account("French", true))).toBe(language);
+    }
+    // Spanish leads Catalan by less than 0.1, so Latin still abstains.
+    const latin = "El sistema de control de la temperatura funciona.";
+    expect(turnLanguageName(latin, account("English"))).toBeNull();
+    expect(turnLanguageName(HINDI, account("English"), [], () => "fr")).toBe(
+      "the language of the user's message above"
+    );
+  });
+
+  it("cues Hindi for Devanagari even when the account chose French", () => {
+    const french = account("French", true);
+    expect(turnLanguageName(HINDI, french, [], () => "hi")).toBe("Hindi");
+    expect(
+      turnLanguageName(HINDI, french, ["Reply in French"], () => "hi")
+    ).toBeNull();
+  });
+
+  it("cues the message language when the detector is unavailable", () => {
+    for (const saved of [account("English"), account("French", true)]) {
+      const name = turnLanguageName(HINDI, saved, [], () => null);
+      expect(name).toBe("the language of the user's message above");
+      expect(
+        turnLanguageName(HINDI + " उत्तर अंग्रेज़ी में दो।", saved, [], () => null)
+      ).toBeNull();
+      expect(
+        turnLanguageName(HINDI, saved, ["Reply in English"], () => null)
+      ).toBeNull();
+    }
   });
 
   it("is nothing for words typed in another script than the saved language's", () => {

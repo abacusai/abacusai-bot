@@ -1,3 +1,4 @@
+import { freeLimitOf } from "@abacus-ai/contract/billing-plan";
 import type { ArtifactRow } from "@abacus-ai/contract/contract/rows";
 import { sessionConversationKey } from "@abacus-ai/contract/conversation-scope";
 import { useLiveQuery } from "@tanstack/react-db";
@@ -21,6 +22,7 @@ import { useCollections } from "#renderer/data/db";
 import { useAppNavigate } from "#renderer/lib/navigation/use-app-navigate";
 import { IS_ELECTRON } from "#renderer/lib/platform";
 import { showInfo, showError } from "#renderer/lib/toast";
+import { onPlanActive } from "#renderer/lib/upgrade";
 import { useAppContext, useSystem } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
 import {
@@ -30,6 +32,7 @@ import {
   ContextMenuGroup,
   ContextMenuItem,
 } from "#renderer/ui/context-menu";
+import { Dialog, DialogContent, DialogTitle } from "#renderer/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -40,6 +43,7 @@ import {
 import { Input } from "#renderer/ui/input";
 import { NativeSelect, NativeSelectOption } from "#renderer/ui/native-select";
 
+import { FreeLimitCard } from "../chat/kit/free-limit-card";
 import {
   sourceFor,
   filterArtifacts,
@@ -252,6 +256,8 @@ export const ArtifactsPage = ({
   // come from the column's width, not the viewport's.
   const column = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 800, height: 800 });
+  const [siteLimit, setSiteLimit] = useState(false);
+  useEffect(() => onPlanActive(() => setSiteLimit(false)), []);
   const [notice, setNotice] = useState<Record<string, string>>({});
   const saver = useSaveFiles();
   const [installable, setInstallable] = useState<Set<string>>(new Set());
@@ -403,9 +409,14 @@ export const ArtifactsPage = ({
     }
   };
   const artifactApps = transport.client.system.artifactApps;
-  const failed = (error: unknown) =>
+  const failed = (error: unknown) => {
+    if (error instanceof Error && freeLimitOf(error.message) === "sites") {
+      setSiteLimit(true);
+      return;
+    }
     // The host's reason (too big, ...) is written for the user.
     showError((error instanceof Error && error.message) || t("phase5.failed"));
+  };
   const appActions = (a: ArtifactRow) => {
     const own = a.id.startsWith(KEPT_ROW)
       ? kept.find((k) => k.id === a.id.slice(KEPT_ROW.length))
@@ -629,6 +640,14 @@ export const ArtifactsPage = ({
 
   return (
     <div className="flex size-full flex-col">
+      <Dialog open={siteLimit} onOpenChange={setSiteLimit}>
+        <DialogContent className="pt-10">
+          <DialogTitle className="sr-only">
+            {t("phase5.installApp")}
+          </DialogTitle>
+          <FreeLimitCard limit="sites" src="paid_feature" />
+        </DialogContent>
+      </Dialog>
       <header className="content-col-wide shrink-0 py-4">
         <PageToolbar>
           <div className="flex min-w-0 flex-wrap items-baseline gap-2">
