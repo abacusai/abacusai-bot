@@ -4,6 +4,7 @@ recorded from main `f7ff13af`. They preserve the already merged UI behavior:
 - #294: bounded popup positioning, shared row styling, scrolling and truncated labels.
 - #296: the inline send-error alert.
 - #308: compact attachment chips.
+- #1137: an overflowing dialog opens focused on its popup, so its heading stays in view.
 
 The original upstream snapshot stays intact. The check replays it offline,
 verifies the exact input hashes, applies `renderer.patch`, verifies the exact
