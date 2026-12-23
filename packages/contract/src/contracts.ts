@@ -1810,7 +1810,7 @@ export type AbacusAccountFocus = (typeof ABACUS_ACCOUNT_FOCI)[number];
 export interface ReferralSummary {
   /** The link a friend follows to install the app; signing in from it credits this user. */
   inviteLink: string;
-  /** People invited so far, every channel, distinct per recipient. */
+  /** Invites the platform counts toward the milestone: emails it sent, and friends who joined through the link. */
   invitesSent: number;
   /** Invites that unlock the one-time credit grant. */
   milestoneInvites: number;
