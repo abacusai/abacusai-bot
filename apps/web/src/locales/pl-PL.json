@@ -5443,7 +5443,9 @@
     "whyFree": "Darmowe modele {{provider}} mogą przestać odpowiadać lub zostać wycofane bez ostrzeżenia.",
     "whyKey": "Model {{model}} działa na twoim własnym kluczu {{provider}}, z jego limitami i rozliczeniami.",
     "whyLocal": "Model {{model}} działa na twoim lokalnym serwerze modeli, który musi być uruchomiony i dostępny.",
-    "moved": "Model {{model}} ({{provider}}) jest niedostępny, więc ten czat został przełączony na {{target}}."
+    "moved": "Model {{model}} ({{provider}}) jest niedostępny, więc ten czat został przełączony na {{target}}.",
+    "movedLimit": "Twój klucz {{provider}} osiągnął limit, więc ten czat został przełączony na {{target}}.",
+    "movedUsesCredits": "{{target}} zużywa Twoje kredyty Abacus."
   },
   "outcome": {
     "wall": {
@@ -5548,6 +5550,8 @@
       "ownKeyWhyKey": "Działa na twoim własnym kluczu {{provider}}.",
       "ownKeyWhyLocal": "Działa na twoim lokalnym serwerze modeli, który musi być uruchomiony i dostępny.",
       "ownKeyMoved": "Model {{model}} na {{provider}} jest niedostępny, więc ten czat został przełączony na {{target}}.",
+      "ownKeyMovedLimit": "Twój klucz {{provider}} osiągnął limit, więc ten czat został przełączony na {{target}}.",
+      "ownKeyMovedUsesCredits": "{{target}} zużywa Twoje kredyty Abacus.",
       "busy": "Darmowe modele są teraz przeciążone.",
       "connection": "Połączenie zostało przerwane, więc nie udało mi się tego dokończyć. Spróbuj ponownie za chwilę.",
       "diskFull": "Na komputerze, na którym działam, skończyło się miejsce na dysku, więc nie udało mi się tego dokończyć ani zapisać tego czatu. Zwolnij trochę miejsca i wyślij wiadomość ponownie.",

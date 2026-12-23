@@ -1771,6 +1771,8 @@
       "ownKeyWhyKey",
       "ownKeyWhyLocal",
       "ownKeyMoved",
+      "ownKeyMovedLimit",
+      "ownKeyMovedUsesCredits",
       "busy",
       "connection",
       "notSignedIn",

@@ -5291,7 +5291,9 @@
     "whyFree": "{{provider}} 的免費模型可能會停止回應或下架，而且不會事先通知。",
     "whyKey": "{{model}} 使用你自己的 {{provider}} 金鑰執行，適用該金鑰的限制和計費方式。",
     "whyLocal": "{{model}} 在你的本機模型伺服器上執行，該伺服器必須保持運作且可以連線。",
-    "moved": "{{provider}} 上的 {{model}} 無法使用，所以我把這個聊天切換到 {{target}}。"
+    "moved": "{{provider}} 上的 {{model}} 無法使用，所以我把這個聊天切換到 {{target}}。",
+    "movedLimit": "你的 {{provider}} 金鑰已達到使用上限，所以我把這個聊天切換到 {{target}}。",
+    "movedUsesCredits": "{{target}} 會使用你的 Abacus 點數。"
   },
   "outcome": {
     "wall": {
@@ -5394,6 +5396,8 @@
       "ownKeyWhyKey": "它使用你自己的 {{provider}} 金鑰執行。",
       "ownKeyWhyLocal": "它在你的本機模型伺服器上執行，該伺服器必須保持運作且可以連線。",
       "ownKeyMoved": "{{provider}} 上的 {{model}} 無法使用，所以我把這個聊天切換到 {{target}}。",
+      "ownKeyMovedLimit": "你的 {{provider}} 金鑰已達到使用上限，所以我把這個聊天切換到 {{target}}。",
+      "ownKeyMovedUsesCredits": "{{target}} 會使用你的 Abacus 點數。",
       "busy": "免費模型現在很忙。",
       "connection": "連線中斷了，所以我沒能完成。請稍後再試一次。",
       "diskFull": "我所在的電腦磁碟空間不足，所以我沒能完成，也無法儲存這個聊天。請在那台電腦上釋出一些空間，然後重新傳送你的訊息。",

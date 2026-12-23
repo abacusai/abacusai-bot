@@ -5291,7 +5291,9 @@
     "whyFree": "{{provider}} ücretsiz modelleri haber vermeden yanıt vermeyi bırakabilir veya kaldırılabilir.",
     "whyKey": "{{model}} kendi {{provider}} anahtarınla, o anahtarın limitleri ve faturalandırmasıyla çalışıyor.",
     "whyLocal": "{{model}} yerel model sunucunda çalışıyor; sunucunun açık ve erişilebilir olması gerekir.",
-    "moved": "{{provider}} üzerindeki {{model}} kullanılamıyor, bu yüzden bu sohbeti {{target}} modeline geçirdim."
+    "moved": "{{provider}} üzerindeki {{model}} kullanılamıyor, bu yüzden bu sohbeti {{target}} modeline geçirdim.",
+    "movedLimit": "{{provider}} anahtarınız sınırına ulaştı, bu yüzden bu sohbeti {{target}} modeline geçirdim.",
+    "movedUsesCredits": "{{target}}, Abacus kredilerinizi kullanır."
   },
   "outcome": {
     "wall": {
@@ -5394,6 +5396,8 @@
       "ownKeyWhyKey": "Kendi {{provider}} anahtarınla çalışıyor.",
       "ownKeyWhyLocal": "Yerel model sunucunda çalışıyor; sunucunun açık ve erişilebilir olması gerekir.",
       "ownKeyMoved": "{{provider}} üzerindeki {{model}} kullanılamıyor, bu yüzden bu sohbeti {{target}} modeline geçirdim.",
+      "ownKeyMovedLimit": "{{provider}} anahtarınız sınırına ulaştı, bu yüzden bu sohbeti {{target}} modeline geçirdim.",
+      "ownKeyMovedUsesCredits": "{{target}}, Abacus kredilerinizi kullanır.",
       "busy": "Ücretsiz modeller şu anda yoğun.",
       "connection": "Bağlantı koptuğu için bunu bitiremedim. Lütfen birazdan tekrar dene.",
       "diskFull": "Çalıştığım bilgisayarda disk alanı kalmadı, bu yüzden bunu bitiremedim ve bu sohbeti kaydedemedim. Orada biraz yer açın, ardından mesajınızı yeniden gönderin.",
