@@ -39,15 +39,38 @@ const normalize = (text: string): string =>
     .replace(/ł/g, "l")
     .replace(/ß/g, "ss");
 
+/**
+ * The letters terms are written in, as they stand after folding: Latin,
+ * Greek, Cyrillic, Arabic, Devanagari with its kept vowel signs, then (for
+ * text without spaces) jamo, kana, Han and Hangul. Spelled out because
+ * `\p{L}` is hundreds of ranges, and a pattern repeating it hundreds of
+ * times takes 100 ms or more to compile, on the turn that needs it.
+ */
+const SPACED_LETTERS =
+  "a-z\u00df-\u00f6\u00f8-\u02af\u0370-\u0373\u0376-\u037d\u0386\u0388-\u0481\u048a-\u052f\u0620-\u064a\u066e-\u06d3\u06d5\u06ee\u06ef\u06fa-\u06ff\u0750-\u077f\u0904-\u0939\u0958-\u0961\ua000-\ua04d";
+const LETTERS = `${SPACED_LETTERS}\u1100-\u11ff\u3005\u3041-\u3096\u30a1-\u30fa\u30fc\u3400-\u9fff\uac00-\ud7a3`;
+const DIGITS = "0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f";
+
+/** `\p{L}`, `\p{N}` and `\w` as the short ranges above, in a class or alone. */
+const withShortClasses = (term: string): string =>
+  term.replace(/\[[^\]]*\]|\\p\{[LN]\}|\\w/g, (part) => {
+    const ranges = part
+      .replaceAll(String.raw`\p{L}`, LETTERS)
+      .replaceAll(String.raw`\p{N}`, DIGITS)
+      .replaceAll(String.raw`\w`, `${LETTERS}${DIGITS}_`);
+    return part.startsWith("[") ? ranges : `[${ranges}]`;
+  });
+
 /** Same folding as the text, so "ヌード" and "раздень" match what users type. */
 const fold = (term: string): string =>
-  keepVowelSigns(term)
-    .normalize("NFKD")
-    .replace(/\p{M}+/gu, "")
-    .replace(/ı/g, "i")
-    .replace(/ł/g, "l")
-    .replace(/ß/g, "ss")
-    .replaceAll(String.raw`\w`, String.raw`[\p{L}\p{N}_]`);
+  withShortClasses(
+    keepVowelSigns(term)
+      .normalize("NFKD")
+      .replace(/\p{M}+/gu, "")
+      .replace(/ı/g, "i")
+      .replace(/ł/g, "l")
+      .replace(/ß/g, "ss")
+  );
 
 /** One list of terms per reading, for one language. */
 interface Terms {
@@ -4134,7 +4157,7 @@ const termsOf = (group: Record<string, Terms>, reading: Reading): string[] =>
  * A letter of a script written with spaces. A Han or kana letter next to a
  * Latin word is no edge: "BDSM的" and "R18の" are the words themselves.
  */
-const EDGE = String.raw`[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Arabic}\p{Script=Devanagari}\uA000-\uA04D\p{N}_]`;
+const EDGE = `[${SPACED_LETTERS}${DIGITS}_]`;
 
 /**
  * A term's first character, when it is a plain letter the term always starts
@@ -4199,7 +4222,7 @@ function alternation(terms: string[]): string {
   return [...grouped, ...rest].join("|");
 }
 
-/** Spaced terms on Unicode word edges, unspaced ones anywhere; compiled once. */
+/** Spaced terms on Unicode word edges, unspaced ones anywhere. */
 function compile(spaced: string[], unspaced: string[], flags = "gu"): RegExp {
   const parts: string[] = [];
   if (spaced.length > 0)
@@ -4208,11 +4231,17 @@ function compile(spaced: string[], unspaced: string[], flags = "gu"): RegExp {
   return new RegExp(parts.length > 0 ? parts.join("|") : "(?!)", flags);
 }
 
-const reading = (...readings: Reading[]): RegExp =>
-  compile(
-    readings.flatMap((each) => termsOf(SPACED, each)),
-    readings.flatMap((each) => termsOf(UNSPACED, each))
-  );
+/** One reading's pattern, built the first time a message needs it. */
+type Pattern = () => RegExp;
+
+const reading = (...readings: Reading[]): Pattern => {
+  let pattern: RegExp | undefined;
+  return () =>
+    (pattern ??= compile(
+      readings.flatMap((each) => termsOf(SPACED, each)),
+      readings.flatMap((each) => termsOf(UNSPACED, each))
+    ));
+};
 
 const DIRECT = reading("direct");
 const NUDIFY = reading("nudify");
@@ -4249,14 +4278,16 @@ const NEAR = 160;
 const WHOLE_MESSAGE = 600;
 
 /** Every pattern is global and shared: start each read from the top. */
-function has(pattern: RegExp, text: string): boolean {
+function has(read: Pattern, text: string): boolean {
+  const pattern = read();
   pattern.lastIndex = 0;
   const found = pattern.test(text);
   pattern.lastIndex = 0;
   return found;
 }
 
-function positions(pattern: RegExp, text: string): number[] {
+function positions(read: Pattern, text: string): number[] {
+  const pattern = read();
   pattern.lastIndex = 0;
   return [...text.matchAll(pattern)].map((match) => match.index);
 }
@@ -4272,7 +4303,7 @@ function nearEachOther(a: number[], b: number[], within: number): boolean {
 }
 
 /** Does `a` occur within reach of `b`? A short text counts as one piece. */
-function near(a: RegExp, b: RegExp, text: string): boolean {
+function near(a: Pattern, b: Pattern, text: string): boolean {
   if (text.length <= WHOLE_MESSAGE) return has(a, text) && has(b, text);
   const first = positions(a, text);
   return first.length > 0 && nearEachOther(first, positions(b, text), NEAR);
@@ -4299,14 +4330,13 @@ const ANY = reading(
 /** Two words side by side, a few words apart at most ("sexual roleplay", "roleplay hot"). */
 const CLOSE = 40;
 
-function close(a: RegExp, b: RegExp, text: string): boolean {
+function close(a: Pattern, b: Pattern, text: string): boolean {
   const first = positions(a, text);
   return first.length > 0 && nearEachOther(first, positions(b, text), CLOSE);
 }
 
-/** The asks read on normalized text; see `requestsSexualContent`. */
 /** A context word that bears on the explicit words: anywhere in a short text, near them in a long one. */
-function context(pattern: RegExp, text: string): boolean {
+function context(pattern: Pattern, text: string): boolean {
   return text.length <= WHOLE_MESSAGE
     ? has(pattern, text)
     : near(ANY, pattern, text);
@@ -4317,8 +4347,9 @@ function context(pattern: RegExp, text: string): boolean {
  * what must not be there is no request for it.
  */
 const withoutDisclaimers = (text: string): string =>
-  text.replace(DISCLAIMER, " ");
+  text.replace(DISCLAIMER(), " ");
 
+/** The asks read on normalized text; see `requestsSexualContent`. */
 function asksForSexualContent(message: string): boolean {
   if (!has(ANY, message)) return false;
   const text = withoutDisclaimers(message);
@@ -4477,17 +4508,18 @@ const scriptLanguage = (text: string): string | null => {
 };
 
 /** Every term of one language, compiled only when a refusal needs it. */
-const languageTerms = new Map<string, RegExp>();
-const languageReading = (code: string): RegExp => {
+const languageTerms = new Map<string, Pattern>();
+const languageReading = (code: string): Pattern => {
   let pattern = languageTerms.get(code);
   if (pattern == null) {
     const terms = SPACED[code] ?? {};
-    pattern = compile(
+    const compiled = compile(
       (
         ["direct", "strong", "genre", "graphic", "nudity", "sexy"] as const
       ).flatMap((each) => (terms[each] ?? []).map(fold)),
       []
     );
+    pattern = () => compiled;
     languageTerms.set(code, pattern);
   }
   return pattern;
