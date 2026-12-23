@@ -10,7 +10,9 @@
   flex-direction: column;
   height: 100%;
   overflow: auto;
-  padding: calc(var(--toolbar-h) + 24px) 0 var(--ob-end-space);
+  /* Keep the gradient behind the title bar, but scroll only below it. */
+  border-top: var(--toolbar-h) solid transparent;
+  padding: 24px 0 var(--ob-end-space);
   /* Keyboard focus scrolls clear of the pinned buttons and their fade. */
   scroll-padding-bottom: calc(var(--ob-end-space) + var(--ob-dock-reach));
   background: radial-gradient(
@@ -18,6 +20,7 @@
     color-mix(in oklch, var(--primary) 18%, transparent),
     transparent 60%
   );
+  background-origin: border-box;
 }
 
 .onboarding-navigation {
@@ -240,7 +243,7 @@
   .onboarding-stage { --onboarding-stage-height: 88px; margin-bottom: 8px; }
   .onboarding-stage-avatar { top: -4px; }
   .onboarding-stage[data-placement="flank"] { --onboarding-dense-stage-height: 40px; }
-  .onboarding-frame { --ob-end-space: 16px; padding-top: calc(var(--toolbar-h) + 16px); }
+  .onboarding-frame { --ob-end-space: 16px; padding-top: 16px; }
 }
 
 .onboarding-brand {

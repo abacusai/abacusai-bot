@@ -304,7 +304,7 @@ export const SidebarSlot = ({
               <motion.div
                 key={floating.area ?? sidebarId ?? "none"}
                 data-area={floating.area ?? sidebarId}
-                className="flex min-w-0 flex-1 flex-col"
+                className="flex min-h-0 min-w-0 flex-1 flex-col"
                 initial={{ opacity: 0, x: motionPref === "reduced" ? 0 : 6 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: motionPref === "reduced" ? 0 : -6 }}

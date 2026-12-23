@@ -28,6 +28,11 @@
       "after": "0a4f3d093977b97fe30f3d7a8c8d8a9d813813f4fc7a76582136ff910ee8034a"
     },
     {
+      "name": "dialog.tsx",
+      "before": "28f5366b1d0cbfedb7cd6119797487abe23e4c6ae04901590f8fbc59a5c05d02",
+      "after": "c3c44019015f301d00fe9824482b751a112fb022c7b316ae9b2cf7f68e2ec15b"
+    },
+    {
       "name": "dropdown-menu.tsx",
       "before": "01487e1dd772f9155fd12da360e27fd8f9764132cd7d0cc6cc69ccaadf5304b0",
       "after": "84b5d1b82494d917cdccf6dfcf22dc6803c995bab2c96a76baf630c47fbfae4c"
@@ -63,5 +68,5 @@
       "after": "dafa5fbd5c73174910c70bec21817d32be486cef2ed81e6d056303cd2972cb60"
     }
   ],
-  "patchSha256": "dcc1f4388e2d8237601d3a90b1bfeba5fa967fbbdfcbde85548eac6c49103f5e"
+  "patchSha256": "ec9cb7a682f4b46609ff6b3b7bf1bf946707dd02f0bc02e203f4b02726ecfadd"
 }

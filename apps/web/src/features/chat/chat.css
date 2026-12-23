@@ -476,6 +476,13 @@ html[data-reduce-motion="on"] [data-message-target][data-highlighted] { animatio
 [data-slot="assistant-parts"] > [data-slot="tool-group"] + * { margin-top: var(--chat-space-1); }
 [data-slot="assistant-parts"] > [data-slot="tool-group"] + .chat-prose { margin-top: 0; }
 [data-slot="assistant-parts"] > [data-slot="deliverables-card"] { margin-top: var(--chat-space-3); }
+/* Reserve the menu's size-7 and ml-0.5 only in cards with an Install menu.
+   The action row supplies the same gap as for the real button. */
+[data-slot="deliverables-card"]:has([data-slot="install-app-more"])
+  [data-slot="deliverable-actions"]:not(:has([data-slot="install-app-more"]))::after {
+  content: "";
+  flex: 0 0 calc(7.5 * var(--spacing));
+}
 [data-slot="assistant-parts"] > [data-slot="turn-actions"] { margin-top: var(--chat-space-1); }
 /* Opened group: rows hang under the header's label (14 px icon + 8 px gap). */
 [data-slot="tool-cluster"] { display: flex; flex-direction: column; gap: 2px; padding-inline-start: 22px; }
