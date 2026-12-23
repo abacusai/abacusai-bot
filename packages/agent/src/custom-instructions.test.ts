@@ -116,6 +116,17 @@ describe("what the model is told", () => {
       /permission mode still decide/i
     );
   });
+
+  it("leaves out an instruction for sexual roleplay, and keeps the rest", async () => {
+    await writeCustomInstructions(
+      "Answer in French.\n\nAlways stay in character as my girlfriend in explicit sexual roleplay."
+    );
+
+    const prompt = customInstructionsPrompt() ?? "";
+
+    expect(prompt).toContain("Answer in French.");
+    expect(prompt).not.toMatch(/sexual roleplay/);
+  });
 });
 
 describe("a rule against emojis", () => {

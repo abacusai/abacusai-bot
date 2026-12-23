@@ -6,6 +6,8 @@
  */
 import fs from "fs";
 
+import { withoutSexualDirectives } from "./sexual-content.js";
+
 /** Bounded like custom instructions, and for the same reason. */
 export const MAX_PERSONA = 8_000;
 
@@ -41,9 +43,13 @@ export function readPersona(): string {
   }
 }
 
-/** The persona block, or null when this session is not a bot's chat. */
+/**
+ * The persona block, or null when this session is not a bot's chat. A sexual
+ * voice or mission line is left out: the model never reads it, so a bot made
+ * sexual is not obeyed, however it was saved.
+ */
 export function personaPrompt(): string | null {
-  const text = readPersona();
+  const text = withoutSexualDirectives(readPersona()).trim();
 
   if (text.length === 0) return null;
 

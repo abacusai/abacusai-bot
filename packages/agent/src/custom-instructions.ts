@@ -25,6 +25,7 @@ import {
   today,
 } from "./memory/notes.js";
 import type { UserTextTags } from "./protocol.js";
+import { withoutSexualDirectives } from "./sexual-content.js";
 import { isRoutineFire } from "./user-text.js";
 
 /** Bounded because this lands in every request; a page of house style fits. */
@@ -178,7 +179,8 @@ export function readStandingInstructions(): string {
  */
 export function customInstructionsPrompt(unattended = false): string | null {
   if (unattended) return null;
-  const text = readStandingInstructions();
+  // A standing instruction for sexual content is left out, as in a persona.
+  const text = withoutSexualDirectives(readStandingInstructions()).trim();
 
   if (text.length === 0) return null;
 
