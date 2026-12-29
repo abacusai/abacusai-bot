@@ -62,7 +62,10 @@ import { IS_ELECTRON } from "#renderer/lib/platform";
 import { platformSystem } from "#renderer/lib/platform-system";
 import { showError } from "#renderer/lib/toast";
 import { payingAccount } from "#renderer/lib/upgrade";
-import { useUpgradeDialogRequest } from "#renderer/lib/upgrade-dialog";
+import {
+  upgradeMovesToTopModel,
+  useUpgradeDialogRequest,
+} from "#renderer/lib/upgrade-dialog";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
@@ -523,7 +526,10 @@ export const PaidWelcomeHost = ({
       const pick = models.find(
         (entry) => entry.recommended === true && entry.configured
       );
-      const top = retryOfferModel(models, "runnable", planTopModelIds(billing));
+      // No top model unless upgrades move to it: the plain steps, on the plan's own model.
+      const top = upgradeMovesToTopModel()
+        ? retryOfferModel(models, "runnable", planTopModelIds(billing))
+        : null;
       ready({
         // The plan's own default: RouteLLM - Open on Basic, the code router on Pro.
         model: pick?.label ?? null,

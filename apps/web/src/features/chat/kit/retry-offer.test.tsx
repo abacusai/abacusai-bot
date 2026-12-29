@@ -354,24 +354,14 @@ describe("RetryOfferRow on a paying plan", () => {
 });
 
 describe("RetryOfferRow on a free plan", () => {
-  it("opens the upgrade dialog with the message waiting, and runs nothing on Opus", async () => {
+  it("stays down: no upgrade moves the stuck message onto Opus", async () => {
     const h = await mount("free");
-    const line = await findLine();
-    fireEvent.click(line);
-    await waitFor(() =>
-      expect(upgradeDialogStore.state.request).toMatchObject({
-        kind: "plan",
-        src: "retry_offer",
-        pendingText: "It still doesn't work, same error",
-      })
-    );
     await settled();
+    await settled();
+    expect(document.querySelector('[data-slot="retry-offer"]')).toBeNull();
+    expect(upgradeDialogStore.state.request).toBeNull();
     expect(h.continued).toEqual([]);
-    expect(h.relay.stats.send).toHaveLength(0);
-    expect(h.steps.map((step) => [step.step, step.detail])).toContainEqual([
-      "retry_offer_tapped",
-      "complaint",
-    ]);
+    expect(offerSteps(h.steps)).toEqual([]);
   });
 });
 
@@ -397,7 +387,7 @@ describe("RetryOfferRow under a plan hand-off", () => {
 
 describe("RetryOfferRow after a connector's work", () => {
   it("offers the retry on a complaint after a turn that built through a connector's tools", async () => {
-    await mount("free", { events: CONNECTOR_COMPLAINT });
+    await mount("basic", { events: CONNECTOR_COMPLAINT });
     const line = await findLine();
     expect(
       line.closest('[data-slot="retry-offer"]')?.getAttribute("data-reason")
@@ -415,7 +405,7 @@ describe("RetryOfferRow after a connector's work", () => {
 
 describe("RetryOfferRow on the agent's verdict", () => {
   it("offers the retry on a long re-brief the agent judged a complaint", async () => {
-    await mount("free", { events: judgedComplaint(LONG_REBRIEF, true) });
+    await mount("basic", { events: judgedComplaint(LONG_REBRIEF, true) });
     const line = await findLine();
     expect(
       line.closest('[data-slot="retry-offer"]')?.getAttribute("data-reason")

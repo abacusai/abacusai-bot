@@ -75,7 +75,7 @@ afterEach(async () => {
   cleanup = null;
 });
 
-it("once the plan is active, the waiting message of a task goes on the plan's top model it now runs", async () => {
+it("once the plan is active, the waiting message of a task continues on the chat's own model, not the plan's top model", async () => {
   const resume = vi.fn(async (_model?: string) => {});
   let account = FREE;
   let models: ModelAvailability[] = [OPUS];
@@ -121,9 +121,11 @@ it("once the plan is active, the waiting message of a task goes on the plan's to
       true
     )
   );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Upgrade and finish it" })
+  const cta = await screen.findByRole("button", { name: "Upgrade to Basic" });
+  expect(screen.getByRole("dialog").textContent).not.toContain(
+    "Claude Opus 5.5"
   );
+  fireEvent.click(cta);
   // The plan lands: the account reads Basic and the catalog runs Opus.
   account = {
     ...FREE,
@@ -133,9 +135,8 @@ it("once the plan is active, the waiting message of a task goes on the plan's to
   };
   models = [{ ...OPUS, configured: true, access: "runnable" }];
   act(() => checkPlanNow());
-  await waitFor(() =>
-    expect(resume).toHaveBeenCalledWith("abacus/claude-opus-5-5")
-  );
+  await waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
+  expect(resume).toHaveBeenCalledWith();
 });
 
 it("the wall asked again on return is counted with “your work is waiting”: shown, and Upgrade tapped", async () => {

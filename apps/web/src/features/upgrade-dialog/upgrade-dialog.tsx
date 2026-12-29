@@ -49,6 +49,7 @@ import {
 import {
   closeUpgradeDialog,
   dialogUpgradeSrc,
+  upgradeMovesToTopModel,
   useUpgradeDialogRequest,
   type UpgradeDialogRequest,
 } from "#renderer/lib/upgrade-dialog";
@@ -297,8 +298,10 @@ export const DialogBody = ({
   const wallTask =
     request.kind === "credits" && !paidUpgrade && request.task != null;
   // Once paid, the waiting message runs on the plan's top model: the wall's
-  // task, or a card that asked for it (topModel).
+  // task, or a card that asked for it (topModel). Unless upgrades do not move:
+  // then the plain title, and the message continues on the chat's own model.
   const personal =
+    upgradeMovesToTopModel() &&
     request.resume != null &&
     (wallTask || (request.topModel === true && !paidUpgrade));
   const { data: catalog } = useQuery({

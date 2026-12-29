@@ -23,6 +23,7 @@ import { upgradeSeen } from "#renderer/lib/upgrade";
 import {
   lastUserText,
   requestUpgradeDialog,
+  upgradeMovesToTopModel,
 } from "#renderer/lib/upgrade-dialog";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
@@ -70,7 +71,9 @@ export const TopModelRetryRow = ({
   const eligible =
     reply != null &&
     (preview != null ||
-      (free &&
+      // Its tap pays and continues the task on the top model: shown only when upgrades move.
+      (upgradeMovesToTopModel() &&
+        free &&
         !closed &&
         !active &&
         composer.readOnly == null &&

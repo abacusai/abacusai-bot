@@ -51,6 +51,7 @@ import { upgradeSeen } from "#renderer/lib/upgrade";
 import {
   lastUserText,
   requestUpgradeDialog,
+  upgradeMovesToTopModel,
 } from "#renderer/lib/upgrade-dialog";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
@@ -216,7 +217,8 @@ export const RetryOfferRow = ({
       ? null
       : paying
         ? retryOfferModel(catalog, "runnable", planTopModelIds(billing))
-        : offer != null
+        : // A free account's tap pays and reruns on that model: shown only when upgrades move.
+          offer != null && upgradeMovesToTopModel()
           ? retryOfferModel(catalog, "locked", planTopModelIds(billing))
           : null;
   // A chat already on that model has nothing to retry on.

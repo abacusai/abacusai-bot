@@ -562,7 +562,7 @@ const webPayment = async (
 };
 
 it.runIf(!IS_BROWSER)(
-  "a payer with a recent chat picks it up on the top model, in a new chat from its summary",
+  "a payer with a recent chat gets the plain steps: nothing picks it up on the top model",
   async () => {
     const recent = defaultSeed().sessions!.find(
       (row) => row.id === "spreadsheet"
@@ -571,33 +571,19 @@ it.runIf(!IS_BROWSER)(
       { ...recent, updatedAt: new Date().toISOString() },
     ]);
     try {
-      expect(dialog.getAttribute("data-lead")).toBe("chat");
-      expect(
-        within(dialog).getByText(
-          "Claude Opus 5.5 for your hardest tasks. RouteLLM for everyday chat, so your credits last."
-        )
-      ).toBeTruthy();
+      expect(dialog.getAttribute("data-lead")).toBe("none");
+      expect(dialog.textContent).not.toContain("Claude Opus 5.5");
       fireEvent.click(
-        within(dialog).getByRole("button", {
-          name: /Pick up “Clean up a spreadsheet” on Claude Opus 5.5/,
-        })
-      );
-      await waitFor(() =>
-        expect(app.router.state.location.pathname).toBe("/sessions/new")
+        within(dialog).getByRole("button", { name: "Back to chat" })
       );
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect(handoffs).toEqual([
-        { workspaceId: "default", sessionId: "spreadsheet", action: "handoff" },
-      ]);
-      expect(startDraftStore.state.continuation?.sessionId).toBe("spreadsheet");
+      expect(handoffs).toEqual([]);
+      expect(startDraftStore.state.continuation ?? null).toBeNull();
       expect(steps.filter(({ step }) => step.startsWith("paid_"))).toEqual([
-        { step: "paid_welcome_shown", detail: "basic_chat" },
-        { step: "paid_welcome_continue", detail: "basic" },
+        { step: "paid_welcome_shown", detail: "basic_none" },
+        { step: "paid_welcome_closed" },
       ]);
-      // "Pick up where we left off" goes out at once in the new chat.
-      await waitFor(() =>
-        expect(steps).toContainEqual({ step: "start_sent", detail: "auto" })
-      );
+      expect(steps).not.toContainEqual({ step: "start_sent", detail: "auto" });
     } finally {
       app.view.unmount();
       await app.cleanup();
@@ -607,33 +593,16 @@ it.runIf(!IS_BROWSER)(
 );
 
 it.runIf(!IS_BROWSER)(
-  "a payer who did nothing yet gets three first tasks, each starting at once on the top model",
+  "a payer who did nothing yet gets the plain steps: no first task starts on the top model",
   async () => {
     const { app, dialog, steps } = await webPayment([]);
     try {
-      expect(dialog.getAttribute("data-lead")).toBe("task");
-      expect(
-        [...dialog.querySelectorAll("[data-step]")].map((node) =>
-          node.getAttribute("data-step")
-        )
-      ).toEqual(["build", "inbox", "business"]);
-      fireEvent.click(
-        within(dialog).getByRole("button", {
-          name: /Build your own app or site/,
-        })
-      );
-      await waitFor(() =>
-        expect(app.router.state.location.pathname).toBe("/sessions/new")
-      );
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(dialog.getAttribute("data-lead")).toBe("none");
+      expect(dialog.querySelector('[data-step="build"]')).toBeNull();
       expect(steps.filter(({ step }) => step.startsWith("paid_"))).toEqual([
-        { step: "paid_welcome_shown", detail: "basic_task" },
-        { step: "paid_welcome_task", detail: "build" },
+        { step: "paid_welcome_shown", detail: "basic_none" },
       ]);
-      // The task goes out at once, as onboarding's first tasks do.
-      await waitFor(() =>
-        expect(steps).toContainEqual({ step: "start_sent", detail: "auto" })
-      );
+      expect(steps).not.toContainEqual({ step: "start_sent", detail: "auto" });
     } finally {
       app.view.unmount();
       await app.cleanup();
