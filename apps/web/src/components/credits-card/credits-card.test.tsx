@@ -524,7 +524,7 @@ describe("the plan's credit milestone card", () => {
     },
   ];
 
-  it("free at four fifths, with a top model in the catalog: the chat by name, and no model promised", async () => {
+  it("free at four fifths, with a top model known: the chat by name and the model the upgrade finishes it on", async () => {
     await host({
       account: { ...ACCOUNT, credits_used: 1640 },
       mark: { ...MARK, reached: 80, used: 1640 },
@@ -539,9 +539,8 @@ describe("the plan's credit milestone card", () => {
     });
     await screen.findByRole("heading", { name: "Only 360 free credits left" });
     expect(screen.getByRole("dialog").textContent).toContain(
-      "Upgrade now so “Bakery website” doesn't stop halfway."
+      "Upgrade now so “Bakery website” doesn't stop halfway, and finish it on Claude Opus 5.5."
     );
-    expect(screen.getByRole("dialog").textContent).not.toContain("Claude Opus");
   });
 
   it("at 95, the last card before the wall: the 80% card answered, with what is left, the tasks it pays for and the chat by name", async () => {
@@ -569,7 +568,7 @@ describe("the plan's credit milestone card", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("data-threshold")).toBe("95");
     expect(dialog.textContent).toContain(
-      "Enough for about 2 more bot messages. When they run out, “Bakery website” stops mid-task. Upgrade now to keep going."
+      "Enough for about 2 more bot messages. When they run out, “Bakery website” stops mid-task. Upgrade now to keep going, and finish it on Claude Opus 5.5."
     );
     expect(dialog.textContent).toContain("Image and video generation");
     await waitFor(() =>
@@ -1349,14 +1348,39 @@ describe("the plan's credit milestone card", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("a wall with a task and a top model: the title names both, the pitch and price stay whole", async () => {
+    const open = await dialog(
+      {
+        kind: "credits",
+        key: "k4",
+        threadId: "t1",
+        pendingText: "still cut off, fix the last row",
+        task: "Invoice app",
+        resume: async () => {},
+      },
+      { models: LOCKED_CATALOG }
+    );
+    await screen.findByRole("heading", {
+      name: "Finish “Invoice app” on Claude Opus 5.5",
+    });
+    expect(open.textContent).toContain("Your free credits are used up");
+    expect(open.textContent).toContain(
+      "Your message is saved. Upgrade and it picks up right where it stopped, on our strongest model."
+    );
+    expect(open.textContent).toContain("still cut off, fix the last row");
+    expect(open.textContent).toContain("$7 your first month, then $10/month");
+    expect(
+      document.querySelectorAll('[data-slot="upgrade-pitch"] li')
+    ).toHaveLength(6);
+    expect(
+      screen.getByRole("button", { name: "Upgrade and finish it" })
+    ).toBeTruthy();
+  });
+
   it.each([
     ["no task", { models: LOCKED_CATALOG }, {}],
-    [
-      "a task and a top model in the catalog",
-      { models: LOCKED_CATALOG },
-      { task: "Invoice app" },
-    ],
-  ])("a wall with %s names no model", async (_name, options, extra) => {
+    ["no top model in the catalog", { models: [] }, { task: "Invoice app" }],
+  ])("a wall with %s keeps today's words", async (_name, options, extra) => {
     const open = await dialog(
       {
         kind: "credits",

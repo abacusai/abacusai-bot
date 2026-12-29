@@ -4995,6 +4995,9 @@
     "connectorsTitle": "Connectors are available with AbacusAI credits",
     "creditsBody": "Your message is saved. Upgrade and it sends right away.",
     "creditsBodyNoMessage": "Upgrade to keep going with the top models, connectors and routines.",
+    "creditsTaskTitle": "Finish “{{task}}” on {{model}}",
+    "creditsTaskBody": "Your message is saved. Upgrade and it picks up right where it stopped, on our strongest model.",
+    "creditsTaskCta": "Upgrade and finish it",
     "creditsTitle": "Keep going with AbacusAI Bot",
     "keepChatting": "Keep chatting without connectors",
     "notNow": "Not now",
@@ -5494,6 +5497,7 @@
       "title": "Only {{left}} free credits left",
       "urge": "Upgrade now so your work doesn't stop halfway.",
       "urgeProject": "Upgrade now so “{{project}}” doesn't stop halfway.",
+      "urgeProjectModel": "Upgrade now so “{{project}}” doesn't stop halfway, and finish it on {{model}}.",
       "paidTitle": "Only {{left}} credits left this month",
       "paidUrgeBoth": "Top up or move to {{plan}} so your work doesn't stop halfway.",
       "paidUrgeBothProject": "Top up or move to {{plan}} so “{{project}}” doesn't stop halfway.",
@@ -5512,7 +5516,8 @@
       "title": "Almost out: {{left}} free credits left",
       "paidTitle": "Almost out: {{left}} credits left this month",
       "urge": "When they run out, your work stops mid-task. Upgrade now to keep going.",
-      "urgeProject": "When they run out, “{{project}}” stops mid-task. Upgrade now to keep going."
+      "urgeProject": "When they run out, “{{project}}” stops mid-task. Upgrade now to keep going.",
+      "urgeProjectModel": "When they run out, “{{project}}” stops mid-task. Upgrade now to keep going, and finish it on {{model}}."
     },
     "meterLabel": "{{used}} of {{total}} free credits used",
     "paidMeterLabel": "{{used}} of {{total}} credits used this month",

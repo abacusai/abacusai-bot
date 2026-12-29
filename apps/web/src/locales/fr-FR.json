@@ -4995,6 +4995,9 @@
     "connectorsTitle": "Les connecteurs sont disponibles avec des crédits AbacusAI",
     "creditsBody": "Votre message est enregistré. Passez à un forfait supérieur et il part tout de suite.",
     "creditsBodyNoMessage": "Passez à un forfait supérieur pour continuer avec les meilleurs modèles, les connecteurs et les routines.",
+    "creditsTaskTitle": "Terminez « {{task}} » avec {{model}}",
+    "creditsTaskBody": "Votre message est enregistré. Passez à l'offre supérieure et il reprendra là où il s'est arrêté, avec notre modèle le plus puissant.",
+    "creditsTaskCta": "Passer à l'offre et terminer",
     "creditsTitle": "Continuez avec AbacusAI Bot",
     "keepChatting": "Continuer à discuter sans connecteurs",
     "notNow": "Pas maintenant",
@@ -5494,6 +5497,7 @@
       "title": "Plus que {{left}} crédits gratuits",
       "urge": "Passez au forfait maintenant pour que votre travail ne s'arrête pas en plein milieu.",
       "urgeProject": "Passez au forfait maintenant pour que « {{project}} » ne s'arrête pas en plein milieu.",
+      "urgeProjectModel": "Passez à l'offre supérieure pour que « {{project}} » ne s'arrête pas à mi-chemin, et terminez-le avec {{model}}.",
       "paidTitle": "Plus que {{left}} crédits ce mois-ci",
       "paidUrgeBoth": "Rechargez des crédits ou passez à {{plan}} pour que votre travail ne s'arrête pas en plein milieu.",
       "paidUrgeBothProject": "Rechargez des crédits ou passez à {{plan}} pour que « {{project}} » ne s'arrête pas en plein milieu.",
@@ -5512,7 +5516,8 @@
       "title": "Presque épuisés : plus que {{left}} crédits gratuits",
       "paidTitle": "Presque épuisés : plus que {{left}} crédits ce mois-ci",
       "urge": "Une fois épuisés, votre travail s'arrête en pleine tâche. Passez à l'offre supérieure pour continuer.",
-      "urgeProject": "Une fois épuisés, « {{project}} » s'arrête en pleine tâche. Passez à l'offre supérieure pour continuer."
+      "urgeProject": "Une fois épuisés, « {{project}} » s'arrête en pleine tâche. Passez à l'offre supérieure pour continuer.",
+      "urgeProjectModel": "Une fois épuisés, « {{project}} » s'arrête en pleine tâche. Passez à l'offre supérieure pour continuer, et terminez-le avec {{model}}."
     },
     "meterLabel": "{{used}} crédits gratuits utilisés sur {{total}}",
     "paidMeterLabel": "{{used}} crédits utilisés sur {{total}} ce mois-ci",

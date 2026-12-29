@@ -76,7 +76,7 @@ afterEach(async () => {
 });
 
 it.each([
-  ["the wall's task goes on the plan's default", {}, undefined],
+  ["the wall's task stays on the chat's model", {}, undefined],
   [
     "a card that asked for a top model gets the one the plan now runs",
     { topModel: true },
@@ -130,7 +130,7 @@ it.each([
     )
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "Upgrade to Basic" })
+    await screen.findByRole("button", { name: "Upgrade and finish it" })
   );
   // The plan lands: the account reads Basic and the catalog runs Opus.
   account = {

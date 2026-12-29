@@ -218,6 +218,7 @@ export const CREDIT_THRESHOLD_COPY = {
     title: "creditThreshold.low.title",
     body: "creditThreshold.low.urge",
     bodyProject: "creditThreshold.low.urgeProject",
+    bodyProjectModel: "creditThreshold.low.urgeProjectModel",
     paidTitle: "creditThreshold.low.paidTitle",
     estimate: {
       builds: "creditThreshold.low.estimateBuilds",
@@ -231,6 +232,7 @@ export const CREDIT_THRESHOLD_COPY = {
     title: "creditThreshold.last.title",
     body: "creditThreshold.last.urge",
     bodyProject: "creditThreshold.last.urgeProject",
+    bodyProjectModel: "creditThreshold.last.urgeProjectModel",
     paidTitle: "creditThreshold.last.paidTitle",
     estimate: {
       builds: "creditThreshold.low.estimateBuilds",
@@ -310,7 +312,8 @@ const paidUrge = (
 /**
  * The card's title and sentences, which the chat-app line repeats: what is
  * left of the grant, then the estimate at today's rate when there is one;
- * near the end, the project the user is on when it is known.
+ * near the end, the project the user is on when it is known, and on the free
+ * plan the top model the upgrade would finish it on (`topModel`, by name).
  */
 export function creditThresholdWords(
   t: PlanT,
@@ -319,7 +322,8 @@ export function creditThresholdWords(
   balance: { left: number; total: number },
   estimate: { count: number; kind: CreditTaskKind | null } | null,
   project?: string,
-  offer: MilestoneOffer = { plan: "free" }
+  offer: MilestoneOffer = { plan: "free" },
+  topModel?: string
 ): { title: string; lines: string[] } {
   const number = (value: number) =>
     new Intl.NumberFormat(locale).format(Math.max(0, Math.round(value)));
@@ -350,7 +354,9 @@ export function creditThresholdWords(
       offer.plan === "paid"
         ? paidUrge(t, offer.offer, project)
         : project != null
-          ? t(near.bodyProject, { project })
+          ? topModel != null
+            ? t(near.bodyProjectModel, { project, model: topModel })
+            : t(near.bodyProject, { project })
           : t(near.body),
     ],
   };

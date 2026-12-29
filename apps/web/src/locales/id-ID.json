@@ -4995,6 +4995,9 @@
     "connectorsTitle": "Konektor tersedia dengan kredit AbacusAI",
     "creditsBody": "Pesan Anda tersimpan. Upgrade dan pesan langsung terkirim.",
     "creditsBodyNoMessage": "Upgrade untuk melanjutkan dengan model terbaik, konektor, dan rutinitas.",
+    "creditsTaskTitle": "Selesaikan “{{task}}” dengan {{model}}",
+    "creditsTaskBody": "Pesan Anda tersimpan. Upgrade dan pesan itu lanjut tepat dari tempat berhenti, dengan model terkuat kami.",
+    "creditsTaskCta": "Upgrade dan selesaikan",
     "creditsTitle": "Lanjutkan dengan AbacusAI Bot",
     "keepChatting": "Lanjutkan mengobrol tanpa konektor",
     "notNow": "Nanti saja",
@@ -5494,6 +5497,7 @@
       "title": "Kredit gratis tinggal {{left}}",
       "urge": "Upgrade sekarang supaya pekerjaanmu tidak berhenti di tengah jalan.",
       "urgeProject": "Upgrade sekarang supaya “{{project}}” tidak berhenti di tengah jalan.",
+      "urgeProjectModel": "Upgrade sekarang agar “{{project}}” tidak berhenti di tengah jalan, dan selesaikan dengan {{model}}.",
       "paidTitle": "Kredit bulan ini tinggal {{left}}",
       "paidUrgeBoth": "Isi ulang kredit atau pindah ke {{plan}} supaya pekerjaanmu tidak berhenti di tengah jalan.",
       "paidUrgeBothProject": "Isi ulang kredit atau pindah ke {{plan}} supaya “{{project}}” tidak berhenti di tengah jalan.",
@@ -5512,7 +5516,8 @@
       "title": "Hampir habis: kredit gratis tinggal {{left}}",
       "paidTitle": "Hampir habis: kredit bulan ini tinggal {{left}}",
       "urge": "Saat habis, pekerjaanmu berhenti di tengah tugas. Upgrade sekarang agar tetap jalan.",
-      "urgeProject": "Saat habis, “{{project}}” berhenti di tengah tugas. Upgrade sekarang agar tetap jalan."
+      "urgeProject": "Saat habis, “{{project}}” berhenti di tengah tugas. Upgrade sekarang agar tetap jalan.",
+      "urgeProjectModel": "Saat habis, “{{project}}” berhenti di tengah tugas. Upgrade sekarang agar tetap jalan, dan selesaikan dengan {{model}}."
     },
     "meterLabel": "{{used}} dari {{total}} kredit gratis terpakai",
     "paidMeterLabel": "{{used}} dari {{total}} kredit terpakai bulan ini",
