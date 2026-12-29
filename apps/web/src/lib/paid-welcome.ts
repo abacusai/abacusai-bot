@@ -112,8 +112,8 @@ export const welcomeLandedPlan = (
 
 /**
  * What the welcome leads with: the turn the upgrade paused, else the person's
- * last chat on the plan's top model, else a first task on it; `none` keeps the
- * plain steps when no top model runs on the plan.
+ * last chat on the plan's default model, else a first task on it; `none` keeps
+ * the plain steps when no chat can be started on it.
  */
 export type WelcomeLead = "paused" | "chat" | "task" | "none";
 
@@ -123,13 +123,13 @@ export const WELCOME_LAST_CHAT_MS = 7 * 24 * 60 * 60 * 1000;
 export const welcomeLead = ({
   paused,
   lastChat,
-  topModel,
+  startModel,
 }: {
   paused: boolean;
   lastChat: boolean;
-  topModel: boolean;
+  startModel: boolean;
 }): WelcomeLead =>
-  paused ? "paused" : !topModel ? "none" : lastChat ? "chat" : "task";
+  paused ? "paused" : !startModel ? "none" : lastChat ? "chat" : "task";
 
 /** The most recently updated chat, when it is recent enough to pick up. */
 export const welcomeLastChat = <T extends { updatedAt: string }>(

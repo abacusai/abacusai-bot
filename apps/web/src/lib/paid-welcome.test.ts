@@ -161,11 +161,11 @@ describe("welcomeLandedPlan", () => {
 
 describe("welcomeLead", () => {
   it.each([
-    [{ paused: true, lastChat: true, topModel: true }, "paused"],
-    [{ paused: true, lastChat: false, topModel: false }, "paused"],
-    [{ paused: false, lastChat: true, topModel: true }, "chat"],
-    [{ paused: false, lastChat: false, topModel: true }, "task"],
-    [{ paused: false, lastChat: true, topModel: false }, "none"],
+    [{ paused: true, lastChat: true, startModel: true }, "paused"],
+    [{ paused: true, lastChat: false, startModel: false }, "paused"],
+    [{ paused: false, lastChat: true, startModel: true }, "chat"],
+    [{ paused: false, lastChat: false, startModel: true }, "task"],
+    [{ paused: false, lastChat: true, startModel: false }, "none"],
   ] as const)("%o leads with %s", (input, lead) => {
     expect(welcomeLead(input)).toBe(lead);
   });

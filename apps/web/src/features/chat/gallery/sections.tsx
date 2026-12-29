@@ -397,6 +397,9 @@ const gallerySlots = (
       billing: GALLERY_BILLING,
     },
   }),
+  ...(scenario.view?.topModelsNote === true && {
+    topModelsNotePreview: true,
+  }),
   ...(scenario.view?.topModels === true && {
     topModelHintPreview: { choices: TOP_MODEL_PREVIEW },
   }),

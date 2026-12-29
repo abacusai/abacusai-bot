@@ -50,6 +50,8 @@ export interface Scenario {
     freeModelDown?: { first?: boolean };
     /** The composer's top-model hint on a paying plan, without its caps. */
     topModels?: boolean;
+    /** The line naming the top models, under the reply a new plan sent again. */
+    topModelsNote?: boolean;
     /** The sessions route's context tray under the composer (folder, rules). */
     contextTray?: boolean;
     /** The turns' files on the deliverables card, as the sessions route shows them. */
@@ -1717,6 +1719,13 @@ export const SCENARIOS: Scenario[] = [
     skin: "session",
     events: headerAnswered,
     view: { topModelRetry: { label: "Claude Opus 5.5", plan: "Basic" } },
+  },
+  {
+    id: "top-models-note",
+    canvas: ["TopModelsNote", "session"],
+    skin: "session",
+    events: headerAnswered,
+    view: { model: "RouteLLM", topModelsNote: true },
   },
   {
     id: "retry-offer-bot",

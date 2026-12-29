@@ -562,7 +562,7 @@ const webPayment = async (
 };
 
 it.runIf(!IS_BROWSER)(
-  "a payer with a recent chat picks it up on the top model, in a new chat from its summary",
+  "a payer with a recent chat picks it up on the plan's default model, in a new chat from its summary",
   async () => {
     const recent = defaultSeed().sessions!.find(
       (row) => row.id === "spreadsheet"
@@ -579,7 +579,7 @@ it.runIf(!IS_BROWSER)(
       ).toBeTruthy();
       fireEvent.click(
         within(dialog).getByRole("button", {
-          name: /Pick up “Clean up a spreadsheet” on Claude Opus 5.5/,
+          name: /Pick up “Clean up a spreadsheet” on RouteLLM/,
         })
       );
       await waitFor(() =>
@@ -607,7 +607,7 @@ it.runIf(!IS_BROWSER)(
 );
 
 it.runIf(!IS_BROWSER)(
-  "a payer who did nothing yet gets three first tasks, each starting at once on the top model",
+  "a payer who did nothing yet gets three first tasks, each starting at once on the plan's default model",
   async () => {
     const { app, dialog, steps } = await webPayment([]);
     try {
@@ -617,6 +617,11 @@ it.runIf(!IS_BROWSER)(
           node.getAttribute("data-step")
         )
       ).toEqual(["build", "inbox", "business"]);
+      expect(
+        within(dialog).getByText(
+          "RouteLLM builds it in a folder on your computer"
+        )
+      ).toBeTruthy();
       fireEvent.click(
         within(dialog).getByRole("button", {
           name: /Build your own app or site/,

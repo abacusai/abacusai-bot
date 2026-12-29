@@ -3830,6 +3830,7 @@
       "dismiss": "Sluiten",
       "dialogBody": "Ons sterkste model voor lastige taken, inbegrepen bij {{plan}}."
     },
+    "topModelsNote": "Stap over op Opus, Astra of Neon door het te kiezen in de modelkiezer",
     "routerAfterUpgrade": {
       "costly": "Deze chat met {{model}} gebruikt ongeveer {{credits}} credits per bericht. {{router}} kost veel minder.",
       "stay": "Blijf op {{model}}"

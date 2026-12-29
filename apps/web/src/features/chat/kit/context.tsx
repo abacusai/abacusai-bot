@@ -226,6 +226,8 @@ export interface ChatViewSlots {
   topModelRetryPreview?: { label: string; plan: string };
   /** The gallery shows the free-model card on this plan, without the account or a retry. */
   freeModelDownPreview?: { billing: BillingPlan; first?: boolean };
+  /** The gallery shows the line naming the top models under the latest reply. */
+  topModelsNotePreview?: boolean;
   /** The gallery's top-model hint: these models, without the account, plan or caps. */
   topModelHintPreview?: { choices: Array<{ id: string; label: string }> };
   /** A turn's files as the route's deliverables card, opening the way it does. */

@@ -17,6 +17,7 @@ import { DbProvider } from "#renderer/data/db";
 import { checkPlanNow } from "#renderer/lib/upgrade";
 import {
   closeUpgradeDialog,
+  ownModelResumeStore,
   requestUpgradeDialog,
 } from "#renderer/lib/upgrade-dialog";
 import { createHarness, defaultSeed } from "#renderer/test-support/app-harness";
@@ -75,7 +76,15 @@ afterEach(async () => {
   cleanup = null;
 });
 
-it("once the plan is active, the waiting message of a task goes on the plan's top model it now runs", async () => {
+it.each([
+  ["the wall's task stays on the chat's model", {}, undefined],
+  [
+    "a card that asked for a top model gets the one the plan now runs",
+    { topModel: true },
+    "abacus/claude-opus-5-5",
+  ],
+] as const)("once the plan is active, %s", async (_name, extra, model) => {
+  const thread = `t-${model ?? "own"}`;
   const resume = vi.fn(async (_model?: string) => {});
   let account = FREE;
   let models: ModelAvailability[] = [OPUS];
@@ -113,10 +122,11 @@ it("once the plan is active, the waiting message of a task goes on the plan's to
       {
         kind: "credits",
         key: "k1",
-        threadId: "t1",
+        threadId: thread,
         pendingText: "still cut off",
         task: "Invoice app",
         resume,
+        ...extra,
       },
       true
     )
@@ -133,9 +143,10 @@ it("once the plan is active, the waiting message of a task goes on the plan's to
   };
   models = [{ ...OPUS, configured: true, access: "runnable" }];
   act(() => checkPlanNow());
-  await waitFor(() =>
-    expect(resume).toHaveBeenCalledWith("abacus/claude-opus-5-5")
-  );
+  await waitFor(() => expect(resume).toHaveBeenCalledOnce());
+  expect(resume.mock.calls[0]).toEqual(model == null ? [] : [model]);
+  // On its own model, the chat's reply is owed the line naming the top models.
+  expect(ownModelResumeStore.state[thread] != null).toBe(model == null);
 });
 
 it("the wall asked again on return is counted with “your work is waiting”: shown, and Upgrade tapped", async () => {

@@ -82,7 +82,7 @@ export const welcomeUnlock = (
       : "media";
 };
 
-/** A first task on the top model, for someone with no chat to pick up. */
+/** A first task, for someone with no chat to pick up. */
 export type WelcomeTask = "build" | "inbox" | "business";
 
 const WELCOME_TASKS: readonly WelcomeTask[] = ["build", "inbox", "business"];
@@ -171,8 +171,9 @@ const StepButton = ({
  * The welcome itself. `credits` and `model` are null when unknown, and then
  * not shown; `paused` is the waiting message, or "" for a turn with none.
  * `lead` picks the first steps (lib/paid-welcome.ts `welcomeLead`): the
- * paused turn, the last chat (`lastChat`, its title) on `topModel`, or three
- * first tasks on it; `none` keeps the plain ones. `busy` is the step whose
+ * paused turn, the last chat (`lastChat`, its title) on `startModel`, or three
+ * first tasks on it; `none` keeps the plain ones. `topModel` is only named in
+ * the model row, never started on. `busy` is the step whose
  * new chat is being prepared. `deploy`, when the chat's latest result is a
  * site, a server or a routine, takes the place of the next steps: moving it
  * to Abacus AI Agent (`deployTitle`), with the paused turn still offered
@@ -185,6 +186,7 @@ export const PaidWelcomeDialog = ({
   model,
   paused,
   topModel = null,
+  startModel = null,
   lead: leadProp,
   lastChat = null,
   busy = null,
@@ -199,6 +201,7 @@ export const PaidWelcomeDialog = ({
   credits: number | null;
   model: string | null;
   topModel?: string | null;
+  startModel?: string | null;
   lead?: WelcomeLead;
   lastChat?: string | null;
   busy?: WelcomeStep | null;
@@ -240,11 +243,11 @@ export const PaidWelcomeDialog = ({
       />
     ),
   });
-  const top = topModel ?? "";
+  const start = startModel ?? "";
   const taskStep = (task: WelcomeTask) =>
     task === "build"
       ? step("build", <Hammer className="size-4" />, t("paidWelcome.build"), {
-          detail: t("paidWelcome.buildDetail", { model: top }),
+          detail: t("paidWelcome.buildDetail", { model: start }),
         })
       : task === "inbox"
         ? step("inbox", <Inbox className="size-4" />, t("paidWelcome.inbox"), {
@@ -282,14 +285,14 @@ export const PaidWelcomeDialog = ({
         })
       : null;
   const steps =
-    lead === "task" && topModel != null
+    lead === "task" && startModel != null
       ? WELCOME_TASKS.map(taskStep)
-      : lead === "chat" && topModel != null && lastChat != null
+      : lead === "chat" && startModel != null && lastChat != null
         ? [
             step(
               "continue",
               <Play className="size-4" />,
-              t("paidWelcome.continue", { title: lastChat, model: top }),
+              t("paidWelcome.continue", { title: lastChat, model: start }),
               { detail: t("paidWelcome.continueDetail") }
             ),
             ...plain,
@@ -395,8 +398,8 @@ interface Showing {
 }
 
 /**
- * How the welcome opens a chat on the top model, handed in where it is
- * mounted (routes/-welcome-starts.ts): `continueChat` is #787's continue in a
+ * How the welcome opens a chat on the plan's default model, handed in where
+ * it is mounted (routes/-welcome-starts.ts): `continueChat` continues in a
  * new chat; `newTask` makes a fresh draft on `model` whose `prompt` the start
  * page sends at once, and returns its id. Without them the welcome keeps its
  * plain steps.
@@ -415,7 +418,10 @@ export interface WelcomeStarts {
 /** Read once the welcome opens: the plan's default and top model, and the chat to pick up. */
 interface Prepared {
   model: string | null;
-  top: { id: string; label: string } | null;
+  /** Named in the model row only. */
+  top: string | null;
+  /** The plan's default, which the welcome's new chats open on so a first task leaves the credits standing. */
+  start: { id: string; label: string } | null;
   lastChat: SessionRow | null;
 }
 
@@ -502,7 +508,7 @@ export const PaidWelcomeHost = ({
       const lead = welcomeLead({
         paused: open.paused != null,
         lastChat: found.lastChat != null,
-        topModel: found.top != null,
+        startModel: found.start != null,
       });
       funnel(
         "paid_welcome_shown",
@@ -511,7 +517,7 @@ export const PaidWelcomeHost = ({
       if (open.site != null) funnel("site_deploy_shown", "welcome");
     };
     const timer = setTimeout(
-      () => ready({ model: null, top: null, lastChat: null }),
+      () => ready({ model: null, top: null, start: null, lastChat: null }),
       WELCOME_PREPARE_MS
     );
     // The plan's catalog: the model it now defaults to, and its top model.
@@ -527,11 +533,12 @@ export const PaidWelcomeHost = ({
       ready({
         // The plan's own default: RouteLLM - Open on Basic, the code router on Pro.
         model: pick?.label ?? null,
+        top: top?.label ?? null,
         // No way to open a chat here: the plain steps, so none promises one.
-        top:
-          top == null || starts == null
+        start:
+          pick == null || starts == null
             ? null
-            : { id: top.id, label: top.label },
+            : { id: pick.id, label: pick.label },
         lastChat: lastChat(),
       });
     });
@@ -610,13 +617,13 @@ export const PaidWelcomeHost = ({
     if (IS_ELECTRON && prefs != null && live != null) passive(prefs, live);
   }, [prefs, live]);
 
-  // A new chat on the top model: the last chat from its summary, or a first task.
-  const startOnTop = async (
+  // A new chat on the plan's default: the last chat from its summary, or a first task.
+  const startChat = async (
     step: "continue" | WelcomeTask,
     open: Showing
   ): Promise<void> => {
-    const top = prepared?.top;
-    if (top == null || starts == null) return;
+    const start = prepared?.start;
+    if (start == null || starts == null) return;
     const tier = accountTier(open.account) ?? "paid";
     if (step === "continue") {
       const row = prepared?.lastChat;
@@ -625,7 +632,7 @@ export const PaidWelcomeHost = ({
       await starts.continueChat({
         client: transport.client,
         row,
-        model: top.id,
+        model: start.id,
         prompt: t("paidWelcome.continuePrompt"),
         open: (search) =>
           navigate({
@@ -638,7 +645,7 @@ export const PaidWelcomeHost = ({
     }
     funnel("paid_welcome_task", step);
     const draft = starts.newTask(
-      top.id,
+      start.id,
       t(
         step === "build"
           ? "paidWelcome.buildPrompt"
@@ -669,7 +676,7 @@ export const PaidWelcomeHost = ({
       // The welcome stays, its step spinning, until the new chat opens.
       if (open == null || busy != null) return;
       setBusy(step);
-      void startOnTop(step, open)
+      void startChat(step, open)
         .catch(() => showError(t("chat.continuation.failed")))
         .finally(() => {
           setBusy(null);
@@ -709,11 +716,12 @@ export const PaidWelcomeHost = ({
       planName={account?.plan ?? null}
       credits={welcomeCredits(account)}
       model={prepared?.model ?? null}
-      topModel={prepared?.top?.label ?? null}
+      topModel={prepared?.top ?? null}
+      startModel={prepared?.start?.label ?? null}
       lead={welcomeLead({
         paused: showing?.paused != null,
         lastChat: prepared?.lastChat != null,
-        topModel: prepared?.top != null,
+        startModel: prepared?.start != null,
       })}
       lastChat={prepared?.lastChat?.label ?? null}
       busy={busy}

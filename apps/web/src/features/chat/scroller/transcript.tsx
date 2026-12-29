@@ -61,6 +61,7 @@ import {
 import { StreakNoteRow } from "../kit/streak-note";
 import { SuccessPitchRow } from "../kit/success-pitch";
 import { TopModelRetryRow } from "../kit/top-model-retry";
+import { TopModelsNoteRow } from "../kit/top-models-note";
 import { outOfAbacusCredits, UpgradeTriggers } from "../kit/upgrade-triggers";
 import { useHost, useThreadStore } from "../store/selectors";
 import type { RunOutcomeRecord } from "../store/thread-store";
@@ -1135,6 +1136,7 @@ export const Transcript = ({ messages, Message }: TranscriptProps) => {
           <ShareOfferRow messages={messages} active={active} />
           <TopModelRetryRow messages={messages} active={active} />
           <RatingPromptRow messages={messages} active={active} />
+          <TopModelsNoteRow messages={messages} active={active} />
           <UpgradeTriggers
             messages={messages}
             outcome={active ? undefined : outcomes.at(-1)}

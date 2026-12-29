@@ -3830,6 +3830,7 @@
       "dismiss": "Kapat",
       "dialogBody": "Zor görevler için en güçlü modelimiz, {{plan}} planına dahil."
     },
+    "topModelsNote": "Model seçiciden seçerek Opus, Astra veya Neon modeline geç",
     "routerAfterUpgrade": {
       "costly": "{{model}} ile bu sohbet mesaj başına yaklaşık {{credits}} kredi harcıyor. {{router}} çok daha ucuz.",
       "stay": "{{model}} ile devam et"

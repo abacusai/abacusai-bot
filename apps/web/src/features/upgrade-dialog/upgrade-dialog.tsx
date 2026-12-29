@@ -49,6 +49,7 @@ import {
 import {
   closeUpgradeDialog,
   dialogUpgradeSrc,
+  noteOwnModelResume,
   useUpgradeDialogRequest,
   type UpgradeDialogRequest,
 } from "#renderer/lib/upgrade-dialog";
@@ -293,14 +294,15 @@ export const DialogBody = ({
   const coding =
     coder && paidUpgrade && request.kind === "credits" && offer != null;
   // A free wall in a chat with a task: the title names the task and the
-  // plan's top model, and once paid the waiting message runs on that model.
+  // plan's top model.
   const wallTask =
     request.kind === "credits" && !paidUpgrade && request.task != null;
-  // Once paid, the waiting message runs on the plan's top model: the wall's
-  // task, or a card that asked for it (topModel).
-  const personal =
-    request.resume != null &&
-    (wallTask || (request.topModel === true && !paidUpgrade));
+  // Once paid, the waiting message moves onto the plan's top model only for a
+  // card that asked for it (topModel). The wall's task stays on the chat's
+  // model: a long task on a top model can spend most of a first month's credits.
+  const onTopModel =
+    request.resume != null && request.topModel === true && !paidUpgrade;
+  const personal = request.resume != null && (wallTask || onTopModel);
   const { data: catalog } = useQuery({
     ...transport.orpc.models.list.queryOptions({ input: {} }),
     enabled: personal,
@@ -331,7 +333,11 @@ export const DialogBody = ({
       welcomeLandedPlan(paid, from, {
         threadId: request.threadId,
         paused: pausedTurn(request, async () => {
-          if (request.kind !== "own-key" && !personal) return request.resume!();
+          if (request.kind !== "own-key" && !onTopModel) {
+            // A new plan, the chat's own model: its reply names the top models.
+            if (!paidUpgrade) noteOwnModelResume(request.threadId);
+            return request.resume!();
+          }
           // The plan's catalog, which the watch has just read afresh.
           const models = await transport.client.models.list({}).catch(() => []);
           if (request.kind === "own-key")
@@ -349,7 +355,7 @@ export const DialogBody = ({
     return () => {
       stopped = true;
     };
-  }, [waiting, transport, request, from, onDone, paidUpgrade, personal]);
+  }, [waiting, transport, request, from, onDone, paidUpgrade, onTopModel]);
 
   if (waiting)
     return (

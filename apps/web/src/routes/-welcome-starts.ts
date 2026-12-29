@@ -5,8 +5,8 @@ import {
   startDraftStore,
 } from "#renderer/features/sessions/start/start-session";
 /**
- * The paid welcome's new chats on the plan's top model (paid-welcome.tsx):
- * the last chat continued from its summary (#787's continue-chat), or a first
+ * The paid welcome's new chats on the plan's default model (paid-welcome.tsx):
+ * the last chat continued from its summary (continue-chat), or a first
  * task in a fresh draft, sent at once. Composed here because the welcome and
  * the session start page are separate features.
  */
