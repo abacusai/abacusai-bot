@@ -75,6 +75,16 @@ const KIND_SRC: Record<
   "own-key": "own_key",
 };
 
+/**
+ * Whether an upgrade moves the user's task onto the plan's top model: the
+ * wall's waiting message, the free plan's retry lines and the paid welcome's
+ * first steps. Off: an agent task on Opus can spend a new Basic plan's month
+ * of credits in one run, before the user has seen what a message costs there.
+ * The task continues on the chat's own model. Top models stay in the picker,
+ * and a paying plan's retry line, which says it spends faster, still moves.
+ */
+export const upgradeMovesToTopModel = (): boolean => false;
+
 /** The screen the dialog's Upgrade is opened from. */
 export const dialogUpgradeSrc = (request: UpgradeDialogRequest): UpgradeSrc =>
   request.src ??

@@ -463,16 +463,6 @@ export const familyCatalogModel = <T extends CatalogRow>(
 };
 
 /**
- * Whether an upgrade moves the user's task onto the plan's top model: the
- * wall's waiting message, the free plan's retry lines and the paid welcome's
- * first steps. Off: an agent task on Opus can spend a new Basic plan's month
- * of credits in one run, before the user has seen what a message costs there.
- * The task continues on the chat's own model. Top models stay in the picker,
- * and a paying plan's retry line, which says it spends faster, still moves.
- */
-export const upgradeMovesToTopModel = (): boolean => false;
-
-/**
  * The model to offer: the plan's Opus, else its Sonnet, else the first of the
  * plan's top models the catalog lists with the access asked for. A free
  * account asks for `locked` (the upgrade unlocks it), a paying one for

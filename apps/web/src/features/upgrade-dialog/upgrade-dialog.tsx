@@ -11,10 +11,7 @@ import {
   accountCodes,
   creditAccountKey,
 } from "@abacus-ai/contract/credit-thresholds";
-import {
-  retryOfferModel,
-  upgradeMovesToTopModel,
-} from "@abacus-ai/contract/retry-offer";
+import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
@@ -52,6 +49,7 @@ import {
 import {
   closeUpgradeDialog,
   dialogUpgradeSrc,
+  upgradeMovesToTopModel,
   useUpgradeDialogRequest,
   type UpgradeDialogRequest,
 } from "#renderer/lib/upgrade-dialog";

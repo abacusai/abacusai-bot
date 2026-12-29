@@ -7,10 +7,7 @@
  */
 import { planTopModelIds, wallOffer } from "@abacus-ai/contract/billing-plan";
 import type { FunnelStep } from "@abacus-ai/contract/funnel";
-import {
-  retryOfferModel,
-  upgradeMovesToTopModel,
-} from "@abacus-ai/contract/retry-offer";
+import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
 import type { UIMessage } from "@tanstack/ai-client";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles, X } from "lucide-react";
@@ -26,6 +23,7 @@ import { upgradeSeen } from "#renderer/lib/upgrade";
 import {
   lastUserText,
   requestUpgradeDialog,
+  upgradeMovesToTopModel,
 } from "#renderer/lib/upgrade-dialog";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";

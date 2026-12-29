@@ -26,7 +26,6 @@ import {
   retryOfferModel,
   type RetryOfferReason,
   retryOfferReason,
-  upgradeMovesToTopModel,
 } from "@abacus-ai/contract/retry-offer";
 import {
   type SuccessPitchPlace,
@@ -52,6 +51,7 @@ import { upgradeSeen } from "#renderer/lib/upgrade";
 import {
   lastUserText,
   requestUpgradeDialog,
+  upgradeMovesToTopModel,
 } from "#renderer/lib/upgrade-dialog";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";

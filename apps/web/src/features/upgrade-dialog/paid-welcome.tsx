@@ -8,10 +8,7 @@ import { planTopModelIds } from "@abacus-ai/contract/billing-plan";
 import type { SessionRow } from "@abacus-ai/contract/contract/rows";
 import type { AbacusAccountInfo } from "@abacus-ai/contract/contracts";
 import { funnelDetail, type FunnelStep } from "@abacus-ai/contract/funnel";
-import {
-  retryOfferModel,
-  upgradeMovesToTopModel,
-} from "@abacus-ai/contract/retry-offer";
+import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
 import type { SiteReadyMark } from "@abacus-ai/contract/site-deploy";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useParams } from "@tanstack/react-router";
@@ -65,7 +62,10 @@ import { IS_ELECTRON } from "#renderer/lib/platform";
 import { platformSystem } from "#renderer/lib/platform-system";
 import { showError } from "#renderer/lib/toast";
 import { payingAccount } from "#renderer/lib/upgrade";
-import { useUpgradeDialogRequest } from "#renderer/lib/upgrade-dialog";
+import {
+  upgradeMovesToTopModel,
+  useUpgradeDialogRequest,
+} from "#renderer/lib/upgrade-dialog";
 import { useAccount } from "#renderer/lib/use-account";
 import { useAppContext } from "#renderer/lib/use-app-context";
 import { Button } from "#renderer/ui/button";
