@@ -1348,39 +1348,15 @@ describe("the plan's credit milestone card", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("a wall with a task and a top model: the title names both, the pitch and price stay whole", async () => {
-    const open = await dialog(
-      {
-        kind: "credits",
-        key: "k4",
-        threadId: "t1",
-        pendingText: "still cut off, fix the last row",
-        task: "Invoice app",
-        resume: async () => {},
-      },
-      { models: LOCKED_CATALOG }
-    );
-    await screen.findByRole("heading", {
-      name: "Finish “Invoice app” on Claude Opus 5.5",
-    });
-    expect(open.textContent).toContain("Your free credits are used up");
-    expect(open.textContent).toContain(
-      "Your message is saved. Upgrade and it picks up right where it stopped, on our strongest model."
-    );
-    expect(open.textContent).toContain("still cut off, fix the last row");
-    expect(open.textContent).toContain("$7 your first month, then $10/month");
-    expect(
-      document.querySelectorAll('[data-slot="upgrade-pitch"] li')
-    ).toHaveLength(6);
-    expect(
-      screen.getByRole("button", { name: "Upgrade and finish it" })
-    ).toBeTruthy();
-  });
-
   it.each([
     ["no task", { models: LOCKED_CATALOG }, {}],
     ["no top model in the catalog", { models: [] }, { task: "Invoice app" }],
-  ])("a wall with %s keeps today's words", async (_name, options, extra) => {
+    [
+      "a task and a top model",
+      { models: LOCKED_CATALOG },
+      { task: "Invoice app" },
+    ],
+  ])("a wall with %s keeps the plain words", async (_name, options, extra) => {
     const open = await dialog(
       {
         kind: "credits",

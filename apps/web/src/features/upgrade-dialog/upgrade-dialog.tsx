@@ -11,7 +11,10 @@ import {
   accountCodes,
   creditAccountKey,
 } from "@abacus-ai/contract/credit-thresholds";
-import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
+import {
+  retryOfferModel,
+  upgradeMovesToTopModel,
+} from "@abacus-ai/contract/retry-offer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
@@ -297,8 +300,10 @@ export const DialogBody = ({
   const wallTask =
     request.kind === "credits" && !paidUpgrade && request.task != null;
   // Once paid, the waiting message runs on the plan's top model: the wall's
-  // task, or a card that asked for it (topModel).
+  // task, or a card that asked for it (topModel). Unless upgrades do not move:
+  // then the plain title, and the message continues on the chat's own model.
   const personal =
+    upgradeMovesToTopModel() &&
     request.resume != null &&
     (wallTask || (request.topModel === true && !paidUpgrade));
   const { data: catalog } = useQuery({

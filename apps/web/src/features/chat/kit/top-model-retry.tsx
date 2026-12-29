@@ -7,7 +7,10 @@
  */
 import { planTopModelIds, wallOffer } from "@abacus-ai/contract/billing-plan";
 import type { FunnelStep } from "@abacus-ai/contract/funnel";
-import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
+import {
+  retryOfferModel,
+  upgradeMovesToTopModel,
+} from "@abacus-ai/contract/retry-offer";
 import type { UIMessage } from "@tanstack/ai-client";
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles, X } from "lucide-react";
@@ -70,7 +73,9 @@ export const TopModelRetryRow = ({
   const eligible =
     reply != null &&
     (preview != null ||
-      (free &&
+      // Its tap pays and continues the task on the top model: shown only when upgrades move.
+      (upgradeMovesToTopModel() &&
+        free &&
         !closed &&
         !active &&
         composer.readOnly == null &&

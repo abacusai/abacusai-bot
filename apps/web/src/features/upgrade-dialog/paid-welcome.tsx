@@ -8,7 +8,10 @@ import { planTopModelIds } from "@abacus-ai/contract/billing-plan";
 import type { SessionRow } from "@abacus-ai/contract/contract/rows";
 import type { AbacusAccountInfo } from "@abacus-ai/contract/contracts";
 import { funnelDetail, type FunnelStep } from "@abacus-ai/contract/funnel";
-import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
+import {
+  retryOfferModel,
+  upgradeMovesToTopModel,
+} from "@abacus-ai/contract/retry-offer";
 import type { SiteReadyMark } from "@abacus-ai/contract/site-deploy";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useParams } from "@tanstack/react-router";
@@ -523,7 +526,10 @@ export const PaidWelcomeHost = ({
       const pick = models.find(
         (entry) => entry.recommended === true && entry.configured
       );
-      const top = retryOfferModel(models, "runnable", planTopModelIds(billing));
+      // No top model unless upgrades move to it: the plain steps, on the plan's own model.
+      const top = upgradeMovesToTopModel()
+        ? retryOfferModel(models, "runnable", planTopModelIds(billing))
+        : null;
       ready({
         // The plan's own default: RouteLLM - Open on Basic, the code router on Pro.
         model: pick?.label ?? null,
