@@ -4995,9 +4995,6 @@
     "connectorsTitle": "Connectors zijn beschikbaar met AbacusAI-credits",
     "creditsBody": "Je bericht is opgeslagen. Upgrade en het wordt meteen verzonden.",
     "creditsBodyNoMessage": "Upgrade om door te gaan met de topmodellen, connectors en routines.",
-    "creditsTaskTitle": "Maak ‘{{task}}’ af met {{model}}",
-    "creditsTaskBody": "Je bericht is bewaard. Upgrade en het gaat verder waar het stopte, met ons sterkste model.",
-    "creditsTaskCta": "Upgraden en afmaken",
     "creditsTitle": "Ga verder met AbacusAI Bot",
     "keepChatting": "Verder chatten zonder connectors",
     "notNow": "Niet nu",
@@ -5497,7 +5494,6 @@
       "title": "Nog maar {{left}} gratis credits over",
       "urge": "Upgrade nu, zodat je werk niet halverwege stopt.",
       "urgeProject": "Upgrade nu, zodat “{{project}}” niet halverwege stopt.",
-      "urgeProjectModel": "Upgrade nu zodat ‘{{project}}’ niet halverwege stopt, en maak het af met {{model}}.",
       "paidTitle": "Nog maar {{left}} credits deze maand",
       "paidUrgeBoth": "Vul credits aan of stap over op {{plan}}, zodat je werk niet halverwege stopt.",
       "paidUrgeBothProject": "Vul credits aan of stap over op {{plan}}, zodat “{{project}}” niet halverwege stopt.",
@@ -5516,8 +5512,7 @@
       "title": "Bijna op: nog maar {{left}} gratis credits over",
       "paidTitle": "Bijna op: nog maar {{left}} credits over deze maand",
       "urge": "Als ze op zijn, stopt je werk midden in een taak. Upgrade nu om door te gaan.",
-      "urgeProject": "Als ze op zijn, stopt ‘{{project}}’ midden in een taak. Upgrade nu om door te gaan.",
-      "urgeProjectModel": "Als ze op zijn, stopt ‘{{project}}’ midden in een taak. Upgrade nu om door te gaan, en maak het af met {{model}}."
+      "urgeProject": "Als ze op zijn, stopt ‘{{project}}’ midden in een taak. Upgrade nu om door te gaan."
     },
     "meterLabel": "{{used}} van {{total}} gratis credits gebruikt",
     "paidMeterLabel": "{{used}} van {{total}} credits gebruikt deze maand",

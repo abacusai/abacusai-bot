@@ -292,25 +292,11 @@ export const DialogBody = ({
   const offer = wallOffer(billing ?? null);
   const coding =
     coder && paidUpgrade && request.kind === "credits" && offer != null;
-  // A free wall in a chat with a task: the title names the task and the
-  // plan's top model, and once paid the waiting message runs on that model.
-  const wallTask =
-    request.kind === "credits" && !paidUpgrade && request.task != null;
-  // Once paid, the waiting message runs on the plan's top model: the wall's
-  // task, or a card that asked for it (topModel).
+  // Once paid, the waiting message runs on the plan's top model only for a
+  // card that asked for it (topModel). The wall's goes on the plan's default:
+  // a long task on a top model can spend most of a first month's credits.
   const personal =
-    request.resume != null &&
-    (wallTask || (request.topModel === true && !paidUpgrade));
-  const { data: catalog } = useQuery({
-    ...transport.orpc.models.list.queryOptions({ input: {} }),
-    enabled: personal,
-    staleTime: 60_000,
-  });
-  // Locked until the upgrade: the model the plan unlocks, never a name in code.
-  const topModel =
-    personal && billing != null && catalog != null
-      ? retryOfferModel(catalog, "locked", planTopModelIds(billing))
-      : null;
+    request.resume != null && request.topModel === true && !paidUpgrade;
 
   // Checkout runs in the browser: once the plan is active (lib/upgrade.ts
   // watches for it), send the waiting message and close.
@@ -446,16 +432,11 @@ export const DialogBody = ({
                       plan: offer.planName,
                     })
                   : t("coderPitch.wallTitle", { plan: offer.planName })
-                : topModel != null
-                  ? t("upgradeDialog.creditsTaskTitle", {
-                      task: request.task,
-                      model: topModel.label,
-                    })
-                  : t(
-                      connectors
-                        ? "upgradeDialog.connectorsTitle"
-                        : "upgradeDialog.creditsTitle"
-                    )}
+                : t(
+                    connectors
+                      ? "upgradeDialog.connectorsTitle"
+                      : "upgradeDialog.creditsTitle"
+                  )}
         </DialogTitle>
         {!plan && (
           <p className="text-muted-foreground text-sm/[21px]">
@@ -471,9 +452,7 @@ export const DialogBody = ({
                       ? "coderPitch.wallBody"
                       : "coderPitch.wallBodyNoMessage"
                     : request.pendingText != null
-                      ? topModel != null
-                        ? "upgradeDialog.creditsTaskBody"
-                        : "upgradeDialog.creditsBody"
+                      ? "upgradeDialog.creditsBody"
                       : "upgradeDialog.creditsBodyNoMessage",
               { plan: offer?.planName ?? "" }
             )}
@@ -546,9 +525,7 @@ export const DialogBody = ({
         >
           {coding
             ? t("coderPitch.wallCta", { plan: offer.planName })
-            : topModel != null
-              ? t("upgradeDialog.creditsTaskCta")
-              : upgradeCtaLabel(t, offer)}
+            : upgradeCtaLabel(t, offer)}
           {/* A surface's own dialog counts with that surface (its src alone);
               the wall's, connectors' and own key's are surfaces themselves.
               A checkout already started is past being shown. */}

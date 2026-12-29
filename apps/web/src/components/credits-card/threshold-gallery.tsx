@@ -140,7 +140,7 @@ export const CreditThresholdGallery = ({
             onTopUp: close,
           }
         : project != null
-          ? { project, topModel: "Claude Opus 5.5" }
+          ? { project }
           : {})}
       {...(paid?.endsWith("top-model")
         ? {

@@ -75,7 +75,14 @@ afterEach(async () => {
   cleanup = null;
 });
 
-it("once the plan is active, the waiting message of a task goes on the plan's top model it now runs", async () => {
+it.each([
+  ["the wall's task goes on the plan's default", {}, undefined],
+  [
+    "a card that asked for a top model gets the one the plan now runs",
+    { topModel: true },
+    "abacus/claude-opus-5-5",
+  ],
+] as const)("once the plan is active, %s", async (_name, extra, model) => {
   const resume = vi.fn(async (_model?: string) => {});
   let account = FREE;
   let models: ModelAvailability[] = [OPUS];
@@ -117,12 +124,13 @@ it("once the plan is active, the waiting message of a task goes on the plan's to
         pendingText: "still cut off",
         task: "Invoice app",
         resume,
+        ...extra,
       },
       true
     )
   );
   fireEvent.click(
-    await screen.findByRole("button", { name: "Upgrade and finish it" })
+    await screen.findByRole("button", { name: "Upgrade to Basic" })
   );
   // The plan lands: the account reads Basic and the catalog runs Opus.
   account = {
@@ -133,9 +141,8 @@ it("once the plan is active, the waiting message of a task goes on the plan's to
   };
   models = [{ ...OPUS, configured: true, access: "runnable" }];
   act(() => checkPlanNow());
-  await waitFor(() =>
-    expect(resume).toHaveBeenCalledWith("abacus/claude-opus-5-5")
-  );
+  await waitFor(() => expect(resume).toHaveBeenCalledOnce());
+  expect(resume.mock.calls[0]).toEqual(model == null ? [] : [model]);
 });
 
 it("the wall asked again on return is counted with “your work is waiting”: shown, and Upgrade tapped", async () => {

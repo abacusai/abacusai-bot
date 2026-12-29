@@ -4995,9 +4995,6 @@
     "connectorsTitle": "コネクタは AbacusAI クレジットで利用できます",
     "creditsBody": "メッセージは保存されています。アップグレードするとすぐに送信されます。",
     "creditsBodyNoMessage": "アップグレードして、トップモデル、コネクタ、ルーティンを使い続けましょう。",
-    "creditsTaskTitle": "「{{task}}」を {{model}} で仕上げる",
-    "creditsTaskBody": "メッセージは保存されています。アップグレードすると、止まったところから最強のモデルで続きを進めます。",
-    "creditsTaskCta": "アップグレードして仕上げる",
     "creditsTitle": "AbacusAI Bot を使い続ける",
     "keepChatting": "コネクタなしでチャットを続ける",
     "notNow": "今はしない",
@@ -5497,7 +5494,6 @@
       "title": "無料クレジットは残り {{left}} です",
       "urge": "作業が途中で止まらないよう、今すぐアップグレードしましょう。",
       "urgeProject": "「{{project}}」が途中で止まらないよう、今すぐアップグレードしましょう。",
-      "urgeProjectModel": "「{{project}}」が途中で止まらないよう今すぐアップグレードして、{{model}} で仕上げましょう。",
       "paidTitle": "今月のクレジットは残り {{left}} です",
       "paidUrgeBoth": "作業が途中で止まらないよう、クレジットを追加するか {{plan}} に切り替えましょう。",
       "paidUrgeBothProject": "「{{project}}」が途中で止まらないよう、クレジットを追加するか {{plan}} に切り替えましょう。",
@@ -5516,8 +5512,7 @@
       "title": "もうすぐ終了：無料クレジットは残り {{left}} です",
       "paidTitle": "もうすぐ終了：今月のクレジットは残り {{left}} です",
       "urge": "使い切ると、作業はタスクの途中で止まります。今すぐアップグレードして続けましょう。",
-      "urgeProject": "使い切ると、「{{project}}」はタスクの途中で止まります。今すぐアップグレードして続けましょう。",
-      "urgeProjectModel": "使い切ると、「{{project}}」はタスクの途中で止まります。今すぐアップグレードして続け、{{model}} で仕上げましょう。"
+      "urgeProject": "使い切ると、「{{project}}」はタスクの途中で止まります。今すぐアップグレードして続けましょう。"
     },
     "meterLabel": "無料クレジット {{total}} のうち {{used}} を使用",
     "paidMeterLabel": "今月のクレジット {{total}} のうち {{used}} を使用",

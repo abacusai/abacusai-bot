@@ -43,8 +43,7 @@ export interface UpgradeDialogRequest {
   checkout?: boolean;
   /**
    * `credits`: what stopped, in the user's own words (the wall card's task).
-   * Set only in a chat whose paused message can move onto a top model alone:
-   * the dialog names the task and that model, and `resume` gets the model.
+   * Set only in a listed chat; a coder's wall names it in its title.
    */
   task?: string;
   /** Sends that message again once the plan is active, on `model` if given. */

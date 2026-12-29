@@ -80,11 +80,11 @@ export const useUpgradeResume = ({ thisChatOnly = false } = {}) => {
 };
 
 /**
- * What a free credit wall's ask carries in a listed chat: the task the
- * dialog's title names, and a resume that runs the waiting message on the top
- * model the dialog picks, in this chat alone. Once that turn ends clean the
- * chat is offered its plan's router in a new chat (router-after-upgrade.tsx).
- * A bot's chat or a routine's keeps its model, so it gets neither.
+ * What a free credit wall's ask carries in a listed chat: its task, and a
+ * resume that runs the waiting message in this chat alone, on a top model
+ * only when the dialog hands one over (a card that asked for it). That chat
+ * is then offered its plan's router in a new chat once the turn ends clean
+ * (router-after-upgrade.tsx). A bot's chat or a routine's gets neither.
  */
 export const useCreditWallTask = () => {
   const { session, composer } = useChatView();

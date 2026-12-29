@@ -4995,9 +4995,6 @@
     "connectorsTitle": "Bağlayıcılar AbacusAI kredileriyle kullanılabilir",
     "creditsBody": "Mesajın kaydedildi. Yükselt, hemen gönderilsin.",
     "creditsBodyNoMessage": "En iyi modeller, bağlayıcılar ve rutinlerle devam etmek için yükselt.",
-    "creditsTaskTitle": "“{{task}}” işini {{model}} ile bitir",
-    "creditsTaskBody": "Mesajın kaydedildi. Yükselttiğinde, kaldığı yerden en güçlü modelimizle devam eder.",
-    "creditsTaskCta": "Yükselt ve bitir",
     "creditsTitle": "AbacusAI Bot ile devam et",
     "keepChatting": "Bağlayıcılar olmadan sohbete devam et",
     "notNow": "Şimdi değil",
@@ -5497,7 +5494,6 @@
       "title": "Yalnızca {{left}} ücretsiz kredi kaldı",
       "urge": "İşin yarıda kalmasın diye şimdi yükselt.",
       "urgeProject": "“{{project}}” yarıda kalmasın diye şimdi yükselt.",
-      "urgeProjectModel": "“{{project}}” yarıda kalmasın diye şimdi yükselt ve {{model}} ile bitir.",
       "paidTitle": "Bu ay yalnızca {{left}} kredi kaldı",
       "paidUrgeBoth": "İşin yarıda kalmasın diye kredi yükle ya da {{plan}} planına geç.",
       "paidUrgeBothProject": "“{{project}}” yarıda kalmasın diye kredi yükle ya da {{plan}} planına geç.",
@@ -5516,8 +5512,7 @@
       "title": "Bitmek üzere: yalnızca {{left}} ücretsiz kredi kaldı",
       "paidTitle": "Bitmek üzere: bu ay yalnızca {{left}} kredi kaldı",
       "urge": "Bittiğinde işin görevin ortasında durur. Devam etmek için şimdi yükselt.",
-      "urgeProject": "Bittiğinde “{{project}}” görevin ortasında durur. Devam etmek için şimdi yükselt.",
-      "urgeProjectModel": "Bittiğinde “{{project}}” görevin ortasında durur. Devam etmek için şimdi yükselt ve {{model}} ile bitir."
+      "urgeProject": "Bittiğinde “{{project}}” görevin ortasında durur. Devam etmek için şimdi yükselt."
     },
     "meterLabel": "{{total}} ücretsiz krediden {{used}} kullanıldı",
     "paidMeterLabel": "Bu ay {{total}} krediden {{used}} kullanıldı",

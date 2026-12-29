@@ -24,7 +24,6 @@ import {
   tasksLeft,
 } from "@abacus-ai/contract/credit-thresholds";
 import { resolveConfiguredModel } from "@abacus-ai/contract/models";
-import { retryOfferModel } from "@abacus-ai/contract/retry-offer";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Check, CodeXml, Gauge, Leaf } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -74,8 +73,6 @@ export interface CreditThresholdCardProps {
   billing: BillingPlan | null;
   /** The chat the user is on, by its name: what running out would stop. */
   project?: string;
-  /** The free plan's: the top model the upgrade unlocks, by name. */
-  topModel?: string;
   /** Absent: the free plan's. */
   offer?: MilestoneOffer;
   /** The upgrade as the free plan has it, which Basic's next plan alone also opens. */
@@ -101,7 +98,6 @@ export const CreditThresholdCard = ({
   estimate,
   billing,
   project,
-  topModel,
   offer: milestone = { plan: "free" },
   onUpgrade,
   onNextPlan,
@@ -122,8 +118,7 @@ export const CreditThresholdCard = ({
     { left, total },
     estimate,
     project,
-    milestone,
-    topModel
+    milestone
   );
   const paid = milestone.plan === "paid" ? milestone.offer : null;
   const coding = coder && threshold !== 50 && paidUpgradeOnly(paid);
@@ -391,10 +386,9 @@ export const CreditThresholdHost = ({
   });
   // A paid chat on a top model is offered its plan's low-cost model. The
   // chat's model as it runs: its pin, else the app's default, resolved.
-  // The free plan's 80% and 95% cards name the top model the upgrade unlocks.
-  const { data: catalog, isPending: catalogPending } = useQuery({
+  const { data: catalog } = useQuery({
     ...transport.orpc.models.list.queryOptions({ input: {} }),
-    enabled: owed != null && (plan === "paid" || owed !== 50),
+    enabled: owed != null && plan === "paid",
     staleTime: 5 * 60_000,
   });
   const { data: settings } = useQuery({
@@ -423,11 +417,9 @@ export const CreditThresholdHost = ({
   });
   // A paid plan's buttons are its offer's: the card waits for the plan read,
   // and a paid plan with nothing to offer gets no card.
-  // The free plan's 80% and 95% cards wait for their top model, so their words never change on screen.
   const offerKnown =
-    plan === "paid"
-      ? !billingPending && paidCreditsOffer(billing ?? null) != null
-      : owed === 50 || (!billingPending && !catalogPending);
+    plan !== "paid" ||
+    (!billingPending && paidCreditsOffer(billing ?? null) != null);
   // Once on screen it stays until answered, whatever starts behind it.
   const visible =
     owed != null &&
@@ -468,10 +460,6 @@ export const CreditThresholdHost = ({
 
   if (showing == null || used == null || total == null || plan == null)
     return null;
-  const topModel =
-    plan === "free" && billing != null && catalog != null
-      ? retryOfferModel(catalog, "locked", planTopModelIds(billing))?.label
-      : undefined;
   const count = tasksLeft(Math.max(0, total - used), mark?.perTask ?? null);
   const offer = milestoneOffer(plan, billing);
   const answer = (
@@ -498,7 +486,6 @@ export const CreditThresholdHost = ({
       offer={offer}
       coder={accountCodes(account, mark)}
       {...(project != null && { project })}
-      {...(topModel != null && { topModel })}
       onUpgrade={() => {
         // Inside the click: the web build opens its checkout tab here.
         void openUpgrade(transport.client, "credits_milestone");

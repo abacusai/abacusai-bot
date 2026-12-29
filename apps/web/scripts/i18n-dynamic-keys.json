@@ -1828,7 +1828,6 @@
       "low.title",
       "low.urge",
       "low.urgeProject",
-      "low.urgeProjectModel",
       "low.estimateBuilds",
       "low.estimateMessages",
       "low.estimateTasks",
@@ -1844,8 +1843,7 @@
       "last.title",
       "last.paidTitle",
       "last.urge",
-      "last.urgeProject",
-      "last.urgeProjectModel"
+      "last.urgeProject"
     ],
     "sources": ["../../../packages/contract/src/credit-thresholds.ts"]
   },

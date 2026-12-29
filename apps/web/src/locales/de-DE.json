@@ -4995,9 +4995,6 @@
     "connectorsTitle": "Connectors sind mit AbacusAI-Credits verfügbar",
     "creditsBody": "Deine Nachricht ist gespeichert. Upgrade, und sie wird sofort gesendet.",
     "creditsBodyNoMessage": "Upgrade, um mit den Top-Modellen, Connectors und Routinen weiterzumachen.",
-    "creditsTaskTitle": "„{{task}}“ mit {{model}} fertigstellen",
-    "creditsTaskBody": "Deine Nachricht ist gespeichert. Nach dem Upgrade geht es genau dort weiter, wo es aufgehört hat, mit unserem stärksten Modell.",
-    "creditsTaskCta": "Upgraden und fertigstellen",
     "creditsTitle": "Mach weiter mit AbacusAI Bot",
     "keepChatting": "Ohne Connectors weiterchatten",
     "notNow": "Nicht jetzt",
@@ -5497,7 +5494,6 @@
       "title": "Nur noch {{left}} kostenlose Credits",
       "urge": "Upgrade jetzt, damit deine Arbeit nicht mittendrin stoppt.",
       "urgeProject": "Upgrade jetzt, damit „{{project}}“ nicht mittendrin stoppt.",
-      "urgeProjectModel": "Jetzt upgraden, damit „{{project}}“ nicht auf halbem Weg stoppt, und mit {{model}} fertigstellen.",
       "paidTitle": "Nur noch {{left}} Credits diesen Monat",
       "paidUrgeBoth": "Lade Credits auf oder wechsle zu {{plan}}, damit deine Arbeit nicht mittendrin stoppt.",
       "paidUrgeBothProject": "Lade Credits auf oder wechsle zu {{plan}}, damit „{{project}}“ nicht mittendrin stoppt.",
@@ -5516,8 +5512,7 @@
       "title": "Fast aufgebraucht: nur noch {{left}} kostenlose Credits",
       "paidTitle": "Fast aufgebraucht: nur noch {{left}} Credits diesen Monat",
       "urge": "Wenn sie aufgebraucht sind, stoppt deine Arbeit mitten in der Aufgabe. Jetzt upgraden und weitermachen.",
-      "urgeProject": "Wenn sie aufgebraucht sind, stoppt „{{project}}“ mitten in der Aufgabe. Jetzt upgraden und weitermachen.",
-      "urgeProjectModel": "Wenn sie aufgebraucht sind, stoppt „{{project}}“ mitten in der Aufgabe. Jetzt upgraden, weitermachen und mit {{model}} fertigstellen."
+      "urgeProject": "Wenn sie aufgebraucht sind, stoppt „{{project}}“ mitten in der Aufgabe. Jetzt upgraden und weitermachen."
     },
     "meterLabel": "{{used}} von {{total}} kostenlosen Credits verbraucht",
     "paidMeterLabel": "{{used}} von {{total}} Credits diesen Monat verbraucht",

@@ -35,6 +35,11 @@ export const PaidWelcomeGallery = ({ variant }: { variant: Variant }) => {
           ? null
           : "Claude Opus 5.5"
       }
+      startModel={
+        variant === "basic" || variant === "pro" || variant.startsWith("site")
+          ? null
+          : "RouteLLM"
+      }
       lead={
         variant === "last-chat"
           ? "chat"

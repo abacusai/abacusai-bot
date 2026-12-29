@@ -4995,9 +4995,6 @@
     "connectorsTitle": "Los conectores están disponibles con créditos de AbacusAI",
     "creditsBody": "Tu mensaje está guardado. Mejora tu plan y se enviará al momento.",
     "creditsBodyNoMessage": "Mejora tu plan para seguir con los mejores modelos, conectores y rutinas.",
-    "creditsTaskTitle": "Termina «{{task}}» con {{model}}",
-    "creditsTaskBody": "Tu mensaje está guardado. Mejora tu plan y seguirá justo donde se detuvo, con nuestro modelo más potente.",
-    "creditsTaskCta": "Mejorar y terminarlo",
     "creditsTitle": "Sigue con AbacusAI Bot",
     "keepChatting": "Seguir chateando sin conectores",
     "notNow": "Ahora no",
@@ -5497,7 +5494,6 @@
       "title": "Solo te quedan {{left}} créditos gratis",
       "urge": "Mejora ahora para que tu trabajo no se quede a medias.",
       "urgeProject": "Mejora ahora para que «{{project}}» no se quede a medias.",
-      "urgeProjectModel": "Mejora ahora para que «{{project}}» no se quede a medias, y termínalo con {{model}}.",
       "paidTitle": "Solo te quedan {{left}} créditos este mes",
       "paidUrgeBoth": "Recarga créditos o pásate a {{plan}} para que tu trabajo no se quede a medias.",
       "paidUrgeBothProject": "Recarga créditos o pásate a {{plan}} para que «{{project}}» no se quede a medias.",
@@ -5516,8 +5512,7 @@
       "title": "Casi sin créditos: te quedan {{left}} créditos gratis",
       "paidTitle": "Casi sin créditos: te quedan {{left}} este mes",
       "urge": "Cuando se acaben, tu trabajo se detendrá a mitad de la tarea. Mejora ahora para seguir.",
-      "urgeProject": "Cuando se acaben, «{{project}}» se detendrá a mitad de la tarea. Mejora ahora para seguir.",
-      "urgeProjectModel": "Cuando se acaben, «{{project}}» se detendrá a mitad de la tarea. Mejora ahora para seguir y termínalo con {{model}}."
+      "urgeProject": "Cuando se acaben, «{{project}}» se detendrá a mitad de la tarea. Mejora ahora para seguir."
     },
     "meterLabel": "{{used}} de {{total}} créditos gratis usados",
     "paidMeterLabel": "{{used}} de {{total}} créditos usados este mes",
