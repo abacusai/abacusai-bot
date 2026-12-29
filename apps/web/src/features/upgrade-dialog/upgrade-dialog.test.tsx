@@ -17,6 +17,7 @@ import { DbProvider } from "#renderer/data/db";
 import { checkPlanNow } from "#renderer/lib/upgrade";
 import {
   closeUpgradeDialog,
+  ownModelResumeStore,
   requestUpgradeDialog,
 } from "#renderer/lib/upgrade-dialog";
 import { createHarness, defaultSeed } from "#renderer/test-support/app-harness";
@@ -83,6 +84,7 @@ it.each([
     "abacus/claude-opus-5-5",
   ],
 ] as const)("once the plan is active, %s", async (_name, extra, model) => {
+  const thread = `t-${model ?? "own"}`;
   const resume = vi.fn(async (_model?: string) => {});
   let account = FREE;
   let models: ModelAvailability[] = [OPUS];
@@ -120,7 +122,7 @@ it.each([
       {
         kind: "credits",
         key: "k1",
-        threadId: "t1",
+        threadId: thread,
         pendingText: "still cut off",
         task: "Invoice app",
         resume,
@@ -143,6 +145,8 @@ it.each([
   act(() => checkPlanNow());
   await waitFor(() => expect(resume).toHaveBeenCalledOnce());
   expect(resume.mock.calls[0]).toEqual(model == null ? [] : [model]);
+  // On its own model, the chat's reply is owed the line naming the top models.
+  expect(ownModelResumeStore.state[thread] != null).toBe(model == null);
 });
 
 it("the wall asked again on return is counted with “your work is waiting”: shown, and Upgrade tapped", async () => {

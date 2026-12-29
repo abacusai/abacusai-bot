@@ -3830,6 +3830,7 @@
       "dismiss": "閉じる",
       "dialogBody": "難しいタスク向けの最も高性能なモデル。{{plan}} に含まれています。"
     },
+    "topModelsNote": "モデル選択から選ぶと、Opus、Astra、Neon に切り替えられます",
     "routerAfterUpgrade": {
       "costly": "{{model}} でのこのチャットは、1 メッセージあたり約 {{credits}} クレジットを使っています。{{router}} ならずっと安く済みます。",
       "stay": "{{model}} のまま続ける"

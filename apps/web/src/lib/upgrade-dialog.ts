@@ -216,6 +216,36 @@ export const takeResumeHandoff = (threadId: string): ResumeHandoff | null => {
   return handoff;
 };
 
+/**
+ * A chat whose waiting message a new plan sent again on the chat's own model:
+ * its next clean reply gets the line naming the top models
+ * (top-models-note.tsx), under that reply alone. Kept while the app runs.
+ */
+export interface OwnModelResume {
+  /** When the message was sent again: a run from before it gets no line. */
+  at: number;
+  /** The reply the line showed under: it stays there, never moves on. */
+  replyId?: string;
+}
+
+export const ownModelResumeStore = new Store<Record<string, OwnModelResume>>(
+  {}
+);
+
+export const noteOwnModelResume = (threadId: string): void =>
+  ownModelResumeStore.setState((state) => ({
+    ...state,
+    [threadId]: { at: Date.now() },
+  }));
+
+/** The line showed under `replyId`. */
+export const keepOwnModelResume = (threadId: string, replyId: string): void =>
+  ownModelResumeStore.setState((state) =>
+    state[threadId] == null
+      ? state
+      : { ...state, [threadId]: { ...state[threadId], replyId } }
+  );
+
 /** The Abacus connectors gateway's tools are named `abacus-connectors_<Tool>`. */
 const CONNECTOR_TOOL_PREFIX = "abacus-connectors";
 /** The gateway's refusal when the account has no Abacus credits left. */

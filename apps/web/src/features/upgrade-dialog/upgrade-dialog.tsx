@@ -49,6 +49,7 @@ import {
 import {
   closeUpgradeDialog,
   dialogUpgradeSrc,
+  noteOwnModelResume,
   useUpgradeDialogRequest,
   type UpgradeDialogRequest,
 } from "#renderer/lib/upgrade-dialog";
@@ -332,8 +333,11 @@ export const DialogBody = ({
       welcomeLandedPlan(paid, from, {
         threadId: request.threadId,
         paused: pausedTurn(request, async () => {
-          if (request.kind !== "own-key" && !onTopModel)
+          if (request.kind !== "own-key" && !onTopModel) {
+            // A new plan, the chat's own model: its reply names the top models.
+            if (!paidUpgrade) noteOwnModelResume(request.threadId);
             return request.resume!();
+          }
           // The plan's catalog, which the watch has just read afresh.
           const models = await transport.client.models.list({}).catch(() => []);
           if (request.kind === "own-key")

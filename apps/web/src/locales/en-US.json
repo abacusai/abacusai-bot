@@ -3830,6 +3830,7 @@
       "dismiss": "Close",
       "dialogBody": "Our strongest model for hard tasks, included in {{plan}}."
     },
+    "topModelsNote": "Switch to Opus, Astra or Neon by choosing it in the model picker",
     "routerAfterUpgrade": {
       "costly": "This chat on {{model}} uses about {{credits}} credits per message. {{router}} costs much less.",
       "stay": "Stay on {{model}}"
