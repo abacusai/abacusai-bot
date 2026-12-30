@@ -155,6 +155,8 @@ interface ErrorAction {
   amount?: number;
   /** `switch-model` at the credit wall: the model is on the user's own key. */
   ownKey?: boolean;
+  /** `moved-to-abacus`: where it ran spends the user's Abacus credits. */
+  billed?: boolean;
 }
 
 /** `labelled`: the agent named what it does, so its title is already plain words. */

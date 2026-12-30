@@ -314,12 +314,28 @@ const ownKeyLead = (words: ChannelWords, error: TurnFailure): string => {
  */
 export const chatLineForMove = (
   words: ChannelWords,
-  action: { provider?: string; label?: string; target?: string }
-): string =>
-  words.t("outcome.channel.ownKeyMoved", {
+  action: {
+    provider?: string;
+    label?: string;
+    target?: string;
+    cause?: string;
+    billed?: boolean;
+  }
+): string => {
+  const values = {
     ...ownKeyValues(words, action),
     target: action.target ?? "RouteLLM - Open",
-  });
+  };
+  const moved = words.t(
+    action.cause === "own-key-limit"
+      ? "outcome.channel.ownKeyMovedLimit"
+      : "outcome.channel.ownKeyMoved",
+    values
+  );
+  return action.billed === true
+    ? `${moved} ${words.t("outcome.channel.ownKeyMovedUsesCredits", values)}`
+    : moved;
+};
 
 /**
  * A job finished with no turn running: the line the user's own chat hears.

@@ -84,6 +84,7 @@ import pdfRoute from "./extensions/pdf-route.js";
 import requestSize from "./extensions/request-size.js";
 import secretNote from "./extensions/secret-note.js";
 import {
+  billedAbacus,
   COMPACTED_ACTION,
   COMPACTED_NOTICE,
   CREDITS_LOW_ACTION,
@@ -2013,13 +2014,15 @@ export class AbacusBotSession {
     this.stallRecoveriesThisTurn = 0;
     this.stallFailureReported = false;
     this.emptyReplies.begin();
+    const billed = billedAbacus(next);
     this.emitAgentEvent({
       type: "notification",
-      severity: "info",
+      severity: billed ? "warning" : "info",
       ...movedToOpenLlmNotice(
         failure,
         context,
-        paying ? PLAN_ROUTER_NAME : OPENLLM_NAME
+        paying ? PLAN_ROUTER_NAME : OPENLLM_NAME,
+        billed
       ),
     });
     return true;

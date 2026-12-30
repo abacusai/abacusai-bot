@@ -2035,7 +2035,13 @@ export class MessagingGatewayService {
   /** The move's line, in the user's own chat only. */
   private async tellMove(
     route: Route,
-    action: { provider?: string; label?: string; target?: string }
+    action: {
+      provider?: string;
+      label?: string;
+      target?: string;
+      cause?: string;
+      billed?: boolean;
+    }
   ): Promise<void> {
     if (!this.isOwnChatId(route.platform, route.userId)) return;
     const words = await channelWords(

@@ -2005,6 +2005,36 @@ describe("the turn's outcome card", () => {
     ).toBeTruthy();
   });
 
+  it("says the user's own key hit its limit and that the router spends their credits", async () => {
+    const relay = new FakeRelay();
+    relay.emitAll([
+      ...b.sessionReady(),
+      b.runStarted("r1"),
+      ...b.text("u1", "user", "fix the bug"),
+      b.custom("agent.notification", {
+        message: "Your NVIDIA key hit its limit.",
+        severity: "warning",
+        actions: [
+          {
+            type: "moved-to-abacus",
+            provider: "nvidia",
+            model: "nvidia/moonshotai/kimi-k3",
+            label: "Kimi K3",
+            target: "RouteLLM",
+            cause: "own-key-limit",
+            billed: true,
+          },
+        ],
+      }),
+    ]);
+    current = await renderRelay(relay, "session", {}, {}, host("free"));
+    expect(
+      await screen.findByText(
+        "Your NVIDIA NIM key hit its limit, so I switched this chat to RouteLLM. RouteLLM uses your Abacus credits."
+      )
+    ).toBeTruthy();
+  });
+
   const unavailable = (cause: string, out = false) =>
     failed({
       message: "Sonnet 5 isn't available anymore. Your message is kept.",
