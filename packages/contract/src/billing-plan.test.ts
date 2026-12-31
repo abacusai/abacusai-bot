@@ -243,6 +243,11 @@ describe("paidCreditsOffer", () => {
       { topUpUrl: null, next: NEXT.basic, inMobileApp: false },
     ],
     [
+      "basic the server offers credits (the retention experiment's treatment arm): top up and the next plan",
+      plan("basic", { basicTopUp: true }),
+      { topUpUrl: TOP_UP, next: NEXT.basic, inMobileApp: false },
+    ],
+    [
       "pro: top up and the next plan",
       plan("pro"),
       { topUpUrl: TOP_UP, next: NEXT.pro, inMobileApp: false },

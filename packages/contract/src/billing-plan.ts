@@ -90,6 +90,13 @@ export interface BillingPlan {
   topUpUrl: string | null;
   upgradeInMobileApp: boolean;
   /**
+   * A Basic account in the treatment arm of the server's bot retention
+   * experiment (abacusaibot_retention_pct): the 80% and 95% cards offer
+   * `topUpUrl` as well as the next plan. Absent from older servers, and false
+   * for everyone else: Basic is otherwise never sold credits.
+   */
+  basicTopUp?: boolean;
+  /**
    * The paid plans' leading models, each by its Abacus catalog id (absent from
    * older servers). Models are picked by these ids, never by parsing the
    * pitch's feature line, which is marketing text.
@@ -185,7 +192,8 @@ export const httpsUrl = (url: string | null | undefined): string | null =>
 /**
  * A paid plan's way on once its credits are used up, keyed off the plan the
  * server names: Basic moves up to the next plan only (it is never sold
- * credits); every other paid plan gets its top-up and the next plan up with
+ * credits, unless the server's `basicTopUp` says this account is offered
+ * them); every other paid plan gets its top-up and the next plan up with
  * its price and features; a plan billed by Apple or Google gets the mobile
  * app, where both are bought. Null for a free account, a plan an older server
  * does not name, an unread plan, or one the server offers nothing to: the
@@ -210,7 +218,10 @@ export const paidCreditsOffer = (
       next: next != null ? { ...next, url: null } : null,
       inMobileApp: true,
     };
-  const topUpUrl = plan === "basic" ? null : httpsUrl(billing.topUpUrl);
+  const topUpUrl =
+    plan === "basic" && billing.basicTopUp !== true
+      ? null
+      : httpsUrl(billing.topUpUrl);
   const nextUrl = httpsUrl(next?.url);
   if (topUpUrl == null && nextUrl == null) return null;
   return {

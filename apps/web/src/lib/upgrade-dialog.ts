@@ -246,6 +246,17 @@ export const keepOwnModelResume = (threadId: string, replyId: string): void =>
       : { ...state, [threadId]: { ...state[threadId], replyId } }
   );
 
+/**
+ * The chat moved on past the reply the line showed under (its next turn
+ * began): the line is over for good, so nothing can bring it back.
+ */
+export const forgetOwnModelResume = (threadId: string): void =>
+  ownModelResumeStore.setState((state) => {
+    if (state[threadId] == null) return state;
+    const { [threadId]: _gone, ...rest } = state;
+    return rest;
+  });
+
 /** The Abacus connectors gateway's tools are named `abacus-connectors_<Tool>`. */
 const CONNECTOR_TOOL_PREFIX = "abacus-connectors";
 /** The gateway's refusal when the account has no Abacus credits left. */

@@ -3,7 +3,8 @@
  * model (upgrade-dialog.tsx). Under that clean reply, and only there, one
  * quiet line says the top models are a pick away in the model picker. It is
  * the last thing under the reply, takes no space from the other cards, and is
- * not shown in a chat already on a top model.
+ * not shown in a chat already on a top model. It lasts one turn: the next
+ * message sent takes it away, and the chat never shows it again.
  */
 import { planTopModelIds } from "@abacus-ai/contract/billing-plan";
 import { isTopModel } from "@abacus-ai/contract/cheaper-model";
@@ -16,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { turnsOf } from "#renderer/lib/bot-turns/turns";
 import { creditsTier } from "#renderer/lib/credits";
 import {
+  forgetOwnModelResume,
   keepOwnModelResume,
   ownModelResumeStore,
 } from "#renderer/lib/upgrade-dialog";
@@ -50,8 +52,17 @@ export const TopModelsNoteRow = ({
   const replyIndex = turn?.assistantIndices.at(-1);
   const reply = replyIndex == null ? undefined : messages[replyIndex];
   const tier = creditsTier(account);
+  // One turn only: the next turn (its run starting, or its reply there) takes
+  // the line away for good, so the chat never shows it again.
+  const over =
+    own?.replyId != null &&
+    (active || (reply != null && reply.id !== own.replyId));
+  useEffect(() => {
+    if (over) forgetOwnModelResume(session.threadId);
+  }, [session.threadId, over]);
   const ready =
     own != null &&
+    !over &&
     reply != null &&
     !active &&
     outcome?.kind === "success" &&
