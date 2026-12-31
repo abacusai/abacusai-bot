@@ -83,8 +83,9 @@ overrides:
   # siblings).
   "@xmldom/xmldom": ^0.8.15
   # electron-updater's feed parser: GHSA-2883-xcg3-v3hh, unbounded CPU on
-  # empty merge sources.
-  js-yaml: ^4.3.2
+  # empty merge sources; 4.3.3 for the resource-consumption advisory
+  # GHSA-2xrw-5p2q-h55j.
+  js-yaml: ^4.3.3
   # undici arrives three times over (jsdom under vitest, @electron/get, node-gyp
   # under electron-builder), each major on a release with WebSocket DoS, TLS
   # option-drop and cache-poisoning advisories (GHSA-rfgv-xxqx-mfg5,
@@ -132,11 +133,15 @@ overrides:
   # (src/modules/unzipper-stub.cjs): two of its dependencies ship no license.
   "exceljs>unzipper": "-"
   # December 2026 audit: unbounded pong responses (GHSA-37g9-w4hg-h9qr), via
-  # @google/genai.
-  "ws@8": ^8.23.0
+  # @google/genai; 8.23.4 for the frame-parsing and decompression DoS set
+  # (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w,
+  # GHSA-25qv-j4h4-x525).
+  "ws@8": ^8.23.4
   # node-gyp (electron-builder, packaging only): the November and December
-  # symlink, PAX and extraction advisories, fixed only in 8.
-  "tar@7": ^8.0.0
+  # symlink, PAX and extraction advisories, fixed only in 8; 8.1.5 for the
+  # small-entry buffer disclosure and the failing-gzip crash
+  # (GHSA-q6pp-gp3x-fc7h, GHSA-qxp6-2fh7-hvwj).
+  "tar@7": ^8.1.5
 
 minimumReleaseAgeExclude:
   # Pinned exact in apps/desktop, so the age gate could only block that one
