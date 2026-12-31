@@ -6,7 +6,10 @@ import type { StreamChunk } from "@tanstack/ai";
 import { act, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
-import { noteOwnModelResume } from "#renderer/lib/upgrade-dialog";
+import {
+  noteOwnModelResume,
+  ownModelResumeStore,
+} from "#renderer/lib/upgrade-dialog";
 
 import * as b from "../fixtures/builders";
 import { FakeRelay } from "../fixtures/relay";
@@ -125,9 +128,13 @@ it("the reply to the message a new plan sent again, on the chat's own model, end
   expect(
     line.nextElementSibling?.hasAttribute("data-message-scroller-spacer")
   ).toBe(true);
-  // The next reply has none: it stays with the one it showed under.
-  await act(async () => relay.emitAll(turn("r2")));
+  // One turn only: the next message sent takes the line away, and the chat
+  // forgets it, so nothing brings it back under a later reply.
+  await act(async () => relay.emitAll([b.runStarted("r2")]));
+  expect(screen.queryByText(LINE)).toBeNull();
+  await act(async () => relay.emitAll(turn("r2").slice(1)));
   await noLine();
+  expect(ownModelResumeStore.state[relay.threadId]).toBeUndefined();
 });
 
 it("a chat the upgrade did not send again gets no line", async () => {
