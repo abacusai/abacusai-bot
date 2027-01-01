@@ -211,6 +211,7 @@ const RunTail = ({ messages }: { messages: UIMessage[] }) => {
     <BusyLine
       label={busyLabel(t, { state, running, agents: subagents })}
       startedAt={active.startedAt}
+      credits={state.activity.turnCredits ?? null}
       command={
         subagents === 0 && state.permissions.items.length === 0
           ? runningCommandProgress(state, thread, messages)

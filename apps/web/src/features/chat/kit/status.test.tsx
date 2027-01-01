@@ -2347,6 +2347,42 @@ describe("the turn's credits", () => {
     expect(document.querySelector('[data-slot="turn-credits"]')).toBeNull();
   });
 
+  it("shows a stopped turn's credits, as a floor when a request was cut short, and the running turn's so far", async () => {
+    const relay = new FakeRelay();
+    relay.emitAll([
+      ...b.sessionReady(),
+      b.runStarted("r1", { timestamp: 1_000 }),
+      ...b.text("u1", "user", "go"),
+      ...b.text("a1", "assistant", "part"),
+      b.runFinished("r1", "cancelled", {
+        timestamp: 13_000,
+        metadata: {
+          abacus: { turnUsage: { credits: 12.2, creditsPartial: true } },
+        },
+      }),
+      b.runStarted("r2", { timestamp: 20_000 }),
+      ...b.text("u2", "user", "again"),
+      b.custom("agent.credits", { credits: 7.6 }),
+    ]);
+    current = await renderRelay(
+      relay,
+      "session",
+      {},
+      {},
+      undefined,
+      served(ACCOUNT)
+    );
+    const stopped = await screen.findByRole("button", {
+      name: "12+ credits. See your plan and credits",
+    });
+    expect(stopped.textContent).toBe("12+ credits");
+    expect(
+      (await screen.findByText("8 credits so far")).closest(
+        '[data-slot="busy-line"]'
+      )
+    ).toBeTruthy();
+  });
+
   it("opens the plan dialog and records the click", async () => {
     const funnel = vi.fn();
     current = await renderRelay(

@@ -1072,6 +1072,8 @@
     "chat.part.details",
     "chat.run.credits_one",
     "chat.run.credits_other",
+    "chat.run.creditsAtLeast_one",
+    "chat.run.creditsAtLeast_other",
     "chat.subagent.kind.component",
     "chat.subagent.kind.generic",
     "chat.tool.componentChipPdf",

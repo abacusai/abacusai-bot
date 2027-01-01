@@ -31,6 +31,8 @@ export type TurnUsage = {
    * absent with no Abacus request, null when one's charge is unknown.
    */
   credits?: number | null;
+  /** A request cut short billed an amount the server never reported: `credits` is a floor. */
+  creditsPartial?: true;
   /** Where the chat is summarised now (the spend governor's cap); the ring's 100%. */
   contextCap?: number;
   /** The model that cap is for (`provider/id`, as `model_changed` names it). */

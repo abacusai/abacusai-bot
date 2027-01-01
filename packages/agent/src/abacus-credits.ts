@@ -159,10 +159,16 @@ type MessageLike = {
   abacusCredits?: number;
 };
 
+/** A request that ended early: a Stop, or a stream that failed. */
+const cutShort = (message: MessageLike): boolean =>
+  message.stopReason === "error" || message.stopReason === "aborted";
+
 /**
  * The Abacus credits of one run's messages. A request that failed before it
- * streamed anything was never billed; any other without a charge makes the
- * whole turn unknown.
+ * streamed anything was never billed; one cut short after it streamed billed
+ * an amount the server never reported, so the sum leaves it out (see
+ * creditsCutShort); a complete request without a charge (an older server)
+ * makes the whole turn unknown.
  */
 export const turnCredits = (
   messages: ReadonlyArray<MessageLike>
@@ -174,10 +180,24 @@ export const turnCredits = (
       total = addCredits(total, message.abacusCredits);
       continue;
     }
-    const empty =
-      (message.stopReason === "error" || message.stopReason === "aborted") &&
-      (!Array.isArray(message.content) || message.content.length === 0);
-    if (!empty) return null;
+    if (!cutShort(message)) return null;
   }
   return total;
 };
+
+/**
+ * Whether a run's messages hold a request cut short after it streamed, whose
+ * charge turnCredits left out: the sum is then a floor, not the whole.
+ */
+export const creditsCutShort = (
+  messages: ReadonlyArray<MessageLike>
+): boolean =>
+  messages.some(
+    (message) =>
+      message.role === "assistant" &&
+      message.provider === "abacus" &&
+      typeof message.abacusCredits !== "number" &&
+      cutShort(message) &&
+      Array.isArray(message.content) &&
+      message.content.length > 0
+  );

@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "Menunggu {{count}} agen",
       "agents_other": "Menunggu {{count}} agen",
+      "credits_one": "{{credits}} kredit sejauh ini",
+      "credits_other": "{{credits}} kredit sejauh ini",
       "needsYou": "Perlu Anda",
       "retrying": "Mencoba lagi, {{attempt}} dari {{max}}",
       "tools_one": "Menjalankan {{count}} alat",
@@ -3460,8 +3462,8 @@
       "unsaved": "Disk penuh, jadi chat ini tidak sedang disimpan. Kosongkan sebagian ruang; chat akan disimpan lagi dengan pesanmu berikutnya.",
       "creditsLow_one": "Tersisa {{count}} kredit. Agen terus bekerja dan menyerahkan setiap bagian begitu siap.",
       "creditsLow_other": "Tersisa {{count}} kredit. Agen terus bekerja dan menyerahkan setiap bagian begitu siap.",
-      "spendBudget_one": "Dihentikan pada batas anggaran kreditnya ({{count}} kredit).",
-      "spendBudget_other": "Dihentikan pada batas anggaran kreditnya ({{count}} kredit).",
+      "spendBudget_one": "Tugas ini sudah memakai {{count}} kredit, anggarannya untuk satu proses, jadi sedang diselesaikan. Kirim pesan untuk melanjutkan.",
+      "spendBudget_other": "Tugas ini sudah memakai {{count}} kredit, anggarannya untuk satu proses, jadi sedang diselesaikan. Kirim pesan untuk melanjutkan.",
       "spendCalls_one": "Tugas ini mencapai batas {{count}} langkah, jadi sedang diselesaikan. Kirim pesan untuk melanjutkan.",
       "spendCalls_other": "Tugas ini mencapai batas {{count}} langkah, jadi sedang diselesaikan. Kirim pesan untuk melanjutkan.",
       "spendTime_one": "Tugas ini sudah bekerja selama {{count}} menit, batas waktunya, jadi sedang diselesaikan. Kirim pesan untuk melanjutkan.",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} kredit",
       "creditsLeft_one": "{{credits}} kredit · sisa {{left}}",
       "creditsLeft_other": "{{credits}} kredit · sisa {{left}}",
+      "creditsAtLeast_one": "{{credits}}+ kredit",
+      "creditsAtLeast_other": "{{credits}}+ kredit",
       "creditsAction": "{{credits}}. Lihat paket dan kredit Anda",
       "waitedInternet": "{{duration}} di antaranya menunggu internet Anda",
       "waitedAbacus": "{{duration}} di antaranya menunggu AbacusAI"

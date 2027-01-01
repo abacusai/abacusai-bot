@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "{{count}} ajan bekleniyor",
       "agents_other": "{{count}} ajan bekleniyor",
+      "credits_one": "Şimdiye kadar {{credits}} kredi",
+      "credits_other": "Şimdiye kadar {{credits}} kredi",
       "needsYou": "Sana ihtiyaç var",
       "retrying": "Yeniden deneniyor, {{attempt}}/{{max}}",
       "tools_one": "{{count}} araç çalışıyor",
@@ -3460,8 +3462,8 @@
       "unsaved": "Disk dolu, bu yüzden bu sohbet kaydedilmiyor. Biraz yer açın; bir sonraki mesajınızla yeniden kaydedilir.",
       "creditsLow_one": "{{count}} kredi kaldı. Ajan devam ediyor ve her parçayı hazır olur olmaz teslim ediyor.",
       "creditsLow_other": "{{count}} kredi kaldı. Ajan devam ediyor ve her parçayı hazır olur olmaz teslim ediyor.",
-      "spendBudget_one": "Kredi bütçesinde durdu ({{count}} kredi).",
-      "spendBudget_other": "Kredi bütçesinde durdu ({{count}} kredi).",
+      "spendBudget_one": "Bu görev tek çalıştırma bütçesi olan {{count}} krediyi kullandı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
+      "spendBudget_other": "Bu görev tek çalıştırma bütçesi olan {{count}} krediyi kullandı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
       "spendCalls_one": "Bu görev {{count}} adımlık sınırına ulaştı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
       "spendCalls_other": "Bu görev {{count}} adımlık sınırına ulaştı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
       "spendTime_one": "Bu görev sınırı olan {{count}} dakika boyunca çalıştı, bu yüzden tamamlanıyor. Devam etmek için mesaj gönder.",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} kredi",
       "creditsLeft_one": "{{credits}} kredi · {{left}} kaldı",
       "creditsLeft_other": "{{credits}} kredi · {{left}} kaldı",
+      "creditsAtLeast_one": "{{credits}}+ kredi",
+      "creditsAtLeast_other": "{{credits}}+ kredi",
       "creditsAction": "{{credits}}. Planını ve kredilerini gör",
       "waitedInternet": "Bunun {{duration}} kadarı internetinizi beklemekle geçti",
       "waitedAbacus": "Bunun {{duration}} kadarı AbacusAI beklemekle geçti"

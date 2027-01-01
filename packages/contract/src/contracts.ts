@@ -1753,7 +1753,16 @@ export interface AbacusAccountInfo {
    * from older servers.
    */
   website_prompt?: string;
+  /**
+   * The platform's coin-toss arms the app enforces on its own side, by toss
+   * name (`basic_turn_guard`: a per-turn credit budget and the usual context
+   * ceiling in the treatment arm). Absent from older servers: none.
+   */
+  experiments?: Record<string, ExperimentArm>;
 }
+
+/** Which side of a platform coin toss this account is on. */
+export type ExperimentArm = "treatment" | "control";
 
 /** One day of the streak's week, as the platform reads it in the user's time zone. */
 export type AbacusStreakDay = "done" | "missed" | "today" | "later";

@@ -10,26 +10,50 @@ import { CHEAPER_ASK_PROMPT } from "./plan-asks.js";
 /** Mirrors the desktop's AbacusPlanTier; unknown until the account is read. */
 export type AccountPlanTier = "free" | "basic" | "paid" | "unknown";
 
+/** Which side of a platform coin toss the account is on. */
+export type ExperimentArm = "treatment" | "control";
+
 export interface AccountPlan {
   tier: AccountPlanTier;
   /** The plan's own name ("Pro"), when the account says. */
   name: string | null;
+  /** The platform's coin-toss arms this agent enforces (spend-policy's turnGuarded), by toss name; empty until a server says. */
+  experiments: Record<string, ExperimentArm>;
 }
 
-const UNKNOWN: AccountPlan = { tier: "unknown", name: null };
+const UNKNOWN: AccountPlan = { tier: "unknown", name: null, experiments: {} };
 
 const TIERS: ReadonlySet<string> = new Set(["free", "basic", "paid"]);
+const ARMS: ReadonlySet<string> = new Set(["treatment", "control"]);
+
+const parseArms = (raw: unknown): Record<string, ExperimentArm> => {
+  const arms: Record<string, ExperimentArm> = {};
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return arms;
+  for (const [name, arm] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof arm === "string" && ARMS.has(arm))
+      arms[name] = arm as ExperimentArm;
+  }
+  return arms;
+};
 
 const parse = (raw: unknown): AccountPlan | null => {
   if (raw == null || typeof raw !== "object") return null;
-  const value = raw as { tier?: unknown; name?: unknown };
+  const value = raw as {
+    tier?: unknown;
+    name?: unknown;
+    experiments?: unknown;
+  };
   const tier =
     typeof value.tier === "string" && TIERS.has(value.tier)
       ? (value.tier as AccountPlanTier)
       : "unknown";
   const name =
     typeof value.name === "string" ? value.name.trim().slice(0, 40) : "";
-  return { tier, name: name.length > 0 ? name : null };
+  return {
+    tier,
+    name: name.length > 0 ? name : null,
+    experiments: parseArms(value.experiments),
+  };
 };
 
 const fromEnv = (raw: string | undefined): AccountPlan => {
@@ -54,7 +78,9 @@ const WHOSE =
   "The user's Abacus AI plan (theirs, never something to tell a contact you reply to for them)";
 
 /** The plan line: who pays for this chat, never a price. */
-export function planFactsPrompt(current: AccountPlan = plan): string {
+export function planFactsPrompt(
+  current: Pick<AccountPlan, "tier" | "name"> = plan
+): string {
   switch (current.tier) {
     case "free":
       return `${WHOSE}: the free plan. Chats, bots and routines on Abacus AI models use its credits. For credits left and the paid plans, call billing_plan. ${CHEAPER_ASK_PROMPT}`;

@@ -314,6 +314,8 @@ export interface CustomValues {
     isNetworkError: boolean;
     waitingForConnection?: boolean;
   };
+  /** The run's Abacus credits so far; the chat's busy line shows them. */
+  "agent.credits": { credits: number };
   "run.ack": {
     runId: string;
     status: RunAckStatus;

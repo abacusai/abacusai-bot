@@ -112,6 +112,8 @@ export interface ThreadStoreState {
      * retry. Kept across the retries in between, so its clock runs on.
      */
     networkWait?: { since: number; lastAt: number } | null;
+    /** Abacus credits the active run has billed so far; null until its first billed request. */
+    turnCredits?: number | null;
   };
   notices: Notice[];
   skills: SkillMetadata[];

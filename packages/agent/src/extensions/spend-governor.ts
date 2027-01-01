@@ -6,7 +6,8 @@
  * - Limits per kind (calls, time, credits), all closed out the same way: the
  *   model is told, unseen, to hand over and write its closing message; every
  *   other tool is refused; a few calls later the run is stopped. Each close-out
- *   shows the user one line naming the limit.
+ *   shows the user one line naming the limit. A guarded Basic chat's turn
+ *   (spend-policy's turnBudget) has a credit budget too.
  * - Credits are metered from what each Abacus request billed (abacus-credits),
  *   sub-agents and memory upkeep included, into the user's turn.
  * - Near the end of the credits (reserve) the model hears the balance and how
@@ -33,6 +34,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 
 import { onBilledCredits } from "../abacus-credits.js";
+import { hostAccountPlan } from "../account-plan.js";
 import { asleepBetween } from "../connectivity.js";
 import {
   hostCreditBalance,
@@ -54,6 +56,8 @@ import {
   type SpendKind,
   type SpendLane,
   statedTokenLimit,
+  turnBudget,
+  turnGuarded,
   turnsBucket,
   turnsLeft,
   unaskedCredits,
@@ -148,6 +152,8 @@ export interface SpendGovernorOptions {
   onCreditsRestored?: () => void;
   /** A close-out began: the chat shows which limit, in one line. */
   onCloseOut?: (hit: SpendLimitHit) => void;
+  /** The user's turn billed another request: what it has billed so far. */
+  onTurnCredits?: (credits: number) => void;
   onCreditClosing?: (outcome: "done" | "half" | "undone") => void;
   /** The history was summarized. */
   onCompacted?: () => void;
@@ -245,7 +251,7 @@ const closeOutReason = (hit: SpendLimitHit): string => {
     case "time":
       return `This run has been working for ${hit.amount} minutes, its limit.`;
     case "budget":
-      return `This run has used its credit budget of ${hit.amount} credits.`;
+      return `This run has used ${hit.amount} credits, its budget for one run.`;
   }
 };
 
@@ -269,7 +275,10 @@ const stoppedMessage = (hit: SpendLimitHit | CreditCloseOut): string => {
         `still in the workspace. Send a message to carry on from here, or ask it to present what it has.`
       );
     case "budget":
-      return `Stopped at its credit budget (${hit.amount} credits).`;
+      return (
+        `This run used ${hit.amount} credits, its budget for one run, without finishing and was stopped. ` +
+        `Whatever it built is still in the workspace. Send a message to carry on from here, or ask it to present what it has.`
+      );
   }
 };
 
@@ -383,7 +392,7 @@ export const SPEND_LIMIT_ACTION = "spend-limit";
 export const spendLimitNotice = (hit: SpendLimitHit): string => {
   switch (hit.cause) {
     case "budget":
-      return `Stopped at its credit budget (${hit.amount} credits).`;
+      return `This task has used ${hit.amount} credits, its budget for one run, so it's wrapping up. Send a message to keep going.`;
     case "calls":
       return `This task reached its limit of ${hit.amount} steps, so it's wrapping up. Send a message to keep going.`;
     case "time":
@@ -569,6 +578,8 @@ export class SpendGovernor {
   private turnCredits = 0;
   /** Billed turns this session, for the reserve's "turns left". */
   private readonly turnCosts: number[] = [];
+  /** A guarded turn's credit budget, and the turn's credits when it was set. */
+  private budget: { from: number; credits: number } | null = null;
   /**
    * Every billed call since the balance was last read, and when: the balance
    * the host read, less these, is what is left now. Also the recent calls'
@@ -737,10 +748,19 @@ export class SpendGovernor {
     return balance == null ? null : lowCreditBase(balance);
   }
 
+  /** The user pays for their plan, and the arms that may keep its chat short anyway. */
+  private payer(): { paid: boolean; experiments: Record<string, string> } {
+    return {
+      paid: hostCreditBalance()?.paid === true,
+      experiments: hostAccountPlan().experiments,
+    };
+  }
+
   /** One Abacus request ended, with what it billed. */
   private meter(credits: number): void {
     this.turnCredits += credits;
     if (this.kind === "memory") this.memoryCredits += credits;
+    else this.options.onTurnCredits?.(this.turnCredits);
     const readAt = hostCreditBalance()?.at ?? Number.NEGATIVE_INFINITY;
     // Calls the balance already counts are of no more use, past the recent few.
     this.billed = this.billed.filter(
@@ -789,12 +809,9 @@ export class SpendGovernor {
       !this.priceFollowsContext()
     )
       return;
+    const payer = this.payer();
     if (
-      runsLong(
-        this.kind,
-        this.model?.id ?? "",
-        hostCreditBalance()?.paid === true
-      )
+      runsLong(this.kind, this.model?.id ?? "", payer.paid, payer.experiments)
     ) {
       this.costCompactedThisTurn = true;
       this.options.onCostlyRequest?.({ tokens, credits, planCredits: plan });
@@ -830,7 +847,7 @@ export class SpendGovernor {
       learned: this.learned.get(modelKey(model)) ?? null,
       kept,
       modelId: model?.id ?? "",
-      paid: hostCreditBalance()?.paid === true,
+      ...this.payer(),
     });
     const last = this.lastRequest?.tokens ?? 0;
     if (!this.compactSoon || last <= 0) return cap;
@@ -1143,15 +1160,33 @@ export class SpendGovernor {
   }
 
   /**
-   * The credit limit this turn has, if any: memory upkeep's alone. A chat the
-   * user is in runs until it is done or the credits run out (the credit wall),
-   * and a routine run finishes because the user set it going.
+   * The credit limit this turn has, if any: memory upkeep's, and a guarded
+   * Basic chat's budget per turn (turnBudget, from what the balance held as
+   * the turn began). Any other chat the user is in runs until it is done or
+   * the credits run out (the credit wall), and a routine run finishes because
+   * the user set it going.
    */
   private creditLimit(): SpendLimitHit | null {
-    if (this.kind !== "memory" || this.lane() !== "abacus-billed") return null;
-    if (hostCreditBalance() == null) return null;
-    return this.turnCredits - (this.memoryStart?.credits ?? 0) >= MEMORY_CREDITS
-      ? { cause: "budget", amount: MEMORY_CREDITS }
+    if (this.lane() !== "abacus-billed") return null;
+    const balance = hostCreditBalance();
+    if (balance == null) return null;
+    if (this.kind === "memory")
+      return this.turnCredits - (this.memoryStart?.credits ?? 0) >=
+        MEMORY_CREDITS
+        ? { cause: "budget", amount: MEMORY_CREDITS }
+        : null;
+    if (
+      (this.kind !== "attended" && this.kind !== "phone") ||
+      !turnGuarded(hostAccountPlan().experiments)
+    )
+      return null;
+    // Set at the turn's first check, before its first call bills.
+    this.budget ??= {
+      from: this.turnCredits,
+      credits: turnBudget(this.creditsLeft(balance)),
+    };
+    return this.turnCredits - this.budget.from >= this.budget.credits
+      ? { cause: "budget", amount: this.budget.credits }
       : null;
   }
 
@@ -1222,6 +1257,7 @@ export class SpendGovernor {
       if (own > 0) this.turnCosts.push(own);
       this.turnCredits = 0;
       this.memoryCredits = 0;
+      this.budget = null;
       this.costCompactedThisTurn = false;
       this.turnStartedAt = Date.now();
       this.closeOut = null;
@@ -1267,6 +1303,7 @@ export class SpendGovernor {
         this.closeOut = null;
         this.turnStartedAt = Date.now();
         this.turns = 0;
+        this.budget = null;
       }
       if (message.role !== "assistant" || message.stopReason === "error")
         return;

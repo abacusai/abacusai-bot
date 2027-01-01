@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "Warte auf {{count}} Agent",
       "agents_other": "Warten auf {{count}} Agenten",
+      "credits_one": "Bisher {{credits}} Credit",
+      "credits_other": "Bisher {{credits}} Credits",
       "needsYou": "Braucht dich",
       "retrying": "Neuer Versuch, {{attempt}} von {{max}}",
       "tools_one": "{{count}} Werkzeug läuft",
@@ -3460,8 +3462,8 @@
       "unsaved": "Der Speicher ist voll, daher wird dieser Chat nicht gespeichert. Gib etwas Speicherplatz frei; mit deiner nächsten Nachricht wird er wieder gespeichert.",
       "creditsLow_one": "{{count}} Credit übrig. Der Agent arbeitet weiter und übergibt jedes Teil, sobald es fertig ist.",
       "creditsLow_other": "{{count}} Credits übrig. Der Agent arbeitet weiter und übergibt jedes Teil, sobald es fertig ist.",
-      "spendBudget_one": "Am Credit-Budget gestoppt ({{count}} Credit).",
-      "spendBudget_other": "Am Credit-Budget gestoppt ({{count}} Credits).",
+      "spendBudget_one": "Diese Aufgabe hat {{count}} Credit verbraucht, ihr Budget für einen Durchlauf, und wird abgeschlossen. Sende eine Nachricht, um weiterzumachen.",
+      "spendBudget_other": "Diese Aufgabe hat {{count}} Credits verbraucht, ihr Budget für einen Durchlauf, und wird abgeschlossen. Sende eine Nachricht, um weiterzumachen.",
       "spendCalls_one": "Diese Aufgabe hat ihr Limit von {{count}} Schritt erreicht und wird abgeschlossen. Sende eine Nachricht, um weiterzumachen.",
       "spendCalls_other": "Diese Aufgabe hat ihr Limit von {{count}} Schritten erreicht und wird abgeschlossen. Sende eine Nachricht, um weiterzumachen.",
       "spendTime_one": "Diese Aufgabe hat {{count}} Minute gearbeitet, das ist ihr Limit, und wird abgeschlossen. Sende eine Nachricht, um weiterzumachen.",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} Credits",
       "creditsLeft_one": "{{credits}} Credit · {{left}} übrig",
       "creditsLeft_other": "{{credits}} Credits · {{left}} übrig",
+      "creditsAtLeast_one": "{{credits}}+ Credit",
+      "creditsAtLeast_other": "{{credits}}+ Credits",
       "creditsAction": "{{credits}}. Tarif und Credits ansehen",
       "waitedInternet": "{{duration}} davon wurde auf dein Internet gewartet",
       "waitedAbacus": "{{duration}} davon wurde auf AbacusAI gewartet"

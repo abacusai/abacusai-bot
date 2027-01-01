@@ -478,6 +478,8 @@ export type AgentEvent =
       waitingForConnection?: boolean;
     }
   | { type: "network_status"; online: boolean }
+  /** What the user's turn has billed so far in Abacus credits, after each request that billed. */
+  | { type: "turn_credits"; credits: number }
   | {
       type: "credits";
       creditsUsed: number;
@@ -814,6 +816,7 @@ export type DesktopCommand =
       type: "account_plan";
       tier: "free" | "basic" | "paid" | "unknown";
       name: string | null;
+      experiments?: Record<string, "treatment" | "control">;
     }
   /** The folders the user added to this chat; see workspace-folders.ts. */
   | { type: "workspace_folders"; folders: string[] }

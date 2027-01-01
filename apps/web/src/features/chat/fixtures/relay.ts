@@ -10,6 +10,7 @@ import {
   complainedOf,
   contextTokensOf,
   creditsOf,
+  creditsPartialOf,
   networkWaitOf,
   freeLaneOf,
   type AiNotice,
@@ -386,6 +387,14 @@ const fold = (
         ...(contextTokens != null ? { contextTokens } : {}),
         ...waits,
       };
+      // A stopped or failed run's credits too: what it billed before it ended.
+      const credits = creditsOf(value.metadata);
+      const billed = {
+        ...(credits != null ? { credits } : {}),
+        ...(credits != null && creditsPartialOf(value.metadata)
+          ? { creditsPartial: true as const }
+          : {}),
+      };
       if (event.type === "RUN_ERROR") {
         const error = record(record(record(value.metadata).abacus).error);
         outcomes = [
@@ -393,6 +402,7 @@ const fold = (
           {
             ...base,
             kind: "error",
+            ...billed,
             error: {
               ...(error as NonNullable<RunOutcomeRecord["error"]>),
               ...(typeof value.message === "string"
@@ -405,7 +415,6 @@ const fold = (
       } else {
         const usage = Array.isArray(value.usage) ? value.usage[0] : undefined;
         const freeLane = freeLaneOf(value.metadata);
-        const credits = creditsOf(value.metadata);
         const complained = complainedOf(value.metadata);
         outcomes = [
           ...outcomes,
@@ -419,7 +428,7 @@ const fold = (
               ? { usage: usage as RunOutcomeRecord["usage"] }
               : {}),
             ...(freeLane != null ? { freeLane } : {}),
-            ...(credits != null ? { credits } : {}),
+            ...billed,
             ...(complained != null ? { complained } : {}),
           },
         ];

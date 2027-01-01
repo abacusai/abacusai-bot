@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "正在等待 {{count}} 个智能体",
       "agents_other": "正在等待 {{count}} 个智能体",
+      "credits_one": "目前已用 {{credits}} 积分",
+      "credits_other": "目前已用 {{credits}} 积分",
       "needsYou": "需要你处理",
       "retrying": "正在重试，第 {{attempt}} 次，共 {{max}} 次",
       "tools_one": "正在运行 {{count}} 个工具",
@@ -3460,8 +3462,8 @@
       "unsaved": "磁盘已满，此聊天目前没有保存。请释放一些空间；你发送下一条消息时会重新保存。",
       "creditsLow_one": "还剩 {{count}} 点积分。智能体会继续工作，并在每个部分完成时交给你。",
       "creditsLow_other": "还剩 {{count}} 点积分。智能体会继续工作，并在每个部分完成时交给你。",
-      "spendBudget_one": "已达到积分预算上限（{{count}} 点积分），已停止。",
-      "spendBudget_other": "已达到积分预算上限（{{count}} 点积分），已停止。",
+      "spendBudget_one": "此任务已用 {{count}} 点积分，达到单次运行的预算，正在收尾。发送消息即可继续。",
+      "spendBudget_other": "此任务已用 {{count}} 点积分，达到单次运行的预算，正在收尾。发送消息即可继续。",
       "spendCalls_one": "此任务已达到 {{count}} 步的上限，正在收尾。发送消息即可继续。",
       "spendCalls_other": "此任务已达到 {{count}} 步的上限，正在收尾。发送消息即可继续。",
       "spendTime_one": "此任务已工作 {{count}} 分钟，达到上限，正在收尾。发送消息即可继续。",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} 积分",
       "creditsLeft_one": "{{credits}} 积分 · 剩余 {{left}}",
       "creditsLeft_other": "{{credits}} 积分 · 剩余 {{left}}",
+      "creditsAtLeast_one": "{{credits}}+ 积分",
+      "creditsAtLeast_other": "{{credits}}+ 积分",
       "creditsAction": "{{credits}}。查看你的套餐和积分",
       "waitedInternet": "其中 {{duration}} 在等待你的网络",
       "waitedAbacus": "其中 {{duration}} 在等待 AbacusAI"

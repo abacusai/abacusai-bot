@@ -1,7 +1,9 @@
 /**
- * A finished turn's Abacus credits beside its "Done in", and on the latest
- * turn what is left; a click opens the plan (free) or the top-up and next
- * plan (paid). Only a turn whose own requests reported their charge shows it.
+ * A finished turn's Abacus credits beside its "Done in" or "Stopped", and on
+ * the latest turn what is left; a click opens the plan (free) or the top-up
+ * and next plan (paid). Only a turn whose own requests reported their charge
+ * shows it; one cut short (creditsPartial) shows its floor, "12+ credits",
+ * and leaves the balance to the next read.
  */
 import type { RunOutcomeRecord } from "@abacus-ai/contract/contract/ai-thread";
 import { creditAccountKey } from "@abacus-ai/contract/credit-thresholds";
@@ -41,6 +43,7 @@ export const TurnCredits = ({
   const readAt = account.dataUpdatedAt;
   const credits = outcome.credits ?? 0;
   const shown = credits > 0 && outcome.freeLane == null;
+  const partial = outcome.creditsPartial === true;
 
   useEffect(() => {
     if (key == null || granted == null || !(granted > 0) || used == null)
@@ -56,7 +59,8 @@ export const TurnCredits = ({
   }, [key, granted, used, readAt]);
 
   useEffect(() => {
-    if (!latest || !shown) return;
+    // A floor would overstate what is left.
+    if (!latest || !shown || partial) return;
     balanceStore.setState((state) => ({
       ceiling: foldTurn(state.ceiling, {
         runId: outcome.runId,
@@ -64,18 +68,19 @@ export const TurnCredits = ({
         credits,
       }),
     }));
-  }, [latest, shown, outcome.runId, outcome.startedAt, credits]);
+  }, [latest, shown, partial, outcome.runId, outcome.startedAt, credits]);
 
   const tier = creditsTier(data);
   if (!shown || tier === "unknown") return null;
-  const left = latest ? leftAfter(ceiling, key, outcome) : null;
+  const left = latest && !partial ? leftAfter(ceiling, key, outcome) : null;
   const number = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 0,
   });
   const count = Math.max(1, Math.round(credits));
   const spent = credits < 1 ? "<1" : number.format(count);
-  const label =
-    left != null
+  const label = partial
+    ? t("chat.run.creditsAtLeast", { credits: spent, count })
+    : left != null
       ? t("chat.run.creditsLeft", {
           credits: spent,
           left: number.format(Math.floor(left)),

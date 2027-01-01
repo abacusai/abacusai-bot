@@ -8,6 +8,7 @@ import { fakePi } from "@abacus-ai/test-support/fake-pi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { noteBilledCredits } from "../abacus-credits.js";
+import { setHostAccountPlan } from "../account-plan.js";
 import { HostCore } from "../agui/queue.js";
 import { setHostSleep } from "../connectivity.js";
 import { hostCreditBalance, setCreditRefresher } from "../credit-balance.js";
@@ -1072,6 +1073,67 @@ describe("memory upkeep and work nobody asked for", () => {
   });
 });
 
+describe("the Basic turn guard's budget per turn", () => {
+  afterEach(() => {
+    setHostAccountPlan({ tier: "unknown", name: null, experiments: {} });
+  });
+
+  const guarded = (arm: "treatment" | "control") =>
+    setHostAccountPlan({
+      tier: "basic",
+      name: "Basic",
+      experiments: { basic_turn_guard: arm },
+    });
+
+  it("closes a treatment-arm turn out at a tenth of the credits left, never under 1,000, and starts each turn afresh", async () => {
+    guarded("treatment");
+    await balance(30_000, 40_000, 40_000, true);
+    const { pi, hits } = governed("attended");
+    await pi.fire("agent_start", {});
+    await pi.fire("input", { text: "build it", source: "interactive" });
+    await pi.fire("turn_start", {}, billed);
+    noteBilledCredits(2_999);
+    await pi.fire("turn_start", {}, billed);
+    expect(hits).toEqual([]);
+    noteBilledCredits(1);
+    await pi.fire("turn_start", {}, billed);
+    expect(hits).toEqual([{ cause: "budget", amount: 3_000 }]);
+    expect(closeOuts(pi)).toHaveLength(1);
+
+    // The next message runs on, with a budget of its own from what is left
+    // (above the reserve: three of the first turn's 3,000).
+    await balance(9_500, 40_000, 40_000, true);
+    await pi.fire("input", { text: "go on", source: "interactive" });
+    await pi.fire("turn_start", {}, billed);
+    noteBilledCredits(999);
+    await pi.fire("turn_start", {}, billed);
+    expect(hits).toHaveLength(1);
+    noteBilledCredits(1);
+    await pi.fire("turn_start", {}, billed);
+    expect(hits[1]).toEqual({ cause: "budget", amount: 1_000 });
+  });
+
+  it("leaves the control arm, other plans and a routine run to the credit wall", async () => {
+    await balance(30_000, 40_000, 40_000, true);
+    for (const [arm, kind] of [
+      ["control", "attended"],
+      [null, "attended"],
+      ["treatment", "routine"],
+    ] as const) {
+      if (arm == null)
+        setHostAccountPlan({ tier: "paid", name: "Pro", experiments: {} });
+      else guarded(arm);
+      const { pi, hits } = governed(kind);
+      await pi.fire("agent_start", {});
+      await pi.fire("input", { text: "build it", source: "interactive" });
+      await pi.fire("turn_start", {}, billed);
+      noteBilledCredits(10_000);
+      await pi.fire("turn_start", {}, billed);
+      expect(hits).toEqual([]);
+    }
+  });
+});
+
 describe("Stop during the summary before a run", () => {
   it("reports the summary stopped, so the loop sends nothing", async () => {
     const { governor } = governed("attended");
@@ -1332,6 +1394,17 @@ describe("the summary before a send, every time", () => {
     // Only a desktop chat the user is in runs long.
     expect(cap("claude-opus-5-5", true, { kind: "phone" })).toBe(160_000);
     expect(cap("claude-opus-5-5", true, { kind: "unasked" })).toBe(160_000);
+    // The Basic turn guard's treatment arm keeps the usual ceiling; its control arm runs as before.
+    expect(
+      cap("claude-opus-5-5", true, {
+        experiments: { basic_turn_guard: "treatment" },
+      })
+    ).toBe(160_000);
+    expect(
+      cap("claude-opus-5-5", true, {
+        experiments: { basic_turn_guard: "control" },
+      })
+    ).toBe(400_000);
   });
 
   it("puts a paid plan's Opus summary point (the ring's 100%) at 384k, as the host's balance says", async () => {

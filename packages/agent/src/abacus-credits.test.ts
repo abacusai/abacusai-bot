@@ -5,6 +5,7 @@ import {
   abacusStreamSimple,
   addCredits,
   billedPointsOf,
+  creditsCutShort,
   type MeteredMessage,
   turnCredits,
 } from "./abacus-credits.js";
@@ -182,8 +183,58 @@ describe("abacus credits", () => {
       ],
       null,
     ],
+    [
+      "a request stopped after it streamed: the rest still sum, as a floor",
+      [
+        {
+          role: "assistant",
+          provider: "abacus",
+          abacusCredits: 2,
+          content: [{}],
+        },
+        {
+          role: "assistant",
+          provider: "abacus",
+          stopReason: "aborted",
+          content: [{}],
+        },
+      ],
+      2,
+    ],
   ])("a turn with %s", (_name, messages, credits) => {
     expect(turnCredits(messages)).toBe(credits);
+  });
+
+  it("knows a sum for a floor only when a request streamed before it was cut short", () => {
+    const billed = {
+      role: "assistant",
+      provider: "abacus",
+      abacusCredits: 2,
+      content: [{}],
+    };
+    expect(creditsCutShort([billed])).toBe(false);
+    expect(
+      creditsCutShort([
+        billed,
+        {
+          role: "assistant",
+          provider: "abacus",
+          stopReason: "error",
+          content: [],
+        },
+      ])
+    ).toBe(false);
+    expect(
+      creditsCutShort([
+        billed,
+        {
+          role: "assistant",
+          provider: "abacus",
+          stopReason: "aborted",
+          content: [{}],
+        },
+      ])
+    ).toBe(true);
   });
 
   it.each([
