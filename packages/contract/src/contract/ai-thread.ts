@@ -43,6 +43,8 @@ export interface RunOutcomeRecord {
   freeLane?: { provider: string | null };
   /** The Abacus credits the run's requests billed; absent when none went to Abacus or a charge is unknown. */
   credits?: number;
+  /** A request cut short (a Stop, a failed stream) billed an amount never reported: `credits` is a floor. */
+  creditsPartial?: true;
   /** Tokens the run's last request sent: how long the chat was by then. */
   contextTokens?: number;
   /** Where the chat is summarised (the agent's cap) at that run's end: the ring's 100%. */
@@ -98,6 +100,15 @@ export const creditsOf = (metadata: unknown): number | undefined => {
     ? credits
     : undefined;
 };
+
+/** Whether that sum is a floor (`turnUsage.creditsPartial`): a request of the run was cut short. */
+export const creditsPartialOf = (metadata: unknown): boolean =>
+  (
+    metadata as
+      | { abacus?: { turnUsage?: { creditsPartial?: unknown } } }
+      | null
+      | undefined
+  )?.abacus?.turnUsage?.creditsPartial === true;
 
 /**
  * The agent's verdict on the run's opening message, read off its terminal's

@@ -530,6 +530,11 @@ export class AguiEmitter {
           ? []
           : [custom("agent.status", { status: event.status })];
 
+      case "turn_credits":
+        return this.runActive() && this.hiddenDepth === 0
+          ? [custom("agent.credits", { credits: event.credits })]
+          : [];
+
       case "retry":
         if (!this.runActive()) return [];
 

@@ -4,6 +4,7 @@ import {
   contextModelOf,
   contextTokensOf,
   creditsOf,
+  creditsPartialOf,
   networkWaitOf,
   freeLaneOf,
 } from "@abacus-ai/contract/contract/ai-thread";
@@ -333,6 +334,14 @@ const applyRunCustom = (
         },
       };
     }
+    case "agent.credits": {
+      const credits = Number(value.credits);
+      if (!Number.isFinite(credits) || credits < 0) return state;
+      return {
+        ...state,
+        activity: { ...state.activity, turnCredits: credits },
+      };
+    }
     case "agent.retry": {
       const at = eventTime(event, Date.now());
       const waiting = value.waitingForConnection === true;
@@ -445,7 +454,12 @@ export const applyEvent = (
           },
         },
         tools: { output: {}, outputAt: {}, display: {} },
-        activity: { ...next.activity, retry: null, networkWait: null },
+        activity: {
+          ...next.activity,
+          retry: null,
+          networkWait: null,
+          turnCredits: null,
+        },
       };
     }
     case "TEXT_MESSAGE_START":
@@ -532,6 +546,7 @@ export const recordTerminal = (
   };
   const freeLane = freeLaneOf(typed.metadata);
   const credits = creditsOf(typed.metadata);
+  const creditsPartial = creditsPartialOf(typed.metadata);
   const contextTokens = contextTokensOf(typed.metadata);
   const contextCap = contextCapOf(typed.metadata);
   const contextModel = contextModelOf(typed.metadata);
@@ -555,7 +570,11 @@ export const recordTerminal = (
       ? { usage: typed.usage[0] }
       : {}),
     ...(freeLane != null ? { freeLane } : {}),
-    ...(kind === "success" && credits != null ? { credits } : {}),
+    // A stopped or failed run's credits too: what it billed before it ended.
+    ...(credits != null ? { credits } : {}),
+    ...(credits != null && creditsPartial
+      ? { creditsPartial: true as const }
+      : {}),
     ...(contextTokens != null ? { contextTokens } : {}),
     ...(contextCap != null ? { contextCap } : {}),
     ...(contextModel != null ? { contextModel } : {}),

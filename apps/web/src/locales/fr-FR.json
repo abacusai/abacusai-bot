@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "En attente de {{count}} agent",
       "agents_other": "En attente de {{count}} agents",
+      "credits_one": "{{credits}} crédit jusqu'ici",
+      "credits_other": "{{credits}} crédits jusqu'ici",
       "needsYou": "Votre intervention est requise",
       "retrying": "Nouvelle tentative, {{attempt}} sur {{max}}",
       "tools_one": "Exécution de {{count}} outil",
@@ -3460,8 +3462,8 @@
       "unsaved": "Le disque est plein : cette conversation n'est pas enregistrée. Libérez de l'espace ; elle sera de nouveau enregistrée avec votre prochain message.",
       "creditsLow_one": "{{count}} crédit restant. L'agent continue et remet chaque élément dès qu'il est prêt.",
       "creditsLow_other": "{{count}} crédits restants. L'agent continue et remet chaque élément dès qu'il est prêt.",
-      "spendBudget_one": "Arrêté à son budget de crédits ({{count}} crédit).",
-      "spendBudget_other": "Arrêté à son budget de crédits ({{count}} crédits).",
+      "spendBudget_one": "Cette tâche a utilisé {{count}} crédit, son budget pour une exécution, et se termine. Envoyez un message pour continuer.",
+      "spendBudget_other": "Cette tâche a utilisé {{count}} crédits, son budget pour une exécution, et se termine. Envoyez un message pour continuer.",
       "spendCalls_one": "Cette tâche a atteint sa limite de {{count}} étape et se termine. Envoyez un message pour continuer.",
       "spendCalls_other": "Cette tâche a atteint sa limite de {{count}} étapes et se termine. Envoyez un message pour continuer.",
       "spendTime_one": "Cette tâche a travaillé pendant {{count}} minute, sa limite, et se termine. Envoyez un message pour continuer.",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} crédits",
       "creditsLeft_one": "{{credits}} crédit · {{left}} restants",
       "creditsLeft_other": "{{credits}} crédits · {{left}} restants",
+      "creditsAtLeast_one": "{{credits}}+ crédit",
+      "creditsAtLeast_other": "{{credits}}+ crédits",
       "creditsAction": "{{credits}}. Voir votre forfait et vos crédits",
       "waitedInternet": "{{duration}} d’attente de votre connexion internet",
       "waitedAbacus": "{{duration}} d’attente de AbacusAI"

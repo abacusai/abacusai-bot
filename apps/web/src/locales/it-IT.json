@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "In attesa di {{count}} agente",
       "agents_other": "In attesa di {{count}} agenti",
+      "credits_one": "{{credits}} credito finora",
+      "credits_other": "{{credits}} crediti finora",
       "needsYou": "Serve il tuo intervento",
       "retrying": "Nuovo tentativo, {{attempt}} di {{max}}",
       "tools_one": "Esecuzione di {{count}} strumento",
@@ -3460,8 +3462,8 @@
       "unsaved": "Il disco è pieno, quindi questa chat non viene salvata. Libera un po' di spazio; verrà salvata di nuovo con il tuo prossimo messaggio.",
       "creditsLow_one": "Resta {{count}} credito. L'agente continua e consegna ogni parte non appena è pronta.",
       "creditsLow_other": "Restano {{count}} crediti. L'agente continua e consegna ogni parte non appena è pronta.",
-      "spendBudget_one": "Interrotto al raggiungimento del budget di crediti ({{count}} credito).",
-      "spendBudget_other": "Interrotto al raggiungimento del budget di crediti ({{count}} crediti).",
+      "spendBudget_one": "Questa attività ha usato {{count}} credito, il suo budget per un'esecuzione, quindi si sta concludendo. Invia un messaggio per continuare.",
+      "spendBudget_other": "Questa attività ha usato {{count}} crediti, il suo budget per un'esecuzione, quindi si sta concludendo. Invia un messaggio per continuare.",
       "spendCalls_one": "Questa attività ha raggiunto il limite di {{count}} passaggio, quindi si sta concludendo. Invia un messaggio per continuare.",
       "spendCalls_other": "Questa attività ha raggiunto il limite di {{count}} passaggi, quindi si sta concludendo. Invia un messaggio per continuare.",
       "spendTime_one": "Questa attività è in esecuzione da {{count}} minuto, il suo limite, quindi si sta concludendo. Invia un messaggio per continuare.",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} crediti",
       "creditsLeft_one": "{{credits}} credito · {{left}} rimasti",
       "creditsLeft_other": "{{credits}} crediti · {{left}} rimasti",
+      "creditsAtLeast_one": "{{credits}}+ credito",
+      "creditsAtLeast_other": "{{credits}}+ crediti",
       "creditsAction": "{{credits}}. Vedi il tuo piano e i crediti",
       "waitedInternet": "{{duration}} di attesa della tua connessione internet",
       "waitedAbacus": "{{duration}} di attesa di AbacusAI"

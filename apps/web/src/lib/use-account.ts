@@ -29,12 +29,16 @@ export const useAccount = () => {
 };
 
 /**
- * A chat that runs long (a paid plan on Opus or GPT), the rule the agent's
- * 400k ceiling uses: where the app shows how full the chat is. Nothing while
- * the plan or the model is not known yet.
+ * A chat that runs long (a paid plan on Opus or GPT, outside the Basic turn
+ * guard's treatment arm), the rule the agent's 400k ceiling uses: where the
+ * app shows how full the chat is. Nothing while the plan or the model is not
+ * known yet.
  */
-export const useLargeContext = (model: string | null | undefined): boolean =>
-  hasLargeContext(
+export const useLargeContext = (model: string | null | undefined): boolean => {
+  const account = useAccount().data;
+  return hasLargeContext(
     model ?? "",
-    creditMilestonePlan(useAccount().data) === "paid"
+    creditMilestonePlan(account) === "paid",
+    account?.experiments
   );
+};

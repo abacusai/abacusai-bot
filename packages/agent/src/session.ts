@@ -16,7 +16,12 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 
-import { addCredits, type TurnCredits, turnCredits } from "./abacus-credits.js";
+import {
+  addCredits,
+  creditsCutShort,
+  type TurnCredits,
+  turnCredits,
+} from "./abacus-credits.js";
 import { sponsoredRunActive } from "./abacus-endpoint.js";
 import { planFactsPrompt } from "./account-plan.js";
 import { Allowances } from "./allowances.js";
@@ -819,6 +824,8 @@ export class AbacusBotSession {
   private promptPersonal: (string | null | undefined)[] = [];
   /** The Abacus credits of every run in the turn so far, added at each `agent_end`. */
   private turnCreditsSoFar: TurnCredits;
+  /** A request of the turn was cut short: its credits are a floor. */
+  private turnCreditsPartial = false;
   /** The context failure to compact around, with the turn it ended, set at `agent_end`. */
   private pendingFit: {
     failure: string;
@@ -882,6 +889,8 @@ export class AbacusBotSession {
         message: spendLimitNotice(hit),
         actions: [{ type: SPEND_LIMIT_ACTION, ...hit }],
       }),
+    onTurnCredits: (credits) =>
+      this.emitAgentEvent({ type: "turn_credits", credits }),
     onCompacted: () =>
       this.emitAgentEvent({
         type: "notification",
@@ -3022,11 +3031,13 @@ export class AbacusBotSession {
           }
         : this.lastTurnUsage;
     const credits = this.turnCreditsSoFar;
+    const creditsPartial = this.turnCreditsPartial;
     const contextCap = this.contextCap();
     const waited = this.networkWait.waitedMs;
     const abacusWaited = this.networkWait.abacusWaitedMs;
     this.lastTurnUsage = null;
     this.turnCreditsSoFar = undefined;
+    this.turnCreditsPartial = false;
     const end = (outcome?: TurnOutcome): void => {
       this.emitAgentEvent({
         type: "turn_complete",
@@ -3036,6 +3047,7 @@ export class AbacusBotSession {
               usage: {
                 ...usage,
                 ...(credits !== undefined ? { credits } : {}),
+                ...(creditsPartial ? { creditsPartial: true as const } : {}),
                 ...(contextCap != null
                   ? { contextCap, contextModel: this.currentModelReference() }
                   : {}),
@@ -3077,6 +3089,7 @@ export class AbacusBotSession {
       this.turnCreditsSoFar,
       turnCredits(messages as never)
     );
+    this.turnCreditsPartial ||= creditsCutShort(messages as never);
   }
 
   /**

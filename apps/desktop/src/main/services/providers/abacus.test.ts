@@ -28,7 +28,9 @@ const {
   fetchAbacusAccount,
   fetchAbacusModels,
   accountMovedPlan,
+  accountPlan,
   noteAbacusStreak,
+  onAbacusAccountPlan,
   onAbacusPaymentChange,
   onAbacusPlanChange,
 } = await import("./abacus");
@@ -315,6 +317,38 @@ describe("the plan changing", () => {
     await fetchAbacusAccount(true);
 
     expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("hands the agents the server's coin-toss arms, known arm names only, and drops them when a payment moves the plan", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          subscription_tier: "basic",
+          experiments: { basic_turn_guard: "treatment", other: "bogus" },
+        }),
+        { status: 200 }
+      )
+    );
+    const plans: unknown[] = [];
+    const stop = onAbacusAccountPlan((plan) => plans.push(plan));
+    await fetchAbacusAccount(true);
+    expect(plans.at(-1)).toEqual({
+      tier: "basic",
+      name: null,
+      experiments: { basic_turn_guard: "treatment" },
+    });
+    expect(accountPlan().experiments).toEqual({
+      basic_turn_guard: "treatment",
+    });
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ subscription_tier: "pro" }), {
+          status: 200,
+        })
+    );
+    accountMovedPlan("pro");
+    expect(accountPlan()).toEqual({ tier: "paid", name: null });
     stop();
   });
 

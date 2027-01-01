@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "Esperando a {{count}} agente",
       "agents_other": "Esperando a {{count}} agentes",
+      "credits_one": "{{credits}} crédito hasta ahora",
+      "credits_other": "{{credits}} créditos hasta ahora",
       "needsYou": "Te necesita",
       "retrying": "Reintentando, {{attempt}} de {{max}}",
       "tools_one": "Ejecutando {{count}} herramienta",
@@ -3460,8 +3462,8 @@
       "unsaved": "El disco está lleno, así que este chat no se está guardando. Libera algo de espacio; se volverá a guardar con tu próximo mensaje.",
       "creditsLow_one": "Queda {{count}} crédito. El agente sigue trabajando y te entrega cada parte según la va terminando.",
       "creditsLow_other": "Quedan {{count}} créditos. El agente sigue trabajando y te entrega cada parte según la va terminando.",
-      "spendBudget_one": "Se ha detenido al llegar a su presupuesto de créditos ({{count}} crédito).",
-      "spendBudget_other": "Se ha detenido al llegar a su presupuesto de créditos ({{count}} créditos).",
+      "spendBudget_one": "Esta tarea ha usado {{count}} crédito, su presupuesto para una ejecución, así que está terminando. Envía un mensaje para continuar.",
+      "spendBudget_other": "Esta tarea ha usado {{count}} créditos, su presupuesto para una ejecución, así que está terminando. Envía un mensaje para continuar.",
       "spendCalls_one": "Esta tarea ha alcanzado su límite de {{count}} paso, así que está terminando. Envía un mensaje para continuar.",
       "spendCalls_other": "Esta tarea ha alcanzado su límite de {{count}} pasos, así que está terminando. Envía un mensaje para continuar.",
       "spendTime_one": "Esta tarea ha trabajado durante {{count}} minuto, su límite, así que está terminando. Envía un mensaje para continuar.",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} créditos",
       "creditsLeft_one": "{{credits}} crédito · quedan {{left}}",
       "creditsLeft_other": "{{credits}} créditos · quedan {{left}}",
+      "creditsAtLeast_one": "{{credits}}+ crédito",
+      "creditsAtLeast_other": "{{credits}}+ créditos",
       "creditsAction": "{{credits}}. Ver tu plan y tus créditos",
       "waitedInternet": "{{duration}} fue esperando a tu internet",
       "waitedAbacus": "{{duration}} fue esperando a AbacusAI"

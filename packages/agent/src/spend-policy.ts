@@ -50,6 +50,29 @@ export const unaskedCredits = (turnCredits: number): number =>
 export const MEMORY_CREDITS = 10;
 
 /**
+ * The platform's Basic turn guard toss, as the account names it. Its
+ * treatment arm gives a Basic chat a credit budget per turn and keeps it on
+ * the usual context ceiling; the control arm and every other plan run as
+ * before.
+ */
+export const BASIC_TURN_GUARD_TOSS = "basic_turn_guard";
+
+/** Whether the account is in that treatment arm. */
+export const turnGuarded = (
+  experiments: Readonly<Record<string, string>> | null | undefined
+): boolean => experiments?.[BASIC_TURN_GUARD_TOSS] === "treatment";
+
+/**
+ * A guarded turn's credit budget: a tenth of what the balance held when the
+ * turn began, never under TURN_BUDGET_FLOOR. Met, the turn closes out as
+ * any limit does (hands over, says what is left); the next message goes on.
+ */
+export const TURN_BUDGET_FLOOR = 1_000;
+export const TURN_BUDGET_SHARE = 0.1;
+export const turnBudget = (leftAtStart: number): number =>
+  Math.max(TURN_BUDGET_FLOOR, Math.floor(leftAtStart * TURN_BUDGET_SHARE));
+
+/**
  * Near the end of the credits: under a tenth of the plan, or under three of
  * this session's typical turns, whichever is more.
  */
@@ -125,10 +148,15 @@ export const isLargeContextModel = (modelId: string): boolean => {
 /**
  * A chat that runs long: a paid plan on one of those models. It gets the
  * 400k ceiling, no early summary for a costly request, and the app's "how
- * full"; a small window still bounds the ceiling.
+ * full"; a small window still bounds the ceiling. A guarded Basic chat
+ * (turnGuarded) keeps the usual ceiling: on Basic's credits, a 400k chat
+ * spends the month in a sitting.
  */
-export const hasLargeContext = (modelId: string, paid: boolean): boolean =>
-  paid && isLargeContextModel(modelId);
+export const hasLargeContext = (
+  modelId: string,
+  paid: boolean,
+  experiments?: Readonly<Record<string, string>> | null
+): boolean => paid && !turnGuarded(experiments) && isLargeContextModel(modelId);
 
 /**
  * Where the agent runs such a chat long: a desktop chat the user is in. A
@@ -137,8 +165,10 @@ export const hasLargeContext = (modelId: string, paid: boolean): boolean =>
 export const runsLong = (
   kind: SpendKind,
   modelId: string,
-  paid: boolean
-): boolean => kind === "attended" && hasLargeContext(modelId, paid);
+  paid: boolean,
+  experiments?: Readonly<Record<string, string>> | null
+): boolean =>
+  kind === "attended" && hasLargeContext(modelId, paid, experiments);
 /** A routine's: its whole chat replays every run. */
 export const ROUTINE_CONTEXT_CAP = 80_000;
 /** The share of a model's window kept free in every lane. */
@@ -161,6 +191,7 @@ export const contextCap = ({
   kept = 0,
   modelId = "",
   paid = false,
+  experiments = null,
 }: {
   window: number;
   lane: SpendLane;
@@ -171,13 +202,15 @@ export const contextCap = ({
   modelId?: string;
   /** The user pays for their plan. */
   paid?: boolean;
+  /** The account's coin-toss arms (turnGuarded). */
+  experiments?: Readonly<Record<string, string>> | null;
 }): number => {
   const laneCap =
     kind === "routine"
       ? ROUTINE_CONTEXT_CAP
       : lane !== "abacus-billed"
         ? Number.POSITIVE_INFINITY
-        : runsLong(kind, modelId, paid)
+        : runsLong(kind, modelId, paid, experiments)
           ? LARGE_CONTEXT_CAP
           : BILLED_CONTEXT_CAP;
   const hard = Math.min(

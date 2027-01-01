@@ -359,13 +359,24 @@ export const BusyLine = ({
   label,
   startedAt,
   command = null,
+  credits = null,
 }: {
   label: string;
   startedAt: number;
   command?: ReturnType<typeof runningCommandProgress>;
+  /** The Abacus credits the run has billed so far; shown past its first. */
+  credits?: number | null;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const now = useSeconds(true);
+  const spent =
+    credits != null && credits > 0
+      ? credits < 1
+        ? "<1"
+        : new Intl.NumberFormat(i18n.language, {
+            maximumFractionDigits: 0,
+          }).format(Math.round(credits))
+      : null;
   return (
     <div
       // The live twin of a tool group's header: same height, same left edge
@@ -387,6 +398,14 @@ export const BusyLine = ({
         <span data-busy-quiet>
           {t("chat.tool.quiet", {
             time: formatElapsed(now - command.quietSince),
+          })}
+        </span>
+      ) : null}
+      {spent != null ? (
+        <span data-slot="busy-credits" className="tabular-nums">
+          {t("chat.busy.credits", {
+            credits: spent,
+            count: Math.max(1, Math.round(credits ?? 0)),
           })}
         </span>
       ) : null}
@@ -486,7 +505,7 @@ export const RunMarker = ({
   const marker = (
     <div className="flex flex-wrap items-center gap-x-2">
       <RunMarkerLine outcome={outcome} />
-      {outcome.kind === "success" && (
+      {outcome.kind !== "error" && (
         <TurnCredits outcome={outcome} latest={latest} />
       )}
     </div>

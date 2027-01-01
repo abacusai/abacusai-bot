@@ -208,7 +208,13 @@ export class RunController {
   recordUsage(usage: TurnUsage): void {
     if (this.run == null) return;
     const credits = addCredits(this.run.usage?.credits, usage.credits);
-    this.run.usage = credits !== undefined ? { ...usage, credits } : usage;
+    const partial =
+      this.run.usage?.creditsPartial === true || usage.creditsPartial === true;
+    this.run.usage = {
+      ...usage,
+      ...(credits !== undefined ? { credits } : {}),
+      ...(partial ? { creditsPartial: true } : {}),
+    };
   }
 
   recordComplaint(complained: boolean): void {

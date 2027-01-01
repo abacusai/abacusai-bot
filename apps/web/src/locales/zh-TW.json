@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "正在等待 {{count}} 個 AI 代理",
       "agents_other": "正在等待 {{count}} 個 AI 代理",
+      "credits_one": "目前已用 {{credits}} 點數",
+      "credits_other": "目前已用 {{credits}} 點數",
       "needsYou": "需要你處理",
       "retrying": "正在重試，第 {{attempt}} 次，共 {{max}} 次",
       "tools_one": "正在執行 {{count}} 個工具",
@@ -3460,8 +3462,8 @@
       "unsaved": "磁碟已滿，這個聊天目前沒有儲存。請釋出一些空間；下次傳送訊息時會重新儲存。",
       "creditsLow_one": "剩下 {{count}} 點數。AI 代理會繼續執行，並在每個部分完成時交給你。",
       "creditsLow_other": "剩下 {{count}} 點數。AI 代理會繼續執行，並在每個部分完成時交給你。",
-      "spendBudget_one": "已達點數預算上限而停止（{{count}} 點數）。",
-      "spendBudget_other": "已達點數預算上限而停止（{{count}} 點數）。",
+      "spendBudget_one": "此任務已用 {{count}} 點數，達到單次執行的預算，正在收尾。傳送訊息即可繼續。",
+      "spendBudget_other": "此任務已用 {{count}} 點數，達到單次執行的預算，正在收尾。傳送訊息即可繼續。",
       "spendCalls_one": "此任務已達 {{count}} 個步驟的上限，正在收尾。傳送訊息即可繼續。",
       "spendCalls_other": "此任務已達 {{count}} 個步驟的上限，正在收尾。傳送訊息即可繼續。",
       "spendTime_one": "此任務已執行 {{count}} 分鐘，達到上限，正在收尾。傳送訊息即可繼續。",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} 點數",
       "creditsLeft_one": "{{credits}} 點數 · 剩餘 {{left}}",
       "creditsLeft_other": "{{credits}} 點數 · 剩餘 {{left}}",
+      "creditsAtLeast_one": "{{credits}}+ 點數",
+      "creditsAtLeast_other": "{{credits}}+ 點數",
       "creditsAction": "{{credits}}。查看你的方案和點數",
       "waitedInternet": "其中 {{duration}} 在等你的網路",
       "waitedAbacus": "其中 {{duration}} 在等 AbacusAI"

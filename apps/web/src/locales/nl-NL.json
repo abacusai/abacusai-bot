@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "Wachten op {{count}} agent",
       "agents_other": "Wachten op {{count}} agents",
+      "credits_one": "Tot nu toe {{credits}} credit",
+      "credits_other": "Tot nu toe {{credits}} credits",
       "needsYou": "Actie vereist",
       "retrying": "Opnieuw proberen, {{attempt}} van {{max}}",
       "tools_one": "{{count}} tool actief",
@@ -3460,8 +3462,8 @@
       "unsaved": "De schijf is vol, dus deze chat wordt niet opgeslagen. Maak wat ruimte vrij; bij je volgende bericht wordt hij weer opgeslagen.",
       "creditsLow_one": "Nog {{count}} credit over. De agent gaat door en levert elk onderdeel op zodra het klaar is.",
       "creditsLow_other": "Nog {{count}} credits over. De agent gaat door en levert elk onderdeel op zodra het klaar is.",
-      "spendBudget_one": "Gestopt bij het creditbudget ({{count}} credit).",
-      "spendBudget_other": "Gestopt bij het creditbudget ({{count}} credits).",
+      "spendBudget_one": "Deze taak heeft {{count}} credit gebruikt, het budget voor één run, en wordt afgerond. Stuur een bericht om door te gaan.",
+      "spendBudget_other": "Deze taak heeft {{count}} credits gebruikt, het budget voor één run, en wordt afgerond. Stuur een bericht om door te gaan.",
       "spendCalls_one": "Deze taak heeft de limiet van {{count}} stap bereikt en wordt afgerond. Stuur een bericht om door te gaan.",
       "spendCalls_other": "Deze taak heeft de limiet van {{count}} stappen bereikt en wordt afgerond. Stuur een bericht om door te gaan.",
       "spendTime_one": "Deze taak is {{count}} minuut bezig geweest, de limiet, en wordt afgerond. Stuur een bericht om door te gaan.",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} credits",
       "creditsLeft_one": "{{credits}} credit · nog {{left}} over",
       "creditsLeft_other": "{{credits}} credits · nog {{left}} over",
+      "creditsAtLeast_one": "{{credits}}+ credit",
+      "creditsAtLeast_other": "{{credits}}+ credits",
       "creditsAction": "{{credits}}. Bekijk je abonnement en credits",
       "waitedInternet": "{{duration}} daarvan was wachten op je internet",
       "waitedAbacus": "{{duration}} daarvan was wachten op AbacusAI"

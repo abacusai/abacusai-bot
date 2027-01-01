@@ -3309,6 +3309,8 @@
     "busy": {
       "agents_one": "{{count}} 件のエージェントを待っています",
       "agents_other": "{{count}} 件のエージェントを待っています",
+      "credits_one": "ここまで {{credits}} クレジット",
+      "credits_other": "ここまで {{credits}} クレジット",
       "needsYou": "操作が必要です",
       "retrying": "再試行中 ({{attempt}}/{{max}})",
       "tools_one": "{{count}} 件のツールを実行中",
@@ -3460,8 +3462,8 @@
       "unsaved": "ディスクがいっぱいのため、このチャットは保存されていません。空き容量を確保してください。次のメッセージで再び保存されます。",
       "creditsLow_one": "残り {{count}} クレジットです。エージェントは作業を続け、できた分から順にお渡しします。",
       "creditsLow_other": "残り {{count}} クレジットです。エージェントは作業を続け、できた分から順にお渡しします。",
-      "spendBudget_one": "クレジット予算({{count}} クレジット)に達したため停止しました。",
-      "spendBudget_other": "クレジット予算({{count}} クレジット)に達したため停止しました。",
+      "spendBudget_one": "このタスクは 1 回の実行の予算である {{count}} クレジットを使用したため、まとめに入っています。続けるにはメッセージを送ってください。",
+      "spendBudget_other": "このタスクは 1 回の実行の予算である {{count}} クレジットを使用したため、まとめに入っています。続けるにはメッセージを送ってください。",
       "spendCalls_one": "このタスクは上限の {{count}} ステップに達したため、まとめに入っています。続けるにはメッセージを送ってください。",
       "spendCalls_other": "このタスクは上限の {{count}} ステップに達したため、まとめに入っています。続けるにはメッセージを送ってください。",
       "spendTime_one": "このタスクは上限の {{count}} 分間作業したため、まとめに入っています。続けるにはメッセージを送ってください。",
@@ -3601,6 +3603,8 @@
       "credits_other": "{{credits}} クレジット",
       "creditsLeft_one": "{{credits}} クレジット · 残り {{left}}",
       "creditsLeft_other": "{{credits}} クレジット · 残り {{left}}",
+      "creditsAtLeast_one": "{{credits}}+ クレジット",
+      "creditsAtLeast_other": "{{credits}}+ クレジット",
       "creditsAction": "{{credits}}。プランとクレジットを見る",
       "waitedInternet": "そのうち{{duration}}はインターネット接続待ちでした",
       "waitedAbacus": "そのうち{{duration}}はAbacusAI待ちでした"

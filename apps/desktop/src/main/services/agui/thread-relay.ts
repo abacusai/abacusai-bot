@@ -20,6 +20,7 @@ import {
   contextModelOf,
   contextTokensOf,
   creditsOf,
+  creditsPartialOf,
   networkWaitOf,
   freeLaneOf,
 } from "@abacus-ai/contract/contract/ai-thread";
@@ -110,6 +111,7 @@ const EXPECTED_ECHOES_KEPT = 256;
 /** CUSTOM names that belong to a run (agent spec §2.3, *R*). */
 const RUN_SCOPED_CUSTOM = new Set([
   "agent.retry",
+  "agent.credits",
   "message.discarded",
   "tool.output",
   "tool.display",
@@ -1391,12 +1393,20 @@ export class ThreadRelay {
       ...waits,
     };
 
+    // A stopped or failed run's credits too: what it billed before it ended.
+    const credits = creditsOf(event.metadata);
+    const billed = {
+      ...(credits != null && { credits }),
+      ...(credits != null &&
+        creditsPartialOf(event.metadata) && { creditsPartial: true as const }),
+    };
     if (event.type === "RUN_ERROR") {
       const abacus = record(record(event.metadata).abacus);
       const error = record(abacus.error);
       return {
         ...base,
         kind: "error",
+        ...billed,
         error: {
           ...error,
           ...(typeof event.message === "string" && { message: event.message }),
@@ -1408,14 +1418,13 @@ export class ThreadRelay {
     const outcome = record(event.outcome);
     const usage = Array.isArray(event.usage) ? event.usage[0] : undefined;
     const freeLane = freeLaneOf(event.metadata);
-    const credits = creditsOf(event.metadata);
     const complained = complainedOf(event.metadata);
     return {
       ...base,
       kind: outcome.type === "cancelled" ? "cancelled" : "success",
       ...(usage != null && typeof usage === "object" && { usage }),
       ...(freeLane != null && { freeLane }),
-      ...(credits != null && { credits }),
+      ...billed,
       ...(complained != null && { complained }),
     };
   }

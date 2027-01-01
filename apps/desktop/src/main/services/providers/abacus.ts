@@ -9,6 +9,7 @@ import {
   type AbacusAccountInfo,
   type AbacusPaymentRequired,
   type AbacusStreak,
+  type ExperimentArm,
 } from "@abacus-ai/contract/contracts";
 import {
   creditAccountKey,
@@ -587,6 +588,8 @@ export const accountMovedPlan = (plan: string | null): void => {
     const {
       plan_credits: _planCredits,
       free_credits_held: _held,
+      // The arms are the old plan's too (a Basic-only toss ends with the upgrade).
+      experiments: _experiments,
       ...rest
     } = accountCache.value;
     remember({
@@ -634,6 +637,19 @@ const connectedAccountWithoutProfile = (): AbacusAccountInfo => ({
   credits_used: null,
   credits_granted: null,
 });
+
+const EXPERIMENT_ARMS: ReadonlySet<string> = new Set(["treatment", "control"]);
+
+/** The server's coin-toss arms, each a known arm name; null from an older server or a malformed value. */
+const experimentArms = (raw: unknown): Record<string, ExperimentArm> | null => {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const arms: Record<string, ExperimentArm> = {};
+  for (const [name, arm] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof arm === "string" && EXPERIMENT_ARMS.has(arm))
+      arms[name] = arm as ExperimentArm;
+  }
+  return arms;
+};
 
 const MAX_PROFILE_PICTURE_BYTES = 2 * 1024 * 1024;
 const PROFILE_PICTURE_TYPES = new Set([
@@ -719,6 +735,7 @@ export const requestAbacusAccount = async (
       organization_id?: unknown;
     };
     const websitePrompt = websitePromptText(body.website_prompt);
+    const experiments = experimentArms(body.experiments);
     const identity = (value: unknown): string | null =>
       typeof value === "string" || typeof value === "number"
         ? String(value)
@@ -764,6 +781,7 @@ export const requestAbacusAccount = async (
             ? body.feature_intro
             : null,
         streak: parseStreak(body.streak),
+        ...(experiments != null ? { experiments } : {}),
         // Only a server that has one: an older one sends nothing.
         ...(websitePrompt != null ? { website_prompt: websitePrompt } : {}),
       },
@@ -856,6 +874,8 @@ const withNotedStreak = (
 export interface AccountPlan {
   tier: AbacusPlanTier;
   name: string | null;
+  /** The arms the agent enforces (AbacusAccountInfo.experiments); absent until a server says. */
+  experiments?: Record<string, ExperimentArm>;
 }
 
 /**
@@ -865,10 +885,12 @@ export interface AccountPlan {
 export const accountPlan = (): AccountPlan => {
   const tier = abacusPlanTier(accountCache?.value);
   const name = accountCache?.value.plan?.trim() ?? "";
+  const experiments = accountCache?.value.experiments;
   return {
     tier,
     name:
       name.length > 0 && abacusPlanTier({ plan: name }) === tier ? name : null,
+    ...(experiments != null ? { experiments } : {}),
   };
 };
 
