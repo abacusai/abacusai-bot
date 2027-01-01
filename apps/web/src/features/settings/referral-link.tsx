@@ -117,6 +117,9 @@ export const ReferralLink = ({
               total: number.format(summary.milestoneInvites),
             })}
           </p>
+          <p className="text-muted-foreground text-center text-xs">
+            {t("referrals.progressRule")}
+          </p>
         </div>
       )}
       <div className="flex flex-col gap-2">

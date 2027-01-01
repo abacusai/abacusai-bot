@@ -164,7 +164,9 @@ it("opens a referral dialog, copies the real link, selects it on clipboard failu
     const dialog = await screen.findByRole("dialog", {
       name: en.referrals.title,
     });
-    expect(await within(dialog).findByText("2 of 5 invites sent")).toBeTruthy();
+    expect(
+      await within(dialog).findByText("2 of 5 invites counted")
+    ).toBeTruthy();
     fireEvent.click(
       within(dialog).getByRole("button", { name: en.phase5.copyInvite })
     );
@@ -415,11 +417,13 @@ it.each([
         )
         .replace("{{total}}", String(total));
       expect(await within(dialog).findByText(text)).toBeTruthy();
+      expect(within(dialog).getByText(en.referrals.progressRule)).toBeTruthy();
     } else {
       await within(dialog).findByRole("textbox", {
         name: en.phase5.inviteLink,
       });
-      expect(within(dialog).queryByText(/invites sent/)).toBeNull();
+      expect(within(dialog).queryByText(/invites counted/)).toBeNull();
+      expect(within(dialog).queryByText(en.referrals.progressRule)).toBeNull();
     }
   } finally {
     app.view.unmount();
